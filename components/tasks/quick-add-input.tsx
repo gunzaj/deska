@@ -199,7 +199,8 @@ export function QuickAddInput({
               }}
               className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] ${i === current ? "bg-hover" : ""}`}
             >
-              {s.icon && <span className="grid w-4 shrink-0 place-items-center">{s.icon}</span>}
+              {/* At least 16 px for dots and flags; wider for an issue number such as #15040. */}
+              {s.icon && <span className="grid min-w-4 shrink-0 place-items-center">{s.icon}</span>}
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
               {s.hint && <span className="shrink-0 text-[11.5px] text-faint">{s.hint}</span>}
             </button>
