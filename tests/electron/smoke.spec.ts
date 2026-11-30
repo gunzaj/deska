@@ -531,7 +531,7 @@ test.describe("desktop shell", () => {
     }
   });
 
-  test("GitHub links open in the default browser; other external URLs are blocked", async () => {
+  test("https links open in the default browser; the window never leaves the app", async () => {
     const { app, win, origin } = await launch(userData, github);
     try {
       await connect(win, origin);
@@ -560,22 +560,29 @@ test.describe("desktop shell", () => {
       await expect.poll(opened).toEqual(["https://github.com/acme/widgets/issues/101", "https://github.com/acme/widgets/issues/102"]);
       expect(win.url()).toBe(`${origin}/issues`);
 
-      // Anything else: no navigation, no new window, no browser, no request.
-      await win.evaluate(() => (window.location.href = "https://example.com/"));
+      // Any other https link (an issue body's external doc) opens there too,
+      // with no navigation and no new window.
+      await win.evaluate(() => (window.location.href = "https://example.com/roadmap"));
       await win.evaluate(() => window.open("https://example.com/popup"));
+      await expect.poll(opened).toEqual(["https://github.com/acme/widgets/issues/101", "https://github.com/acme/widgets/issues/102", "https://example.com/roadmap", "https://example.com/popup"]);
+      expect(win.url()).toBe(`${origin}/issues`);
+      expect(app.windows()).toHaveLength(1);
+
+      // A non-https link is blocked: no navigation, no window, no browser, no request.
+      await win.evaluate(() => (window.location.href = "http://example.com/"));
       await win.waitForTimeout(500);
       expect(win.url()).toBe(`${origin}/issues`);
       expect(app.windows()).toHaveLength(1);
-      expect(await opened()).toHaveLength(2);
+      expect(await opened()).toHaveLength(4);
       expect(await win.evaluate(() => fetch("https://example.com/").then(() => "loaded", () => "blocked"))).toBe("blocked");
-      // The bridge refuses non-GitHub URLs too.
-      expect(await win.evaluate(() => window.deska!.openExternal("https://example.com/"))).toBe(false);
+      // The bridge opens https links only.
+      expect(await win.evaluate(() => window.deska!.openExternal("https://example.com/"))).toBe(true);
       expect(await win.evaluate(() => window.deska!.openExternal("https://github.com/acme/widgets"))).toBe(true);
-      // C1 (§4.11): a meeting link on the allowlist opens; http or another host does not.
+      expect(await win.evaluate(() => window.deska!.openExternal("http://example.com/"))).toBe(false);
+      // C1 (§4.11): a meeting link on the allowlist opens; http does not.
       expect(await win.evaluate(() => window.deska!.openExternal("https://meet.google.com/abc-defg-hij"))).toBe(true);
       expect(await win.evaluate(() => window.deska!.openExternal("http://meet.google.com/abc-defg-hij"))).toBe(false);
-      expect(await win.evaluate(() => window.deska!.openExternal("https://example.com/meeting"))).toBe(false);
-      expect(await opened()).toHaveLength(4);
+      expect(await opened()).toHaveLength(7);
     } finally {
       await app.close();
     }
