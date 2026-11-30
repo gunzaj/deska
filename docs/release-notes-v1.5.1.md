@@ -6,11 +6,12 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.5.1
 
-A small fix. No database migration.
+Two small fixes. No database migration.
 
 ### Fixed
 
 - **Quick add's `#` suggestions.** Typing `#` in quick add lists matching issues. A five-digit number such as #15040 was drawn over the issue's title; the number now has its own column.
+- **Links in issues and comments.** Any `https://` link now opens in your default browser, including a link to an external document in an issue's description or a comment. Before, only GitHub and calendar meeting links did; anything else did nothing. Non-https links, and links carrying credentials, stay blocked.
 
 Everything from 1.5.0 is still included.
 
