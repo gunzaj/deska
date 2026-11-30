@@ -60,6 +60,18 @@ function log(msg: string) {
   console.log(`deska: ${msg}`);
 }
 
+/**
+ * Quit without the graceful handshake. The dev server is a forked Node process
+ * that would otherwise outlive the window and keep the database open, so it is
+ * killed first (a production utilityProcess dies with the app, and a server
+ * that already exited makes this a no-op).
+ */
+function quitNow(code: number): void {
+  quitting = true;
+  server?.kill();
+  app.exit(code);
+}
+
 /** A free port on 127.0.0.1, chosen by the OS. */
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -284,7 +296,7 @@ async function offerRecovery(origin: string, secret: string): Promise<void> {
   const { response } = await dialog.showMessageBox({ type: "error", title: "Deska", message: "Deska could not open its database.", detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
   const choice = buttons[response];
   if (choice === "Quit") {
-    app.exit(0);
+    quitNow(0);
     return;
   }
   const result = await localApi<{ restored: string | null }>(origin, secret, "POST", "/api/local-data/recover", { mode: choice === "Start empty" ? "fresh" : "restore" });
@@ -453,10 +465,36 @@ function fromApp(e: IpcMainInvokeEvent): boolean {
   return !!server && !!url && classifyUrl(url, server.origin) === "app";
 }
 
+/** An app-origin `window.open` (or navigation) from a helper window opens the app in the main window, never in that small window. */
+function openInMainWindow(from: WebContents, url: string, origin: string, opts: { newWindow?: boolean } = {}): void {
+  const mainContents = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null;
+  if (mainContents && mainContents !== from) {
+    if (mainWindow!.isMinimized()) mainWindow!.restore();
+    mainWindow!.show();
+    mainWindow!.focus();
+    void mainContents.loadURL(url);
+    return;
+  }
+  if (mainContents && !opts.newWindow) {
+    // The main window's own window.open keeps the old behaviour: load it here.
+    void mainContents.loadURL(url);
+    return;
+  }
+  const parsed = new URL(url);
+  createWindow(origin, `${parsed.pathname}${parsed.search}${parsed.hash}`);
+}
+
 function lockDown(contents: WebContents, origin: string) {
   const guard = (e: { preventDefault(): void }, url: string) => {
     const where = classifyUrl(url, origin);
-    if (where === "app") return;
+    if (where === "app") {
+      // The quick-add window must not turn into the whole app.
+      if (contents !== mainWindow?.webContents) {
+        e.preventDefault();
+        openInMainWindow(contents, url, origin);
+      }
+      return;
+    }
     e.preventDefault();
     if (opensExternally(url, origin)) void shell.openExternal(url);
     else log(`blocked navigation to ${URL.canParse(url) ? new URL(url).protocol : "an unparsable"}//…`);
@@ -470,7 +508,7 @@ function lockDown(contents: WebContents, origin: string) {
   contents.setWindowOpenHandler(({ url }) => {
     const where = classifyUrl(url, origin);
     if (opensExternally(url, origin)) void shell.openExternal(url);
-    else if (where === "app") void contents.loadURL(url);
+    else if (where === "app") openInMainWindow(contents, url, origin, { newWindow: true });
     else log("blocked a new window");
     return { action: "deny" };
   });
@@ -841,7 +879,7 @@ async function boot() {
   s.onExit((code) => {
     if (quitting) return;
     dialog.showErrorBox("Deska", `The local server stopped unexpectedly (exit code ${code ?? "unknown"}).`);
-    app.exit(1);
+    quitNow(1);
   });
   s.onReply((m) => {
     if (m?.type === "reminders") return showReminders(m.items);
@@ -935,8 +973,9 @@ async function boot() {
 // Back from sleep: sync now (SPEC D5), once the network had a moment.
 function onResume() {
   setTimeout(() => {
+    // Before boot finished there is nothing to sync: boot syncs on its own.
     const s = server;
-    if (!s) return;
+    if (!s || !booted) return;
     // The GitHub CLI may have a new token (or none) since the Mac went to sleep.
     const reread = prefs.githubAuthSource === "gh" ? applyGh(s, "launch").then(() => undefined, logError) : Promise.resolve();
     void reread.then(() => s.send({ type: "sync", reason: "wake" }));
@@ -960,10 +999,13 @@ app.on("activate", () => {
 });
 
 app.on("second-instance", () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+  // Launching Deska again while it runs: bring up a window, also when the
+  // last one was closed (the app keeps running without one, SPEC §4.6).
+  if (!booted) {
+    earlyActivation = true;
+    return;
   }
+  showMainWindow();
 });
 
 app.on("before-quit", (e) => {
@@ -1002,6 +1044,6 @@ void app.whenReady().then(async () => {
     await boot();
   } catch (e) {
     dialog.showErrorBox("Deska", `Deska could not start: ${e instanceof Error ? e.message : String(e)}`);
-    app.exit(1);
+    quitNow(1);
   }
 });

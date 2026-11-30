@@ -1027,6 +1027,41 @@ test.describe("desktop shell", () => {
     }
   });
 
+  test("D12: launching Deska again with no window open brings one back (second-instance)", async () => {
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      await closeAllWindows(app);
+      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 15_000 }).toBe(0);
+      // What macOS sends when the app is launched a second time.
+      const next = app.waitForEvent("window");
+      await app.evaluate(({ app: a }) => a.emit("second-instance"));
+      const page = await next;
+      await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\//, { timeout: 60_000 });
+      expect((await api(page, "GET", "/api/tasks")).status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("D12: an app link opened from the quick add goes to the main window, not the small one", async () => {
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      const quick = app.waitForEvent("window");
+      await app.evaluate(({ app: a }) => a.emit("deska:quick-add"));
+      const q = await quick;
+      await q.waitForURL(/\/quick-add$/, { timeout: 60_000 });
+      // The quick add is a small floating window; the whole app must not load into it.
+      await q.evaluate(() => window.open("/tasks"));
+      await expect.poll(() => win.url(), { timeout: 30_000 }).toContain("/tasks");
+      expect(q.url()).toMatch(/\/quick-add$/);
+      expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isAlwaysOnTop()).length)).toBe(1);
+    } finally {
+      await app.close();
+    }
+  });
+
   test("D12: Settings → Desktop changes the shortcut (and keeps the old one when the new is refused), the badge and survives a relaunch", async () => {
     const first = await launch(userData, github);
     try {

@@ -32,6 +32,8 @@ export default tseslint.config(
       "desktop/dist/**",
       "desktop/build/**",
       "release/**",
+      // A local video project kept out of git; its vendored code is not ours to lint.
+      "promo/**",
     ],
   },
   js.configs.recommended,
