@@ -422,14 +422,25 @@ export type DrainOptions = {
 };
 
 /**
+ * Why a drain stopped: the write gate (§3.4) closed while rows still waited.
+ * Those rows stay pending for whenever writes are allowed again; they are not
+ * failures the user made.
+ */
+export type DrainPaused = { paused: string };
+
+/**
  * Drain pending rows: retries that are due, and rows a crash left behind. The
  * in-process worker loop (lib/outbox/worker-loop.ts) calls this every few
- * seconds. `depsFor` returns null when there is no token: the row fails.
+ * seconds. `depsFor` is asked for every row, so a gate that closed mid-drain
+ * is noticed: it returns `{ paused }` and the remaining rows stay pending. It
+ * returns null when GitHub is not connected at all: that row fails.
  */
-export async function drainOutbox(depsFor: () => Promise<ProcessDeps | null>, opts: DrainOptions = {}): Promise<{ processed: OutboxRow[] }> {
+export async function drainOutbox(depsFor: () => Promise<ProcessDeps | null | DrainPaused>, opts: DrainOptions = {}): Promise<{ processed: OutboxRow[] }> {
   const processed: OutboxRow[] = [];
   for (let i = 0; i < (opts.limit ?? 50); i++) {
     if (opts.deadline !== undefined && Date.now() >= opts.deadline) break;
+    const deps = await depsFor();
+    if (deps && "paused" in deps) break;
     const [candidate] = await getDb()
       .select()
       .from(outbox)
@@ -439,12 +450,11 @@ export async function drainOutbox(depsFor: () => Promise<ProcessDeps | null>, op
     if (!candidate) break;
     const claimed = await claim(candidate.id);
     if (!claimed) continue;
-    const deps = await depsFor();
     if (!deps) {
       const row = await getDb().transaction(async (tx) => {
         const [saved] = await tx
           .update(outbox)
-          .set({ status: "failed", error: "no GitHub token; connect GitHub again and retry", updatedAt: new Date() })
+          .set({ status: "failed", error: "GitHub is not connected; connect GitHub and retry", updatedAt: new Date() })
           .where(and(eq(outbox.id, claimed.id), eq(outbox.status, "sending")))
           .returning();
         if (!saved) return null;

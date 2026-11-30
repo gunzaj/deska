@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { editSchema, submitEdit } from "@/lib/outbox/edit";
-import { HttpError, route } from "@/lib/server/route";
+import { HttpError, issueNumberParams, route } from "@/lib/server/route";
 import { invalidateReadCache } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
@@ -14,9 +13,9 @@ export const dynamic = "force-dynamic";
  * 502 failed, 422 when closing isn't configured.
  */
 export const POST = route(
-  { auth: "write", params: z.object({ number: z.string().max(20) }), body: editSchema, invalid: "invalid edit" },
+  { auth: "write", params: issueNumberParams, body: editSchema, invalid: "invalid edit" },
   async ({ viewer, token, store, params, body }) => {
-    const issue = store.issueByNumber(Number(params.number));
+    const issue = store.issueByNumber(params.number);
     if (!issue) throw new HttpError(404, "issue not found in cache");
     const r = await submitEdit({ viewer, token, store, issueNodeId: issue.nodeId, body });
     // The write re-read the issue into Postgres; this instance shouldn't serve

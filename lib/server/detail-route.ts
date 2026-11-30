@@ -15,10 +15,7 @@ const found = (d: IssueDetail | null) => (d ? NextResponse.json(d) : NextRespons
  * synthetic thread; if GitHub is unreachable the cached body is returned with
  * a reason, so the panel still shows something useful.
  */
-export async function detailResponse(rawNumber: string, fresh = false): Promise<NextResponse> {
-  const number = Number(rawNumber);
-  if (!Number.isInteger(number) || number <= 0) return NextResponse.json({ error: "bad issue number" }, { status: 400 });
-
+export async function detailResponse(number: number, fresh = false): Promise<NextResponse> {
   const store = await getStore();
   if (!dbDir()) return found(await demoDetail(store, number));
   const token = localToken();

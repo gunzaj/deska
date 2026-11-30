@@ -8,6 +8,7 @@ vi.mock("@/lib/sync/source-github", async (orig) => {
   const real = await orig<typeof import("@/lib/sync/source-github")>();
   const { fixtureSnapshot } = await import("@/lib/demo/fixtures");
   class FakeSource {
+    repoName = "acme/widgets";
     constructor(_token: string, _ids?: unknown) {}
     async fetchNodes(ids: string[]) {
       const snapshot = fixtureSnapshot();

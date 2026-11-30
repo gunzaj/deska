@@ -102,7 +102,6 @@ test("an event opens a read-only popover with Join and Open in Calendar", async 
   await page.addInitScript(() => {
     (window as unknown as { __opened: string[] }).__opened = [];
     window.deska = {
-      openExternal: async () => true,
       calendar: {
         status: async () => "fullAccess",
         connect: async () => "fullAccess",

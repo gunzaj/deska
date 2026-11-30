@@ -386,7 +386,7 @@ test.describe("desktop shell", () => {
       // The renderer has no Node, only the typed bridge.
       expect(await win.evaluate(() => typeof (globalThis as { require?: unknown }).require)).toBe("undefined");
       expect(await win.evaluate(() => typeof (globalThis as { process?: unknown }).process)).toBe("undefined");
-      expect(await win.evaluate(() => Object.keys(window.deska ?? {}).sort())).toEqual(["aiKey", "appInfo", "calendar", "desktop", "github", "notify", "onOpenTask", "openExternal", "quickAdd", "token", "transcribeKey"]);
+      expect(await win.evaluate(() => Object.keys(window.deska ?? {}).sort())).toEqual(["aiKey", "appInfo", "calendar", "desktop", "github", "notify", "onOpenTask", "quickAdd", "token", "transcribeKey"]);
       expect(await win.evaluate(() => window.deska!.appInfo())).toMatchObject({ name: "Deska", platform: "darwin" });
       // main refuses anything that is not a GitHub PAT, with its own words.
       expect(await win.evaluate(() => window.deska!.token.set("ghp_classic").then(() => "stored", (e: Error) => e.message))).toContain("GitHub personal access token");
@@ -575,14 +575,10 @@ test.describe("desktop shell", () => {
       expect(app.windows()).toHaveLength(1);
       expect(await opened()).toHaveLength(4);
       expect(await win.evaluate(() => fetch("https://example.com/").then(() => "loaded", () => "blocked"))).toBe("blocked");
-      // The bridge opens https links only.
-      expect(await win.evaluate(() => window.deska!.openExternal("https://example.com/"))).toBe(true);
-      expect(await win.evaluate(() => window.deska!.openExternal("https://github.com/acme/widgets"))).toBe(true);
-      expect(await win.evaluate(() => window.deska!.openExternal("http://example.com/"))).toBe(false);
-      // C1 (§4.11): a meeting link on the allowlist opens; http does not.
-      expect(await win.evaluate(() => window.deska!.openExternal("https://meet.google.com/abc-defg-hij"))).toBe(true);
-      expect(await win.evaluate(() => window.deska!.openExternal("http://meet.google.com/abc-defg-hij"))).toBe(false);
-      expect(await opened()).toHaveLength(7);
+      // There is no bridge channel that opens a URL: only a real navigation or
+      // window.open can reach the browser (the loop above opened four times).
+      expect(await win.evaluate(() => "openExternal" in (window.deska ?? {}))).toBe(false);
+      expect(await opened()).toHaveLength(4);
     } finally {
       await app.close();
     }

@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { dbDir } from "@/db";
 import { localToken } from "@/lib/github/local-token";
-import { HttpError, route } from "@/lib/server/route";
+import { HttpError, issueNumberParams, route } from "@/lib/server/route";
 import { fetchRelations, type Relations } from "@/lib/server/relationships";
 import { linkRepo } from "@/lib/settings";
 import { getStore } from "@/lib/store";
@@ -15,9 +14,9 @@ export const dynamic = "force-dynamic";
  * token, or on demo data, both lists are empty and `cached` says why.
  */
 export const GET = route(
-  { auth: "viewer", params: z.object({ number: z.string().regex(/^[1-9]\d{0,9}$/) }), invalid: "bad request" },
+  { auth: "viewer", params: issueNumberParams, invalid: "bad request" },
   async ({ params }) => {
-    const number = Number(params.number);
+    const number = params.number;
     const store = await getStore();
     const issue = [...store.issues.values()].find((i) => i.number === number);
     if (!issue) throw new HttpError(404, "not found");

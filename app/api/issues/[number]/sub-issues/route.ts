@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { dbDir } from "@/db";
 import { localToken } from "@/lib/github/local-token";
-import { HttpError, route } from "@/lib/server/route";
+import { HttpError, issueNumberParams, route } from "@/lib/server/route";
 import { fetchSubIssuesPage, type SubIssueItem } from "@/lib/server/sub-issues";
 import { currentTarget, linkRepo } from "@/lib/settings";
 import { getStore } from "@/lib/store";
@@ -18,12 +18,12 @@ export const dynamic = "force-dynamic";
 export const GET = route(
   {
     auth: "viewer",
-    params: z.object({ number: z.string().regex(/^[1-9]\d{0,9}$/) }),
+    params: issueNumberParams,
     query: z.object({ after: z.string().max(200).optional() }),
     invalid: "bad request",
   },
   async ({ params, query }) => {
-    const number = Number(params.number);
+    const number = params.number;
     const store = await getStore();
     const parent = [...store.issues.values()].find((i) => i.number === number);
     if (!parent) throw new HttpError(404, "not found");

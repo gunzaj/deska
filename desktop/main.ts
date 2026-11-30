@@ -459,7 +459,7 @@ function lockDown(contents: WebContents, origin: string) {
     if (where === "app") return;
     e.preventDefault();
     if (opensExternally(url, origin)) void shell.openExternal(url);
-    else log(`blocked navigation to ${new URL(url).protocol}//…`);
+    else log(`blocked navigation to ${URL.canParse(url) ? new URL(url).protocol : "an unparsable"}//…`);
   };
   contents.on("will-navigate", guard);
   contents.on("will-redirect", guard);
@@ -690,11 +690,6 @@ function showReminders(items: ReminderItem[]) {
 
 function registerIpc() {
   ipcMain.handle(CHANNELS.appInfo, (e) => (fromApp(e) ? { name: app.getName(), version: app.getVersion(), platform: process.platform } : null));
-  ipcMain.handle(CHANNELS.openExternal, async (e, url: unknown) => {
-    if (!fromApp(e) || typeof url !== "string" || !opensExternally(url, server!.origin)) return false;
-    await shell.openExternal(url);
-    return true;
-  });
   ipcMain.handle(CHANNELS.notify, (e, n: { title?: unknown; body?: unknown }) => {
     if (!fromApp(e) || !Notification.isSupported()) return;
     const title = String(n?.title ?? "").slice(0, 200);

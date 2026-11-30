@@ -6,7 +6,6 @@
 // Writes stay off unless the §3.4 gate allows them: a gate that turned off while
 // a retry waits leaves the row pending instead of failing it.
 import { invalidateReadCache } from "@/lib/store";
-import { writeGate } from "@/lib/writes/gate";
 import { drainOutbox, recoverSending, STALE_SENDING_MS } from "./store";
 import { currentDeps } from "./runtime";
 
@@ -30,8 +29,8 @@ export function startOutboxWorker(): Handle {
       // A row whose result could not be recorded stays `sending` with no crash
       // to recover it: after ten minutes no run still holds it.
       await recoverSending(STALE_SENDING_MS);
-      const gate = await writeGate();
-      if (!gate.allowed) return;
+      // The gate is checked per row inside drainOutbox (it can close between
+      // two rows); the deps are one set for this pass.
       const deps = await currentDeps();
       if (!deps) return;
       const { processed } = await drainOutbox(async () => deps);
@@ -64,8 +63,6 @@ export function resetOutboxWorker(): void {
 
 /** A drain now, e.g. right after a write request queued followers. */
 export async function drainNow(): Promise<void> {
-  const gate = await writeGate();
-  if (!gate.allowed) return;
   const deps = await currentDeps();
   if (!deps) return;
   await drainOutbox(async () => deps);

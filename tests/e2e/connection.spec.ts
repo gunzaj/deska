@@ -51,7 +51,6 @@ async function fakeBridge(page: Page) {
     const ok = { stored: true, encryptionAvailable: true };
     w.deska = {
       appInfo: async () => ({ name: "Deska", version: "1.0.0", platform: "darwin" }),
-      openExternal: async () => true,
       notify: async () => undefined,
       token: {
         set: async (t: string) => {

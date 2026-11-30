@@ -6,7 +6,7 @@ import { z } from "zod";
 let viewer: string | null = "alice";
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => viewer }));
 
-const { HttpError, route, originAllowed } = await import("@/lib/server/route");
+const { HttpError, route, originAllowed, issueNumberParams } = await import("@/lib/server/route");
 
 const post = (body: unknown, headers: Record<string, string> = {}, url = "http://app.test/api/x") =>
   new NextRequest(url, { method: "POST", body: typeof body === "string" ? body : JSON.stringify(body), headers: { "content-type": "application/json", ...headers } });
@@ -92,6 +92,27 @@ describe("route()", () => {
     const handler = route({ auth: "public" }, () => ({ ran: true }));
     expect((await handler(new NextRequest("http://app.test/api/x"))).status).toBe(200);
     expect((await handler(post({}, { origin: "https://evil.example" }))).status).toBe(403);
+  });
+});
+
+describe("issueNumberParams", () => {
+  const parse = async (number: string) => {
+    const GET = route({ auth: "viewer", params: issueNumberParams, invalid: "bad issue number" }, ({ params }) => ({ number: params.number, type: typeof params.number }));
+    const res = await GET(new NextRequest(`http://app.test/api/issues/${encodeURIComponent(number)}`), { params: Promise.resolve({ number }) });
+    return { status: res.status, body: await res.json() };
+  };
+
+  it("accepts a plain decimal number and hands it on as a number", async () => {
+    expect(await parse("101")).toEqual({ status: 200, body: { number: 101, type: "number" } });
+    expect(await parse("999999999")).toEqual({ status: 200, body: { number: 999999999, type: "number" } });
+  });
+
+  it("refuses anything Number() would silently reinterpret", async () => {
+    for (const bad of ["0x10", "1e3", " 7 ", "007", "#7", "0", "-1", "1.5", "", "1234567890"]) {
+      const { status, body } = await parse(bad);
+      expect(status, bad).toBe(400);
+      expect(body.error, bad).toBe("bad issue number");
+    }
   });
 });
 

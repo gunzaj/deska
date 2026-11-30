@@ -46,7 +46,7 @@ describe("the stored repository when GITHUB_REPO is unset", async () => {
   });
 
   it("the issue panel asks GitHub for the stored repository instead of failing over to the cache", async () => {
-    const res = await detailResponse("101");
+    const res = await detailResponse(101);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ source: "github" });
     expect(fetched.calls).toEqual([[101, TOKEN, "acme/gadgets"]]);

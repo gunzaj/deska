@@ -20,6 +20,7 @@ import path from "node:path";
 import { redactDeep } from "../redact";
 import { resetSettingsCache } from "../settings";
 import { GENERATION_KEY } from "../sync/generation";
+import { bumpGithubCacheEpoch } from "../sync/issue-import";
 import { withLockedSyncKv } from "../sync/runtime";
 import { syncService } from "../sync/service";
 import { invalidateReadCache } from "../store";
@@ -277,6 +278,9 @@ const SYNC_WAIT_MS = 30_000;
  */
 async function withSyncPaused<T>(fn: () => Promise<T>): Promise<T> {
   await syncService().interrupt();
+  // A single-issue import holds no lock; anything it read before this point
+  // belongs to the cache this call is about to replace.
+  bumpGithubCacheEpoch();
   const res = await withLockedSyncKv(fn, { waitMs: SYNC_WAIT_MS, retryMs: 250 });
   if (!res.ran) throw new LocalDataError("A sync is still running. Try again in a moment.", 409);
   return res.value;
@@ -310,6 +314,9 @@ export async function clearGithubCache(): Promise<void> {
  * a cycle between them imports the old repository again).
  */
 export async function clearGithubCacheLocked(): Promise<void> {
+  // Also called inside another locked unit ("Change project"): bump here too,
+  // so an import that read GitHub before the truncate is dropped.
+  bumpGithubCacheEpoch();
   const db = requireDb();
   await db.transaction(async (tx) => {
     await tx.execute(sql.raw(`TRUNCATE ${CACHE_TABLES.join(", ")} CASCADE`));
