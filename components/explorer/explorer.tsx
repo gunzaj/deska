@@ -27,6 +27,7 @@ import { ISSUE_LIST_KEYS } from "@/lib/client/shortcuts";
 import { toggleSortKey } from "@/lib/client/sort";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 import { viewSchema, type Filter, type View } from "@/lib/views/view";
 import Link from "next/link";
 import { Page } from "../app/shell";
@@ -120,7 +121,7 @@ export function Explorer({
   const router = useRouter();
   const params = useSearchParams();
   // The issue open in the side panel (improvement 1): the row stays highlighted.
-  const peeked = Number(params.get("issue")) || null;
+  const peeked = parseIssueNumber(params.get("issue"));
   const openIssue = useOpenIssue();
   // A built-in page opens with its saved defaults (§4.2), or the factory preset until one is saved.
   const pageSaved = prefsKey ? listPrefs[prefsKey] : undefined;
@@ -140,7 +141,7 @@ export function Explorer({
 
   // Search box: debounced into a `text` filter.
   const textValue = (state.filters.find((f) => f.field === "text") as { value?: string } | undefined)?.value ?? "";
-  const searchedNumber = /^#?[1-9]\d*$/.test(textValue.trim()) ? Number(textValue.trim().replace("#", "")) : null;
+  const searchedNumber = parseIssueNumber(textValue);
   const [q, setQ] = useSearchDraft(textValue, (want) => {
     const rest = state.filters.filter((f) => f.field !== "text");
     setState({ ...state, filters: want ? [...rest, { field: "text", op: "contains", value: want }] : rest });
@@ -299,7 +300,7 @@ export function Explorer({
   // open issue whenever any issue changed.
   const revealedPeek = useRef<number | null>(null);
   useEffect(() => {
-    const n = Number(peek);
+    const n = parseIssueNumber(peek);
     if (!n) {
       revealedPeek.current = null;
       return;

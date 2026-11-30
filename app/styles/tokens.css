@@ -30,6 +30,8 @@
   --brand-border: #36ab66; /* borderBrand */
   --brand-dark: #062d16; /* surfaceFillBrandDark */
   --critical: #82262c; /* contentCritical */
+  --critical-on: #ffffff; /* text on a solid critical fill */
+  --critical-surface: #fbe9ea; /* a solid tint for error banners and toasts */
   --critical-soft: #fd91984d; /* elementFillCriticalSoft */
   --warning: #744306; /* contentWarning */
   --warning-soft: #f8b55d5e; /* elementFillWarningSoft */
@@ -78,6 +80,8 @@
     --brand-border: #45b374;
     --brand-dark: #142e22;
     --critical: #fea9af;
+    --critical-on: #2a1417;
+    --critical-surface: #3a2529;
     --critical-soft: #d5626942;
     --warning: #ffcc8f;
     --warning-soft: #b67a2b42;
@@ -126,6 +130,8 @@
   --brand-border: #45b374;
   --brand-dark: #142e22;
   --critical: #fea9af;
+  --critical-on: #2a1417;
+  --critical-surface: #3a2529;
   --critical-soft: #d5626942;
   --warning: #ffcc8f;
   --warning-soft: #b67a2b42;
@@ -173,6 +179,8 @@
   --color-brand-border: var(--brand-border);
   --color-brand-dark: var(--brand-dark);
   --color-critical: var(--critical);
+  --color-critical-on: var(--critical-on);
+  --color-critical-surface: var(--critical-surface);
   --color-critical-soft: var(--critical-soft);
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);

@@ -27,6 +27,14 @@ test("new filters round-trip through the URL and Clear all removes them", async 
 
     // Every new filter is offered in "+ Filter".
     await page.getByRole("button", { name: "Add filter" }).click();
+    // The picker is a combobox over a named dialog, with the active row announced.
+    const picker = page.getByRole("dialog", { name: "Options" });
+    await expect(picker).toBeVisible();
+    const combo = picker.getByRole("combobox");
+    await expect(combo).toHaveAttribute("aria-expanded", "true");
+    const active = await combo.getAttribute("aria-activedescendant");
+    expect(active).toBeTruthy();
+    await expect(page.locator(`[id="${active}"]`)).toHaveAttribute("role", "option");
     for (const label of ["Author", "In project", "Closed reason", "Sub-issue progress"]) await expect(page.getByRole("option", { name: new RegExp(`^${label}`) })).toBeVisible();
     await page.keyboard.press("Escape");
 

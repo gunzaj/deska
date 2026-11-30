@@ -1,6 +1,7 @@
 import { dimFieldId, isDimKey } from "../sync/field-map";
 import type { ReadModel } from "../sync/read-model";
 import { progressKey, subProgress } from "../client/progress";
+import { parseIssueNumber } from "./issue-number";
 import { resolveRelease, type ViewRow } from "./rows";
 import type { Filter, View } from "./view";
 
@@ -156,9 +157,9 @@ export function matchesFilter(row: ViewRow, f: Filter, ctx: ViewContext): boolea
 export function compileText(raw: string): RowTest {
   const q = raw.trim().toLowerCase();
   if (!q) return () => true;
-  const num = /^#?(\d+)$/.exec(q);
-  if (num) {
-    const digits = num[1]!;
+  const n = parseIssueNumber(q);
+  if (n !== null) {
+    const digits = String(n);
     const bare = !q.startsWith("#");
     return (row) => String(row.number).startsWith(digits) || (bare && row.title.toLowerCase().includes(q));
   }

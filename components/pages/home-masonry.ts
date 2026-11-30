@@ -44,6 +44,10 @@ export function useMasonry<T extends HTMLElement>(key: string) {
     return () => {
       observer.disconnect();
       mq.removeEventListener("change", layout);
+      // Every style the layout set goes, so a one-column grid has no leftovers.
+      grid.style.gridAutoRows = "";
+      grid.style.rowGap = "";
+      grid.style.marginBottom = "";
       for (const el of items) el.style.gridRowEnd = "";
     };
   }, [key]);

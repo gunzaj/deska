@@ -1,6 +1,7 @@
 // Pure helpers for the issue panel's Relationships block: finding an issue to
 // link, and which issues can't be linked (itself, or one that would make a loop).
 import type { ClientIssue } from "./types";
+import { parseIssueNumber } from "../views/issue-number";
 
 /**
  * Issues matching what the user typed in an issue picker. `#12` or `12`
@@ -10,10 +11,10 @@ import type { ClientIssue } from "./types";
 export function searchIssues(issues: ClientIssue[], query: string, exclude: ReadonlySet<string>, limit = 50): ClientIssue[] {
   const q = query.trim().toLowerCase();
   const pool = issues.filter((i) => !exclude.has(i.nodeId));
-  const num = /^#?(\d+)$/.exec(q);
+  const num = parseIssueNumber(q);
   let hits: ClientIssue[];
   if (!q) hits = pool;
-  else if (num) hits = pool.filter((i) => String(i.number).startsWith(num[1]!));
+  else if (num !== null) hits = pool.filter((i) => String(i.number).startsWith(String(num)));
   else {
     const words = q.split(/\s+/);
     hits = pool.filter((i) => {
@@ -23,8 +24,8 @@ export function searchIssues(issues: ClientIssue[], query: string, exclude: Read
   }
   return [...hits]
     .sort((a, b) => {
-      if (num) {
-        const exact = Number(b.number === Number(num[1])) - Number(a.number === Number(num[1]));
+      if (num !== null) {
+        const exact = Number(b.number === num) - Number(a.number === num);
         if (exact) return exact;
       }
       return a.state === b.state ? b.updatedAt.localeCompare(a.updatedAt) : a.state === "open" ? -1 : 1;

@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { usePanelFocus } from "../app/panel-focus";
 import { useNarrow } from "../app/use-narrow";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 import { closePeek, PEEK_PARAM } from "../app/open-issue";
 import { IssueDetailView } from "./detail";
 
@@ -18,8 +19,8 @@ function clampWidth(w: number) {
  */
 export function IssuePeek() {
   const params = useSearchParams();
-  const n = Number(params.get(PEEK_PARAM));
-  const open = Number.isInteger(n) && n > 0;
+  const n = parseIssueNumber(params.get(PEEK_PARAM));
+  const open = n !== null;
   const panel = useRef<HTMLElement>(null);
   const shown = useRef(n);
   shown.current = n;

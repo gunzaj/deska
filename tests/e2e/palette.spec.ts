@@ -99,3 +99,27 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
     await context.close();
   }
 });
+
+test("⌘K does not offer a GitHub lookup for sample data", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("#999");
+  await expect(page.getByRole("option", { name: /Look up #999 on GitHub/ })).toHaveCount(0);
+  await context.close();
+});
+
+test("⌘K Customize Home works from another page", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("Customize Home");
+  await page.getByRole("option", { name: "Customize Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/home(\?|$)/);
+  await expect(page.locator("[data-home-edit-toolbar]")).toBeVisible({ timeout: 30_000 });
+  // The flag is consumed, so a later reload does not reopen the editor.
+  await expect(page).not.toHaveURL(/customize=/);
+  await context.close();
+});

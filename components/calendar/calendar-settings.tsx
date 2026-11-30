@@ -111,7 +111,7 @@ export function CalendarSettings() {
                   return "Calendars connected.";
                 })
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 font-medium text-on-brand hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 font-medium text-brand-on hover:opacity-90 disabled:opacity-60"
             >
               Connect calendars
             </button>

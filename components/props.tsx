@@ -26,7 +26,7 @@ export function StatusIcon({
   if (state === "closed") {
     const notPlanned = stateReason === "not_planned" || stateReason === "duplicate";
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label={notPlanned ? "Closed, not planned" : "Closed"} className="shrink-0">
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={notPlanned ? "Closed, not planned" : "Closed"} className="shrink-0">
         <circle cx="8" cy="8" r="7" fill={notPlanned ? "var(--fg-faint)" : "#8c6fe6"} />
         {notPlanned ? (
           <path d="M5.2 10.8 10.8 5.2" stroke="var(--surface)" strokeWidth="1.6" strokeLinecap="round" />
@@ -38,7 +38,7 @@ export function StatusIcon({
   }
   if (!option) {
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label="No status" className="shrink-0">
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label="No status" className="shrink-0">
         <circle cx="8" cy="8" r="6.2" fill="none" stroke="var(--fg-faint)" strokeWidth="1.4" strokeDasharray="2 2.2" />
       </svg>
     );
@@ -48,7 +48,7 @@ export function StatusIcon({
   const r = 3.2;
   const circ = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-label={option.name} className="shrink-0">
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={option.name} className="shrink-0">
       <circle cx="8" cy="8" r="6.2" fill="none" stroke={c} strokeWidth="1.6" />
       {frac > 0 && (
         <circle
@@ -70,7 +70,7 @@ export function StatusIcon({
 export function PriorityIcon({ option, total, size = 14 }: { option: ClientOption | null | undefined; total: number; size?: number }) {
   if (!option) {
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label="No priority" className="shrink-0">
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label="No priority" className="shrink-0">
         {[3, 7, 11].map((x) => (
           <rect key={x} x={x} y="7.3" width="2.4" height="1.4" rx="0.7" fill="var(--fg-faint)" />
         ))}
@@ -81,7 +81,7 @@ export function PriorityIcon({ option, total, size = 14 }: { option: ClientOptio
   const lit = total > 1 ? Math.round(((option.position + 1) / total) * bars) : bars;
   const c = optionColor(option.color);
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-label={option.name} className="shrink-0">
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={option.name} className="shrink-0">
       {[0, 1, 2].map((i) => (
         <rect key={i} x={2.5 + i * 4} y={10 - i * 3.5} width="3" height={3.5 + i * 3.5} rx="1" fill={i < lit ? c : "var(--border-field)"} />
       ))}
@@ -149,7 +149,7 @@ export function ProgressRing({ done, total, size = 14 }: { done: number; total: 
   const c = 2 * Math.PI * r;
   const f = total ? done / total : 0;
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} className="shrink-0" aria-label={`${done} of ${total} done`}>
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" className="shrink-0" aria-label={`${done} of ${total} done`}>
       <circle cx="8" cy="8" r={r} fill="none" stroke="var(--border-field)" strokeWidth="2" />
       <circle cx="8" cy="8" r={r} fill="none" stroke="var(--brand-border)" strokeWidth="2" strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
     </svg>

@@ -234,9 +234,11 @@ async function markDeleted(
 
 /**
  * Issues closed before `cutoff` leave the read model, except
- * ones a task links and parents of a cached open issue. Rows are kept (with
- * deleted_reason "aged-out"), so a link or the detail panel still resolves
- * them, and a later poll that sees them change brings them back.
+ * ones a task links, parents of a cached open issue, and issues fetched by
+ * number because the user asked for them (`origin = "lookup"`: the age-out
+ * bounds the import window, not what was looked up on purpose). Rows are kept
+ * (with deleted_reason "aged-out"), so a link or the detail panel still
+ * resolves them, and a later poll that sees them change brings them back.
  */
 async function ageOut(cutoff: string): Promise<number> {
   const db = getDb();
@@ -259,6 +261,7 @@ async function ageOut(cutoff: string): Promise<number> {
     .where(
       and(
         eq(issues.deleted, false),
+        eq(issues.origin, "github"),
         eq(issues.state, "closed"),
         lt(issues.closedAt, before),
         or(

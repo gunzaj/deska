@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeState, primaryDimension, sprintOn } from "@/lib/client/explorer";
 import { plainName } from "@/lib/client/format";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PRESETS } from "@/lib/client/presets";
 import { mergeTaskHits, searchTasks } from "@/lib/client/palette";
 import { openCreateIssue } from "../issue/create-issue";
@@ -20,7 +21,6 @@ import { PEEK_PARAM, recentIssues, useOpenIssue } from "./open-issue";
 import { useOpenIssueInTab } from "./tabs";
 import { useApp } from "./provider";
 import { CUSTOMIZE_SIDEBAR_EVENT } from "./sidebar-customize";
-import { CUSTOMIZE_HOME_EVENT } from "@/lib/client/home";
 
 type Item = {
   id: string;
@@ -73,7 +73,10 @@ export function CommandPalette() {
   const openInTab = useOpenIssueInTab();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [active, setActive] = useState(0);
+  // The highlighted row by item id, not by position: task results arrive after
+  // the issue and command rows, and a position would then point at another item
+  // under the user's finger when Enter is pressed.
+  const [activeId, setActiveId] = useState<string | null>(null);
   // What the server found in task descriptions and comments for the query it answered.
   const [remote, setRemote] = useState<{ q: string; hits: SearchHit[] }>({ q: "", hits: [] });
   const listRef = useRef<HTMLDivElement>(null);
@@ -86,11 +89,11 @@ export function CommandPalette() {
   useEffect(() => {
     const show = () => {
       setQ("");
-      setActive(0);
+      setActiveId(null);
       setRecent(recentIssues());
       const sp = new URL(window.location.href).searchParams;
-      const issue = Number(sp.get(PEEK_PARAM));
-      setTarget(issue > 0 ? { n: issue } : null);
+      const issue = parseIssueNumber(sp.get(PEEK_PARAM));
+      setTarget(issue !== null ? { n: issue } : null);
       setOpen(true);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -193,7 +196,7 @@ export function CommandPalette() {
       },
       { id: "act:system", section: "Actions", label: "Use system theme", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
       { id: "act:sidebar", section: "Actions", label: "Customize sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
-      { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => { router.push("/home"); setTimeout(() => window.dispatchEvent(new CustomEvent(CUSTOMIZE_HOME_EVENT)), 0); } },
+      { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
       {
         id: "act:copy",
         section: "Actions",
@@ -281,13 +284,12 @@ export function CommandPalette() {
         router.push(`/issues?s=${encodeState({ ...PRESETS.all, filters: [{ field: "text", op: "contains", value: query }] })}`),
     };
     // A bare number most likely means "go to issue"; otherwise commands first.
-    const num = /^#?(\d+)$/.exec(query);
-    if (!num) return [...cmds, ...issues, ...taskItems, searchAll];
+    const n = parseIssueNumber(query);
+    if (n === null) return [...cmds, ...issues, ...taskItems, searchAll];
     // A number the cache doesn't hold (closed before the import window): the
-    // panel fetches it from GitHub when it opens.
-    const n = Number(num[1]);
+    // panel fetches it from GitHub when it opens. Sample data is not on GitHub.
     const lookup: Item[] =
-      n > 0 && !byNumber.has(n)
+      !data.meta.demo && !byNumber.has(n)
         ? [{ id: `lookup:${n}`, section: "Issues", label: `Look up #${n} on GitHub`, keywords: "", icon: ico("search"), run: ({ meta, shift }) => (meta ? openInTab(n, shift) : openIssue(n)) }]
         : [];
     return [...issues, ...lookup, ...cmds, ...taskItems, searchAll];
@@ -295,7 +297,9 @@ export function CommandPalette() {
     // openIssue after a client-side navigation.
   }, [q, commands, data.issues, data.meta.demo, recent, byNumber, tasks, remote, targetActions, openIssue, openInTab, router]);
 
-  useEffect(() => setActive(0), [q]);
+  const active = items.length ? Math.max(0, items.findIndex((it) => it.id === activeId)) : 0;
+
+  useEffect(() => setActiveId(null), [q]);
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
@@ -318,10 +322,10 @@ export function CommandPalette() {
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
               e.preventDefault();
-              setActive((a) => Math.min(a + 1, items.length - 1));
+              setActiveId(items[Math.min(active + 1, items.length - 1)]?.id ?? null);
             } else if (e.key === "ArrowUp" || (e.ctrlKey && e.key === "p")) {
               e.preventDefault();
-              setActive((a) => Math.max(a - 1, 0));
+              setActiveId(items[Math.max(active - 1, 0)]?.id ?? null);
             } else if (e.key === "Enter") {
               e.preventDefault();
               run(items[active], mods(e));
@@ -342,23 +346,28 @@ export function CommandPalette() {
         {items.length === 0 && <p className="px-3 py-6 text-center text-faint">No results</p>}
         {items.map((it, idx) => {
           const showSection = it.section !== items[idx - 1]?.section;
+          const on = it.id === items[active]?.id;
           return (
             <div key={it.id}>
-              {showSection && <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-faint">{it.section}</p>}
+              {showSection && (
+                <p role="presentation" className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-faint">
+                  {it.section}
+                </p>
+              )}
               <button
                 type="button"
                 role="option"
                 id={`${listboxId}-${idx}`}
-                aria-selected={idx === active}
+                aria-selected={on}
                 data-idx={idx}
-                onMouseMove={() => setActive(idx)}
+                onMouseMove={() => setActiveId(it.id)}
                 onClick={(e) => run(it, mods(e))}
                 onAuxClick={(e) => {
                   if (e.button !== 1 || !it.issue) return;
                   e.preventDefault();
                   run(it, { meta: true, shift: e.shiftKey });
                 }}
-                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] ${idx === active ? "bg-hover" : ""}`}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] ${on ? "bg-hover" : ""}`}
               >
                 {it.issue ? (
                   <IssueLine issue={it.issue} />

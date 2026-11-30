@@ -15,7 +15,7 @@ export type ToastInput = {
   duration?: number;
 };
 
-type Shown = ToastInput & { id: number };
+type Shown = ToastInput & { id: number; ms: number };
 
 type ToastCtx = { toast: (t: ToastInput) => number; dismiss: (id: number) => void };
 
@@ -45,11 +45,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setList((prev) => prev.filter((x) => x.id !== id));
   }, []);
 
+  /** The pointer or focus is on a toast: it does not go until it leaves (WCAG 2.2.1). */
+  const pause = useCallback((id: number) => {
+    const t = timers.current.get(id);
+    if (t) clearTimeout(t);
+    timers.current.delete(id);
+  }, []);
+  const resume = useCallback(
+    (id: number) => {
+      if (timers.current.has(id)) return;
+      const ms = listRef.current.find((x) => x.id === id)?.ms;
+      if (ms === undefined) return;
+      timers.current.set(
+        id,
+        setTimeout(() => dismiss(id), ms),
+      );
+    },
+    [dismiss],
+  );
+
   const toast = useCallback(
     (input: ToastInput) => {
       const id = ++seq.current;
+      const ms = input.duration ?? (input.kind === "error" ? 10_000 : 6_000);
       setList((prev) => {
-        const next = [...prev, { ...input, id }];
+        const next = [...prev, { ...input, id, ms }];
         // Oldest go first when more than three pile up.
         for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) {
           const t = timers.current.get(old.id);
@@ -58,7 +78,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         }
         return next.slice(-MAX_TOASTS);
       });
-      const ms = input.duration ?? (input.kind === "error" ? 10_000 : 6_000);
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), ms),
@@ -100,12 +119,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {/* Two live regions: errors interrupt, confirmations wait their turn. */}
         <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 sm:items-end">
           {info.map((t) => (
-            <ToastItem key={t.id} t={t} dismiss={dismiss} />
+            <ToastItem key={t.id} t={t} dismiss={dismiss} pause={pause} resume={resume} />
           ))}
         </div>
         <div role="alert" aria-live="assertive" className="flex flex-col items-center gap-2 sm:items-end">
           {errors.map((t) => (
-            <ToastItem key={t.id} t={t} dismiss={dismiss} />
+            <ToastItem key={t.id} t={t} dismiss={dismiss} pause={pause} resume={resume} />
           ))}
         </div>
       </div>
@@ -113,12 +132,35 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function ToastItem({ t, dismiss }: { t: Shown; dismiss: (id: number) => void }) {
+function ToastItem({
+  t,
+  dismiss,
+  pause,
+  resume,
+}: {
+  t: Shown;
+  dismiss: (id: number) => void;
+  pause: (id: number) => void;
+  resume: (id: number) => void;
+}) {
+  // Hover and focus each hold the toast; it goes again when both are gone.
+  const [held, setHeld] = useState({ hover: false, focus: false });
+  const waiting = held.hover || held.focus;
+  useEffect(() => {
+    if (waiting) pause(t.id);
+    else resume(t.id);
+  }, [waiting, t.id, pause, resume]);
   return (
     <div
       data-toast
+      onMouseEnter={() => setHeld((h) => ({ ...h, hover: true }))}
+      onMouseLeave={() => setHeld((h) => ({ ...h, hover: false }))}
+      onFocus={() => setHeld((h) => ({ ...h, focus: true }))}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld((h) => ({ ...h, focus: false }));
+      }}
       className={`anim-fade pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-lg border px-3 py-2 text-[13px] shadow-modal ${
-        t.kind === "error" ? "border-critical bg-critical-soft text-critical" : "border-line bg-surface text-fg"
+        t.kind === "error" ? "border-critical bg-critical-surface text-critical" : "border-line bg-surface text-fg"
       }`}
     >
       <span className="min-w-0 flex-1">{t.message}</span>

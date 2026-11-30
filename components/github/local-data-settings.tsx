@@ -13,7 +13,7 @@ type Status = { database: { ok: boolean; error: string | null }; backups: { enab
 type Step = null | "cache" | "all-1" | "all-2";
 
 const button = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
-const danger = "inline-flex h-8 items-center gap-1.5 rounded-md bg-critical px-3 font-semibold text-brand-on disabled:opacity-60";
+const danger = "inline-flex h-8 items-center gap-1.5 rounded-md bg-critical px-3 font-semibold text-critical-on disabled:opacity-60";
 const plain = "inline-flex h-8 items-center rounded-md px-3 font-medium hover:bg-hover";
 
 /** A backup older than this means the daily one is not happening (the app has not run, or it fails). */

@@ -5,6 +5,7 @@
 // has and changes nothing but a local task's completion.
 import { useMasonry } from "./home-masonry";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { useCalendar } from "../calendar/use-calendar";
@@ -118,14 +119,17 @@ function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode }) {
 function MyWork({ tabs }: { tabs: HomeTab[] }) {
   const { tasks, loaded } = useTasks();
   const { today, now } = useToday();
-  const [picked, setPicked] = useState<HomeTabId>("today");
-  // The last tab chosen is remembered per install; a blocked storage falls back to Today.
-  useEffect(() => {
+  // The last tab chosen is remembered per install; read before the first paint,
+  // so the remembered tab does not flash "Today" first. A blocked storage falls
+  // back to Today (and the server render has no storage at all).
+  const [picked, setPicked] = useState<HomeTabId>(() => {
+    if (typeof window === "undefined") return "today";
     try {
-      const saved = localStorage.getItem(TAB_KEY) as HomeTabId | null;
-      if (saved) setPicked(saved);
-    } catch {}
-  }, []);
+      return (localStorage.getItem(TAB_KEY) as HomeTabId | null) ?? "today";
+    } catch {
+      return "today";
+    }
+  });
   const pick = (id: HomeTabId) => {
     setPicked(id);
     try {
@@ -149,7 +153,20 @@ function MyWork({ tabs }: { tabs: HomeTab[] }) {
         )
       }
     >
-      <div role="tablist" aria-label="My work" className="flex gap-0.5 overflow-x-auto border-b border-line px-2.5 py-1.5">
+      <div
+        role="tablist"
+        aria-label="My work"
+        className="flex gap-0.5 overflow-x-auto border-b border-line px-2.5 py-1.5"
+        onKeyDown={(e) => {
+          const at = tabs.findIndex((t) => t.id === tab.id);
+          const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
+          if (to === null || !tabs.length) return;
+          e.preventDefault();
+          const next = tabs[(to + tabs.length) % tabs.length]!;
+          pick(next.id);
+          requestAnimationFrame(() => document.getElementById(`home-tab-${next.id}`)?.focus());
+        }}
+      >
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -158,6 +175,7 @@ function MyWork({ tabs }: { tabs: HomeTab[] }) {
             id={`home-tab-${t.id}`}
             aria-selected={t.id === tab.id}
             aria-controls="home-tabpanel"
+            tabIndex={t.id === tab.id ? 0 : -1}
             onClick={() => pick(t.id)}
             className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover hover:text-fg"}`}
           >
@@ -420,6 +438,8 @@ function Epics({ rows }: { rows: NonNullable<HomeModel["epics"]> }) {
 }
 
 export function HomePage() {
+  const router = useRouter();
+  const params = useSearchParams();
   const tasksOnly = useTasksOnly();
   const { data } = useAppData();
   const { meta } = data;
@@ -443,6 +463,13 @@ export function HomePage() {
     window.addEventListener(CUSTOMIZE_HOME_EVENT, show);
     return () => window.removeEventListener(CUSTOMIZE_HOME_EVENT, show);
   }, []);
+  // ⌘K "Customize Home" from another page: the page may mount after the event,
+  // so it arrives as a URL flag (and is dropped from the URL at once).
+  useEffect(() => {
+    if (params.get("customize") !== "1") return;
+    setEditing(true);
+    router.replace("/home", { scroll: false });
+  }, [params, router]);
 
   const current = tasksOnly ? null : (meta.releases.find((r) => r.id === meta.currentReleaseId) ?? null);
   const scopeAdded = useScopeAdded(current);

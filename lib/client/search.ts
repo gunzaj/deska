@@ -1,5 +1,6 @@
 // Ranking for the command palette's issue search. Pure, so it is unit tested.
 import type { ClientIssue } from "./types";
+import { parseIssueNumber } from "../views/issue-number";
 
 export function normalize(s: string): string {
   return s
@@ -16,11 +17,12 @@ export function normalize(s: string): string {
 export function scoreIssue(i: Pick<ClientIssue, "number" | "title" | "state" | "updatedAt" | "labelNames">, query: string, now = Date.now()): number {
   const q = normalize(query.trim());
   if (!q) return -1;
-  const num = /^#?(\d+)$/.exec(q);
-  if (num) {
+  const parsed = parseIssueNumber(q);
+  if (parsed !== null) {
     const n = String(i.number);
-    if (n === num[1]) return 10_000;
-    if (n.startsWith(num[1]!)) return 5_000 - n.length;
+    const digits = String(parsed);
+    if (n === digits) return 10_000;
+    if (n.startsWith(digits)) return 5_000 - n.length;
   }
   const title = normalize(i.title);
   const labels = normalize(i.labelNames.join(" "));

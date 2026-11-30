@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 
 const RECENT_KEY = "deska-recent";
 export const PEEK_PARAM = "issue";
@@ -70,8 +71,7 @@ function fromPanel(): boolean {
 }
 
 export function peekedIssue(): number | null {
-  const v = Number(new URL(window.location.href).searchParams.get(PEEK_PARAM));
-  return Number.isInteger(v) && v > 0 ? v : null;
+  return parseIssueNumber(new URL(window.location.href).searchParams.get(PEEK_PARAM));
 }
 
 /**

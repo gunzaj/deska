@@ -202,7 +202,7 @@ function Section({ title, children, action, first }: { title: string; children: 
         <h2 className="flex flex-1">
           <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-1 items-center gap-1 text-[11.5px] font-medium text-faint hover:text-muted">
             {title}
-            <Icon name={open ? "chevronDown" : "chevronRight"} size={12} className="opacity-0 group-hover:opacity-100" />
+            <Icon name={open ? "chevronDown" : "chevronRight"} size={12} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" />
           </button>
         </h2>
         {action}

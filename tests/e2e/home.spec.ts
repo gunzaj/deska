@@ -97,6 +97,22 @@ test("My work: the tabs switch, the choice is remembered, and an issue row opens
   await context.close();
 });
 
+test("My work tabs move with the arrow keys and keep one tab in the tab order", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await openHome(page);
+  const panel = page.locator('[data-home-panel="work"]');
+  const today = panel.getByRole("tab", { name: /Today/ });
+  await today.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("tabpanel")).toHaveAttribute("data-home-tab", "sprint");
+  await expect.poll(() => panel.getByRole("tab", { name: /This sprint/ }).evaluate((el) => el === document.activeElement)).toBe(true);
+  await page.keyboard.press("ArrowLeft");
+  await expect(panel.getByRole("tabpanel")).toHaveAttribute("data-home-tab", "today");
+  await expect(today).toHaveAttribute("tabindex", "0");
+  await expect(panel.getByRole("tab", { name: /This sprint/ })).toHaveAttribute("tabindex", "-1");
+  await context.close();
+});
+
 test("completing a task on Home updates the tile and the sidebar; Undo restores it", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Home task");
