@@ -93,6 +93,20 @@ describe("route()", () => {
     expect((await handler(new NextRequest("http://app.test/api/x"))).status).toBe(200);
     expect((await handler(post({}, { origin: "https://evil.example" }))).status).toBe(403);
   });
+
+  it("public routes answer 403 outside the desktop app and the test bypass", async () => {
+    viewer = null;
+    const handler = route({ auth: "public" }, () => ({ ran: true }));
+    // Production-ish, no desktop guard and no e2e bypass: a bare `next dev`/`next start`.
+    vi.stubEnv("NODE_ENV", "production");
+    try {
+      const res = await handler(new NextRequest("http://192.168.1.5:3000/api/local-data/export"));
+      expect(res.status).toBe(403);
+      expect(await res.json()).toEqual({ error: "not available" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
 });
 
 describe("issueNumberParams", () => {

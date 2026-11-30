@@ -3,6 +3,8 @@
 // in 30 copies.
 import { NextRequest, NextResponse } from "next/server";
 import { z, type ZodType } from "zod";
+import { desktopGuard } from "@/lib/desktop/guard";
+import { e2eBypassActive } from "@/lib/e2e-bypass";
 import { writeContext, type WriteContext } from "@/lib/outbox/http";
 import { LOCAL_OWNER } from "@/lib/local-owner";
 import { getViewerLogin } from "@/lib/session";
@@ -15,9 +17,22 @@ import { redactError } from "@/lib/sync/health";
  * - `write`: a signed-in user who may write to GitHub; the handler gets
  *   `viewer`, `token` and `store` (see `writeContext`).
  * - `public`: no local user needed (onboarding asks before there is one). In
- *   the desktop app the middleware has still checked the launch secret.
+ *   the desktop app the middleware has still checked the launch secret. Outside
+ *   it (dev, e2e) the route answers 403 unless the test-only bypass is on, so a
+ *   `next dev` server on the local network does not hand out exports, resets or
+ *   AI settings.
  */
 export type RouteAuth = "viewer" | "write" | "public";
+
+/**
+ * Whether a `public` route may answer at all. In the desktop app the middleware
+ * has already checked the per-launch secret; the dev preview and e2e use the
+ * test-only identity; a unit test calls the handler directly.
+ */
+function publicRouteAllowed(): boolean {
+  if (desktopGuard() || e2eBypassActive()) return true;
+  return process.env.NODE_ENV === "test";
+}
 
 /** Throw from a handler to answer with this status and `{ error }`. */
 export class HttpError extends Error {
@@ -119,6 +134,7 @@ export function route<
       // Cheap checks before the viewer lookup is spent on a forged request.
       if (MUTATING.has(req.method) && !originAllowed(req)) return json("cross-origin request refused", 403);
       if (options.auth === "public") {
+        if (!publicRouteAllowed()) return json("not available", 403);
         auth = {};
       } else {
         if (options.auth === "write") {

@@ -13,12 +13,24 @@ import { readSnapshot } from "./sync/store-postgres";
 export const GENERATION_CHECK_MS = 5_000;
 
 type Cached = { store: ReadModel; generation: string; checkedAt: number };
-let cached: Cached | null = null;
-// One check/hydration at a time: concurrent requests share it.
-let inflight: Promise<Cached> | null = null;
-// Bumped by invalidateReadCache, so a hydration that started before an
-// invalidation cannot store its result afterwards.
-let epoch = 0;
+/**
+ * On globalThis, like the other singletons: Next loads a server module into
+ * more than one bundle, and the routes' copy must be the one the sync service
+ * and the outbox invalidate. A module-level variable here meant
+ * `invalidateReadCache()` from another copy cleared nothing.
+ */
+const READ_CACHE = Symbol.for("deska.readCache");
+type ReadCache = {
+  cached: Cached | null;
+  /** One check/hydration at a time: concurrent requests share it. */
+  inflight: Promise<Cached> | null;
+  /**
+   * Bumped by invalidateReadCache, so a hydration that started before an
+   * invalidation cannot store its result afterwards.
+   */
+  epoch: number;
+};
+const rc: ReadCache = ((globalThis as unknown as Record<symbol, ReadCache | undefined>)[READ_CACHE] ??= { cached: null, inflight: null, epoch: 0 });
 
 async function hydrate(): Promise<ReadModel> {
   return ReadModel.fromSnapshot(await readSnapshot());
@@ -26,17 +38,17 @@ async function hydrate(): Promise<ReadModel> {
 
 /** Reuse the hydrated store while the generation is unchanged, else re-read. */
 async function check(): Promise<Cached> {
-  const mine = epoch;
+  const mine = rc.epoch;
   // Read the generation before the snapshot: a sync landing in between makes
   // the stored generation older than the data, which only costs one extra
   // hydration later, never stale data under a new generation.
   const generation = await readGeneration();
-  if (cached && cached.generation === generation && mine === epoch) {
-    cached.checkedAt = Date.now();
-    return cached;
+  if (rc.cached && rc.cached.generation === generation && mine === rc.epoch) {
+    rc.cached.checkedAt = Date.now();
+    return rc.cached;
   }
   const next: Cached = { store: await hydrate(), generation, checkedAt: Date.now() };
-  if (mine === epoch) cached = next;
+  if (mine === rc.epoch) rc.cached = next;
   return next;
 }
 
@@ -59,15 +71,15 @@ export async function getStoreWithGeneration(): Promise<{ store: ReadModel; gene
 
 async function readModel(): Promise<{ store: ReadModel; generation: string }> {
   if (dbDir()) {
-    if (cached && Date.now() - cached.checkedAt < GENERATION_CHECK_MS) return cached;
-    if (!inflight) {
+    if (rc.cached && Date.now() - rc.cached.checkedAt < GENERATION_CHECK_MS) return rc.cached;
+    if (!rc.inflight) {
       const p: Promise<Cached> = check().finally(() => {
         // A failed read is not cached: the next request tries again.
-        if (inflight === p) inflight = null;
+        if (rc.inflight === p) rc.inflight = null;
       });
-      inflight = p;
+      rc.inflight = p;
     }
-    return inflight;
+    return rc.inflight;
   }
   if (demoEnabled()) {
     if (buildAllowsWrites()) {
@@ -104,7 +116,7 @@ export function demoEnabled(): boolean {
 
 /** Drop the hydrated snapshot (used by tests and after a manual sync). */
 export function invalidateReadCache(): void {
-  cached = null;
-  inflight = null;
-  epoch++;
+  rc.cached = null;
+  rc.inflight = null;
+  rc.epoch++;
 }

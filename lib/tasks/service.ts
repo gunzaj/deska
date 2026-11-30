@@ -302,7 +302,10 @@ export async function snoozeTask(me: string, id: string, when: "1h" | "tomorrow"
     if (i < 0 || i === reminders.length - 1) return bad("too many reminders to snooze");
     reminders.splice(i, 1);
   }
-  return updateTask(me, id, { reminders });
+  // The reminders were built from the task as read above: if it changed since
+  // (an edit, the notification's own Complete pressed twice), refuse instead of
+  // writing the old reminder list over the newer one.
+  return updateTask(me, id, { reminders, expectedUpdatedAt: t.updatedAt });
 }
 
 async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchTaskInput, resolve: Resolve): Promise<Result<Task>> {

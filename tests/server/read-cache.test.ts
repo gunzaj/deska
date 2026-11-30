@@ -37,6 +37,19 @@ describe("read cache hydration", () => {
     expect((await getStore()).issues.size).toBeGreaterThan(0);
   });
 
+  it("is one cache across the module copies Next loads", async () => {
+    // Regression: the cache was a module variable, so the sync service's
+    // invalidateReadCache() cleared its own copy and the routes kept the old
+    // read model. Two evaluations of this module must share one slot.
+    readSnapshot.mockImplementation(async () => fixtureSnapshot());
+    vi.resetModules();
+    const other = await import("@/lib/store");
+    const first = await getStore();
+    expect(await other.getStore()).toBe(first);
+    other.invalidateReadCache();
+    expect(await getStore()).not.toBe(first);
+  });
+
   it("does not cache a hydration that started before an invalidation", async () => {
     let release!: (s: FullSnapshot) => void;
     readSnapshot

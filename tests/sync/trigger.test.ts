@@ -5,7 +5,8 @@ vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 import type { CycleSource } from "@/lib/sync/cycle";
 import { getSyncKv } from "@/lib/sync/runtime";
 import { MemoryStore } from "@/lib/sync/store-memory";
-import { attemptedWithin, syncNowMinIntervalMs, triggerSync } from "@/lib/sync/trigger";
+import { attemptedWithin, syncNowMinIntervalMs, triggerSync, triggerSyncResolved } from "@/lib/sync/trigger";
+import { withSyncLock } from "@/lib/sync/lock";
 import { MapKv } from "@/lib/sync/poll";
 
 function fakeSource() {
@@ -23,6 +24,27 @@ describe("triggerSync", () => {
 
   afterEach(async () => {
     (await getSyncKv()).set("sync.lastAttemptAt", "");
+  });
+
+  it("resolves the target and fields only while it holds the lock", async () => {
+    // A project change twice in a row: resolve before the lock could read the
+    // repository the previous holder had already replaced.
+    let lockFreeDuringResolve: boolean | null = null;
+    const outcome = await triggerSyncResolved(
+      async () => {
+        lockFreeDuringResolve = (await withSyncLock(async () => undefined)).ran;
+        return { source: fakeSource(), store: new MemoryStore() };
+      },
+      { manual: false },
+    );
+    expect(lockFreeDuringResolve).toBe(false);
+    expect(outcome.kind).toBe("ran");
+  });
+
+  it("idles without a project, and calls nothing", async () => {
+    const resolve = vi.fn(async () => null);
+    expect(await triggerSyncResolved(resolve, { manual: false })).toEqual({ kind: "idle", reason: "no-project" });
+    expect(resolve).toHaveBeenCalledTimes(1);
   });
 
   it("Sync now twice within 5 s calls the source once", async () => {

@@ -7,6 +7,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
+import { releaseDbLock, takeDbLock } from "./lock";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
 import { drizzle, type PgliteDatabase } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
@@ -50,7 +51,17 @@ function instance(): Instance {
   const cur = g[KEY];
   if (cur && cur.dir === dir) return cur;
   if (cur) throw new Error("the database directory changed while it was open; call closeDb() first");
-  const pg = new PGlite(dir, { extensions: { pg_trgm } });
+  // An in-memory database belongs to this process alone, so it needs no file.
+  const onDisk = !dir.startsWith("memory://");
+  if (onDisk) takeDbLock(dir);
+  let pg: PGlite;
+  try {
+    pg = new PGlite(dir, { extensions: { pg_trgm } });
+  } catch (e) {
+    // The directory could not be opened: do not leave a claim on it behind.
+    if (onDisk) releaseDbLock(dir);
+    throw e;
+  }
   const logger = { logQuery: (q: string) => listeners().forEach((l) => l(q)) };
   const created: Instance = { dir, pg, db: drizzle(pg, { schema, logger }) };
   g[KEY] = created;
@@ -97,4 +108,5 @@ export async function closeDb(): Promise<void> {
   const cur = g[KEY];
   g[KEY] = undefined;
   if (cur && !cur.pg.closed) await cur.pg.close();
+  if (cur && !cur.dir.startsWith("memory://")) releaseDbLock(cur.dir);
 }

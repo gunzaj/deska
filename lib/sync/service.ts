@@ -19,7 +19,7 @@ import { GitHubImportSource, githubReconcileSource } from "./live";
 import { currentFieldMap } from "./runtime";
 import { GitHubSource } from "./source-github";
 import { PostgresStore } from "./store-postgres";
-import { triggerSync, type TriggerOutcome } from "./trigger";
+import { triggerSyncResolved, type TriggerOutcome } from "./trigger";
 
 export type SyncReason = "launch" | "interval" | "wake" | "manual" | "token" | "project";
 
@@ -122,16 +122,24 @@ class SyncService {
     // a database error here (a reset or restore under way) must end as a
     // recorded failure, not an unhandled rejection.
     try {
-      const target = await currentTarget();
-      if (!target || (target.source === "settings" && !(await readMapping()))) return { kind: "idle", reason: "no-project" };
-      const store = new PostgresStore();
-      const fields = await currentFieldMap(store);
-      const out = await triggerSync(new GitHubSource(token, store, fields, target), store, {
-        manual: reason === "manual",
-        importer: new GitHubImportSource(token, target, fields),
-        reconciler: githubReconcileSource(token, store, fields, target),
-        signal: this.controller.signal,
-      });
+      // The target and the field map are read inside the lock, not before it:
+      // another process unit may be changing them right now (SPEC §2.4).
+      const out = await triggerSyncResolved(
+        async () => {
+          const target = await currentTarget();
+          if (!target || (target.source === "settings" && !(await readMapping()))) return null;
+          const store = new PostgresStore();
+          const fields = await currentFieldMap(store);
+          return {
+            source: new GitHubSource(token, store, fields, target),
+            store,
+            importer: new GitHubImportSource(token, target, fields),
+            reconciler: githubReconcileSource(token, store, fields, target),
+          };
+        },
+        { manual: reason === "manual", signal: this.controller.signal },
+      );
+      if (out.kind === "idle") return out;
       if (out.kind !== "skipped") {
         this.refusedGeneration = null;
         this.state = { ...this.state, lastFailure: null };
