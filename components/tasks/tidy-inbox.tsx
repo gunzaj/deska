@@ -6,6 +6,7 @@
 // suggestions and the status, and nothing is sent until "Suggest for N tasks" is
 // clicked. Accepting a task change is a normal local edit, never a GitHub write.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
 import { normalizeTaskSuggestion, tidyPatch, type TaskAssistSuggestion } from "@/lib/ai/task-assist";
 import { undoPatchOf } from "@/lib/tasks/undo";
@@ -435,7 +436,7 @@ export function TidyInbox() {
                     </p>
                     {proposal.job && (proposal.job.state === "queued" || proposal.job.state === "running") && (
                       <span role="status" className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
-                        <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+                        <Spinner label="Asking the model" />
                         Asking the model…
                       </span>
                     )}

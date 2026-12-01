@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dueLabel, isCompleteDate, type DueTone } from "@/lib/tasks/dates";
 import { PRIORITIES, type Priority } from "@/lib/tasks/model";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
 import { useTasks } from "./store";
 
@@ -160,7 +161,7 @@ export function DueInput({
   repeat?: ReactNode;
   label?: string;
 }) {
-  const field = "h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-[var(--focus)]";
+  const field = fieldClass("sm");
   // Typing a year digit by digit passes through 0002, 0020, 0202: those stay in
   // the field and are saved only once complete (on blur or Enter at the latest).
   const [draft, setDraft] = useState(value ?? "");

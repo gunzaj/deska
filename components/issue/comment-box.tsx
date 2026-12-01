@@ -4,6 +4,7 @@
 // posts through POST /api/issues/[n]/comments (the write gate and the outbox).
 // The draft stays until GitHub has the comment; a failure puts it back.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
 import type { ClientIssue } from "@/lib/client/types";
@@ -163,7 +164,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
             </a>
           ) : null}
           <button type="submit" disabled={off || busy || !text.trim()} title={disabledReason ?? "Post this comment on GitHub (⌘↵)"} className={btn.primary}>
-            {busy && <span role="status" aria-label="Sending" className="size-3 animate-spin rounded-full border-2 border-brand-on/40 border-t-brand-on" />}
+            {busy && <Spinner label="Sending" on="brand" />}
             Comment
           </button>
         </div>

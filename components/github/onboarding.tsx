@@ -10,6 +10,7 @@ import { Logo } from "../icons";
 import { fetchConnection } from "../app/connection";
 import { loadSetup, ProjectPicker } from "./mapping";
 import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
+import { buttonClass } from "../ui/button";
 
 /** Step 2: pick the project and map its fields; the app opens once both are stored. */
 function ProjectStep({ onBack }: { onBack: () => void }) {
@@ -39,7 +40,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
             <p role="status" className="rounded-md border border-line bg-hover p-3 text-[12.5px]">
               Choosing a project needs a connected token, in the Deska desktop app. This preview runs on sample data.
             </p>
-            <button type="button" onClick={() => window.location.assign("/issues")} className="inline-flex h-9 items-center rounded-md bg-brand px-4 font-semibold text-brand-on hover:bg-brand-hover">
+            <button type="button" onClick={() => window.location.assign("/issues")} className={buttonClass("primary", "lg")}>
               Continue
             </button>
           </div>
@@ -50,7 +51,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
               Reading <strong className="font-semibold">{setup.target.repo}</strong> and “{setup.target.projectTitle}” ({setup.target.org} #{setup.target.projectNumber}).
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => window.location.assign("/issues")} className="inline-flex h-9 items-center rounded-md bg-brand px-4 font-semibold text-brand-on hover:bg-brand-hover">
+              <button type="button" onClick={() => window.location.assign("/issues")} className={buttonClass("primary", "lg")}>
                 Continue
               </button>
               <button type="button" onClick={() => setChanging(true)} className="font-medium text-brand-text hover:underline">
@@ -121,7 +122,7 @@ export function Onboarding() {
           <div className="mt-6 space-y-3">
             <TokenSummary status={status} />
             {cliProblem && (
-              <button type="button" disabled={checking} onClick={() => void checkAgain()} className="inline-flex h-8 items-center rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-60">
+              <button type="button" disabled={checking} onClick={() => void checkAgain()} className={buttonClass("outline", "md")}>
                 {checking ? "Checking…" : "Check again"}
               </button>
             )}
@@ -132,7 +133,7 @@ export function Onboarding() {
           <div className="mt-6 space-y-5">
             <TokenSummary status={status!} />
             {cliProblem && (
-              <button type="button" disabled={checking} onClick={() => void checkAgain()} className="inline-flex h-8 items-center rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-60">
+              <button type="button" disabled={checking} onClick={() => void checkAgain()} className={buttonClass("outline", "md")}>
                 {checking ? "Checking…" : "Check again"}
               </button>
             )}
@@ -140,7 +141,7 @@ export function Onboarding() {
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className="inline-flex h-9 items-center rounded-md bg-brand px-4 font-semibold text-brand-on hover:bg-brand-hover"
+                className={buttonClass("primary", "lg")}
               >
                 Continue
               </button>
@@ -212,7 +213,7 @@ function SkipGithub() {
   return (
     <div className="mt-8 border-t border-line pt-5">
       <p className="text-[12.5px] text-muted">Just want to manage tasks? You can connect GitHub later from the sidebar.</p>
-      <button type="button" disabled={busy} onClick={() => void skip()} data-skip-github className="mt-2 inline-flex h-8 items-center rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void skip()} data-skip-github className={`mt-2 ${buttonClass("outline", "md")}`}>
         {busy ? "Opening…" : "Skip, use tasks only"}
       </button>
       {error && (

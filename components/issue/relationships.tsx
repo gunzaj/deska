@@ -6,6 +6,7 @@
 // any other field (SPEC §4.8); the dependency lists are read live, since sync
 // doesn't cache them.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "../ui/spinner";
 import type { Delta } from "@/lib/client/edit";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import { searchIssues, selfAndDescendants } from "@/lib/client/relations";
@@ -278,7 +279,7 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
     <section aria-label="Relationships" data-relationships className="border-t border-line-soft pb-1 pt-2 sm:col-span-2">
       <div className="flex items-center gap-2">
         <h3 className="text-[12.5px] text-faint">Relationships</h3>
-        {saving && <span role="status" aria-label="Saving" className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        {saving && <Spinner label="Saving" />}
         <span className="flex-1" />
         <button
           ref={anchor}

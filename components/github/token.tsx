@@ -9,6 +9,7 @@ import type { GithubAuthStatus } from "@/desktop/bridge";
 import { GH_COMMANDS, PERMISSIONS, type ConnectionStatus, type PermissionResult } from "@/lib/github/token-states";
 import { Icon } from "../icons";
 import { fetchConnection } from "../app/connection";
+import { buttonClass } from "../ui/button";
 
 const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
@@ -75,7 +76,7 @@ export function GithubCliOption({ cli, label, always = false, onChecked }: { cli
 
   return (
     <div className="space-y-2" data-github-cli={state}>
-      <button type="button" disabled={busy} onClick={() => void use()} className="inline-flex h-9 items-center gap-2 rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void use()} className={buttonClass("primary", "lg")}>
         {busy ? "Checking…" : label}
         {state === "ok" && cli.cliLogin ? <span className="font-normal">(signed in as {cli.cliLogin})</span> : null}
       </button>
@@ -145,7 +146,7 @@ export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?
           onChange={(e) => setValue(e.target.value)}
           className="h-9 min-w-0 flex-1 rounded-md border border-line bg-field px-2.5 font-mono text-[12.5px] outline-none hover:border-line-field focus:border-focus"
         />
-        <button type="submit" disabled={busy || !value.trim()} className="inline-flex h-9 items-center rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60">
+        <button type="submit" disabled={busy || !value.trim()} className={buttonClass("primary", "lg")}>
           {busy ? "Checking…" : submitLabel}
         </button>
       </div>

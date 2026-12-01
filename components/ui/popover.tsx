@@ -289,12 +289,5 @@ export function PickList({
   );
 }
 
-export const btn = {
-  ghost:
-    "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-50",
-  outline:
-    "inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12.5px] font-medium text-fg shadow-raised transition-colors hover:bg-hover disabled:opacity-50",
-  primary:
-    "inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-[12.5px] font-semibold text-brand-on transition-colors hover:bg-brand-hover disabled:opacity-50",
-  icon: "grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg",
-};
+/** Kept here so the 30 files that import `btn` with a picker keep one import. */
+export { btn } from "./button";

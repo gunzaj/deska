@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { useAppData } from "../app/provider";
 import { useConnection } from "../app/connection";
 import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
+import { buttonClass } from "../ui/button";
 
 export function GithubSettings() {
   const { viewer } = useAppData();
@@ -90,7 +91,7 @@ export function GithubSettings() {
           </p>
           {confirming ? (
             <div className="flex items-center gap-2">
-              <button type="button" onClick={() => void disconnect()} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-critical px-3 font-semibold text-brand-on">
+              <button type="button" onClick={() => void disconnect()} className={buttonClass("danger", "md")}>
                 <Icon name="logout" size={13} />
                 Disconnect
               </button>
@@ -99,7 +100,7 @@ export function GithubSettings() {
               </button>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirming(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover">
+            <button type="button" onClick={() => setConfirming(true)} className={buttonClass("outline", "md")}>
               <Icon name="logout" size={13} />
               Disconnect GitHub…
             </button>

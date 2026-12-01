@@ -69,6 +69,7 @@ import { useListKeyboard } from "./use-list-keyboard";
 import { useSearchDraft } from "./use-search-draft";
 import { useUrlExplorerState } from "./use-url-state";
 import { ViewActions } from "./view-menu";
+import { buttonClass } from "../ui/button";
 
 const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
 
@@ -479,7 +480,7 @@ export function Explorer({
               title={connection!.message ?? "Can't load issues from GitHub"}
               hint={problemHint(connection!) ?? undefined}
               action={
-                <Link href="/settings" className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover">
+                <Link href="/settings" className={buttonClass("outline", "md")}>
                   Open Settings
                 </Link>
               }
@@ -505,11 +506,11 @@ export function Explorer({
                   <div className="flex flex-wrap justify-center gap-2">
                     {/* A number that matched nothing here: the issue is hidden by the filters, or not in the cache yet (the panel looks it up). */}
                     {searchedNumber != null && (
-                      <button type="button" onClick={() => openIssue(searchedNumber)} className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover" data-open-searched>
+                      <button type="button" onClick={() => openIssue(searchedNumber)} className={buttonClass("outline", "md")} data-open-searched>
                         Open #{searchedNumber}
                       </button>
                     )}
-                    <button type="button" onClick={clearAll} className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover" data-clear-filters>
+                    <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
                       Clear filters
                     </button>
                   </div>

@@ -10,11 +10,12 @@ import { TASK_DUE_WINDOWS, TASK_VIEW_LIMITS, type TaskDueWindow, type TaskViewFi
 import { useAppViews } from "../app/provider";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
+import { fieldClass } from "../ui/button";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { useTasks } from "./store";
 
-const field = "h-8 w-full rounded-md border border-line bg-field px-2 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
+const field = fieldClass("md", "w-full");
 
 export const DUE_LABEL: Record<TaskDueWindow, string> = {
   any: "Any time",

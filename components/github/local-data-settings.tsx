@@ -6,14 +6,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { importSummary } from "@/lib/client/import-summary";
+import { buttonClass } from "../ui/button";
 
 type Backup = { name: string; createdAt: string; reason: string; bytes: number };
 type Health = { error: string | null; failedAt: string | null; mirrorError: string | null; mirrorDir: string | null; mirrored: number; missing: number };
 type Status = { database: { ok: boolean; error: string | null }; backups: { enabled: boolean; items: Backup[]; health?: Health } };
 type Step = null | "cache" | "all-1" | "all-2";
 
-const button = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
-const danger = "inline-flex h-8 items-center gap-1.5 rounded-md bg-critical px-3 font-semibold text-critical-on disabled:opacity-60";
+const button = buttonClass("outline", "md");
+const danger = buttonClass("danger", "md");
 const plain = "inline-flex h-8 items-center rounded-md px-3 font-medium hover:bg-hover";
 
 /** A backup older than this means the daily one is not happening (the app has not run, or it fails). */

@@ -6,9 +6,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CalendarInfo } from "@/lib/calendar/types";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
+import { buttonClass } from "../ui/button";
 import { connectCalendars, readCalendarSettings, saveCalendarSettings, type CalendarSettingsView } from "./use-calendar";
 
-const field = "h-8 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none focus:border-focus";
+const field = fieldClass("md");
 
 export function CalendarSettings() {
   const [view, setView] = useState<CalendarSettingsView | null>(null);
@@ -81,7 +83,7 @@ export function CalendarSettings() {
                 if (bridge) void bridge.openSettings();
                 setOpenSettings(true);
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover">
+              className={buttonClass("outline", "md")}>
               Open System Settings
             </button>
             {openSettings && (
@@ -111,7 +113,7 @@ export function CalendarSettings() {
                   return "Calendars connected.";
                 })
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 font-medium text-brand-on hover:opacity-90 disabled:opacity-60"
+              className={buttonClass("primary", "md")}
             >
               Connect calendars
             </button>

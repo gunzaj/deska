@@ -9,6 +9,7 @@ import { IssuePeek } from "../issue/peek";
 import { ComposeTask } from "../tasks/compose";
 import { TaskPeek } from "../tasks/panel";
 import { SnoozeProvider } from "../triage/snoozes";
+import { useFocusTrap } from "../ui/focus-trap";
 import { WatchProvider } from "../watch/store";
 import { DefaultScopeProvider } from "./team-scope";
 import { NotificationsProvider } from "../tasks/notifications";
@@ -97,39 +98,7 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
  */
 function MobileDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null;
-    const node = ref.current;
-    const focusables = () =>
-      Array.from(node?.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])') ?? []).filter((el) => el.offsetParent !== null);
-    (focusables()[0] ?? node)?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onCloseRef.current();
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const f = focusables();
-      if (!f.length) return;
-      const first = f[0]!;
-      const last = f[f.length - 1]!;
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    document.addEventListener("keydown", onKey, true);
-    return () => {
-      document.removeEventListener("keydown", onKey, true);
-      prev?.focus?.();
-    };
-  }, []);
+  useFocusTrap(ref, true, { escape: () => onClose() });
   return (
     <div className="fixed inset-0 z-40 md:hidden">
       <button type="button" aria-label="Close menu" className="anim-fade absolute inset-0 bg-underlay" onClick={onClose} />

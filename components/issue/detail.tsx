@@ -1,6 +1,7 @@
 "use client";
 
 import { SubIssues } from "./sub-issues";
+import { Spinner } from "../ui/spinner";
 import Link from "next/link";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
@@ -211,7 +212,7 @@ function IssueActions({ issue }: { issue: ClientIssue }) {
         onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
         className={btn.outline}
       >
-        {isPending(issue.nodeId, "state") && <span role="status" aria-label="Saving" className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
         <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
         {issue.state === "open" ? "Close issue" : "Reopen issue"}
       </button>

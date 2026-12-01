@@ -9,6 +9,7 @@ import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
 import { Icon } from "../icons";
+import { buttonClass } from "../ui/button";
 
 /** The page body, or the "no Sprint field" message when sprint features are off. */
 export function SprintGate({ title, children }: { title: string; children: React.ReactNode }) {
@@ -25,7 +26,7 @@ export function SprintGate({ title, children }: { title: string; children: React
             ? `The iteration field mapped as Sprint ("${data.meta.mapping.sprint!.name}") is no longer in the project.`
             : "Sprints, the backlog and planning need an iteration field. Map one in Settings if the project has it."}
         </p>
-        <Link href="/settings#mapping" className="mt-4 inline-flex h-8 items-center rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover">
+        <Link href="/settings#mapping" className={`mt-4 ${buttonClass("outline", "md")}`}>
           Field mapping
         </Link>
       </div>

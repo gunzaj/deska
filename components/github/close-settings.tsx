@@ -6,6 +6,7 @@
 // refused with the reason (the issue panel's Close button says so).
 import { useEffect, useState } from "react";
 import { useAppData } from "../app/provider";
+import { fieldClass } from "../ui/button";
 
 type CloseSettings = {
   doneId: string | null;
@@ -71,7 +72,7 @@ export function CloseSettings() {
           <span className="font-medium">Done Status for closing</span>
           <select
             aria-label="Done Status for closing"
-            className="h-8 rounded-md border border-line bg-surface px-2 text-[13px]"
+            className={fieldClass("md")}
             value={state.doneId ?? ""}
             disabled={saving}
             onChange={(e) => void choose(e.target.value || null)}

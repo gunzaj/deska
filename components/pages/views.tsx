@@ -12,6 +12,7 @@ import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
+import { buttonClass } from "../ui/button";
 
 export function ViewPage({ id }: { id: string }) {
   const { views } = useAppViews();
@@ -105,7 +106,7 @@ export function ViewsIndexPage() {
           <button type="button" onClick={() => setImporting(true)} className={btn.ghost}>
             Import view
           </button>
-          <Link href="/views/new" className="inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover">
+          <Link href="/views/new" className={buttonClass("primary", "sm")}>
             <Icon name="plus" size={14} /> New view
           </Link>
         </>

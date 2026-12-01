@@ -9,10 +9,12 @@ import type { OrgProject } from "@/lib/github/projects";
 import type { SetupField, SetupState } from "@/lib/server/project-setup";
 import { MISSING_FIELD, priorityLowToHigh, type FieldMapping, type FieldRef } from "@/lib/sync/field-map";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
+import { buttonClass } from "../ui/button";
 
-const input = "h-8 min-w-0 rounded-md border border-line bg-field px-2.5 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
-const primary = "inline-flex h-8 items-center rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60";
-const secondary = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
+const input = fieldClass("md", "px-2.5");
+const primary = buttonClass("primary", "md");
+const secondary = buttonClass("outline", "md");
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });

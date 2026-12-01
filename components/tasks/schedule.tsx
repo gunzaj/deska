@@ -6,6 +6,7 @@ import type { Recurrence, ReminderInput, Task } from "@/lib/tasks/model";
 import { parseQuickAdd, weekday } from "@/lib/tasks/quick-add";
 import { describeRule, firstOccurrence, formatRule, nextOccurrence, ordinal, parseRule, type Rule } from "@/lib/tasks/recurrence";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
 import { btn, Popover } from "../ui/popover";
 
 // Recurrence and reminders on the task panel (SPEC §12.5, §12.6).
@@ -13,7 +14,7 @@ import { btn, Popover } from "../ui/popover";
 const ONLY_RECURRENCE = new Set(["recurrence"] as const);
 const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const field = "h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-[var(--focus)]";
+const field = fieldClass("sm");
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const dayName = (wd: number, style: "long" | "short" = "long") =>
@@ -347,7 +348,7 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
               aria-label="Remind before"
               defaultValue=""
               onChange={(e) => e.target.value !== "" && add({ kind: "relative", offsetMin: Number(e.target.value) })}
-              className="h-7 rounded-md border border-line bg-surface px-1.5 text-[12.5px] outline-none"
+              className={fieldClass("sm", "px-1.5")}
             >
               <option value="" disabled>
                 Before due…
@@ -359,7 +360,7 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
               ))}
             </select>
           )}
-          <input type="datetime-local" aria-label="Remind at" value={at} onChange={(e) => setAt(e.target.value)} className="h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none" />
+          <input type="datetime-local" aria-label="Remind at" value={at} onChange={(e) => setAt(e.target.value)} className={fieldClass("sm")} />
           <button
             type="button"
             disabled={!at}

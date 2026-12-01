@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "../ui/spinner";
 import { normalizeTaskSuggestion } from "@/lib/ai/task-assist";
 import type { ClientIssue } from "@/lib/client/types";
 import { dueLabel } from "@/lib/tasks/dates";
@@ -274,7 +275,7 @@ export function ComposeForm({
         )}
         {(assist.phase === "checking" || assist.phase === "running") && (
           <p role="status" className="mt-2 flex items-center gap-2 text-[12.5px] text-muted" data-ai-assist-progress>
-            <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+            <Spinner label="Asking the model" />
             {assist.phase === "checking" ? "Checking AI assist…" : "Asking the model…"}
             <button type="button" onClick={() => void assist.cancel()} className={btn.ghost}>
               Cancel

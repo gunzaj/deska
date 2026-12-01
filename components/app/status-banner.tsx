@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSessionExpired } from "@/lib/client/session";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData, useAppSync } from "./provider";
+import { buttonClass } from "../ui/button";
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -29,7 +30,7 @@ export function StatusBanners() {
           <p id="session-expired-desc" className="mt-1 text-muted">
             Deska stopped refreshing. Anything shown may be out of date.
           </p>
-          <a href="/onboarding" className="mt-4 inline-flex h-8 items-center rounded-md bg-brand px-3 font-semibold text-brand-on hover:bg-brand-hover">
+          <a href="/onboarding" className={`mt-4 ${buttonClass("primary", "md")}`}>
             Connect GitHub
           </a>
         </div>

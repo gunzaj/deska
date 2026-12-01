@@ -1,6 +1,7 @@
 // Live read-only SyncSource: REST issue change check (ETag/304) +
 // periodic project item scan. No writes to GitHub.
 import { gqlClient, restClient } from "../github/client";
+import { errorStatus, isNotFound as isNotFoundError, isRateLimit as isRateLimitError, retryAfterMs } from "../github/errors";
 import { githubTarget, type GithubTarget } from "../config";
 import type { ProjectFieldMap, Role } from "./field-map";
 import type { SnapshotIssue, SnapshotProjectItem } from "./types";
@@ -510,37 +511,6 @@ export function applyFieldValues(row: SnapshotProjectItem, values: (FieldValueNo
   if (Object.keys(dims).length) row.dims = dims;
 }
 
-type Headers = Record<string, string | undefined>;
-/** Octokit's RequestError (`response.headers`) or GraphqlResponseError (`headers`). */
-type HttpError = { status?: number; message?: string; headers?: Headers; response?: { headers?: Headers } };
-
-function errorStatus(e: unknown): number | undefined {
-  return (e as HttpError | null)?.status;
-}
-
-function errorHeaders(e: unknown): Headers {
-  const err = e as HttpError | null;
-  return err?.response?.headers ?? err?.headers ?? {};
-}
-
-/**
- * A 403 is only a rate limit when GitHub says so. Treating every 403 (e.g. a
- * revoked token or missing org approval) as "rate limited for 60s" hid real
- * permission failures behind a misleading chip.
- */
-export function isRateLimitError(e: unknown): boolean {
-  // GraphQL reports its limit as HTTP 200 with a RATE_LIMITED error.
-  const gqlErrors = (e as { errors?: { type?: string }[] } | null)?.errors;
-  if (Array.isArray(gqlErrors) && gqlErrors.some((x) => x?.type === "RATE_LIMITED")) return true;
-  const status = errorStatus(e);
-  if (status === 429) return true;
-  if (status !== 403) return false;
-  const headers = errorHeaders(e);
-  if (headers["x-ratelimit-remaining"] === "0" || headers["retry-after"]) return true;
-  return /rate limit/i.test(String((e as HttpError | null)?.message ?? ""));
-}
-
-/** GitHub's "no such node" GraphQL error, which still carries partial data. */
 /** GitHub no longer finds the pinned project under its owner (renamed or deleted). */
 export class ProjectNotFoundError extends Error {
   constructor(owner: string, number: number) {
@@ -549,20 +519,5 @@ export class ProjectNotFoundError extends Error {
   }
 }
 
-export function isNotFoundError(e: unknown): boolean {
-  const gqlErrors = (e as { errors?: { type?: string }[] } | null)?.errors;
-  return Array.isArray(gqlErrors) && gqlErrors.some((x) => x?.type === "NOT_FOUND");
-}
-
-/** Honour Retry-After, then x-ratelimit-reset, else assume 60s. */
-export function retryAfterMs(e: unknown): number {
-  const headers = errorHeaders(e);
-  const retryAfter = Number(headers["retry-after"]);
-  if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
-  const reset = Number(headers["x-ratelimit-reset"]);
-  if (Number.isFinite(reset) && reset > 0) {
-    const delta = reset * 1000 - Date.now();
-    if (delta > 0) return delta;
-  }
-  return 60_000;
-}
+// Callers import these from here; the checks themselves live in lib/github/errors.ts.
+export { isNotFoundError, isRateLimitError, retryAfterMs };

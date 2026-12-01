@@ -5,6 +5,7 @@
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
 import { MAX_RAMBLE_TASKS, type RambleTaskSuggestion } from "@/lib/ai/ramble";
 import { usePoll } from "@/lib/client/poll";
@@ -13,6 +14,7 @@ import { useTasks } from "./store";
 import { useToday } from "./notifications";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
+import { fieldClass } from "../ui/button";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
 
@@ -29,7 +31,7 @@ type Row = {
   labelIds: string[];
 };
 
-const field = "h-8 w-full rounded-md border border-line bg-field px-2 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
+const field = fieldClass("md", "w-full");
 const label = "block text-[11.5px] font-medium text-muted";
 const MAX_RECORD_MS = 120_000;
 
@@ -380,14 +382,14 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
 
       {open && phase === "transcribing" && (
         <div className="flex items-center gap-2 p-4 text-[12.5px] text-muted" role="status">
-          <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Transcribing" />
+          <Spinner label="Transcribing" />
           Transcribing the recording…
         </div>
       )}
 
       {open && phase === "parsing" && (
         <div className="flex items-center gap-2 p-4 text-[12.5px] text-muted" role="status">
-          <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Reading the transcript" />
+          <Spinner label="Reading the transcript" />
           Reading the transcript…
           <button type="button" onClick={() => void cancelParse()} className={btn.ghost} data-ramble-cancel>
             Cancel

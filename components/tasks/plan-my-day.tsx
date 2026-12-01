@@ -7,14 +7,15 @@
 // reads today's stored plan and what a new one would be built from, and nothing is
 // sent until "Plan my day" is clicked. Nothing changes until an item is accepted.
 import { useCallback, useMemo, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { AI_FEATURES } from "@/lib/ai/features";
 import { planNewDate, type PlanMyDaySuggestion } from "@/lib/ai/plan-my-day";
 import type { PlanMyDayView } from "@/lib/ai/plan-my-day-service";
 import type { Job } from "@/lib/ai/runner";
-import { usePoll } from "@/lib/client/poll";
 import { dueLabel } from "@/lib/tasks/dates";
 import type { PatchTaskInput, Task } from "@/lib/tasks/model";
 import { Elapsed } from "../ai/elapsed";
+import { useAiJob } from "../ai/use-ai-job";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
@@ -72,18 +73,27 @@ export function PlanMyDay() {
   const { today, now, tz } = useToday();
   const { toast } = useToast();
   const [open, setOpen] = useState(false);
-  const [phase, setPhase] = useState<Phase>("closed");
   const [view, setView] = useState<PlanMyDayView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [jobError, setJobError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   // Rows the user dismissed: hidden from the list only, never written anywhere.
   const [removed, setRemoved] = useState<Set<string>>(new Set());
-  // The job being polled, by id; a ref so the poll reads the latest one.
-  const runningJob = useRef<string | null>(null);
-  // A GET or a run started before this one must not fill the dialog.
+  // A GET started before this one must not fill the dialog.
   const seq = useRef(0);
+  const ai = useAiJob((j) => {
+    if (j.state === "cancelled") setMessage("Cancelled.");
+  });
+  const { job, busy, running, error: jobError, start: startJob, cancel, reset: resetJob } = ai;
+  // The phase is what the hook and the GET say; there is no second state machine.
+  const phase: Phase = !open
+    ? "closed"
+    : running || busy
+      ? "running"
+      : job?.state === "done" && job.result != null
+        ? "done"
+        : !view && !loadError
+          ? "loading"
+          : "ready";
 
   /** Record what the user did with a stored plan; the local change is already applied (SPEC §4.9). */
   const markOutcome = useCallback((id: string | null, outcome: "accepted" | "dismissed") => {
@@ -93,125 +103,48 @@ export function PlanMyDay() {
   /** Open the dialog and read today's plan and candidates; nothing is sent to a model here. */
   const load = useCallback(async () => {
     const my = ++seq.current;
-    runningJob.current = null;
+    resetJob();
     setOpen(true);
-    setPhase("loading");
     setView(null);
     setLoadError(null);
-    setJob(null);
-    setJobError(null);
     setMessage(null);
     setRemoved(new Set());
     try {
       const body = (await aiCall(`/api/ai/plan-my-day?today=${encodeURIComponent(today)}`, "GET")) as unknown as PlanMyDayView;
       if (my !== seq.current) return;
       setView(body);
-      setPhase("ready");
     } catch (e) {
       if (my !== seq.current) return;
       setLoadError(errorText(e));
-      setPhase("ready");
     }
-  }, [today]);
+  }, [resetJob, today]);
 
   const close = useCallback(() => {
     seq.current++;
     // Closing during a run would leave a model call going with nobody to show it.
-    const id = runningJob.current;
-    runningJob.current = null;
-    if (id) void aiCall(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
+    resetJob();
     setOpen(false);
-    setPhase("closed");
     setView(null);
     setLoadError(null);
-    setJob(null);
-    setJobError(null);
     setMessage(null);
     setRemoved(new Set());
-  }, []);
+  }, [resetJob]);
 
   /** Ask for a new plan: the one action that sends the tasks and issues to the model. */
   const start = useCallback(async () => {
-    const my = ++seq.current;
-    runningJob.current = null;
-    setJob(null);
-    setJobError(null);
-    setMessage(null);
-    setPhase("running");
-    try {
-      const body = (await aiCall("/api/ai/plan-my-day", "POST", { today, now, tz })) as unknown as { job: Job };
-      if (my !== seq.current) {
-        // Closed or cancelled while the job was being queued: stop it unseen.
-        void aiCall(`/api/ai/jobs/${body.job.id}/cancel`, "POST").catch(() => null);
-        return;
-      }
-      if (body.job.state === "done" && body.job.result != null) {
-        // A job that ended before the first poll is shown at once.
-        setJob(body.job);
-        setPhase("done");
-        return;
-      }
-      if (body.job.state === "error") {
-        setJobError(body.job.error?.message ?? "The plan failed.");
-        setPhase("ready");
-        return;
-      }
-      if (body.job.state === "cancelled") {
-        setMessage("Cancelled.");
-        setPhase("ready");
-        return;
-      }
-      runningJob.current = body.job.id;
-      setJob(body.job);
-    } catch (e) {
-      if (my !== seq.current) return;
-      setJobError(errorText(e));
-      setPhase("ready");
-    }
-  }, [today, now, tz]);
-
-  const poll = useCallback(async () => {
-    const id = runningJob.current;
-    if (!id) return;
-    try {
-      const body = (await aiCall(`/api/ai/jobs/${id}`, "GET")) as unknown as { job: Job };
-      if (runningJob.current !== id) return;
-      if (body.job.state === "done" && body.job.result != null) {
-        runningJob.current = null;
-        setJob(body.job);
-        setPhase("done");
-      } else if (body.job.state === "error") {
-        runningJob.current = null;
-        setJobError(body.job.error?.message ?? "The plan failed.");
-        setPhase("ready");
-      } else if (body.job.state === "cancelled") {
-        runningJob.current = null;
-        setMessage("Cancelled.");
-        setPhase("ready");
-      }
-    } catch {
-      /* a transient poll failure: try again next tick */
-    }
-  }, []);
-  usePoll(poll, { every: 800, enabled: phase === "running" });
-
-  const cancel = useCallback(async () => {
-    const id = runningJob.current;
-    runningJob.current = null;
     seq.current++;
-    setMessage("Cancelled.");
-    setPhase("ready");
-    if (id) await aiCall(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
-  }, []);
+    setMessage(null);
+    await startJob(async () => ((await aiCall("/api/ai/plan-my-day", "POST", { today, now, tz })) as unknown as { job: Job }).job);
+  }, [now, startJob, today, tz]);
 
   /** The plan on screen: the stored one, else the finished job's answer. */
   const plan = useMemo<ShownPlan | null>(() => {
-    if (phase === "done" && job?.state === "done" && job.result != null) {
+    if (job?.state === "done" && job.result != null) {
       return { id: job.resultId, result: job.result as PlanMyDaySuggestion, fresh: true };
     }
     if (view?.plan) return { id: view.plan.id, result: view.plan.result, fresh: view.plan.fresh };
     return null;
-  }, [phase, job, view]);
+  }, [job, view]);
 
   /**
    * The plan's items checked against the local data: only an open task that still
@@ -379,7 +312,7 @@ export function PlanMyDay() {
           {phase === "running" && (
             <div className="space-y-2">
               <p role="status" className="flex items-center gap-2 text-[12.5px] text-muted" data-ai-plan-progress>
-                <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+                <Spinner label="Asking the model" />
                 Asking the model for today&apos;s plan…
                 <Elapsed since={job?.createdAt ?? null} />
               </p>

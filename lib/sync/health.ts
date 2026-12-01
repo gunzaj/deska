@@ -2,6 +2,7 @@
 // lastSync and rateLimitedUntil, so a failing cycle left no trace but a 502 in
 // the server logs, and the chip could not tell "nothing changed" from "failing
 // for six hours".
+import { errorStatus, isDenied, isRateLimit } from "@/lib/github/errors";
 import { redactSecrets } from "../redact";
 import type { Kv } from "./poll";
 
@@ -85,17 +86,11 @@ export type SyncFailure = "invalid" | "offline" | "rate-limited" | "forbidden" |
  * permission unless it is a rate limit.
  */
 export function syncFailure(e: unknown): SyncFailure {
-  const err = e as { status?: unknown; errors?: { type?: string }[]; message?: unknown; headers?: Record<string, string | undefined>; response?: { headers?: Record<string, string | undefined> } } | null;
-  const status = typeof err?.status === "number" ? err.status : null;
-  const gql = Array.isArray(err?.errors) ? err.errors.map((x) => x?.type) : [];
-  if (gql.includes("RATE_LIMITED") || status === 429) return "rate-limited";
+  const err = e as { message?: unknown } | null;
+  const status = errorStatus(e);
+  if (isRateLimit(e)) return "rate-limited";
   if (status === 401) return "invalid";
-  if (status === 403) {
-    const h = err?.response?.headers ?? err?.headers ?? {};
-    if (h["x-ratelimit-remaining"] === "0" || h["retry-after"] || /rate limit/i.test(String(err?.message ?? ""))) return "rate-limited";
-    return "forbidden";
-  }
-  if (gql.includes("FORBIDDEN")) return "forbidden";
+  if (isDenied(e)) return "forbidden";
   if (status !== null && status >= 500) return "offline";
   // fetch itself failed (no HTTP answer at all).
   // Only a failed fetch: any other TypeError is a bug or an unexpected answer,

@@ -6,13 +6,14 @@
 // there is no Accept. AI runs only when the user asks; a stored answer stays
 // readable with AI off.
 import Link from "next/link";
+import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { longAgo, pluralize } from "@/lib/client/format";
-import { usePoll } from "@/lib/client/poll";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Elapsed } from "./elapsed";
+import { useAiJob } from "./use-ai-job";
 import { useOpenIssue } from "../app/open-issue";
 import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
@@ -64,17 +65,10 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
   const { toast } = useToast();
   const [view, setView] = useState<AskView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  // A GET or a run started before the newest one must not fill the surface.
+  // A GET started before the newest one must not fill the surface.
   const seq = useRef(0);
   // What Retry asks again: the last question sent, also when the input changed since.
   const lastQuestion = useRef<string | null>(null);
-  // The job being polled, by id; a ref so the poll reads the latest one.
-  const runningJob = useRef<string | null>(null);
-  runningJob.current = job?.id ?? null;
-  const running = !!job && (job.state === "queued" || job.state === "running");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -92,18 +86,21 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
     [loadView],
   );
 
+  // The answer is stored server-side: when the job is done, read it again (SPEC §4.9).
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const ai = useAiJob((j) => {
+    if (j.state === "done") void loadRef.current();
+  });
+  const { job, busy, running, error: runError, reset: resetJob, start, cancel } = ai;
+
   /** Forget the surface; a job still running is cancelled (closing or switching issues). */
   const reset = useCallback(() => {
     seq.current++;
-    const id = runningJob.current;
-    runningJob.current = null;
-    if (id) void call(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
+    resetJob();
     setView(null);
     setLoadError(null);
-    setJob(null);
-    setRunError(null);
-    setBusy(false);
-  }, []);
+  }, [resetJob]);
 
   /** The one action that sends the issue or the list to the model. */
   const run = useCallback(
@@ -111,70 +108,11 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
       const q = question.trim();
       if (!q || running || busy) return;
       lastQuestion.current = q;
-      const my = ++seq.current;
-      setBusy(true);
-      setRunError(null);
-      setJob(null);
-      try {
-        const next = await askQuestion(q);
-        if (my !== seq.current) {
-          // The surface was closed or reset while the job was being queued: stop it unseen.
-          void call(`/api/ai/jobs/${next.id}/cancel`, "POST").catch(() => null);
-          return;
-        }
-        if (next.state === "done") {
-          // A job that ended before the first poll: read its stored answer.
-          setBusy(false);
-          void load();
-          return;
-        }
-        if (next.state === "error") setRunError(next.error?.message ?? "The question failed.");
-        else if (next.state !== "cancelled") setJob(next);
-      } catch (e) {
-        if (my === seq.current) setRunError(errorText(e));
-      } finally {
-        if (my === seq.current) setBusy(false);
-      }
+      seq.current++;
+      await start(async () => askQuestion(q));
     },
-    [askQuestion, busy, load, running],
+    [askQuestion, busy, running, start],
   );
-
-  const poll = useCallback(async () => {
-    const id = runningJob.current;
-    if (!id) return;
-    let next: Job;
-    try {
-      next = ((await call(`/api/ai/jobs/${id}`, "GET")) as unknown as { job: Job }).job;
-    } catch {
-      return; // a transient poll failure: try again next tick
-    }
-    if (runningJob.current !== id) return;
-    if (next.state === "done") {
-      // The answer is stored server-side: read it again (SPEC §4.9).
-      runningJob.current = null;
-      setJob(null);
-      void load();
-    } else if (next.state === "error") {
-      runningJob.current = null;
-      setJob(null);
-      setRunError(next.error?.message ?? "The question failed.");
-    } else if (next.state === "cancelled") {
-      runningJob.current = null;
-      setJob(null);
-    } else {
-      setJob(next);
-    }
-  }, [load]);
-  usePoll(poll, { every: 800, enabled: running });
-
-  const cancel = useCallback(async () => {
-    const id = runningJob.current;
-    runningJob.current = null;
-    seq.current++;
-    setJob(null);
-    setRunError(null);
-    if (id) await call(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
-  }, []);
 
   /** Ask the last question again (the error's Retry). */
   const retry = useCallback(() => {
@@ -363,7 +301,7 @@ function AskBody({
   if (running) {
     return (
       <div className="flex items-center gap-2 text-[12.5px] text-muted" role="status">
-        <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+        <Spinner label="Asking the model" />
         Asking the model…
         <Elapsed since={job?.createdAt ?? null} />
         <button type="button" onClick={onCancel} className={btn.ghost} data-ask-cancel>

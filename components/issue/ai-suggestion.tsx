@@ -6,6 +6,7 @@
 // are off it is disabled with the reason. Nothing is sent until AI is on and
 // "Test connection" passed; a changed issue marks the suggestion outdated.
 import Link from "next/link";
+import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import type { TriageFlag, TriageSuggestion } from "@/lib/ai/triage";
@@ -14,8 +15,8 @@ import { EDITING_OFF } from "@/lib/client/edit";
 /** Why Accept and Edit are off on a suggestion made for an older version of the issue. */
 const OUTDATED = "The issue changed since this suggestion was made. Run it again.";
 import { longAgo, plainName } from "@/lib/client/format";
-import { usePoll } from "@/lib/client/poll";
 import { Elapsed } from "../ai/elapsed";
+import { useAiJob } from "../ai/use-ai-job";
 import { useAppData } from "../app/provider";
 import { useOpenIssue } from "../app/open-issue";
 import { Icon } from "../icons";
@@ -76,12 +77,18 @@ export function IssueAiSuggestion({ number }: { number: number }) {
   const { toast } = useToast();
   const [view, setView] = useState<View | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
+  const ai = useAiJob();
+  const { job, busy, error } = ai;
   /** The parts the Edit dialog keeps checked; null = the dialog is closed. */
   const [editing, setEditing] = useState<Set<string> | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const meta = data.meta;
+  // Another issue in the same panel: the previous job is of no use here.
+  const reset = useRef(ai.reset);
+  reset.current = ai.reset;
+  useEffect(() => {
+    reset.current();
+    return () => reset.current();
+  }, [number]);
 
   const load = useCallback(async (signal: AbortSignal) => {
     const body = (await call(`/api/issues/${number}/ai`, "GET")) as unknown as View;
@@ -91,8 +98,6 @@ export function IssueAiSuggestion({ number }: { number: number }) {
   useEffect(() => {
     const ctrl = new AbortController();
     setView(null);
-    setJob(null);
-    setRunError(null);
     setLoadError(null);
     load(ctrl.signal).catch((e) => {
       if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : String(e));
@@ -100,8 +105,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     return () => ctrl.abort();
   }, [load]);
 
-  const running = !!job && (job.state === "queued" || job.state === "running");
-
+  const { running, start, cancel, clear } = ai;
   const run = useCallback(async () => {
     if (running) return;
     if (!view?.ai.ready) {
@@ -109,35 +113,8 @@ export function IssueAiSuggestion({ number }: { number: number }) {
       if (view?.ai.reason) toast({ message: view.ai.reason });
       return;
     }
-    setBusy(true);
-    setRunError(null);
-    setJob(null);
-    try {
-      const body = (await call(`/api/issues/${number}/ai`, "POST")) as unknown as { job: Job };
-      if (body.job.state === "error") setRunError(body.job.error?.message ?? "The suggestion failed.");
-      else setJob(body.job);
-    } catch (e) {
-      setRunError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  }, [number, running, toast, view?.ai.ready, view?.ai.reason]);
-
-  const jobId = useRef<string | null>(null);
-  jobId.current = job?.id ?? null;
-  const poll = useCallback(async () => {
-    const id = jobId.current;
-    if (!id) return;
-    const body = (await call(`/api/ai/jobs/${id}`, "GET")) as unknown as { job: Job };
-    setJob(body.job);
-  }, []);
-  usePoll(poll, { every: 800, enabled: running });
-
-  const cancel = useCallback(async () => {
-    if (!job) return;
-    await call(`/api/ai/jobs/${job.id}/cancel`, "POST").catch(() => null);
-    setJob(null);
-  }, [job]);
+    await start(async () => ((await call(`/api/issues/${number}/ai`, "POST")) as unknown as { job: Job }).job);
+  }, [number, running, start, toast, view?.ai.ready, view?.ai.reason]);
 
   // The free key in triage mode asks the same thing as the button (AI1).
   const runRef = useRef(run);
@@ -153,7 +130,6 @@ export function IssueAiSuggestion({ number }: { number: number }) {
       ? { id: job.resultId, result: job.result as TriageSuggestion, provider: job.provider ?? "", model: job.model ?? "", createdAt: job.finishedAt ?? job.createdAt, acceptedAt: null, dismissedAt: null, fresh: true }
       : null;
   const suggestion = fromJob ?? view?.suggestion ?? null;
-  const error = runError ?? (job?.state === "error" ? (job.error?.message ?? "The suggestion failed.") : null);
 
   const dismiss = useCallback(async () => {
     const id = suggestion?.id;
@@ -163,10 +139,9 @@ export function IssueAiSuggestion({ number }: { number: number }) {
       toast({ message: e instanceof Error ? e.message : String(e) });
       return;
     }
-    setJob(null);
-    setRunError(null);
+    clear();
     setView((v) => (v ? { ...v, suggestion: null } : v));
-  }, [suggestion?.id, toast]);
+  }, [clear, suggestion?.id, toast]);
 
   const accept = useCallback(
     async (parts?: string[]) => {
@@ -174,7 +149,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
       if (!id) return;
       try {
         const out = await call(`/api/ai/results/${id}/outcome`, "POST", { outcome: "accepted", ...(parts ? { parts } : {}) });
-        setJob(null);
+        clear();
         setView((v) => (v ? { ...v, suggestion: null } : v));
         // The outbox re-read the issue; pull the new values into the page.
         await refresh();
@@ -184,7 +159,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         toast({ message: e instanceof Error ? e.message : String(e) });
       }
     },
-    [suggestion?.id, toast, refresh],
+    [clear, suggestion?.id, toast, refresh],
   );
 
   // Loading, or AI off with nothing to show: the issue panel stays clean.
@@ -232,7 +207,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
 
       {running ? (
         <div className="flex items-center gap-2 text-[12.5px] text-muted" role="status">
-          <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+          <Spinner label="Asking the model" />
           Asking the model…
           <Elapsed since={job?.createdAt ?? null} />
           <button type="button" onClick={() => void cancel()} className={btn.ghost}>

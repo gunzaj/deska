@@ -24,7 +24,7 @@ export async function detailResponse(number: number, fresh = false): Promise<Nex
     // Ask GitHub for the item the cache actually stored. Rebuilding the URL
     // from GITHUB_REPO + the route number opens a different repository's item
     // whenever the synced link points somewhere else.
-    const stored = [...store.issues.values()].find((i) => i.number === number)?.url;
+    const stored = store.issueByNumber(number)?.url;
     const target = githubTarget(stored, number, await linkRepo());
     return NextResponse.json(await fetchIssueDetail(target.number, token, target.repo, fresh), { headers: { "cache-control": fresh ? "no-store" : "private, max-age=30" } });
   } catch (e) {

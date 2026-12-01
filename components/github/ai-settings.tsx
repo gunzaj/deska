@@ -36,8 +36,9 @@ type View = {
 
 const PROVIDER_LABEL: Record<AiProvider, string> = { off: "Off", "claude-code": "Claude Code (your own Claude login)", openai: "OpenAI-compatible endpoint" };
 const TRANSCRIBE_LABEL: Record<TranscribeApi, string> = { openai: "OpenAI-compatible endpoint", local: "Local dictation app" };
-const field = "h-9 min-w-0 rounded-md border border-line bg-field px-2.5 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
-const button = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
+const field = fieldClass("lg");
+import { buttonClass, fieldClass } from "../ui/button";
+const button = buttonClass("outline", "md");
 const CUSTOM = "__custom";
 
 async function call(url: string, body?: unknown): Promise<Record<string, unknown>> {

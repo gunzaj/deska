@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { APP_ICONS, DEFAULT_APP_ICON, type DesktopPrefs, type DesktopState } from "@/desktop/bridge";
 import { acceleratorFromKey, prettyAccelerator } from "@/lib/client/accelerator";
+import { buttonClass } from "../ui/button";
 
 export function DesktopSettings() {
   const [state, setState] = useState<DesktopState | null>(null);
@@ -56,7 +57,7 @@ export function DesktopSettings() {
               setCapturing(false);
               void change({ shortcut: acc });
             }}
-            className="inline-flex h-8 min-w-32 items-center justify-center rounded-md border border-line px-3 font-medium hover:bg-hover"
+            className={buttonClass({ variant: "outline", size: "md", className: "min-w-32" })}
           >
             {capturing ? "Press keys…" : prettyAccelerator(prefs.shortcut)}
           </button>

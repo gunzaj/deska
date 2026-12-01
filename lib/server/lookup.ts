@@ -22,7 +22,7 @@ export type IssueLookup =
 /** Make issue `number` part of the cache if GitHub has it in the configured repository. */
 export async function lookupIssue(number: number): Promise<IssueLookup> {
   const cache = await getStore();
-  for (const i of cache.issues.values()) if (i.number === number) return { found: true, cached: true };
+  if (cache.issueByNumber(number)) return { found: true, cached: true };
   if (!dbDir()) return { found: false, reason: "sample-data" };
   const token = localToken();
   if (!token) return { found: false, reason: "not-connected" };

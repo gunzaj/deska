@@ -9,6 +9,7 @@ import type { SetupState } from "@/lib/server/project-setup";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
 import { loadSetup, MappingForm, ProjectPicker } from "./mapping";
+import { buttonClass } from "../ui/button";
 
 export function ProjectSettings() {
   const { refresh } = useAppData();
@@ -98,7 +99,7 @@ export function ProjectSettings() {
                   }}
                 />
               ) : (
-                <button type="button" onClick={() => setChanging(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover">
+                <button type="button" onClick={() => setChanging(true)} className={buttonClass("outline", "md")}>
                   Change project…
                 </button>
               )}

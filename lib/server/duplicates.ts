@@ -14,7 +14,7 @@ export async function duplicatesOf(number: number, limit = MAX_DUPLICATES): Prom
   if (!dbDir()) {
     const store = await getStore();
     const rows = [...store.issues.values()];
-    const self = rows.find((r) => r.number === number);
+    const self = store.issueByNumber(number);
     return self ? findDuplicates(rows, self, Date.now(), limit) : null;
   }
   return getDb().transaction(async (tx) => {

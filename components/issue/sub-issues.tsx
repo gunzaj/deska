@@ -4,6 +4,7 @@
 // Progress is GitHub's own count; the list is fetched live and paged, so
 // children outside the cache and in other repositories show too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { selfAndAncestors } from "@/lib/client/relations";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
@@ -117,7 +118,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
             <span className="block h-full rounded-full bg-brand-border" style={{ width: `${p.pct}%` }} />
           </span>
         ) : null}
-        {isPending(issue.nodeId, "subIssues") && <span role="status" aria-label="Saving" className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        {isPending(issue.nodeId, "subIssues") && <Spinner label="Saving" />}
         <span className="ml-auto font-normal">{add}</span>
       </h3>
       {live.loading && !live.items.length ? (

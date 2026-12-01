@@ -7,6 +7,7 @@ import { timeZoneOptions } from "@/lib/tasks/dates";
 import type { StartPage } from "@/lib/tasks/model";
 import { useTasksOnly } from "../app/tasks-only";
 import { usePrefs } from "./notifications";
+import { fieldClass } from "../ui/button";
 
 export function GeneralSettings() {
   const { prefs, setPrefs, tz } = usePrefs();
@@ -27,7 +28,7 @@ export function GeneralSettings() {
             value={tz}
             onChange={(e) => void setPrefs({ tz: e.target.value })}
             aria-label="Time zone"
-            className="h-8 w-56 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none"
+            className={fieldClass("md", "w-56")}
           >
             {zones.map((z) => (
               <option key={z} value={z}>
@@ -45,7 +46,7 @@ export function GeneralSettings() {
             value={prefs.startPage ?? "home"}
             onChange={(e) => void setPrefs({ startPage: e.target.value as StartPage })}
             aria-label="Start page"
-            className="h-8 w-56 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none"
+            className={fieldClass("md", "w-56")}
           >
             <option value="home">Home</option>
             {/* My issues needs GitHub: not offered in tasks-only mode. */}

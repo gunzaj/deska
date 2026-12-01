@@ -10,6 +10,7 @@ import { IMPORT_COPY, IMPORT_STEPS, importView, type ImportStepState } from "@/l
 import type { ImportPhase } from "@/lib/sync/import-state";
 import { Logo } from "../icons";
 import { fetchConnection } from "../app/connection";
+import { buttonClass } from "../ui/button";
 
 type Status = {
   needsInitialImport: boolean;
@@ -211,11 +212,11 @@ function ImportProblem({
       {hint ? <p className="mt-0.5 text-muted">{hint}</p> : null}
       <div className="mt-2 flex gap-2">
         {failure === "invalid" ? (
-          <a href="/onboarding" className="inline-flex h-8 items-center rounded-md bg-brand px-3 font-semibold text-brand-on hover:bg-brand-hover">
+          <a href="/onboarding" className={buttonClass("primary", "md")}>
             Replace token
           </a>
         ) : (
-          <button type="button" disabled={retrying} onClick={onRetry} className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60">
+          <button type="button" disabled={retrying} onClick={onRetry} className={buttonClass("outline", "md")}>
             {retrying ? "Trying…" : "Try again"}
           </button>
         )}
