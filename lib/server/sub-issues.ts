@@ -53,8 +53,10 @@ export async function fetchSubIssuesPage(
   pinned: { projectId: string | null; statusFieldId: string | null },
 ): Promise<SubIssuePage | null> {
   const [owner, name] = repoFull.split("/") as [string, string];
-  const res = await gqlClient(token)(QUERY, { owner, name, number, after });
-  const conn = res?.repository?.issue?.subIssues as { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (Node | null)[] } | undefined;
+  type Connection = { totalCount: number; pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: (Node | null)[] };
+  type PageAnswer = { repository: { issue: { subIssues?: Connection } | null } | null };
+  const res = await gqlClient(token)<PageAnswer>(QUERY, { owner, name, number, after });
+  const conn = res?.repository?.issue?.subIssues;
   if (!conn) return null;
   const items = conn.nodes.flatMap((n): SubIssueItem[] => {
     if (!n) return [];

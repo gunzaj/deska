@@ -225,8 +225,8 @@ const CHECKS: CheckDef[] = [
     run: async (c, t) => {
       const res = await c.graphql(ISSUE_DETAIL, { owner: t.owner, repo: t.repo, num: t.issueNumber });
       const ok = gqlOk(res, (d) => d?.repository?.issue);
-      const i = (res.data as any)?.data?.repository?.issue;
-      return { res, ok, summary: ok ? `subIssuesSummary.total=${i.subIssuesSummary?.total ?? "?"}` : "" };
+      const i = (res.data as { data?: { repository?: { issue?: { subIssuesSummary?: { total?: number } } } } }).data?.repository?.issue;
+      return { res, ok, summary: ok ? `subIssuesSummary.total=${i?.subIssuesSummary?.total ?? "?"}` : "" };
     },
   },
   {
@@ -236,7 +236,8 @@ const CHECKS: CheckDef[] = [
     run: async (c, t) => {
       const res = await c.graphql(PROJECT_FIELDS, { org: t.org, num: t.projectNumber });
       const ok = gqlOk(res, (d) => d?.organization?.projectV2);
-      return { res, ok, summary: ok ? count((res.data as any).data.organization.projectV2.fields?.nodes, "fields") : "" };
+      const data = (res.data as { data?: { organization?: { projectV2?: { fields?: { nodes?: unknown[] } } } } }).data;
+      return { res, ok, summary: ok ? count(data?.organization?.projectV2?.fields?.nodes, "fields") : "" };
     },
   },
   {
@@ -246,7 +247,8 @@ const CHECKS: CheckDef[] = [
     run: async (c, t) => {
       const res = await c.graphql(PROJECT_ITEMS, { org: t.org, num: t.projectNumber });
       const ok = gqlOk(res, (d) => d?.organization?.projectV2?.items);
-      return { res, ok, summary: ok ? `totalCount=${(res.data as any).data.organization.projectV2.items.totalCount}` : "" };
+      const data = (res.data as { data?: { organization?: { projectV2?: { items?: { totalCount?: number } } } } }).data;
+      return { res, ok, summary: ok ? `totalCount=${data?.organization?.projectV2?.items?.totalCount}` : "" };
     },
   },
   {
@@ -256,7 +258,8 @@ const CHECKS: CheckDef[] = [
     run: async (c, t) => {
       const res = await c.graphql(ISSUE_TYPES, { org: t.org });
       const ok = gqlOk(res, (d) => d?.organization?.issueTypes);
-      return { res, ok, summary: ok ? count((res.data as any).data.organization.issueTypes.nodes, "issue types") : "" };
+      const data = (res.data as { data?: { organization?: { issueTypes?: { nodes?: unknown[] } } } }).data;
+      return { res, ok, summary: ok ? count(data?.organization?.issueTypes?.nodes, "issue types") : "" };
     },
   },
   {

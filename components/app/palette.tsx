@@ -65,23 +65,8 @@ function TaskLine({ task, where }: { task: Task; where?: SearchHit["in"] }) {
 }
 
 export function CommandPalette() {
-  const app = useApp();
-  const { data, views, syncNow, setTheme, theme, byNumber } = app;
-  const { openCompose, tasks } = useTasks();
-  const router = useRouter();
-  const openIssue = useOpenIssue();
-  const openInTab = useOpenIssueInTab();
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
-  // The highlighted row by item id, not by position: task results arrive after
-  // the issue and command rows, and a position would then point at another item
-  // under the user's finger when Enter is pressed.
-  const [activeId, setActiveId] = useState<string | null>(null);
-  // What the server found in task descriptions and comments for the query it answered.
-  const [remote, setRemote] = useState<{ q: string; hits: SearchHit[] }>({ q: "", hits: [] });
-  const listRef = useRef<HTMLDivElement>(null);
-  // Unique per instance, so two palettes don't share option ids.
-  const listboxId = useId();
   const [recent, setRecent] = useState<number[]>([]);
   // The issue open in the side panel when the palette opened: it gets actions of its own.
   const [target, setTarget] = useState<{ n: number } | null>(null);
@@ -89,7 +74,6 @@ export function CommandPalette() {
   useEffect(() => {
     const show = () => {
       setQ("");
-      setActiveId(null);
       setRecent(recentIssues());
       const sp = new URL(window.location.href).searchParams;
       const issue = parseIssueNumber(sp.get(PEEK_PARAM));
@@ -111,10 +95,44 @@ export function CommandPalette() {
     };
   }, [open]);
 
+  // Only while it is open: the body searches every issue and task, and a closed
+  // palette should cost nothing on the next render of the app shell.
+  return (
+    <Dialog open={open} onClose={() => setOpen(false)} label="Command palette" width={640}>
+      {open && <PaletteBody q={q} onQuery={setQ} recent={recent} target={target} onClose={() => setOpen(false)} />}
+    </Dialog>
+  );
+}
+
+type BodyProps = {
+  q: string;
+  onQuery: (q: string) => void;
+  recent: number[];
+  target: { n: number } | null;
+  onClose: () => void;
+};
+
+function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
+  const app = useApp();
+  const { data, views, syncNow, setTheme, theme, byNumber } = app;
+  const { openCompose, tasks } = useTasks();
+  const router = useRouter();
+  const openIssue = useOpenIssue();
+  const openInTab = useOpenIssueInTab();
+  // The highlighted row by item id, not by position: task results arrive after
+  // the issue and command rows, and a position would then point at another item
+  // under the user's finger when Enter is pressed.
+  const [activeId, setActiveId] = useState<string | null>(null);
+  // What the server found in task descriptions and comments for the query it answered.
+  const [remote, setRemote] = useState<{ q: string; hits: SearchHit[] }>({ q: "", hits: [] });
+  const listRef = useRef<HTMLDivElement>(null);
+  // Unique per instance, so two palettes don't share option ids.
+  const listboxId = useId();
+
   // Task descriptions and comments live on the server: ask once typing pauses.
   useEffect(() => {
     const query = q.trim();
-    if (!open || !query) return;
+    if (!query) return;
     const ctl = new AbortController();
     const timer = setTimeout(() => {
       fetch(`/api/tasks/search?q=${encodeURIComponent(query)}`, { signal: ctl.signal, cache: "no-store" })
@@ -128,7 +146,7 @@ export function CommandPalette() {
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [q, open]);
+  }, [q]);
 
   const go = useCallback((href: string) => () => router.push(href), [router]);
   const ico = (name: IconName) => <Icon name={name} size={15} className="text-faint" />;
@@ -306,19 +324,19 @@ export function CommandPalette() {
 
   const run = (it: Item | undefined, mods: { meta?: boolean; shift?: boolean; alt?: boolean } = {}) => {
     if (!it) return;
-    setOpen(false);
+    onClose();
     it.run({ meta: !!mods.meta, shift: !!mods.shift, alt: !!mods.alt });
   };
   const mods = (e: React.KeyboardEvent | React.MouseEvent) => ({ meta: e.metaKey || e.ctrlKey, shift: e.shiftKey, alt: e.altKey });
 
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="Command palette" width={640}>
+    <Dialog open onClose={onClose} label="Command palette" width={640}>
       <div className="flex items-center gap-2.5 border-b border-line px-4">
         <Icon name="search" size={16} className="text-faint" />
         <input
           autoFocus
           value={q}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
               e.preventDefault();

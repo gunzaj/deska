@@ -48,8 +48,9 @@ function toItem(n: Node): RelatedIssue[] {
 /** The issue's blockers, the issues it blocks and its related issues, or null when GitHub has no such issue. */
 export async function fetchRelations(token: string, repoFull: string, number: number): Promise<Relations | null> {
   const [owner, name] = repoFull.split("/") as [string, string];
-  const res = await gqlClient(token)(QUERY, { owner, name, number });
-  const issue = res?.repository?.issue as { blockedBy?: { nodes: Node[] }; blocking?: { nodes: Node[] }; relatesTo?: { nodes: Node[] } } | null | undefined;
+  type RelationsAnswer = { repository: { issue: { blockedBy?: { nodes: Node[] }; blocking?: { nodes: Node[] }; relatesTo?: { nodes: Node[] } } | null } | null };
+  const res = await gqlClient(token)<RelationsAnswer>(QUERY, { owner, name, number });
+  const issue = res?.repository?.issue;
   if (!issue) return null;
   return {
     blockedBy: (issue.blockedBy?.nodes ?? []).flatMap(toItem),

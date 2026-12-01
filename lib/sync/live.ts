@@ -14,6 +14,7 @@ import type {
   FullSnapshot,
   SnapshotField,
   SnapshotIssue,
+  SnapshotIteration,
   SnapshotIssueType,
   SnapshotLabel,
   SnapshotMilestone,
@@ -59,10 +60,21 @@ async function fetchMetadata(
   // Every page of fields: the result is imported as complete, so a field left
   // off a short first page would be marked missing (§4.1) and lose its values.
   let projectId = "";
-  const fieldNodes: any[] = [];
+  type FieldNode = Omit<SnapshotField, "iterations"> & {
+    configuration?: { iterations?: SnapshotIteration[] | null; completedIterations?: SnapshotIteration[] | null } | null;
+  };
+  const fieldNodes: FieldNode[] = [];
   let after: string | null = null;
   for (let page = 0; page < MAX_META_PAGES; page++) {
-    const fieldsRes: any = await gql(
+    type FieldsAnswer = {
+      organization: {
+        projectV2: {
+          id: string;
+          fields: { pageInfo?: { hasNextPage?: boolean | null; endCursor?: string | null } | null; nodes?: FieldNode[] | null };
+        } | null;
+      } | null;
+    };
+    const fieldsRes: FieldsAnswer = await gql<FieldsAnswer>(
       `query DeskaSyncFields($org:String!, $num:Int!, $after:String) { organization: repositoryOwner(login:$org) { ... on ProjectV2Owner { projectV2(number:$num) {
       id fields(first:50, after:$after) { pageInfo { hasNextPage endCursor } nodes {
         ... on ProjectV2Field { id name dataType }
@@ -74,14 +86,14 @@ async function fetchMetadata(
     const project = fieldsRes?.organization?.projectV2;
     if (!project) throw new ProjectNotFoundError(org, num);
     projectId = project.id;
-    fieldNodes.push(...project.fields.nodes);
+    fieldNodes.push(...(project.fields.nodes ?? []));
     const info = project.fields.pageInfo;
     if (!info?.hasNextPage || !info.endCursor) break;
-    after = info.endCursor;
+    after = info.endCursor ?? null;
   }
   return {
     projectId,
-    fields: fieldNodes.map((f: any) => ({
+    fields: fieldNodes.map((f) => ({
       id: f.id,
       name: f.name,
       dataType: f.dataType,
@@ -101,14 +113,15 @@ async function fetchIssueTypes(token: string, org: string): Promise<SnapshotIssu
     const types: SnapshotIssueType[] = [];
     let after: string | null = null;
     for (let page = 0; page < MAX_META_PAGES; page++) {
-      const res: any = await gqlClient(token)(
+      type TypesAnswer = { organization: { issueTypes?: { pageInfo?: { hasNextPage?: boolean | null; endCursor?: string | null } | null; nodes?: SnapshotIssueType[] | null } | null } | null };
+      const res: TypesAnswer = await gqlClient(token)<TypesAnswer>(
         `query DeskaSyncIssueTypes($org:String!, $after:String) { organization: repositoryOwner(login:$org) { ... on Organization { issueTypes(first:50, after:$after) { pageInfo { hasNextPage endCursor } nodes { id name color description } } } } }`,
         { org, after },
       );
       const conn = res?.organization?.issueTypes;
       types.push(...(conn?.nodes ?? []));
       if (!conn?.pageInfo?.hasNextPage || !conn.pageInfo.endCursor) break;
-      after = conn.pageInfo.endCursor;
+      after = conn.pageInfo.endCursor ?? null;
     }
     return types;
   } catch (e) {

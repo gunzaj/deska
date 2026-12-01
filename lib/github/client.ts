@@ -56,12 +56,14 @@ function buildRestClient(token: string) {
   });
 }
 
-type GqlClient = ReturnType<typeof buildGqlClient>;
-function buildGqlClient(token: string) {
-  return graphql.defaults({ baseUrl: githubApiBase(), headers: { authorization: `bearer ${token}` }, request: { fetch: timedFetch } }) as (
-    q: string,
-    p?: Record<string, unknown>,
-  ) => Promise<any>;
+/**
+ * One typed GraphQL call: the answer's shape is the caller's to declare, so the
+ * write client, the live source and the probe read fields instead of `any`.
+ */
+export type GqlClient = <T = unknown>(q: string, p?: Record<string, unknown>) => Promise<T>;
+
+function buildGqlClient(token: string): GqlClient {
+  return graphql.defaults({ baseUrl: githubApiBase(), headers: { authorization: `bearer ${token}` }, request: { fetch: timedFetch } }) as unknown as GqlClient;
 }
 
 // The throttling plugin keeps rate-limit state on the instance, so building a

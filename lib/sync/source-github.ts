@@ -390,7 +390,8 @@ export class GitHubSource implements SyncSource {
    * would read as "cleared" and wipe that field in the cache.
    */
   async scanProjectItems(cursor: string | null): Promise<{ items: SnapshotProjectItem[]; nextCursor: string | null; total: number }> {
-    const res = await this.gql(
+    type ScanAnswer = { organization: { projectV2: { items?: GqlItemConnection } | null } | null };
+    const res: ScanAnswer = await this.gql<ScanAnswer>(
       `query DeskaSyncItems($org:String!, $num:Int!, $after:String) {
         organization: repositoryOwner(login:$org) { ... on ProjectV2Owner { projectV2(number:$num) {
           items(first:100, after:$after) {
@@ -437,7 +438,7 @@ export class GitHubSource implements SyncSource {
    * The owner may be an organization or a user (§1.2), so both fragments ask for `login`.
    */
   async fetchProjectItem(issueNodeId: string): Promise<SnapshotProjectItem | null> {
-    const res = await this.gql(
+    const res = await this.gql<{ node: { projectItems?: GqlItemConnection } | null }>(
       `query($id:ID!) { node(id:$id) { ... on Issue { projectItems(first:50) { nodes {
         id updatedAt project { number owner { ... on Organization { login } ... on User { login } } }
         fieldValues(first:50) { nodes {

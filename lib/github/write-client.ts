@@ -1,85 +1,34 @@
 // Real GitHub write client. Sends every mutation with the acting user's own
 // token so GitHub history shows the real person. Only reachable when
 // WRITE_MODE=on (off in production until IT/security sign-off).
-import { gqlClient, restClient } from "./client";
+import { gqlClient, restClient, type GqlClient } from "./client";
 import { githubTarget, pinnedProjectId, type GithubTarget } from "../config";
 import { NonRetryableError, type PostedComment, type WriteClient } from "../outbox/worker";
+import { assertAllowedMutation, assertAllowedRest, WriteRefused } from "./allowlist";
 import { dimFieldId, isDimKey, type FieldRef, type ProjectFieldMap } from "../sync/field-map";
 import type { CreateIssuePayload } from "../outbox/create";
 import type { WriteGate } from "../writes/gate";
 
-/**
- * SPEC §4.8: the only GitHub operations Deska may ever send. Anything else
- * throws before a request leaves the process. There is no delete in this list and
- * no field, option or iteration mutation: a test fails when one is added.
- */
-export const ALLOWED_MUTATIONS: readonly string[] = [
-  // Add an issue to the pinned project (before setting its fields).
-  "addProjectV2ItemById",
-  // Set or clear a project field value (Sprint, Status, Priority, dimensions).
-  "updateProjectV2ItemFieldValue",
-  "clearProjectV2ItemFieldValue",
-  // Set an issue's type.
-  "updateIssueIssueType",
-  // Relationships: parent / sub-issues, "blocked by" / "blocking" and "relates to". These
-  // link or unlink two issues; neither issue is changed or deleted.
-  "addSubIssue",
-  "removeSubIssue",
-  "addBlockedBy",
-  "removeBlockedBy",
-  "addRelatesTo",
-  "removeRelatesTo",
-];
-
-/** REST writes the allowlist covers. The REST client is only called through these. */
-export const ALLOWED_REST_WRITES: readonly string[] = [
-  // Milestone and close/reopen (state, state_reason).
-  "issues.update",
-  // Create issue (W3).
-  "issues.create",
-  // Labels and assignees, as deltas.
-  "issues.addLabels",
-  "issues.removeLabel",
-  "issues.addAssignees",
-  "issues.removeAssignees",
-  // Post a comment on an issue. Comments are never edited or deleted.
-  "issues.createComment",
-];
-
-/**
- * The operation allowlist is checked here, not at the call sites: every GraphQL
- * mutation and every REST write goes through these two methods, so an operation
- * added anywhere in this class is refused unless it is on the list.
- */
-export class WriteRefused extends NonRetryableError {
-  constructor(message: string) {
-    super(message);
-    this.name = "WriteRefused";
-  }
-}
-
-/** The mutation's name: the first field inside a GraphQL `mutation` document. */
-export function mutationName(query: string): string {
-  const m = /\bmutation\b[^{]*\{\s*([A-Za-z_][A-Za-z0-9_]*)/.exec(query);
-  if (!m) throw new WriteRefused("refusing a GraphQL mutation without a name");
-  return m[1]!;
-}
-
-/** Throws unless the mutation is on the allowlist (SPEC §4.8). Exported for the test. */
-export function assertAllowedMutation(query: string): string {
-  const name = mutationName(query);
-  if (!ALLOWED_MUTATIONS.includes(name)) throw new WriteRefused(`refusing GitHub mutation ${name}: not in the operation allowlist (SPEC §4.8)`);
-  return name;
-}
-
-/** Throws unless the REST write is on the allowlist (SPEC §4.8). Exported for the test. */
-export function assertAllowedRest(op: string): string {
-  if (!ALLOWED_REST_WRITES.includes(op)) throw new WriteRefused(`refusing GitHub REST write ${op}: not in the operation allowlist (SPEC §4.8)`);
-  return op;
-}
+// Callers and tests import the allowlist from here.
+export { ALLOWED_MUTATIONS, ALLOWED_REST_WRITES, assertAllowedMutation, assertAllowedRest, mutationName, WriteRefused } from "./allowlist";
 
 /** Waits before each look for a project item GitHub says already exists (see `itemFor`). */
 const ALREADY_ADDED_WAITS_MS = [0, 500, 1500, 3000];
+
+/** The parts of GitHub's GraphQL answers this client reads. */
+type PageInfo = { hasNextPage?: boolean | null; endCursor?: string | null };
+type FieldValue = { optionId?: string | null; iterationId?: string | null; field?: { id?: string | null; name?: string | null } | null };
+type ValuesConnection = { pageInfo?: PageInfo | null; nodes?: (FieldValue | null)[] | null };
+type ItemConnection = {
+  pageInfo?: PageInfo | null;
+  nodes?: { id: string; project: { id: string }; fieldValues?: ValuesConnection | null }[] | null;
+};
+type LinkConnection = { pageInfo?: PageInfo | null; nodes?: ({ id?: string | null } | null)[] | null };
+type MetaQuery = {
+  organization: {
+    projectV2: { id: string; fields: { pageInfo?: PageInfo | null; nodes?: { id: string; name: string; dataType: string; options?: { id: string; name: string }[] }[] | null } } | null;
+  } | null;
+};
 
 type FieldMeta = {
   id: string;
@@ -103,7 +52,7 @@ function sortedNames(rows: { login?: string | null; name?: string | null }[]): s
 
 export class GitHubWriteClient implements WriteClient {
   private rest: ReturnType<typeof restClient>;
-  private gql: ReturnType<typeof gqlClient>;
+  private gql: GqlClient;
   private owner: string;
   private repo: string;
   private org: string;
@@ -135,17 +84,17 @@ export class GitHubWriteClient implements WriteClient {
   }
 
   /** A GraphQL mutation, refused unless its name is on the allowlist (SPEC §4.8). */
-  private async mutate(query: string, variables: Record<string, unknown>): Promise<any> {
+  private async mutate<T>(query: string, variables: Record<string, unknown>): Promise<T> {
     assertAllowedMutation(query);
-    return this.gql(query, variables);
+    return this.gql<T>(query, variables);
   }
 
   /** A REST write, refused unless its operation is on the allowlist (SPEC §4.8). */
-  private async restWrite(op: string, params: Record<string, unknown>): Promise<any> {
+  private async restWrite<T = unknown>(op: string, params: Record<string, unknown>): Promise<T> {
     assertAllowedRest(op);
     // `issues.update` -> `this.rest.issues.update` (the client is already the issues API).
     const method = op.replace(/^issues\./, "");
-    return (this.rest.issues as unknown as Record<string, (p: Record<string, unknown>) => Promise<any>>)[method]!(params);
+    return (this.rest.issues as unknown as Record<string, (p: Record<string, unknown>) => Promise<T>>)[method]!(params);
   }
 
   private loadMeta(): Promise<Meta> {
@@ -157,7 +106,7 @@ export class GitHubWriteClient implements WriteClient {
         const nodes: { id: string; name: string; dataType: string; options?: { id: string; name: string }[] }[] = [];
         let after: string | null = null;
         for (;;) {
-          const res: any = await this.gql(
+          const res: MetaQuery = await this.gql<MetaQuery>(
             `query($org:String!, $num:Int!, $after:String) {
               organization: repositoryOwner(login:$org) { ... on ProjectV2Owner { projectV2(number:$num) {
                 id
@@ -173,11 +122,13 @@ export class GitHubWriteClient implements WriteClient {
             }`,
             { org: this.org, num: this.projectNumber, after },
           );
-          project = res.organization.projectV2;
-          nodes.push(...res.organization.projectV2.fields.nodes);
-          const page = res.organization.projectV2.fields.pageInfo;
+          const found = res.organization?.projectV2;
+          if (!found) throw new NonRetryableError(`project ${this.projectNumber} in ${this.org} is not visible to this token`);
+          project = found;
+          nodes.push(...(found.fields.nodes ?? []));
+          const page = found.fields.pageInfo;
           if (!page?.hasNextPage) break;
-          after = page.endCursor;
+          after = page.endCursor ?? null;
         }
         const pinned = this.pinned;
         if (pinned && project!.id !== pinned) {
@@ -227,7 +178,7 @@ export class GitHubWriteClient implements WriteClient {
     // issue that already had one.
     let cursor: string | null = null;
     for (;;) {
-      const res = await this.gql(
+      const res: { node: { projectItems?: ItemConnection | null } | null } = await this.gql<{ node: { projectItems?: ItemConnection | null } | null }>(
         `query($id:ID!, $after:String) { node(id:$id) { ... on Issue { projectItems(first:100, after:$after) {
           pageInfo { hasNextPage endCursor }
           nodes { id project { id } } } } } }`,
@@ -235,15 +186,13 @@ export class GitHubWriteClient implements WriteClient {
       );
       const conn = res.node?.projectItems;
       if (!conn) return null;
-      const existing = conn.nodes?.find(
-        (n: { project: { id: string } }) => n.project.id === meta.projectId,
-      );
+      const existing = conn.nodes?.find((n) => n.project.id === meta.projectId);
       if (existing) {
         this.items.set(issueNodeId, existing.id);
         return existing.id;
       }
       if (!conn.pageInfo?.hasNextPage) return null;
-      cursor = conn.pageInfo.endCursor;
+      cursor = conn.pageInfo.endCursor ?? null;
     }
   }
 
@@ -251,9 +200,9 @@ export class GitHubWriteClient implements WriteClient {
     const existing = await this.findItem(issueNodeId);
     if (existing) return existing;
     const meta = await this.loadMeta();
-    let added: any;
+    let added: { addProjectV2ItemById: { item: { id: string } } };
     try {
-      added = await this.mutate(
+      added = await this.mutate<{ addProjectV2ItemById: { item: { id: string } } }>(
         `mutation($project:ID!, $content:ID!) { addProjectV2ItemById(input:{projectId:$project, contentId:$content}) { item { id } } }`,
         { project: meta.projectId, content: issueNodeId },
       );
@@ -278,12 +227,12 @@ export class GitHubWriteClient implements WriteClient {
 
   async readField(issueNodeId: string, field: string | null): Promise<unknown> {
     if (field === "parent") {
-      const res = await this.gql(`query($id:ID!) { node(id:$id) { ... on Issue { parent { id } } } }`, { id: issueNodeId });
+      const res = await this.gql<{ node: { parent?: { id: string } | null } | null }>(`query($id:ID!) { node(id:$id) { ... on Issue { parent { id } } } }`, { id: issueNodeId });
       return res.node?.parent?.id ?? null;
     }
     if (field === "type") {
       // GraphQL for Type (M0 §f): the native issue type's node ID, or null.
-      const res = await this.gql(`query($id:ID!) { node(id:$id) { ... on Issue { issueType { id } } } }`, { id: issueNodeId });
+      const res = await this.gql<{ node: { issueType?: { id: string } | null } | null }>(`query($id:ID!) { node(id:$id) { ... on Issue { issueType { id } } } }`, { id: issueNodeId });
       return res.node?.issueType?.id ?? null;
     }
     if (field === "milestone") {
@@ -315,7 +264,7 @@ export class GitHubWriteClient implements WriteClient {
     // the paged lookups below.
     if (!this.items.has(issueNodeId)) {
       const meta = await this.loadMeta();
-      const res: any = await this.gql(
+      const res: { node: { projectItems?: ItemConnection | null } | null } = await this.gql<{ node: { projectItems?: ItemConnection | null } | null }>(
         `query($id:ID!) { node(id:$id) { ... on Issue { projectItems(first:100) {
           pageInfo { hasNextPage }
           nodes { id project { id } fieldValues(first:50) {
@@ -328,7 +277,7 @@ export class GitHubWriteClient implements WriteClient {
         { id: issueNodeId },
       );
       const conn = res.node?.projectItems;
-      const item = conn?.nodes?.find((n: { project: { id: string } }) => n.project.id === meta.projectId);
+      const item = conn?.nodes?.find((n) => n.project.id === meta.projectId);
       if (item) {
         this.items.set(issueNodeId, item.id);
         const values = item.fieldValues;
@@ -347,7 +296,7 @@ export class GitHubWriteClient implements WriteClient {
     // check and the write overwrote a value someone else had set (v5 2.7).
     let after: string | null = null;
     for (;;) {
-      const res: any = await this.gql(
+      const res: { node: { fieldValues?: ValuesConnection | null } | null } = await this.gql<{ node: { fieldValues?: ValuesConnection | null } | null }>(
         `query($item:ID!, $after:String) { node(id:$item) { ... on ProjectV2Item { fieldValues(first:50, after:$after) {
           pageInfo { hasNextPage endCursor }
           nodes {
@@ -362,7 +311,7 @@ export class GitHubWriteClient implements WriteClient {
         if (fv?.field?.id === ref.id) return fv.optionId ?? fv.iterationId ?? null;
       }
       if (!values?.pageInfo?.hasNextPage) return null;
-      after = values.pageInfo.endCursor;
+      after = values.pageInfo.endCursor ?? null;
     }
   }
 
@@ -473,14 +422,14 @@ export class GitHubWriteClient implements WriteClient {
     const ids: string[] = [];
     let after: string | null = null;
     for (;;) {
-      const res: any = await this.gql(
+      const res: { node: Record<string, LinkConnection | undefined> | null } = await this.gql<{ node: Record<string, LinkConnection | undefined> | null }>(
         `query($id:ID!, $after:String) { node(id:$id) { ... on Issue { ${field}(first:100, after:$after) { pageInfo { hasNextPage endCursor } nodes { id } } } } }`,
         { id: issueNodeId, after },
       );
       const conn = res.node?.[field];
       for (const n of conn?.nodes ?? []) if (n?.id) ids.push(n.id);
       if (!conn?.pageInfo?.hasNextPage) return ids;
-      after = conn.pageInfo.endCursor;
+      after = conn.pageInfo.endCursor ?? null;
     }
   }
 
@@ -618,10 +567,11 @@ export class GitHubWriteClient implements WriteClient {
    * to an unrelated issue here: the node's own repository must match (v5 1.1).
    */
   private async issueNumber(issueNodeId: string): Promise<number> {
-    const res = await this.gql(`query($id:ID!) { node(id:$id) { ... on Issue { number repository { nameWithOwner } } } }`, {
-      id: issueNodeId,
-    });
-    const node = res.node as { number: number; repository?: { nameWithOwner?: string } } | null;
+    const res = await this.gql<{ node: { number: number; repository?: { nameWithOwner?: string } } | null }>(
+      `query($id:ID!) { node(id:$id) { ... on Issue { number repository { nameWithOwner } } } }`,
+      { id: issueNodeId },
+    );
+    const node = res.node;
     if (!node) throw new NonRetryableError("the issue no longer exists on GitHub");
     const actual = node.repository?.nameWithOwner ?? "";
     const expected = `${this.owner}/${this.repo}`;

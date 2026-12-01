@@ -5,12 +5,12 @@
 // browser; every other URL and request is blocked (§2.2).
 import { fork, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, safeStorage, session, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess, type WebContents } from "electron";
-import { AI_KEY, CHANNELS, DEFAULT_DESKTOP_PREFS, CLASSIC_TOKEN, type AiKeyStatus, FINE_GRAINED_TOKEN, type DesktopPrefs, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type ServerMessage, type ServerReply, type TokenAuth, type TokenStatus } from "./bridge";
+import { AI_KEY, CHANNELS, DEFAULT_DESKTOP_PREFS, CLASSIC_TOKEN, FINE_GRAINED_TOKEN, type DesktopPrefs, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type ServerMessage, type ServerReply } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, serverEnv, type GhRead } from "./gh";
 import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
@@ -18,6 +18,7 @@ import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { classifyUrl, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs, parsePrefsPatch } from "./prefs";
 import { actionAt, actionRequest, reminderOptions } from "./reminder-notification";
+import { secretStore } from "./secrets";
 
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
 const LOOPBACK_API = /^http:\/\/127\.0\.0\.1:\d{2,5}$/; // lib/config.ts
@@ -305,114 +306,11 @@ async function offerRecovery(origin: string, secret: string): Promise<void> {
   }
 }
 
-// --- token store (SPEC §2.3) ------------------------------------------------
+// --- token and key stores (SPEC §2.3, §4.9): one implementation --------------
 
-const tokenFile = () => path.join(app.getPath("userData"), "github-token.bin");
-
-function tokenStatus(): TokenStatus {
-  return { stored: existsSync(tokenFile()), encryptionAvailable: safeStorage.isEncryptionAvailable() };
-}
-
-let tokenMessageId = 0;
-const tokenAcks = new Map<number, () => void>();
-
-/** Hands the token (or its removal) to the server and waits until it holds it. */
-function sendToken(s: Server, token: string | null, source: "launch" | "user", extra: { auth?: TokenAuth; reread?: boolean } = {}): Promise<void> {
-  const id = ++tokenMessageId;
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      tokenAcks.delete(id);
-      reject(new Error("The local server did not take the token."));
-    }, 10_000);
-    tokenAcks.set(id, () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    s.send({ type: "token", token, source, id, ...extra });
-  });
-}
-
-function readStoredToken(): string | null {
-  if (!existsSync(tokenFile()) || !safeStorage.isEncryptionAvailable()) return null;
-  try {
-    return safeStorage.decryptString(readFileSync(tokenFile()));
-  } catch {
-    log("the stored GitHub token could not be decrypted");
-    return null;
-  }
-}
-
-// --- AI API key store (SPEC §2.3, §4.9): the same rules as the token ----------
-
-const aiKeyFile = () => path.join(app.getPath("userData"), "ai-key.bin");
-
-function aiKeyStatus(): AiKeyStatus {
-  return { stored: existsSync(aiKeyFile()), encryptionAvailable: safeStorage.isEncryptionAvailable() };
-}
-
-const transcribeKeyFile = () => path.join(app.getPath("userData"), "transcribe-key.bin");
-
-function transcribeKeyStatus(): AiKeyStatus {
-  return { stored: existsSync(transcribeKeyFile()), encryptionAvailable: safeStorage.isEncryptionAvailable() };
-}
-
-let aiKeyMessageId = 0;
-const aiKeyAcks = new Map<number, () => void>();
-
-let transcribeKeyMessageId = 0;
-const transcribeKeyAcks = new Map<number, () => void>();
-
-/** Hands the AI key (or its removal) to the server and waits until it holds it. */
-function sendAiKey(s: Server, key: string | null): Promise<void> {
-  const id = ++aiKeyMessageId;
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      aiKeyAcks.delete(id);
-      reject(new Error("The local server did not take the key."));
-    }, 10_000);
-    aiKeyAcks.set(id, () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    s.send({ type: "ai-key", key, id });
-  });
-}
-
-function readStoredAiKey(): string | null {
-  if (!existsSync(aiKeyFile()) || !safeStorage.isEncryptionAvailable()) return null;
-  try {
-    return safeStorage.decryptString(readFileSync(aiKeyFile()));
-  } catch {
-    log("the stored AI key could not be decrypted");
-    return null;
-  }
-}
-
-/** Hands Ramble's transcription key (or its removal) to the server and waits until it holds it. */
-function sendTranscribeKey(s: Server, key: string | null): Promise<void> {
-  const id = ++transcribeKeyMessageId;
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      transcribeKeyAcks.delete(id);
-      reject(new Error("The local server did not take the transcription key."));
-    }, 10_000);
-    transcribeKeyAcks.set(id, () => {
-      clearTimeout(timer);
-      resolve();
-    });
-    s.send({ type: "transcribe-key", key, id });
-  });
-}
-
-function readStoredTranscribeKey(): string | null {
-  if (!existsSync(transcribeKeyFile()) || !safeStorage.isEncryptionAvailable()) return null;
-  try {
-    return safeStorage.decryptString(readFileSync(transcribeKeyFile()));
-  } catch {
-    log("the stored transcription key could not be decrypted");
-    return null;
-  }
-}
+const tokenStore = secretStore({ file: "github-token.bin", type: "token", field: "token", label: "GitHub token" }, log);
+const aiKeyStore = secretStore({ file: "ai-key.bin", type: "ai-key", field: "key", label: "AI key" }, log);
+const transcribeKeyStore = secretStore({ file: "transcribe-key.bin", type: "transcribe-key", field: "key", label: "transcription key" }, log);
 
 // --- GitHub CLI login (SPEC §2.3, §3.1) ---------------------------------------
 
@@ -436,7 +334,7 @@ async function applyGh(s: Server, source: "launch" | "user", opts: { force?: boo
   const read = await readGhToken(loginPath);
   const token = read.state === "ok" ? read.token : null;
   const same = ghSent?.state === read.state && ghSent.token === token;
-  if (!same || opts.force) await sendToken(s, token, source, { auth: { source: "gh", cli: read.state }, reread: opts.reread });
+  if (!same || opts.force) await tokenStore.send(s, token, { source, auth: { source: "gh", cli: read.state }, reread: opts.reread });
   // Only once the server took it: a timed-out send is tried again by the next wake.
   ghSent = { state: read.state, token };
   return read;
@@ -737,57 +635,57 @@ function registerIpc() {
   // Errors thrown here reach the page as the rejection message: they never
   // include the token.
   ipcMain.handle(CHANNELS.tokenSet, async (e, token: unknown) => {
-    if (!fromApp(e) || !server) return tokenStatus();
+    if (!fromApp(e) || !server) return tokenStore.status();
     const value = typeof token === "string" ? token.trim() : "";
     if (!FINE_GRAINED_TOKEN.test(value) && !CLASSIC_TOKEN.test(value)) throw new Error("Deska needs a GitHub personal access token. It starts with github_pat_ (fine-grained) or ghp_ (classic).");
     if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    writeAtomic(tokenFile(), safeStorage.encryptString(value));
+    tokenStore.write(value);
     setAuthSource("token");
-    await sendToken(server, value, "user", { auth: { source: "token" } });
-    return tokenStatus();
+    await tokenStore.send(server, value, { source: "user", auth: { source: "token" } });
+    return tokenStore.status();
   });
   ipcMain.handle(CHANNELS.tokenClear, async (e) => {
-    if (!fromApp(e) || !server) return tokenStatus();
+    if (!fromApp(e) || !server) return tokenStore.status();
     // "Disconnect GitHub": the stored token goes, and the GitHub CLI source is
     // turned off (the CLI itself stays logged in).
-    rmSync(tokenFile(), { force: true });
+    tokenStore.clear();
     setAuthSource("token");
-    await sendToken(server, null, "user", { auth: { source: "token" } });
-    return tokenStatus();
+    await tokenStore.send(server, null, { source: "user", auth: { source: "token" } });
+    return tokenStore.status();
   });
   // Errors thrown here reach the page as the rejection message: never the key.
   ipcMain.handle(CHANNELS.aiKeySet, async (e, key: unknown) => {
-    if (!fromApp(e) || !server) return aiKeyStatus();
+    if (!fromApp(e) || !server) return aiKeyStore.status();
     const value = typeof key === "string" ? key.trim() : "";
     if (!AI_KEY.test(value)) throw new Error("That does not look like an API key (8–512 characters, no spaces).");
     if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    writeAtomic(aiKeyFile(), safeStorage.encryptString(value));
-    await sendAiKey(server, value);
-    return aiKeyStatus();
+    aiKeyStore.write(value);
+    await aiKeyStore.send(server, value);
+    return aiKeyStore.status();
   });
   ipcMain.handle(CHANNELS.aiKeyClear, async (e) => {
-    if (!fromApp(e) || !server) return aiKeyStatus();
-    rmSync(aiKeyFile(), { force: true });
-    await sendAiKey(server, null);
-    return aiKeyStatus();
+    if (!fromApp(e) || !server) return aiKeyStore.status();
+    aiKeyStore.clear();
+    await aiKeyStore.send(server, null);
+    return aiKeyStore.status();
   });
-  ipcMain.handle(CHANNELS.aiKeyStatus, (e) => (fromApp(e) ? aiKeyStatus() : null));
+  ipcMain.handle(CHANNELS.aiKeyStatus, (e) => (fromApp(e) ? aiKeyStore.status() : null));
   ipcMain.handle(CHANNELS.transcribeKeySet, async (e, key: unknown) => {
-    if (!fromApp(e) || !server) return transcribeKeyStatus();
+    if (!fromApp(e) || !server) return transcribeKeyStore.status();
     const value = typeof key === "string" ? key.trim() : "";
     if (!AI_KEY.test(value)) throw new Error("That does not look like an API key (8–512 characters, no spaces).");
     if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    writeAtomic(transcribeKeyFile(), safeStorage.encryptString(value));
-    await sendTranscribeKey(server, value);
-    return transcribeKeyStatus();
+    transcribeKeyStore.write(value);
+    await transcribeKeyStore.send(server, value);
+    return transcribeKeyStore.status();
   });
   ipcMain.handle(CHANNELS.transcribeKeyClear, async (e) => {
-    if (!fromApp(e) || !server) return transcribeKeyStatus();
-    rmSync(transcribeKeyFile(), { force: true });
-    await sendTranscribeKey(server, null);
-    return transcribeKeyStatus();
+    if (!fromApp(e) || !server) return transcribeKeyStore.status();
+    transcribeKeyStore.clear();
+    await transcribeKeyStore.send(server, null);
+    return transcribeKeyStore.status();
   });
-  ipcMain.handle(CHANNELS.transcribeKeyStatus, (e) => (fromApp(e) ? transcribeKeyStatus() : null));
+  ipcMain.handle(CHANNELS.transcribeKeyStatus, (e) => (fromApp(e) ? transcribeKeyStore.status() : null));
   ipcMain.handle(CHANNELS.githubStatus, (e) => (fromApp(e) ? githubAuthStatus() : null));
   ipcMain.handle(CHANNELS.githubUseCli, async (e) => {
     if (!fromApp(e) || !server) return null;
@@ -795,9 +693,9 @@ function registerIpc() {
     // Nothing to switch to: the page shows what is wrong with the CLI.
     if (read.state !== "ok") return githubAuthStatus(read);
     // The stored token goes first: with this source nothing of the token is on disk.
-    rmSync(tokenFile(), { force: true });
+    tokenStore.clear();
     setAuthSource("gh");
-    await sendToken(server, read.token, "user", { auth: { source: "gh", cli: "ok" } });
+    await tokenStore.send(server, read.token, { source: "user", auth: { source: "gh", cli: "ok" } });
     ghSent = { state: "ok", token: read.token };
     return githubAuthStatus(read);
   });
@@ -805,7 +703,7 @@ function registerIpc() {
     if (!fromApp(e) || !server) return null;
     return githubAuthStatus(prefs.githubAuthSource === "gh" ? await applyGh(server, "launch", { force: true }) : undefined, false);
   });
-  ipcMain.handle(CHANNELS.tokenStatus, (e) => (fromApp(e) ? tokenStatus() : null));
+  ipcMain.handle(CHANNELS.tokenStatus, (e) => (fromApp(e) ? tokenStore.status() : null));
   ipcMain.handle(CHANNELS.desktopGet, (e) => (fromApp(e) ? desktopState() : null));
   ipcMain.handle(CHANNELS.desktopSet, (e, raw: unknown) => {
     if (!fromApp(e)) return null;
@@ -892,16 +790,8 @@ async function boot() {
       if (prefs.githubAuthSource === "gh") void applyGh(s, "launch", { force: true, reread: true }).catch(logError);
       return;
     }
-    if (m?.type === "ai-key-ack") {
-      aiKeyAcks.get(m.id)?.();
-      aiKeyAcks.delete(m.id);
-      return;
-    }
-    if (m?.type === "transcribe-key-ack") {
-      transcribeKeyAcks.get(m.id)?.();
-      transcribeKeyAcks.delete(m.id);
-      return;
-    }
+    if (m?.type === "ai-key-ack") return aiKeyStore.ack(m.id);
+    if (m?.type === "transcribe-key-ack") return transcribeKeyStore.ack(m.id);
     // The server reads calendar data through this one door (CALENDAR-SPEC
     // §2.2). Only reads: the permission request is the page's click.
     if (m?.type === "calendar-request") {
@@ -920,8 +810,7 @@ async function boot() {
       );
       return;
     }
-    if (m?.type === "token-ack") tokenAcks.get(m.id)?.();
-    tokenAcks.delete((m as { id?: number } | undefined)?.id as number);
+    if (m?.type === "token-ack") tokenStore.ack(m.id);
   });
   // The second backup folder (D8 follow-up), so the first daily check can copy to it.
   if (prefs.backupFolder) s.send({ type: "backup-mirror", dir: prefs.backupFolder });
@@ -930,17 +819,17 @@ async function boot() {
   const tokenReady = (
     prefs.githubAuthSource === "gh"
       ? applyGh(s, "launch", { force: true }).then(() => undefined)
-      : Promise.resolve(readStoredToken()).then((stored) => (stored ? sendToken(s, stored, "launch", { auth: { source: "token" } }) : undefined))
+      : Promise.resolve(tokenStore.read()).then((stored) => (stored ? tokenStore.send(s, stored, { source: "launch", auth: { source: "token" } }) : undefined))
   ).catch(logError);
 
   // The AI key, if one is stored (SPEC §2.3): memory only in the server.
-  const aiKeyReady = Promise.resolve(readStoredAiKey())
-    .then((stored) => (stored ? sendAiKey(s, stored) : undefined))
+  const aiKeyReady = Promise.resolve(aiKeyStore.read())
+    .then((stored) => (stored ? aiKeyStore.send(s, stored) : undefined))
     .catch(logError);
 
   // Ramble's transcription key (item 13), if one is stored.
-  const transcribeKeyReady = Promise.resolve(readStoredTranscribeKey())
-    .then((stored) => (stored ? sendTranscribeKey(s, stored) : undefined))
+  const transcribeKeyReady = Promise.resolve(transcribeKeyStore.read())
+    .then((stored) => (stored ? transcribeKeyStore.send(s, stored) : undefined))
     .catch(logError);
 
   const ses = session.defaultSession;
