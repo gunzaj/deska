@@ -1,6 +1,7 @@
 // F0 against Postgres: field change history written by the sync upserts.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { importFull } from "@/lib/sync/import";
@@ -8,9 +9,7 @@ import { PostgresStore } from "@/lib/sync/store-postgres";
 import { fixtureSnapshot } from "../fixtures/github";
 
 async function truncate() {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
 }
 
 const changes = async () =>

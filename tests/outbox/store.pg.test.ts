@@ -1,6 +1,7 @@
 // W0/W1 against Postgres: the single-process outbox, with GitHub faked.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 // The cache re-read after a write goes through GitHubSource: fake it, and
@@ -69,9 +70,7 @@ describe("the outbox (W0: one process, no lease)", async () => {
   const count = async (table: string) => Number((await getDb().execute(sql.raw(`SELECT count(*)::int AS n FROM ${table}`))).rows[0]!.n);
 
   beforeEach(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, outbox, audit_log RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
     invalidateReadCache();
     github.issueTitle = "Bug: crash on start";

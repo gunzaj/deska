@@ -3,6 +3,7 @@
 // resuming after a quit, a remote change within one cycle, offline and 401
 // keeping the cached data, the daily reconcile, wake and "Sync now".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { fakeGitHub, gate, type FakeGitHub } from "./fake-github";
 
@@ -44,7 +45,7 @@ const kv = async (key: string) => ((await getDb().execute(sql`SELECT value FROM 
 beforeEach(async () => {
   await resetSyncService();
   resetConnectionCache();
-  await getDb().execute(sql`TRUNCATE issues, project_items, project_scan_seen, project_fields, sync_state RESTART IDENTITY CASCADE`);
+  await resetTables();
   gh.current = fakeGitHub({ extra: 5, pageSize: 2 });
   setLocalToken(TOKEN, "launch");
 });

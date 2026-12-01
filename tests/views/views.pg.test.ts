@@ -2,6 +2,7 @@
 // seeding flag and server-made IDs. Views are local: no owner, no visibility (D7).
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 describe("saved views (Postgres)", async () => {
@@ -16,7 +17,7 @@ describe("saved views (Postgres)", async () => {
   const mine = (over: Partial<View> = {}): View => ({ id: "v-mine", name: "Mine", layout: "list", filters: [], sort: [], ...over });
 
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE views, sync_state, issues, project_fields, field_options, iterations RESTART IDENTITY CASCADE`);
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
     invalidateReadCache();
     __resetViews();

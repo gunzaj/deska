@@ -1,6 +1,7 @@
 // Integration test for PostgresTaskRepo. Runs on an in-memory
 // PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it } from "vitest";
+import { resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { taskProjects, taskReminders } from "@/db/schema";
@@ -36,7 +37,7 @@ describe("PostgresTaskRepo", () => {
   const repo = new PostgresTaskRepo();
 
   beforeAll(async () => {
-    await getDb().execute(sql`TRUNCATE tasks, task_links, task_projects, task_placements, task_labels, task_label_links, task_reminders, task_completions, task_comments, notifications, user_prefs RESTART IDENTITY CASCADE`);
+    await resetTasks();
   });
 
   it("round-trips fields, including the date and priority", async () => {

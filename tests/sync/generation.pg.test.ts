@@ -2,6 +2,7 @@
 // deleted issues stay out of the read model.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 describe("sync generation (Postgres)", async () => {
@@ -14,7 +15,7 @@ describe("sync generation (Postgres)", async () => {
   const { fixtureSnapshot } = await import("../fixtures/github");
 
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`);
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   });
 

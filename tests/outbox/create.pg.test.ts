@@ -1,6 +1,7 @@
 // W3: creating an issue through one outbox job (SPEC §4.8), with GitHub faked.
 // Runs on an in-memory PGlite database.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 const github = vi.hoisted(() => ({ created: new Set<string>() }));
@@ -83,9 +84,7 @@ describe("creating an issue (W3)", async () => {
     });
 
   beforeEach(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, app_settings, outbox, audit_log RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
     invalidateReadCache();
     const store = await getStore();

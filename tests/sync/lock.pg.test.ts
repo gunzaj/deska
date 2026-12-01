@@ -1,6 +1,7 @@
 // S1 on PGlite: the in-process lock serialises cycles writing one database.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { issues } from "@/db/schema";
@@ -41,7 +42,7 @@ function racingSource() {
 
 describe("sync lock (PGlite)", () => {
   beforeAll(async () => {
-    await getDb().execute(sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, sync_state RESTART IDENTITY CASCADE`);
+    await resetTables();
     // After the initial import: polls only run from a cursor (S2).
     await getDb().execute(sql`INSERT INTO sync_state (key, value) VALUES ('issues.since', '2026-10-01T00:00:00Z')`);
   });

@@ -78,8 +78,7 @@ test("375px: a table view shows as a list, the URL keeps the table", async ({ br
 });
 
 test("touch: the reorder handle moves a task", async ({ browser }) => {
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-e2e-login": "alice" }, viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
-  const page = await context.newPage();
+  const { context, page } = await as(browser, "alice", { viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
   const stamp = Date.now().toString(36);
   const project = await (await page.request.post("/api/task-projects", { data: { name: `Touch ${stamp}`, color: "blue" } })).json();
   for (const t of ["First", "Second", "Third"]) await page.request.post("/api/tasks", { data: { title: `${t} ${stamp}`, projectId: project.id } });

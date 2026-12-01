@@ -1,11 +1,12 @@
 // D13 on PostgresTaskRepo over PGlite (the suite is shared with sections.test.ts).
 import { sql } from "drizzle-orm";
+import { resetTasks } from "../setup/db";
 import { describe, expect, it } from "vitest";
 import { getDb } from "@/db";
 import { defineSectionTests } from "./sections-suite";
 
 defineSectionTests(async () => {
-  await getDb().execute(sql`TRUNCATE tasks, task_links, task_projects, task_sections, task_placements, task_labels, task_label_links, task_reminders, task_completions, task_comments, notifications, user_prefs RESTART IDENTITY CASCADE`);
+  await resetTasks();
 });
 
 describe("task_sections schema", () => {

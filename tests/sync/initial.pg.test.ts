@@ -1,7 +1,7 @@
 // S2 against Postgres: sync:full seeds the cursors so the app can take over.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { resetTables } from "../setup/db";
 import { getDb } from "@/db";
 import { syncState } from "@/db/schema";
 import { syncFull } from "@/lib/sync/initial";
@@ -10,9 +10,7 @@ import { fixtureSnapshot } from "../fixtures/github";
 
 describe("sync:full --db (Postgres)", () => {
   beforeAll(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
   });
 
   it("leaves issues.since and project.lastScan set, and is idempotent", async () => {

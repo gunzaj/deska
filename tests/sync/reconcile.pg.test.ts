@@ -1,6 +1,7 @@
 // S6 against Postgres: the nightly reconcile on a fixture source.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { NextRequest } from "next/server";
 import { sql } from "drizzle-orm";
 
@@ -40,9 +41,7 @@ describe("nightly reconcile (Postgres)", async () => {
   }
 
   async function reset() {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, tasks, task_links RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   }
   const row = async (nodeId: string) => (await getDb().select().from(issues).where(sql`${issues.ghNodeId} = ${nodeId}`))[0]!;

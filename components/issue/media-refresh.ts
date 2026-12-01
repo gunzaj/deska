@@ -50,7 +50,12 @@ export function useMediaRefresh<T extends HTMLElement>(number: number, onFresh?:
       const video = e.target;
       if (!(video instanceof HTMLVideoElement) || !video.matches(VIDEOS)) return;
       const now = Date.now();
-      if (now - (tried.get(video) ?? -Infinity) < MEDIA_RETRY_GAP_MS) return;
+      if (now - (tried.get(video) ?? -Infinity) < MEDIA_RETRY_GAP_MS) {
+        // This URL was already replaced once and failed too: the player keeps
+        // its error. The marker is the settled state a test can wait for.
+        video.dataset.mediaExpired = "";
+        return;
+      }
       tried.set(video, now);
       const all = [...root.querySelectorAll<HTMLVideoElement>(VIDEOS)];
       const stale = video.getAttribute("src") ?? "";

@@ -242,3 +242,39 @@ test("Epics in this sprint shows GitHub's progress and links to Epics", async ({
   await expect(page).toHaveURL(/\/epics$/);
   await context.close();
 });
+
+test("panels are packed by their real height at 1280 px, with one gap between them", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 1280, height: 900 } });
+  await openHome(page);
+  const grid = page.locator("[data-home-grid]");
+  // The layout runs in a layout effect after the panels mount.
+  await expect
+    .poll(() => grid.evaluate((el) => [...el.children].every((c) => (c as HTMLElement).style.gridRowEnd.startsWith("span "))))
+    .toBe(true);
+  const panels = await grid.evaluate((el) =>
+    [...el.children].map((item) => {
+      const inner = item.firstElementChild as HTMLElement;
+      const a = item.getBoundingClientRect();
+      const b = inner.getBoundingClientRect();
+      return { extra: a.height - b.height, top: a.top, bottom: a.bottom, left: Math.round(a.left), right: Math.round(a.right), name: item.getAttribute("data-home-panel") };
+    }),
+  );
+  expect(panels.length).toBeGreaterThan(2);
+  // Each panel's box is its content plus the one gap its span added.
+  for (const p of panels) expect(p.extra, p.name ?? "").toBeGreaterThanOrEqual(15);
+  for (const p of panels) expect(p.extra, p.name ?? "").toBeLessThan(19);
+  // Two panels in the same column never overlap: the span is tall enough for its own content.
+  for (const a of panels) {
+    for (const b of panels) {
+      if (a === b || a.left !== b.left || a.right !== b.right) continue;
+      const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      expect(overlap, `${a.name} / ${b.name}`).toBeLessThanOrEqual(1);
+    }
+  }
+  // Below 900 px the grid is one column on ordinary rows: the inline styles go.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect.poll(() => grid.evaluate((el) => (el as HTMLElement).style.gridAutoRows)).toBe("");
+  const columns = await grid.evaluate((el) => new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().left))).size);
+  expect(columns).toBe(1);
+  await context.close();
+});

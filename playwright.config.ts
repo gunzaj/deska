@@ -9,17 +9,24 @@ const e2eEnv = {
   E2E_BYPASS_ACK: "i-understand",
 };
 
+// The three servers take consecutive ports from E2E_PORT_BASE, so a second
+// checkout (a worktree, a second run) starts on its own base and never talks to
+// this one's servers. A server is reused only when E2E_REUSE=1 says so: without
+// it, a stale server on the port would silently answer the tests.
+const BASE_PORT = Number(process.env.E2E_PORT_BASE ?? 3100);
+if (!Number.isInteger(BASE_PORT) || BASE_PORT < 1024 || BASE_PORT > 65333) throw new Error(`E2E_PORT_BASE=${process.env.E2E_PORT_BASE}: expected a port number`);
+const MOCKS_PORT = BASE_PORT;
 // A second project runs the smoke, task and local-data specs against the database path:
 // PGlite → getStore → the APIs (S11). Its server keeps an in-memory database
 // that it migrates and seeds with the fixtures when it starts
 // (instrumentation-node.ts), so every run starts from the same data.
-const DB_PORT = 3101;
+const DB_PORT = BASE_PORT + 1;
 
 // Specs that change settings the whole server shares ("My default" scope, time
 // zone, start page, Home layout, AI settings, theme) get their own server and run one at a time
 // (issue #6). On the shared server, the files run in parallel workers, and one
 // spec's "My default" emptied another spec's issue list mid-test.
-const SETTINGS_PORT = 3102;
+const SETTINGS_PORT = BASE_PORT + 2;
 const SHARED_SETTINGS = /(ai-settings|user-menu|filters|release-team|settings-timezone|home-settings|calendar-home|list-prefs)\.spec\.ts/;
 
 // `E2E_PROJECT=mocks pnpm test:e2e` runs one project and starts only its
@@ -42,7 +49,10 @@ export default defineConfig({
   // The dev servers compile a route on its first request: under a loaded CI
   // runner a page can take longer than the default 5 s to show its data.
   expect: { timeout: 15_000 },
-  retries: process.env.CI ? 1 : 0,
+  // Retries hide a flaky test behind a green run, so there are none by default.
+  // The reporters still mark a test that passed only on a second try as flaky;
+  // a run may ask for retries with E2E_RETRIES.
+  retries: Number(process.env.E2E_RETRIES ?? 0),
   forbidOnly: !!process.env.CI,
   // CI keeps the list too, so its log names each spec with its time. Each
   // project's run keeps its own report and traces.
@@ -51,7 +61,7 @@ export default defineConfig({
   use: { trace: "on-first-retry" },
   projects: [
     // local-data needs a database: it runs in e2e-db only.
-    { name: "mocks", testIgnore: [/local-data\.spec\.ts/, SHARED_SETTINGS], use: { baseURL: "http://localhost:3100" } },
+    { name: "mocks", testIgnore: [/local-data\.spec\.ts/, SHARED_SETTINGS], use: { baseURL: `http://localhost:${MOCKS_PORT}` } },
     { name: "mocks-settings", testMatch: SHARED_SETTINGS, workers: 1, use: { baseURL: `http://localhost:${SETTINGS_PORT}` } },
     {
       name: "e2e-db",
@@ -62,13 +72,13 @@ export default defineConfig({
   webServer: [
     {
       name: "mocks",
-      command: "pnpm dev --port 3100",
-      url: "http://localhost:3100/onboarding",
+      command: `pnpm dev --port ${MOCKS_PORT}`,
+      url: `http://localhost:${MOCKS_PORT}/onboarding`,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !!process.env.E2E_REUSE,
       env: {
         ...e2eEnv,
-        PORT: "3100",
+        PORT: String(MOCKS_PORT),
         // Mocked e2e runs on demo fixtures. Next loads .env, so an unset
         // DESKA_DB_DIR must be forced empty here or a local .env sends the pages
         // to a database.
@@ -80,7 +90,7 @@ export default defineConfig({
       command: `pnpm dev --port ${DB_PORT}`,
       url: `http://localhost:${DB_PORT}/onboarding`,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !!process.env.E2E_REUSE,
       env: { ...e2eEnv, PORT: String(DB_PORT), DESKA_DB_DIR: "memory://", DESKA_DEMO_SEED: "fixtures", NEXT_DIST_DIR: ".next-e2e" },
     },
     {
@@ -88,7 +98,7 @@ export default defineConfig({
       command: `pnpm dev --port ${SETTINGS_PORT}`,
       url: `http://localhost:${SETTINGS_PORT}/onboarding`,
       timeout: 180_000,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: !!process.env.E2E_REUSE,
       env: { ...e2eEnv, PORT: String(SETTINGS_PORT), DESKA_DB_DIR: "", NEXT_DIST_DIR: ".next-e2e-settings" },
     },
   ].filter(wanted),

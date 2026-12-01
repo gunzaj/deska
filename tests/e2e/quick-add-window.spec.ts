@@ -1,19 +1,14 @@
-import { expect, test, type Browser } from "@playwright/test";
-import { fillQuickAdd } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { as, fillQuickAdd } from "./helpers";
 
 // D12: the floating quick-add page (/quick-add) in a plain browser: the same
 // parser as in-app quick add, no app shell, Enter saves. (Inside the desktop
 // app the same page runs in the global-shortcut window; tests/electron.)
 
-async function asAlice(browser: Browser) {
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-e2e-login": "alice" } });
-  return { context, page: await context.newPage() };
-}
-
 const unique = (s: string) => `${s} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 test("Enter saves the parsed task; the page has no app shell", async ({ browser }) => {
-  const { context, page } = await asAlice(browser);
+  const { context, page } = await as(browser);
   const title = unique("Call the dentist");
   await page.goto("/quick-add");
   await expect(page.getByRole("navigation")).toHaveCount(0);
@@ -30,7 +25,7 @@ test("Enter saves the parsed task; the page has no app shell", async ({ browser 
 });
 
 test("an empty title is not saved; Esc outside the desktop app does nothing", async ({ browser }) => {
-  const { context, page } = await asAlice(browser);
+  const { context, page } = await as(browser);
   await page.goto("/quick-add");
   let posted = false;
   page.on("request", (r) => {
@@ -39,14 +34,16 @@ test("an empty title is not saved; Esc outside the desktop app does nothing", as
   const input = await fillQuickAdd(page, "tomorrow");
   await input.press("Enter");
   await input.press("Escape");
-  await page.waitForTimeout(300);
+  // The form refused the empty title: Add task stays disabled and nothing was
+  // sent, so there is nothing more to wait for.
+  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
   expect(posted).toBe(false);
   await expect(input).toBeVisible();
   await context.close();
 });
 
 test("every property can be set with the mouse; a pick wins over the typed word", async ({ browser }) => {
-  const { context, page } = await asAlice(browser);
+  const { context, page } = await as(browser);
   const projectName = unique("Mouse project");
   const labelName = unique("mouse-label").replace(/\s+/g, "-");
   const project = (await (await page.request.post("/api/task-projects", { data: { name: projectName } })).json()) as { id: string };
@@ -84,7 +81,7 @@ test("every property can be set with the mouse; a pick wins over the typed word"
 });
 
 test("the window shows the same form as the in-app quick add", async ({ browser }) => {
-  const { context, page } = await asAlice(browser);
+  const { context, page } = await as(browser);
   const controls = async (root: ReturnType<typeof page.locator>) => ({
     task: await root.getByRole("combobox", { name: "Task" }).count(),
     due: await root.getByLabel("Due date").count(),
@@ -111,7 +108,7 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
 });
 
 test("Settings has no Desktop section in a browser", async ({ browser }) => {
-  const { context, page } = await asAlice(browser);
+  const { context, page } = await as(browser);
   await page.goto("/settings");
   await expect(page.locator("main").getByRole("heading", { name: "GitHub", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Desktop" })).toHaveCount(0);

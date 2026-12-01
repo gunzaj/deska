@@ -1,23 +1,15 @@
 // Integration test for PostgresStore. Runs on an in-memory
 // PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
 import { importFull } from "@/lib/sync/import";
 import { MemoryStore } from "@/lib/sync/store-memory";
 import { PostgresStore, readSnapshot } from "@/lib/sync/store-postgres";
 import { fixtureSnapshot } from "../fixtures/github";
-
-async function truncate() {
-  const db = getDb();
-  await db.execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
-}
+import { resetTables } from "../setup/db";
 
 describe("PostgresStore round-trip", () => {
   beforeAll(async () => {
-    await truncate();
+    await resetTables();
   });
 
   it("imports the fixture snapshot, and a re-import changes nothing", async () => {
@@ -137,6 +129,8 @@ describe("PostgresStore round-trip", () => {
 
   it("shares the project scan time across processes", async () => {
     const { getSyncKv } = await import("@/lib/sync/runtime");
+    const { sql } = await import("drizzle-orm");
+    const { getDb } = await import("@/db");
     await getDb().execute(sql`INSERT INTO sync_state (key, value) VALUES ('project.lastScan', '2026-10-12T12:00:00Z') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
     const kv = await getSyncKv();
     expect(kv.get("project.lastScan")).toBe("2026-10-12T12:00:00Z");

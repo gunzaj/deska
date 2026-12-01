@@ -1,6 +1,7 @@
 // D9 (§4.4): GitHub's sub-issue counts are synced and stored per issue.
 // Runs on an in-memory PGlite database (tests/setup/db.ts); GitHub is a stubbed `fetch`.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 describe("sub-issue summary sync (Postgres)", async () => {
@@ -24,9 +25,7 @@ describe("sub-issue summary sync (Postgres)", async () => {
   };
 
   async function reset() {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, tasks, task_links RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   }
   beforeEach(reset);

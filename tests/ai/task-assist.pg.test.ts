@@ -7,6 +7,7 @@
 // task list asks nothing, a bad clock is refused, and a suggestion never calls
 // GitHub.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables, resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import type { FakeClaude } from "./helpers";
@@ -50,9 +51,7 @@ let projectId: string;
 let sectionId: string;
 
 beforeAll(async () => {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
   await importFull(fixtureSnapshot(), new PostgresStore());
   invalidateReadCache();
 });
@@ -64,9 +63,7 @@ beforeEach(async () => {
   delete process.env.DESKA_WRITES;
   resetSettingsCache();
   resetJobs();
-  await getDb().execute(
-    sql`TRUNCATE tasks, task_links, task_projects, task_sections, task_placements, task_labels, task_label_links, task_reminders, task_completions, task_comments, notifications, user_prefs, ai_results RESTART IDENTITY CASCADE`,
-  );
+  await resetTasks();
   fake = fakeClaude();
   process.env.DESKA_LOGIN_PATH = fake.path;
   // The choices a suggestion may name: one project with a section, and a label.

@@ -3,6 +3,7 @@
 // GitHub marks it outdated, Dismiss removes it, Accept is refused while writes
 // are off, and a queue batch shares one id, runs one job at a time and cancels.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import type { FakeClaude } from "./helpers";
@@ -33,9 +34,7 @@ const withParams = <T extends object>(params: T) => ({ params: Promise.resolve(p
 let fake: FakeClaude;
 
 beforeAll(async () => {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
   await importFull(fixtureSnapshot(), new PostgresStore());
   invalidateReadCache();
   const store = await getStore();

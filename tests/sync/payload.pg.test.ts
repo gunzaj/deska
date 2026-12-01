@@ -1,13 +1,12 @@
 // S5 against Postgres: the sync generation, the ETag following it, and a read
 // model without bodies. Runs on in-memory PGlite (tests/setup/db.ts).
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { NextRequest } from "next/server";
-import { sql } from "drizzle-orm";
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 
 describe("sync generation and ETags (Postgres)", async () => {
-  const { getDb } = await import("@/db");
   const { importFull } = await import("@/lib/sync/import");
   const { readGeneration } = await import("@/lib/sync/generation");
   const { PostgresStore, readSnapshot } = await import("@/lib/sync/store-postgres");
@@ -17,9 +16,7 @@ describe("sync generation and ETags (Postgres)", async () => {
   const { fixtureSnapshot } = await import("../fixtures/github");
 
   beforeAll(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   });
   afterEach(() => vi.useRealTimers());

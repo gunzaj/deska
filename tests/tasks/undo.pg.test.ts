@@ -1,6 +1,7 @@
 // U1 against Postgres: restore brings back exactly one delete; undoing an
 // occurrence removes its completion row. Runs on in-memory PGlite (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { PostgresTaskRepo, type StoredTask } from "@/lib/tasks/repo";
@@ -35,7 +36,7 @@ function task(p: Partial<StoredTask> = {}): StoredTask {
 describe("undo (Postgres)", () => {
   const repo = new PostgresTaskRepo();
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE tasks, task_comments, task_completions, task_links, task_labels RESTART IDENTITY CASCADE`);
+    await resetTasks();
   });
 
   it("restores the task, its sub-task and comments from that delete, not an older deleted comment", async () => {

@@ -1,8 +1,7 @@
 // F7 against PGlite with pg_trgm (tests/setup/db.ts; the migration creates the
 // extension).
 import { beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { resetTables } from "../setup/db";
 import { demoSnapshot } from "@/lib/demo/generate";
 import { duplicatesOf } from "@/lib/server/duplicates";
 import { importFull } from "@/lib/sync/import";
@@ -31,9 +30,7 @@ const extra = (n: number, title: string, over: Partial<SnapshotIssue> = {}): Sna
 
 describe("possible duplicates (Postgres, pg_trgm)", () => {
   beforeAll(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     const snapshot = demoSnapshot();
     const closedRecently = new Date(Date.now() - 5 * 86_400_000).toISOString();
     await importFull(

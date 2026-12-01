@@ -330,7 +330,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
   const mods = (e: React.KeyboardEvent | React.MouseEvent) => ({ meta: e.metaKey || e.ctrlKey, shift: e.shiftKey, alt: e.altKey });
 
   return (
-    <Dialog open onClose={onClose} label="Command palette" width={640}>
+    <>
       <div className="flex items-center gap-2.5 border-b border-line px-4">
         <Icon name="search" size={16} className="text-faint" />
         <input
@@ -420,6 +420,6 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           <Kbd>↵</Kbd> open in GitHub
         </span>
       </div>
-    </Dialog>
+    </>
   );
 }

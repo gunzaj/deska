@@ -20,7 +20,8 @@
     "desktop:dev": "node scripts/desktop.mjs dev",
     "desktop:stage": "node scripts/desktop.mjs stage",
     "desktop:build": "node scripts/desktop.mjs build",
-    "test:desktop": "playwright test --config playwright.desktop.config.ts"
+    "test:desktop": "playwright test --config playwright.desktop.config.ts",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

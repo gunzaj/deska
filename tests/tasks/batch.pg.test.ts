@@ -1,6 +1,7 @@
 // Item 13 against Postgres: Ramble's one batch create — all tasks or none,
 // and a retry with the same key never duplicates them.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 
@@ -19,7 +20,7 @@ const input = (over: Record<string, unknown> = {}) => ({ title: "Task", descript
 
 beforeEach(async () => {
   __resetBatches();
-  await getDb().execute(sql`TRUNCATE tasks, task_placements, task_labels, task_label_links, task_projects, task_sections RESTART IDENTITY CASCADE`);
+  await resetTasks();
 });
 
 describe("batch create (item 13)", () => {

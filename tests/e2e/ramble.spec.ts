@@ -78,8 +78,7 @@ test("reviews a transcript, creates one batch, and keeps the review when the cre
 });
 
 test("closing while recording stops it without transcribing", async ({ browser }) => {
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-e2e-login": "alice" } });
-  const page = await context.newPage();
+  const { context, page } = await as(browser);
   let transcribed = 0;
   await page.route("**/api/ai/transcribe", (route) => {
     transcribed++;
@@ -102,6 +101,8 @@ test("closing while recording stops it without transcribing", async ({ browser }
         setTimeout(() => {
           this.ondataavailable?.({ data: new Blob(["audio"]) });
           this.onstop?.();
+          // A positive signal for the test: the recorder's answer has arrived.
+          (window as unknown as { __rambleStopped?: boolean }).__rambleStopped = true;
         }, 10);
       }
     }
@@ -120,14 +121,14 @@ test("closing while recording stops it without transcribing", async ({ browser }
   // it must never send the recording to the transcription endpoint.
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "Ramble" })).toHaveCount(0);
-  await page.waitForTimeout(250);
+  // Wait for the recorder's late answer: after it, nothing may be sent.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __rambleStopped?: boolean }).__rambleStopped ?? false)).toBe(true);
   expect(transcribed).toBe(0);
   await context.close();
 });
 
 test("microphone denial keeps the transcript and says why", async ({ browser }) => {
-  const context = await browser.newContext({ extraHTTPHeaders: { "x-e2e-login": "alice" } });
-  const page = await context.newPage();
+  const { context, page } = await as(browser);
   await page.addInitScript(() => {
     Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
       configurable: true,

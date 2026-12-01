@@ -3,7 +3,10 @@ name: checks
 # The full checks run once per change: on pull requests and on main. They are
 # not in ci.yml because a branch push would report them as skipped on the
 # pull request's head commit, and a skipped job counts as a passing check.
-# The job names `ci` and `desktop` are the required status checks: keep them.
+#
+# The checks are split into independent jobs so they run side by side; the
+# aggregate job `ci` and the desktop job are the required status checks, and
+# their names stay the same.
 on:
   push:
     branches: [main]
@@ -18,9 +21,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ci:
+  # Versions the dependency caches are keyed on: a cache belongs to the tool
+  # that fills it, not to the whole lockfile (which changes for a comment).
+  versions:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    outputs:
+      playwright: ${{ steps.v.outputs.playwright }}
+      electron: ${{ steps.v.outputs.electron }}
+      electron-builder: ${{ steps.v.outputs.electron-builder }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          node -e "
+            const d = require('./package.json').devDependencies;
+            for (const [out, name] of [['playwright', '@playwright/test'], ['electron', 'electron'], ['electron-builder', 'electron-builder']])
+              console.log(out + '=' + d[name]);
+          " >> "$GITHUB_OUTPUT"
+
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -40,16 +61,66 @@ jobs:
           pnpm db:generate
           git diff --exit-code drizzle/
           test -z "$(git status --porcelain drizzle/)"
+
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Database tests run on in-memory PGlite: no Postgres service needed.
       - run: pnpm test
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Next's own cache: the compiler is the slow part of the build.
+      - uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', 'next.config.*', 'content/**', 'app/**', 'components/**') }}
+          restore-keys: next-${{ runner.os }}-
       # The production build needs no credentials.
       - run: pnpm build
+
+  # One project per job: each job has its own runner, so the three dev servers
+  # never compete for one machine's memory (they did, and the 16 GB runner died
+  # without a message).
+  e2e:
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [mocks, e2e-db, mocks-settings]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       # Only Chromium runs (playwright.config.ts), so only Chromium is installed.
       - uses: actions/cache@v4
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-${{ runner.os }}-${{ needs.versions.outputs.playwright }}
       - name: Install Chromium
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
@@ -59,34 +130,27 @@ jobs:
           fi
       # The e2e servers run `next dev`: the test-only identity is compiled out
       # of production builds on purpose (lib/e2e-bypass.ts), so `next start`
-      # has no user for the specs.
-      # One project per run, so one dev server at a time: the three together
-      # need more memory than the runner has (playwright.config.ts). A runner
-      # that runs out of memory dies without a message, so the log keeps a
-      # memory line per minute. Every project runs, also after a failure.
-      - name: pnpm test:e2e
+      # has no user for the specs. The dev cache makes the route compilation
+      # between runs cheaper; a cold cache only costs time.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ matrix.project == 'mocks' && '.next/cache' || matrix.project == 'e2e-db' && '.next-e2e/cache' || '.next-e2e-settings/cache' }}
+          key: next-e2e-${{ matrix.project }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: next-e2e-${{ matrix.project }}-${{ runner.os }}-
+      - name: pnpm test:e2e (${{ matrix.project }})
         env:
+          E2E_PROJECT: ${{ matrix.project }}
           # `next dev` restarts itself at 80 % of its heap limit, which it sets
           # to half the RAM (so at 6.4 GB here), and a restart mid-run drops
           # the mocked data and the warmed routes. The mocked server ends the
           # run at 7.9 GB resident; alone on the runner it can have 12 GB.
           NODE_OPTIONS: --max-old-space-size=12288
-        run: |
-          (while sleep 60; do
-            echo "[memory] $(free -m | awk '/Mem:/{printf "used %s MB, available %s MB, ", $3, $7} /Swap:/{printf "swap %s MB", $3}'), largest process $(ps -eo rss=,comm= --sort=-rss | awk 'NR==1{printf "%d MB (%s)", $1/1024, $2}')"
-          done) &
-          memory=$!
-          failed=0
-          for project in mocks e2e-db mocks-settings; do
-            E2E_PROJECT=$project pnpm test:e2e || failed=1
-          done
-          kill $memory
-          exit $failed
+        run: pnpm test:e2e
       - name: Upload the Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.project }}
           path: |
             playwright-report/
             test-results/
@@ -95,6 +159,7 @@ jobs:
   # The desktop app (SPEC D2): the unsigned universal .dmg builds, and the
   # packaged app passes the Electron smoke test.
   desktop:
+    needs: versions
     runs-on: macos-latest
     timeout-minutes: 40
     steps:
@@ -108,7 +173,17 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/Library/Caches/electron
-          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: electron-${{ runner.os }}-${{ needs.versions.outputs.electron }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/electron-builder
+          key: electron-builder-${{ runner.os }}-${{ needs.versions.outputs.electron-builder }}
+      # SwiftPM's build folder for the calendar helper: only its manifest
+      # decides whether the cache still fits.
+      - uses: actions/cache@v4
+        with:
+          path: desktop/calendar/.build
+          key: swift-${{ runner.os }}-${{ hashFiles('desktop/calendar/Package.swift', 'desktop/calendar/Sources/**') }}
       - run: pnpm desktop:build
       - run: pnpm test:desktop
       - name: Upload the Playwright traces
@@ -118,3 +193,21 @@ jobs:
           name: desktop-traces
           path: test-results/
           retention-days: 7
+
+  # The branch protection asks for one check named `ci`. It passes only when
+  # every job above passed; `always()` keeps it reporting after a failure or a
+  # cancellation instead of vanishing (a skipped required check is a pass).
+  ci:
+    needs: [static, test, build, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: All checks passed
+        run: |
+          echo "static: ${{ needs.static.result }}"
+          echo "test: ${{ needs.test.result }}"
+          echo "build: ${{ needs.build.result }}"
+          echo "e2e: ${{ needs.e2e.result }}"
+          for result in "${{ needs.static.result }}" "${{ needs.test.result }}" "${{ needs.build.result }}" "${{ needs.e2e.result }}"; do
+            [ "$result" = "success" ] || exit 1
+          done

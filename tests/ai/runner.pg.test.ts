@@ -1,6 +1,6 @@
 // SPEC §4.9, AI0: the job runner, Test connection, settings and the key, with
 // the fake `claude` and a mock endpoint. With AI off nothing is spawned or sent.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { z } from "zod/v4";
 import { getDb } from "@/db";
@@ -425,7 +425,7 @@ describe("settings that change while jobs wait (§4.9)", () => {
     fake.reply(claudeOk(GOOD));
     const [first, second] = await startJobs([task({ subject: "1" }), task({ subject: "2" })]);
     // The first is with the model; the second waits behind it.
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(getJob(first!.id)?.state).toBe("running"));
     await saveAiSettings({ ...settings, provider: "off" });
     await idle();
     expect(getJob(first!.id)).toMatchObject({ state: "done" });
@@ -453,7 +453,7 @@ describe("settings that change while jobs wait (§4.9)", () => {
     fake.slow(300);
     fake.reply(claudeOk(GOOD));
     const [, second] = await startJobs([task({ subject: "1" }), task({ subject: "2" })]);
-    await new Promise((r) => setTimeout(r, 100));
+    await vi.waitFor(() => expect(fake.runs().length).toBeGreaterThanOrEqual(1));
     await saveAiSettings({ ...settings, model: "opus" });
     await idle();
     expect(getJob(second!.id)).toMatchObject({ state: "error", error: { code: "not-verified" } });
