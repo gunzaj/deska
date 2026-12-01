@@ -7,7 +7,7 @@
 // first, stating the count and the change (SPEC §5).
 import { useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
-import { bulkConfirmText, bulkEdit, describeChange, type BulkChange, type BulkSetField } from "@/lib/client/bulk";
+import { bulkConfirmText, bulkEdit, describeChange, lateTally, lateText, queuedText, type BulkChange, type BulkSetField } from "@/lib/client/bulk";
 import { dimensionOf, sprintOn } from "@/lib/client/explorer";
 import { rankChoices } from "@/lib/client/frequent";
 import { isDimKey } from "@/lib/sync/field-map";
@@ -119,22 +119,47 @@ export function BulkBar({
   const run = async (change: BulkChange, issues: ClientIssue[]) => {
     const failed: ClientIssue[] = [];
     let changed = 0;
+    let queued = 0;
+    const what = describeChange(change);
+    // Edits the server queued finish later; report how they ended, once.
+    const late = lateTally<ClientIssue>((lateFailed, saved) => {
+      if (!lateFailed.length) {
+        toast({ message: lateText(what, [], saved) });
+        return;
+      }
+      toast({
+        kind: "error",
+        message: lateText(what, lateFailed.map((f) => ({ number: f.item.number, error: f.error })), saved),
+        action: { label: "Show failed", run: () => onShowFailed(lateFailed.map((f) => f.item.nodeId)) },
+        duration: 20_000,
+      });
+    });
     setProgress({ done: 0, total: issues.length });
     for (const [n, picked] of issues.entries()) {
       // The latest values: an earlier step (or a refresh) may have changed them.
       const issue = byNodeRef.current.get(picked.nodeId) ?? picked;
       const e = bulkEdit(issue, change);
       if (e) {
-        const outcome = await edit(issue, e.field, e.next, { quiet: true });
-        if (outcome === "done" || outcome === "pending") changed++;
-        else failed.push(issue);
+        const t = late.track(issue);
+        const outcome = await edit(issue, e.field, e.next, { quiet: true, onLater: t.onLater });
+        if (outcome !== "pending") t.notQueued();
+        if (outcome === "done") changed++;
+        else if (outcome === "pending") {
+          changed++;
+          queued++;
+        } else failed.push(issue);
       }
       setProgress({ done: n + 1, total: issues.length });
     }
     setProgress(null);
-    const what = describeChange(change);
     if (!failed.length) {
-      toast({ message: `${what}: ${issues.length} issue${issues.length === 1 ? "" : "s"} done${changed < issues.length ? ` (${issues.length - changed} already had it)` : ""}` });
+      const already = issues.length - changed;
+      toast({
+        message: queued
+          ? queuedText(what, changed - queued, queued)
+          : `${what}: ${issues.length} issue${issues.length === 1 ? "" : "s"} done${already ? ` (${already} already had it)` : ""}`,
+      });
+      late.close();
       return;
     }
     const list = failed
@@ -143,10 +168,11 @@ export function BulkBar({
       .join(", ");
     toast({
       kind: "error",
-      message: `${what}: ${issues.length - failed.length} of ${issues.length} done, ${failed.length} failed (${list}${failed.length > 5 ? ", …" : ""})`,
+      message: `${what}: ${issues.length - failed.length} of ${issues.length} done${queued ? ` (${queued} still saving to GitHub)` : ""}, ${failed.length} failed (${list}${failed.length > 5 ? ", …" : ""})`,
       action: { label: "Show failed", run: () => onShowFailed(failed.map((i) => i.nodeId)) },
       duration: 20_000,
     });
+    late.close();
   };
 
   const apply = (change: BulkChange) => {

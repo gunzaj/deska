@@ -28,15 +28,29 @@ type Conflict = { issue: ClientIssue; field: EditField; next: unknown; remote: u
 /** How an edit ended: written, queued for a retry, a conflict, failed, or refused before sending. */
 export type EditOutcome = "done" | "pending" | "conflict" | "failed" | "refused";
 
+/** How a queued ("pending") edit ended once the outbox finished it. */
+export type LaterOutcome = "done" | "conflict" | "failed";
+
+export type EditOptions = {
+  base?: unknown;
+  quiet?: boolean;
+  /**
+   * Called once when an edit that came back "pending" is finished by the
+   * outbox. Quiet callers (bulk edits) use it to report late failures, which
+   * the provider itself does not toast for them.
+   */
+  onLater?: (outcome: LaterOutcome, error: string | null) => void;
+};
+
 type EditsCtx = {
   /** Whether this issue's field has an edit in flight. */
   isPending: (nodeId: string, field: EditField) => boolean;
   /**
    * Edit one field; resolves when the server answered (or the edit was
    * refused locally). `quiet` (bulk edits, W4) reports problems only through
-   * the outcome: no toast, no conflict dialog.
+   * the outcome (and `onLater` for a queued edit): no toast, no conflict dialog.
    */
-  edit: (issue: ClientIssue, field: EditField, next: unknown, opts?: { base?: unknown; quiet?: boolean }) => Promise<EditOutcome>;
+  edit: (issue: ClientIssue, field: EditField, next: unknown, opts?: EditOptions) => Promise<EditOutcome>;
   /** Whether edits are possible, and why not. */
   disabledReason: string | null;
 };
@@ -124,6 +138,8 @@ export function EditsProvider({ children }: { children: ReactNode }) {
   const queuedOverlays = useRef(new Map<string, { nodeId: string; ids: string[] }>());
   // Queued edits made with `quiet` (bulk edits): their outcome is not toasted.
   const quietIds = useRef(new Set<string>());
+  // Queued edits whose caller wants to hear how they ended (`onLater`).
+  const laterCallbacks = useRef(new Map<string, NonNullable<EditOptions["onLater"]>>());
   // Read through a ref: the map changes with every data load, and loadQueued
   // must not change with it (its effect would fetch the outbox each time).
   const byNodeIdRef = useRef(byNodeId);
@@ -163,7 +179,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
       const clientId = e.idempotencyKey?.slice(e.idempotencyKey.indexOf(":") + 1);
       if (clientId) byClientId.set(clientId, e);
     }
-    let failed: { entry: Entry; quiet: boolean } | null = null;
+    const failed: Entry[] = [];
     for (const k of gone) {
       const o = queuedOverlays.current.get(k);
       if (!o) continue;
@@ -172,22 +188,28 @@ export function EditsProvider({ children }: { children: ReactNode }) {
       for (const id of o.ids) {
         settle(o.nodeId, id, false);
         const entry = byClientId.get(id);
-        if (entry && (entry.status === "failed" || entry.status === "conflict")) failed = { entry, quiet: quietIds.current.has(id) };
+        const bad = !!entry && (entry.status === "failed" || entry.status === "conflict");
+        // Quiet edits (bulk) are reported by their caller, through onLater.
+        if (bad && !quietIds.current.has(id)) failed.push(entry!);
+        laterCallbacks.current.get(id)?.(bad ? (entry!.status as LaterOutcome) : "done", bad ? entry!.error : null);
+        laterCallbacks.current.delete(id);
         quietIds.current.delete(id);
       }
       queuedOverlays.current.delete(k);
     }
     // A queued edit that ended badly used to vanish without a word: the value
-    // flipped back and nothing said why.
-    if (!failed || failed.quiet) return;
-    const { entry } = failed;
-    const issue = byNodeIdRef.current.get(entry.issueNodeId);
-    if (entry.status === "conflict" && issue && entry.field) {
-      setConflict({ issue, field: entry.field as EditField, next: entry.next, remote: entry.remote ?? null });
-      return;
-    }
-    const where = issue ? ` #${issue.number}` : "";
-    toast({ message: `Couldn't save${where}: ${entry.error ?? entry.status}`, kind: "error" });
+    // flipped back and nothing said why. Every one is reported, not only the last.
+    if (!failed.length) return;
+    const conflict = failed.find((e) => e.status === "conflict" && e.field && byNodeIdRef.current.has(e.issueNodeId));
+    if (conflict) setConflict({ issue: byNodeIdRef.current.get(conflict.issueNodeId)!, field: conflict.field as EditField, next: conflict.next, remote: conflict.remote ?? null });
+    const rest = failed.filter((e) => e !== conflict);
+    if (!rest.length) return;
+    const where = rest
+      .map((e) => byNodeIdRef.current.get(e.issueNodeId))
+      .filter((i): i is ClientIssue => !!i)
+      .map((i) => ` #${i.number}`)
+      .join(",");
+    toast({ message: `Couldn't save${where}: ${rest[0]!.error ?? rest[0]!.status}`, kind: "error" });
   }, [meta.writeMode, refresh, settle, toast]);
   useEffect(() => {
     void loadQueued();
@@ -197,7 +219,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
   usePoll(loadQueued, { every: POLL_MS, enabled: queued.size > 0, immediate: false });
 
   const edit = useCallback(
-    async (issue: ClientIssue, field: EditField, next: unknown, opts: { base?: unknown; quiet?: boolean } = {}): Promise<EditOutcome> => {
+    async (issue: ClientIssue, field: EditField, next: unknown, opts: EditOptions = {}): Promise<EditOutcome> => {
       if (!meta.writeMode) {
         if (!opts.quiet) toast({ message: meta.editOffReason ?? EDITING_OFF });
         return "refused";
@@ -228,6 +250,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
       bump(key, -1);
       if (timedOut) {
         if (opts.quiet) quietIds.current.add(id);
+        if (opts.onLater) laterCallbacks.current.set(id, opts.onLater);
         const q = queuedOverlays.current.get(key);
         queuedOverlays.current.set(key, { nodeId: issue.nodeId, ids: [...(q?.ids ?? []), id] });
         setQueued((prev) => new Set(prev).add(key));
@@ -242,6 +265,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
         if (res.status === 202) {
           // The outbox has it and will write it later: keep the overlay (see above).
           if (opts.quiet) quietIds.current.add(id);
+          if (opts.onLater) laterCallbacks.current.set(id, opts.onLater);
           const q = queuedOverlays.current.get(key);
           queuedOverlays.current.set(key, { nodeId: issue.nodeId, ids: [...(q?.ids ?? []), id] });
           setQueued((prev) => new Set(prev).add(key));

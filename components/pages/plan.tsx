@@ -7,7 +7,7 @@
 import Link from "next/link";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { useMemo, useState } from "react";
-import { bulkEdit, describeChange, type BulkChange } from "@/lib/client/bulk";
+import { bulkEdit, describeChange, lateTally, lateText, type BulkChange } from "@/lib/client/bulk";
 import { encodeState, primaryDimension } from "@/lib/client/explorer";
 import type { Filter } from "@/lib/views/view";
 import { formatDate, lastDay, plainName } from "@/lib/client/format";
@@ -106,20 +106,35 @@ export function ReleasePlanPage() {
     if (!change || !list.length) return;
     const todo = list.map((i) => ({ i, e: bulkEdit(i, change) })).filter((x) => x.e);
     const failed: ClientIssue[] = [];
+    const what = `Move to Release ${next!.title}`;
+    // Moves the server queued finish later; report how they ended, once.
+    const late = lateTally<ClientIssue>((lateFailed, saved) =>
+      toast(
+        lateFailed.length
+          ? { kind: "error", message: lateText(what, lateFailed.map((f) => ({ number: f.item.number, error: f.error })), saved), duration: 20_000 }
+          : { message: lateText(what, [], saved) },
+      ),
+    );
     setProgress({ done: 0, total: todo.length });
     let n = 0;
+    let queued = 0;
     for (const { i, e } of todo) {
-      const outcome = await edit(i, "release", e!.next, { quiet: true });
+      const t = late.track(i);
+      const outcome = await edit(i, "release", e!.next, { quiet: true, onLater: t.onLater });
+      if (outcome === "pending") queued++;
+      else t.notQueued();
       if (outcome !== "done" && outcome !== "pending") failed.push(i);
       setProgress({ done: ++n, total: todo.length });
     }
     setProgress(null);
     setPicked(new Set());
+    const saving = queued ? ` (${queued} still saving to GitHub)` : "";
     toast(
       failed.length
-        ? { kind: "error", message: `${todo.length - failed.length} of ${todo.length} moved, ${failed.length} failed (${failed.map((f) => `#${f.number}`).join(", ")})` }
-        : { message: `Moved ${todo.length} issue${todo.length === 1 ? "" : "s"} to Release ${next!.title}` },
+        ? { kind: "error", message: `${todo.length - failed.length} of ${todo.length} moved${saving}, ${failed.length} failed (${failed.map((f) => `#${f.number}`).join(", ")})` }
+        : { message: `Moved ${todo.length} issue${todo.length === 1 ? "" : "s"} to Release ${next!.title}${saving}` },
     );
+    late.close();
   };
 
   const ask = (list: ClientIssue[]) => {

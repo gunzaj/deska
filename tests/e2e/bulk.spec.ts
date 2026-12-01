@@ -81,3 +81,61 @@ test("one failure leaves the others applied and lists the failed issue", async (
   await expect(page.getByRole("button", { name: "Show all issues again" })).toContainText("Failed edits (1)");
   await context.close();
 });
+
+/**
+ * The server queues an edit (202) when GitHub is slow or briefly refuses it; the
+ * outbox finishes it later. Serve that: every edit comes back pending, and
+ * GET /api/outbox reports the sent edits with the status `later` gives each issue.
+ */
+async function queueEdits(page: import("@playwright/test").Page, later: (issueNumber: number) => { status: string; error: string | null }) {
+  const sent: { key: string; number: number; next: unknown }[] = [];
+  await page.route("**/api/issues/*/edit", async (route) => {
+    const body = route.request().postDataJSON() as { idempotencyKey: string; next: unknown };
+    sent.push({ key: body.idempotencyKey, number: Number(/\/issues\/(\d+)\//.exec(route.request().url())![1]), next: body.next });
+    await route.fulfill({ status: 202, contentType: "application/json", json: { entry: { id: body.idempotencyKey, status: "pending", error: null, next: body.next } } });
+  });
+  await page.route("**/api/outbox*", (route) =>
+    route.fulfill({
+      contentType: "application/json",
+      // Done rows are not listed; failed and conflicting ones are.
+      json: {
+        entries: sent
+          .map((s) => ({ id: s.key, issueNodeId: "x", op: "update", field: "priority", idempotencyKey: `alice:${s.key}`, remote: null, next: s.next, ...later(s.number) }))
+          .filter((e) => e.status !== "done"),
+      },
+    }),
+  );
+  return sent;
+}
+
+test("queued edits are not reported as done, and one that fails later is reported with Show failed", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  // The first edit (#100) fails in the outbox; the second (#101) is saved.
+  await queueEdits(page, (n) => (n === 100 ? { status: "failed", error: "Resource not accessible by personal access token" } : { status: "done", error: null }));
+  await page.goto("/issues");
+  for (const n of [100, 101]) await page.getByRole("checkbox", { name: `Select #${n}` }).check();
+  await page.getByRole("toolbar", { name: "Bulk edit" }).getByRole("button", { name: "Priority" }).click();
+  await page.getByRole("option", { name: /Low/ }).click();
+  await expect(page.locator("[data-toast]").filter({ hasText: /Set Priority to Low.*: 2 still saving to GitHub/ })).toBeVisible();
+  await expect(page.locator("[data-toast]").filter({ hasText: /issues done/ })).toHaveCount(0);
+  const late = page.locator("[data-toast]").filter({ hasText: /Set Priority to Low.*: 1 of 2 couldn't be saved \(#100\): Resource not accessible/ });
+  await expect(late).toBeVisible({ timeout: 25_000 });
+  await late.getByRole("button", { name: "Show failed" }).click();
+  await expect(page.locator("[data-issue]")).toHaveCount(1);
+  await expect(page.locator('[data-issue="100"]')).toBeVisible();
+  await context.close();
+});
+
+test("queued edits that are all saved later say so", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  await queueEdits(page, () => ({ status: "done", error: null }));
+  await page.goto("/issues");
+  for (const n of [100, 101]) await page.getByRole("checkbox", { name: `Select #${n}` }).check();
+  await page.getByRole("toolbar", { name: "Bulk edit" }).getByRole("button", { name: "Priority" }).click();
+  await page.getByRole("option", { name: /Low/ }).click();
+  await expect(page.locator("[data-toast]").filter({ hasText: /: 2 still saving to GitHub/ })).toBeVisible();
+  await expect(page.locator("[data-toast]").filter({ hasText: /Set Priority to Low.*: 2 saved to GitHub/ })).toBeVisible({ timeout: 25_000 });
+  await context.close();
+});
