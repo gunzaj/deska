@@ -111,23 +111,26 @@ export function useAiJob(onEnd?: (job: Job) => void): AiJob {
     setError(null);
   }, []);
 
+  // `cancel` and `reset` keep one identity for the hook's life: a surface puts
+  // them in an effect's dependencies (reset on a new prefill), and a finished
+  // job changing the callback would re-run that effect and wipe the form.
   const cancel = useCallback(() => {
     gen.current++;
-    const id = job?.id;
+    const id = idRef.current;
     setJob(null);
     setError(null);
     setBusy(false);
     if (id) cancelUnseen(id);
-  }, [job?.id]);
+  }, []);
 
   const reset = useCallback(() => {
     gen.current++;
-    const id = job?.id;
+    const id = idRef.current;
     setJob(null);
     setError(null);
     setBusy(false);
     if (id) cancelUnseen(id);
-  }, [job?.id]);
+  }, []);
 
   return { job, busy, error, running, start, clear, cancel, reset };
 }
