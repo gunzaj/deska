@@ -59,9 +59,14 @@ test("closing the panel aborts the lookup request", async ({ browser }) => {
     await new Promise((r) => setTimeout(r, 1_500));
     await route.fulfill({ json: { found: false, reason: "failed" } }).catch(() => undefined);
   });
+  // "looking" is also the server-rendered first paint, before React has attached
+  // the peek's Escape handler. The request only starts after hydration, so wait
+  // for it before pressing the key; otherwise the key lands on an inert page.
+  const requested = page.waitForRequest("**/api/issues/998/lookup");
   try {
     await page.goto("/backlog?issue=998");
     await expect(page.locator("[data-issue-lookup]")).toHaveAttribute("data-issue-lookup", "looking");
+    await requested;
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-issue-lookup]")).toHaveCount(0);
     await expect
