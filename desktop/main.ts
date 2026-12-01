@@ -3,28 +3,28 @@
 // secret cookie on the window session, and opens the window on that origin.
 // Navigation is locked to the app; https://github.com/ opens in the default
 // browser; every other URL and request is blocked (§2.2).
-import { fork, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import http from "node:http";
+import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, Notification, powerMonitor, safeStorage, session, shell, utilityProcess, type IpcMainInvokeEvent, type UtilityProcess, type WebContents } from "electron";
-import { AI_KEY, CHANNELS, DEFAULT_DESKTOP_PREFS, CLASSIC_TOKEN, FINE_GRAINED_TOKEN, type DesktopPrefs, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type ServerMessage, type ServerReply } from "./bridge";
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, powerMonitor, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
 import { CalendarHelper } from "./calendar";
-import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, serverEnv, type GhRead } from "./gh";
+import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
 import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { classifyUrl, opensExternally, requestAllowed } from "./navigation";
-import { parseDesktopPrefs, parsePrefsPatch } from "./prefs";
-import { actionAt, actionRequest, reminderOptions } from "./reminder-notification";
+import { parseDesktopPrefs } from "./prefs";
+import { actionRequest } from "./reminder-notification";
 import { secretStore } from "./secrets";
+import { installPermissions } from "./permissions";
+import { registerIpc as installIpc } from "./ipc";
+import { reminderBanner } from "./reminders";
+import { localApi, offerRecovery } from "./recovery";
+import { startServerProcess, waitForServer, type Server } from "./server-process";
 
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
-const LOOPBACK_API = /^http:\/\/127\.0\.0\.1:\d{2,5}$/; // lib/config.ts
 const DEV = process.env.DESKA_DESKTOP_DEV === "1";
-/** Sample data for tests and dev only (D5): the app itself fills its cache from GitHub. */
-const SAMPLE_SEEDS = ["demo", "fixtures", "alt", "alt-no-sprint"];
 /** After a wake the network may need a moment before the sync can reach GitHub. */
 const WAKE_SYNC_DELAY_MS = 3_000;
 
@@ -37,14 +37,6 @@ if (process.env.DESKA_USER_DATA_DIR) app.setPath("userData", path.resolve(proces
 // below; otherwise it could still fork a server on the same database.
 const primaryInstance = app.requestSingleInstanceLock();
 if (!primaryInstance) app.quit();
-
-type Server = {
-  origin: string;
-  send(msg: ServerMessage): void;
-  onReply(fn: (msg: ServerReply) => void): void;
-  kill(): void;
-  onExit(fn: (code: number | null) => void): void;
-};
 
 let server: Server | null = null;
 /** The calendar helper (CALENDAR-SPEC §2.2); created once the app is ready. */
@@ -121,13 +113,6 @@ function installMenu() {
   );
 }
 
-function serverLocation(): { mode: "production" | "development"; serverDir: string } {
-  const repoRoot = path.resolve(__dirname, "..", "..");
-  if (DEV) return { mode: "development", serverDir: repoRoot };
-  if (app.isPackaged) return { mode: "production", serverDir: path.join(process.resourcesPath, "server") };
-  return { mode: "production", serverDir: path.join(repoRoot, "desktop", "build", "server") };
-}
-
 /**
  * Where `deska-calendar` is (CALENDAR-SPEC §2.2): beside the app's resources
  * when packaged; in a dev checkout, a local `swift build` is found too.
@@ -162,148 +147,6 @@ function startCalendar(): CalendarHelper {
     }, 750);
   });
   return helper;
-}
-
-function startServerProcess(port: number, secret: string): Server {
-  const { mode, serverDir } = serverLocation();
-  if (mode === "production" && !existsSync(path.join(serverDir, "server.js"))) {
-    throw new Error(`no server build in ${serverDir}; run pnpm desktop:build`);
-  }
-  const userData = app.getPath("userData");
-  const dbDir = path.join(userData, DEV ? "db-dev" : "db");
-  mkdirSync(dbDir, { recursive: true });
-  const start: ServerMessage = {
-    type: "start",
-    mode,
-    serverDir,
-    port,
-    secret,
-    dbDir,
-    loginPath,
-    env: {
-      // The build's write switch (SPEC §3.4): "off" refuses writes whatever
-      // the other two gates say. Never read from the user's environment.
-      DESKA_WRITES: buildInfo().writes,
-      // Daily, pre-migration and pre-reset backups of the local data (D8).
-      DESKA_BACKUP_DIR: path.join(userData, DEV ? "backups-dev" : "backups"),
-      // Tests and dev may fill an empty database with a fictional sample
-      // dataset (under a "Sample data" banner, and never synced). The app
-      // itself imports from GitHub after onboarding (D5).
-      ...(SAMPLE_SEEDS.includes(process.env.DESKA_DEMO_SEED ?? "") ? { DESKA_DEMO_SEED: process.env.DESKA_DEMO_SEED! } : {}),
-      // Automated tests point GitHub at a mock on 127.0.0.1; nothing else is
-      // passed on (the server ignores any other value too, lib/config.ts).
-      ...(LOOPBACK_API.test(process.env.DESKA_GITHUB_API_URL ?? "") ? { DESKA_GITHUB_API_URL: process.env.DESKA_GITHUB_API_URL! } : {}),
-      // Calendar fixtures answer in place of EventKit in tests and dev
-      // (CALENDAR-SPEC §2.2); main never passes this from a packaged build.
-      ...(!app.isPackaged && process.env.DESKA_CALENDAR_FIXTURE ? { DESKA_CALENDAR_FIXTURE: path.resolve(process.env.DESKA_CALENDAR_FIXTURE) } : {}),
-    },
-  };
-  const entry = path.join(__dirname, "server-entry.js");
-  // The child's environment carries no secret: those arrive over IPC. A
-  // GitHub token exported in the shell that started Deska is dropped too.
-  const env = serverEnv(process.env);
-  const origin = `http://127.0.0.1:${port}`;
-
-  if (mode === "development") {
-    // `next dev` forks workers, so it needs a real Node, not Electron's.
-    const child: ChildProcess = fork(entry, [], { cwd: serverDir, env: env as NodeJS.ProcessEnv, execPath: process.env.DESKA_NODE ?? "node", stdio: "inherit" });
-    child.send(start);
-    return {
-      origin,
-      send: (m) => child.connected && child.send(m),
-      onReply: (fn) => child.on("message", (m) => fn(m as ServerReply)),
-      kill: () => child.kill(),
-      onExit: (fn) => child.on("exit", fn),
-    };
-  }
-  const child: UtilityProcess = utilityProcess.fork(entry, [], { cwd: serverDir, env, serviceName: "Deska server", stdio: "inherit" });
-  child.postMessage(start);
-  return {
-    origin,
-    send: (m) => child.postMessage(m),
-    onReply: (fn) => child.on("message", (m) => fn(m as ServerReply)),
-    kill: () => child.kill(),
-    onExit: (fn) => child.on("exit", fn),
-  };
-}
-
-/** Waits until the server answers (any status) on its origin. */
-async function waitForServer(origin: string, secret: string, timeoutMs: number): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  const url = new URL("/api/me/prefs", origin);
-  for (;;) {
-    const ok = await new Promise<boolean>((resolve) => {
-      const req = http.get(url, { headers: { cookie: `${LAUNCH_COOKIE}=${secret}` }, timeout: 5_000 }, (res) => {
-        res.resume();
-        resolve(true);
-      });
-      req.on("error", () => resolve(false));
-      req.on("timeout", () => req.destroy());
-    });
-    if (ok) return;
-    if (Date.now() > deadline) throw new Error("the local server did not start");
-    await new Promise((r) => setTimeout(r, 200));
-  }
-}
-
-// --- local data safety (SPEC §4.7) ----------------------------------------
-
-type DbStatus = { database: { ok: boolean; error: string | null }; backups: { items: { name: string; createdAt: string }[] } };
-
-/** A call to the local server's own API, with the launch secret (main is the one client that has it). */
-function localApi<T>(origin: string, secret: string, method: "GET" | "POST" | "PATCH", pathname: string, body?: unknown): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const payload = body === undefined ? undefined : JSON.stringify(body);
-    const req = http.request(
-      new URL(pathname, origin),
-      { method, headers: { cookie: `${LAUNCH_COOKIE}=${secret}`, ...(payload ? { "content-type": "application/json", "content-length": Buffer.byteLength(payload) } : {}) }, timeout: 120_000 },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (c: Buffer) => chunks.push(c));
-        res.on("end", () => {
-          let parsed: unknown = null;
-          try {
-            parsed = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-          } catch {
-            /* not JSON */
-          }
-          if ((res.statusCode ?? 500) >= 400) reject(new Error((parsed as { error?: string } | null)?.error ?? `request failed (${res.statusCode})`));
-          else resolve(parsed as T);
-        });
-      },
-    );
-    req.on("error", reject);
-    req.on("timeout", () => req.destroy(new Error("timed out")));
-    req.end(payload);
-  });
-}
-
-/**
- * When the database would not open, ask before any window shows: restore the
- * latest backup, start empty, or quit. The damaged folder is kept, not deleted.
- */
-async function offerRecovery(origin: string, secret: string): Promise<void> {
-  const status = await localApi<DbStatus>(origin, secret, "GET", "/api/local-data/status");
-  if (status.database.ok) return;
-  const latest = status.backups.items[0];
-  const buttons = latest ? ["Restore from latest backup", "Start empty", "Quit"] : ["Start empty", "Quit"];
-  const detail = [
-    status.database.error ? `Error: ${status.database.error}` : "",
-    latest ? `The latest backup is from ${new Date(latest.createdAt).toLocaleString()}.` : "There is no backup to restore.",
-    "The damaged database is kept next to the new one; nothing is deleted.",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  const { response } = await dialog.showMessageBox({ type: "error", title: "Deska", message: "Deska could not open its database.", detail, buttons, defaultId: 0, cancelId: buttons.length - 1, noLink: true });
-  const choice = buttons[response];
-  if (choice === "Quit") {
-    quitNow(0);
-    return;
-  }
-  const result = await localApi<{ restored: string | null }>(origin, secret, "POST", "/api/local-data/recover", { mode: choice === "Start empty" ? "fresh" : "restore" });
-  if (choice !== "Start empty" && !result.restored) {
-    await dialog.showMessageBox({ type: "warning", title: "Deska", message: "No backup could be restored.", detail: "Deska started with an empty database. The damaged one was kept." });
-  }
 }
 
 // --- token and key stores (SPEC §2.3, §4.9): one implementation --------------
@@ -573,8 +416,6 @@ function openQuickAdd() {
 // --- reminders as native notifications (SPEC §4.6) ----------------------------
 
 /** Kept until closed: a Notification that is garbage-collected never reports its click. */
-const shown = new Set<Notification>();
-
 function showMainWindow(taskId?: string) {
   if (!server || !booted) return;
   if (!mainWindow) {
@@ -600,169 +441,43 @@ async function runReminderAction(item: ReminderItem, action: ReminderAction) {
   }
 }
 
-function showReminders(items: ReminderItem[]) {
-  // The in-app bell already has them; this is only the native banner.
-  if (!prefs.notifications || !Notification.isSupported()) return;
-  for (const item of items) {
-    const n = new Notification(reminderOptions(item));
-    shown.add(n);
-    const done = () => shown.delete(n);
-    n.on("click", () => {
-      showMainWindow(item.taskId);
-      done();
-    });
-    n.on("action", (_e, index) => {
-      const action = actionAt(index);
-      // Routed through an app event so tests can press a button without macOS.
-      if (action) app.emit("deska:reminder-action", item, action);
-      done();
-    });
-    n.on("close", done);
-    n.show();
-    // The task's id, never its title: tests read this, and titles are the user's.
-    log(`reminder notification shown for task ${item.taskId}`);
-  }
-}
+/** The native banner for a reminder; the in-app bell already has the list. */
+const showReminders = reminderBanner({
+  enabled: () => prefs.notifications,
+  showTask: showMainWindow,
+  onAction: (item, action) => app.emit("deska:reminder-action" as never, item, action),
+  log,
+});
 
 function registerIpc() {
-  ipcMain.handle(CHANNELS.appInfo, (e) => (fromApp(e) ? { name: app.getName(), version: app.getVersion(), platform: process.platform } : null));
-  ipcMain.handle(CHANNELS.notify, (e, n: { title?: unknown; body?: unknown }) => {
-    if (!fromApp(e) || !Notification.isSupported()) return;
-    const title = String(n?.title ?? "").slice(0, 200);
-    const body = typeof n?.body === "string" ? n.body.slice(0, 1000) : undefined;
-    if (title) new Notification({ title, body }).show();
-  });
-  // Errors thrown here reach the page as the rejection message: they never
-  // include the token.
-  ipcMain.handle(CHANNELS.tokenSet, async (e, token: unknown) => {
-    if (!fromApp(e) || !server) return tokenStore.status();
-    const value = typeof token === "string" ? token.trim() : "";
-    if (!FINE_GRAINED_TOKEN.test(value) && !CLASSIC_TOKEN.test(value)) throw new Error("Deska needs a GitHub personal access token. It starts with github_pat_ (fine-grained) or ghp_ (classic).");
-    if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    tokenStore.write(value);
-    setAuthSource("token");
-    await tokenStore.send(server, value, { source: "user", auth: { source: "token" } });
-    return tokenStore.status();
-  });
-  ipcMain.handle(CHANNELS.tokenClear, async (e) => {
-    if (!fromApp(e) || !server) return tokenStore.status();
-    // "Disconnect GitHub": the stored token goes, and the GitHub CLI source is
-    // turned off (the CLI itself stays logged in).
-    tokenStore.clear();
-    setAuthSource("token");
-    await tokenStore.send(server, null, { source: "user", auth: { source: "token" } });
-    return tokenStore.status();
-  });
-  // Errors thrown here reach the page as the rejection message: never the key.
-  ipcMain.handle(CHANNELS.aiKeySet, async (e, key: unknown) => {
-    if (!fromApp(e) || !server) return aiKeyStore.status();
-    const value = typeof key === "string" ? key.trim() : "";
-    if (!AI_KEY.test(value)) throw new Error("That does not look like an API key (8–512 characters, no spaces).");
-    if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    aiKeyStore.write(value);
-    await aiKeyStore.send(server, value);
-    return aiKeyStore.status();
-  });
-  ipcMain.handle(CHANNELS.aiKeyClear, async (e) => {
-    if (!fromApp(e) || !server) return aiKeyStore.status();
-    aiKeyStore.clear();
-    await aiKeyStore.send(server, null);
-    return aiKeyStore.status();
-  });
-  ipcMain.handle(CHANNELS.aiKeyStatus, (e) => (fromApp(e) ? aiKeyStore.status() : null));
-  ipcMain.handle(CHANNELS.transcribeKeySet, async (e, key: unknown) => {
-    if (!fromApp(e) || !server) return transcribeKeyStore.status();
-    const value = typeof key === "string" ? key.trim() : "";
-    if (!AI_KEY.test(value)) throw new Error("That does not look like an API key (8–512 characters, no spaces).");
-    if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
-    transcribeKeyStore.write(value);
-    await transcribeKeyStore.send(server, value);
-    return transcribeKeyStore.status();
-  });
-  ipcMain.handle(CHANNELS.transcribeKeyClear, async (e) => {
-    if (!fromApp(e) || !server) return transcribeKeyStore.status();
-    transcribeKeyStore.clear();
-    await transcribeKeyStore.send(server, null);
-    return transcribeKeyStore.status();
-  });
-  ipcMain.handle(CHANNELS.transcribeKeyStatus, (e) => (fromApp(e) ? transcribeKeyStore.status() : null));
-  ipcMain.handle(CHANNELS.githubStatus, (e) => (fromApp(e) ? githubAuthStatus() : null));
-  ipcMain.handle(CHANNELS.githubUseCli, async (e) => {
-    if (!fromApp(e) || !server) return null;
-    const read = await readGhToken(loginPath);
-    // Nothing to switch to: the page shows what is wrong with the CLI.
-    if (read.state !== "ok") return githubAuthStatus(read);
-    // The stored token goes first: with this source nothing of the token is on disk.
-    tokenStore.clear();
-    setAuthSource("gh");
-    await tokenStore.send(server, read.token, { source: "user", auth: { source: "gh", cli: "ok" } });
-    ghSent = { state: "ok", token: read.token };
-    return githubAuthStatus(read);
-  });
-  ipcMain.handle(CHANNELS.githubRecheck, async (e) => {
-    if (!fromApp(e) || !server) return null;
-    return githubAuthStatus(prefs.githubAuthSource === "gh" ? await applyGh(server, "launch", { force: true }) : undefined, false);
-  });
-  ipcMain.handle(CHANNELS.tokenStatus, (e) => (fromApp(e) ? tokenStore.status() : null));
-  ipcMain.handle(CHANNELS.desktopGet, (e) => (fromApp(e) ? desktopState() : null));
-  ipcMain.handle(CHANNELS.desktopSet, (e, raw: unknown) => {
-    if (!fromApp(e)) return null;
-    const { patch, error: refused } = parsePrefsPatch(raw);
-    const before = prefs;
-    prefs = { ...prefs, ...patch };
-    let error = refused;
-    if (patch.shortcut !== undefined && !registerShortcut()) {
-      // Keep what worked: an unusable shortcut must not leave the person with none.
-      prefs = { ...prefs, shortcut: before.shortcut };
-      registerShortcut();
-      error = "That shortcut is taken by another app or not allowed by macOS. Pick another.";
-    }
-    savePrefs();
-    applyBadge();
-    applyLoginItem();
-    if (prefs.appIcon !== before.appIcon) applyAppIcon();
-    return { state: desktopState(), error };
-  });
-  /** Applies a new second backup folder ("" = none): stored, then handed to the server, which copies to it. */
-  const setBackupFolder = (dir: string, error: string | null = null) => {
-    prefs = { ...prefs, backupFolder: dir };
-    savePrefs();
-    server?.send({ type: "backup-mirror", dir: dir || null });
-    return { state: desktopState(), error };
-  };
-  ipcMain.handle(CHANNELS.backupFolderChoose, async (e) => {
-    if (!fromApp(e)) return null;
-    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined;
-    const options = { title: "Choose a second folder for backups", buttonLabel: "Use this folder", properties: ["openDirectory", "createDirectory"] as ("openDirectory" | "createDirectory")[] };
-    const picked = win ? await dialog.showOpenDialog(win, options) : await dialog.showOpenDialog(options);
-    const dir = picked.filePaths[0];
-    if (picked.canceled || !dir) return { state: desktopState(), error: null };
-    const problem = backupFolderProblem(dir);
-    return problem ? { state: desktopState(), error: problem } : setBackupFolder(dir);
-  });
-  ipcMain.handle(CHANNELS.backupFolderClear, (e) => (fromApp(e) ? setBackupFolder("") : null));
-  ipcMain.handle(CHANNELS.quickAddClose, (e) => {
-    if (fromApp(e) && quickWindow && !quickWindow.isDestroyed() && e.sender === quickWindow.webContents) quickWindow.close();
-  });
-  ipcMain.handle(CHANNELS.quickAddResize, (e, height: unknown) => {
-    if (!fromApp(e) || !quickWindow || quickWindow.isDestroyed() || e.sender !== quickWindow.webContents) return;
-    if (typeof height !== "number" || !Number.isFinite(height)) return;
-    const [w] = quickWindow.getContentSize();
-    quickWindow.setContentSize(w ?? 600, Math.round(Math.min(Math.max(height, 160), 480)));
-  });
-  // Calendar (CALENDAR-SPEC §6): the permission state, the one prompt, and
-  // two macOS hand-overs. No event data crosses the bridge.
-  ipcMain.handle(CHANNELS.calendarStatus, (e) => (fromApp(e) ? (calendar ? calendar.status() : Promise.resolve("unavailable")) : null));
-  ipcMain.handle(CHANNELS.calendarConnect, (e) => (fromApp(e) && calendar ? calendar.requestAccess() : "unavailable"));
-  ipcMain.handle(CHANNELS.calendarOpenEvent, async (e, id: unknown) => {
-    if (!fromApp(e) || typeof id !== "string" || !id || id.length > 500) return false;
-    // The documented EventKit hand-over; Calendar.app opens the event.
-    await shell.openExternal(`ical://ekevent/${encodeURIComponent(id)}`);
-    return true;
-  });
-  ipcMain.handle(CHANNELS.calendarOpenSettings, async (e) => {
-    if (!fromApp(e)) return;
-    await shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars");
+  installIpc({
+    appInfo: () => ({ name: app.getName(), version: app.getVersion(), platform: process.platform }),
+    fromApp,
+    server: () => server,
+    prefs: () => prefs,
+    setPrefs: (next) => {
+      prefs = next;
+    },
+    savePrefs,
+    desktopState,
+    registerShortcut,
+    applyBadge,
+    applyLoginItem,
+    applyAppIcon,
+    backupFolderProblem,
+    quickWindow: () => quickWindow,
+    calendar: () => calendar,
+    tokenStore,
+    aiKeyStore,
+    transcribeKeyStore,
+    loginPath: () => loginPath,
+    setAuthSource,
+    setGhSent: (sent) => {
+      ghSent = sent;
+    },
+    applyGh,
+    githubAuthStatus,
+    readGhToken,
   });
 }
 
@@ -772,7 +487,19 @@ async function boot() {
   // 256 bits per launch, never written anywhere (SPEC §2.2).
   const secret = randomBytes(32).toString("hex");
   launchSecret = secret;
-  const s = startServerProcess(port, secret);
+  const s = startServerProcess({
+    port,
+    secret,
+    loginPath,
+    dev: DEV,
+    packaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    repoRoot: path.resolve(__dirname, "..", ".."),
+    userData: app.getPath("userData"),
+    writes: buildInfo().writes,
+    env: process.env,
+    entry: path.join(__dirname, "server-entry.js"),
+  });
   server = s;
   s.onExit((code) => {
     if (quitting) return;
@@ -836,12 +563,7 @@ async function boot() {
   // Nothing reaches the network from the window but the app and GitHub images.
   ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !requestAllowed(details.url, details.resourceType, s.origin) }));
   // Ramble records audio (item 13): the microphone is the one media permission.
-  const allowedPermissions = new Set(["notifications", "clipboard-sanitized-write"]);
-  // The microphone is the one media permission: audio only, never a camera.
-  const allowed = (permission: string, mediaTypes?: string[]) =>
-    permission === "media" ? mediaTypes?.length === 1 && mediaTypes[0] === "audio" : allowedPermissions.has(permission);
-  ses.setPermissionRequestHandler((_wc, permission, cb, details) => cb(allowed(permission, "mediaTypes" in details ? details.mediaTypes : undefined)));
-  ses.setPermissionCheckHandler((_wc, permission, _origin, details) => (permission === "media" ? details.mediaType === "audio" : allowedPermissions.has(permission)));
+  installPermissions(ses);
   // A session cookie (no expiry): HttpOnly keeps it from page scripts,
   // SameSite=Strict from any other site.
   await ses.cookies.set({ url: s.origin, name: LAUNCH_COOKIE, value: secret, httpOnly: true, sameSite: "strict", secure: false });
@@ -850,7 +572,7 @@ async function boot() {
   await tokenReady;
   await aiKeyReady;
   await transcribeKeyReady;
-  await offerRecovery(s.origin, secret);
+  await offerRecovery(s.origin, secret, quitNow);
   booted = true;
   // Opened by "launch at login": stay in the background; the Dock icon opens a window.
   if (earlyActivation || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
