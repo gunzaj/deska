@@ -6,7 +6,14 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.5.1
 
-Two small fixes. No database migration.
+Back and Forward you can see and reach, and two small fixes. No database migration.
+
+### Back and Forward
+
+- **Buttons.** ← → sit above the content, top left, and grey out when there is nowhere to go.
+- **More ways to step.** ⌘← / ⌘→ outside a text field, next to ⌘[ / ⌘]; Go › Back and Go › Forward in the menu bar; and the mouse's back and forward buttons, also on a mouse whose driver sends them as a gesture.
+- **Issues in the side panel are steps.** Every issue or task the side panel shows is a step in the tab's history: Back returns to the one before, Forward brings it back. Walking a list with J/K while the panel is open stays one step, and closing the panel drops its steps, so Back never reopens it.
+- **The side panel's own ← Back button is gone.** The tab's Back does the same.
 
 ### Fixed
 
