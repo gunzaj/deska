@@ -11,3 +11,13 @@ export function keyboardBusy(e: KeyboardEvent): boolean {
   if (el && (e.key === "Enter" || e.key === " ") && el.closest("button, a[href], [role='button']")) return true;
   return !!document.querySelector('[role="dialog"]');
 }
+
+/**
+ * True when the focused element takes this Alt+arrow itself and says so in
+ * `aria-keyshortcuts` (a planned task on the calendar moves with it). Off
+ * macOS, Back and Forward are Alt+← / Alt+→ and must leave it alone.
+ */
+export function claimsAltArrow(e: KeyboardEvent): boolean {
+  const el = e.target as HTMLElement | null;
+  return !!el?.closest?.(`[aria-keyshortcuts~="Alt+${e.key}"]`);
+}

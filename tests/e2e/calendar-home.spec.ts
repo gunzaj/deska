@@ -234,6 +234,8 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   const { task } = (await created.json()) as { task: { id: string } };
   const stored = async () => ((await (await page.request.get("/api/tasks")).json()) as { tasks: { id: string; dueDate: string | null; dueTime: string | null; durationMin: number | null }[] }).tasks.find((t) => t.id === task.id);
 
+  // Off macOS, Alt+← / Alt+→ are also Back and Forward: a focused block must keep them.
+  await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }));
   await page.goto("/home");
   const panel = page.locator('[data-home-panel="calendar"]');
   await expect(panel).toHaveAttribute("data-calendar-state", "connected");
