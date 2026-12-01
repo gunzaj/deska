@@ -92,7 +92,7 @@ export function Tile({ tile }: { tile: HomeTile }) {
     <Link
       href={tile.href}
       data-home-tile={tile.id}
-      className={`min-w-0 rounded-card border px-3.5 py-3 shadow-raised transition-colors ${tile.critical ? "border-critical-soft bg-critical-surface hover:border-critical-soft/80" : "border-line bg-surface hover:border-line-field hover:bg-hover active:bg-active"}`}
+      className={`min-w-0 rounded-card border px-3.5 py-3 shadow-raised transition-colors ${tile.critical ? "border-critical-soft bg-critical-surface hover:border-critical-soft/80 active:bg-active" : "border-line bg-surface hover:border-line-field hover:bg-hover active:bg-active"}`}
     >
       <p className="truncate text-dxs font-medium text-muted">{tile.label}</p>
       <p className={`mt-1 text-dlg font-medium tracking-tight tabular-nums ${tile.critical ? "text-critical" : ""}`} data-tile-value>
