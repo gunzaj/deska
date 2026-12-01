@@ -9,6 +9,7 @@ import { fieldClass } from "../ui/button";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
 import { SkeletonRows } from "../ui/skeleton";
 import { useTasks } from "./store";
+import { TimeField } from "./time-field";
 
 // Small visual atoms and pickers for tasks.
 
@@ -147,7 +148,7 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
   );
 }
 
-/** Native date (and optional time) inputs styled like the rest, with a clear button. `repeat` sits after the time. */
+/** A native date input and an optional time field, styled like the rest, with a clear button. `repeat` sits after the time. */
 export function DueInput({
   value,
   onChange,
@@ -189,7 +190,7 @@ export function DueInput({
         className={field}
       />
       {onTimeChange && value && (
-        <input type="time" aria-label="Due time" value={time ?? ""} onChange={(e) => onTimeChange(e.target.value || null)} className={`${field} w-[6.5rem]`} />
+        <TimeField label="Due time" value={time ?? null} onChange={onTimeChange} />
       )}
       {repeat}
       {value && (

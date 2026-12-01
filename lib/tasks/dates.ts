@@ -145,3 +145,20 @@ export function isTimeZone(tz: string): boolean {
     return false;
   }
 }
+
+/**
+ * A typed time of day as "HH:MM", or null if it isn't one. Takes "9", "930",
+ * "9:30", "9.30", "0930", "2pm", "2:15 pm"; 24-hour unless am/pm is given.
+ */
+export function parseTime(text: string): string | null {
+  const m = /^(\d{1,2})(?:[:.h]?(\d{2}))?\s*(a|p)?m?$/.exec(text.trim().toLowerCase());
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (m[3]) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (m[3] === "p" ? 12 : 0);
+  }
+  if (h > 23 || min > 59) return null;
+  return `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+}
