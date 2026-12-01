@@ -60,9 +60,10 @@ listed for the maintainer at the end.
   `release-team`, `palette`, `triage`, `sidebar-identity`, `settings-timezone` — all pass
   when run one at a time (concurrent Playwright runs share ports 3100/3101 and must not
   overlap).
-- **Item 2 limitation:** the existing security policy still opens only
-  `https://github.com/…` links from a description; other external links stay blocked
-  (SPEC §2.2). Videos are allowed from GitHub's hosts only.
+- **Item 2 limitation (lifted):** at the time, the security policy opened only
+  `https://github.com/…` links from a description. Any `https://` link now opens
+  in the default browser too (SPEC §2.2); non-https URLs stay blocked. Videos are
+  allowed from GitHub's hosts only.
 - **Item 3 limitations:** the shared row count says "issues" rather than "epics"; row
   titles keep the full `Epic:` prefix; the new Size sort appears in every list's ordering.
 - **Item 4 limitation:** the `/releases` index cards are outside the "release overview"

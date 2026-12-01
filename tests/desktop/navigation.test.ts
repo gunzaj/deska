@@ -1,8 +1,9 @@
-// SPEC §2.2: navigation stays on the app origin, https://github.com/ opens in
-// the default browser, everything else is blocked; the window loads nothing
-// from the network but the app and GitHub images.
+// SPEC §2.2: navigation stays on the app origin; https URLs (GitHub, the
+// calendar meeting allowlist, and any other link in an issue body) open in the
+// default browser; everything else is blocked. The window loads nothing from
+// the network but the app and GitHub images.
 import { describe, expect, it } from "vitest";
-import { classifyUrl, requestAllowed } from "@/desktop/navigation";
+import { classifyUrl, opensExternally, requestAllowed } from "@/desktop/navigation";
 
 const APP = "http://127.0.0.1:43123";
 
@@ -23,31 +24,46 @@ describe("classifyUrl", () => {
     }
   });
 
+  it("sends any other https link there too (a link in an issue body, say)", () => {
+    for (const url of [
+      "https://example.com/roadmap/1a2b3c",
+      "https://docs.example.com/roadmap",
+      "https://evil.example/?u=https://github.com/",
+      "https://gist.github.com/alice/1",
+      "https://github.com.evil.example/x",
+      "https://meet.google.com.evil.example/abc",
+      "https://sub.meet.google.com/abc",
+      "https://meet.google.com:8443/abc",
+      "https://notzoom.us/j/1",
+    ]) {
+      expect(classifyUrl(url, APP), url).toBe("external");
+      expect(opensExternally(url, APP), url).toBe(true);
+    }
+  });
+
   it("blocks everything else", () => {
     // Credentials in a github.com URL (built, not written out as user:pw@host).
     const withCredentials = Object.assign(new URL("https://github.com/acme"), { username: "user", password: "pw" }).href;
+    // Credentials on any other host are the same phishing trick.
+    const docsWithCredentials = Object.assign(new URL("https://example.com/acme"), { username: "user", password: "pw" }).href;
     for (const url of [
       withCredentials,
+      docsWithCredentials,
       "http://github.com/acme/widgets",
-      "https://github.com.evil.example/x",
-      "https://evil.example/?u=https://github.com/",
-      "https://gist.github.com/alice/1",
-      "https://github.com:8443/acme",
+      "http://example.com/acme",
       "http://127.0.0.1:43124/",
       "http://localhost:43123/",
       "file:///etc/passwd",
       "javascript:alert(1)",
       "mailto:alice@example.com",
       "not a url",
-      // Meeting links are https only, on exactly these hosts (§6).
+      // Meeting links are https only, on exactly these hosts (§6). Anything
+      // else on a meeting-looking host is an ordinary external link, but http
+      // is always blocked.
       "http://meet.google.com/abc",
-      "https://meet.google.com.evil.example/abc",
-      "https://sub.meet.google.com/abc",
-      "https://meet.google.com:8443/abc",
-      "https://evil.example/?u=https://zoom.us/j/1",
-      "https://notzoom.us/j/1",
     ]) {
       expect(classifyUrl(url, APP), url).toBe("blocked");
+      expect(opensExternally(url, APP), url).toBe(false);
     }
   });
 });

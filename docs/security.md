@@ -94,7 +94,7 @@ The UI is a Next.js app served by a local process. Other software on the Mac mus
 - Any `Host` header other than `127.0.0.1:<port>` gets **403** (blocks DNS rebinding).
 - Mutating requests must carry a matching `Origin`. Pages have a strict Content Security Policy.
 - The renderer runs with `contextIsolation: true`, `sandbox: true` and `nodeIntegration: false`. The preload bridge exposes only token entry, the GitHub sign-in source (use the GitHub CLI login, its state, check again; never a token), notifications, open-external and app info.
-- Navigation is locked to the app's own origin. `https://github.com/*` links open in the default browser; every other external URL is blocked.
+- Navigation is locked to the app's own origin. `https://github.com/*` links, links in issue bodies and comments, and meeting links open in the default browser; every other external URL (anything not `https`, or carrying credentials) is blocked.
 - Nothing is loaded from the network at runtime except the GitHub API. The window itself may only fetch images from GitHub's hosts (`github.com`, `*.githubusercontent.com`) for avatars and issue attachments; every other request it makes outside the app is cancelled.
 - One app instance per user profile, so two servers never open the same database.
 

@@ -458,7 +458,7 @@ function lockDown(contents: WebContents, origin: string) {
     const where = classifyUrl(url, origin);
     if (where === "app") return;
     e.preventDefault();
-    if (where === "github" || where === "meeting") void shell.openExternal(url);
+    if (opensExternally(url, origin)) void shell.openExternal(url);
     else log(`blocked navigation to ${new URL(url).protocol}//…`);
   };
   contents.on("will-navigate", guard);
@@ -469,7 +469,7 @@ function lockDown(contents: WebContents, origin: string) {
   contents.on("will-attach-webview", (e) => e.preventDefault());
   contents.setWindowOpenHandler(({ url }) => {
     const where = classifyUrl(url, origin);
-    if (where === "github" || where === "meeting") void shell.openExternal(url);
+    if (opensExternally(url, origin)) void shell.openExternal(url);
     else if (where === "app") void contents.loadURL(url);
     else log("blocked a new window");
     return { action: "deny" };

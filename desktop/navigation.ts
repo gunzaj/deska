@@ -1,13 +1,13 @@
 // Where a URL may go from the app window (SPEC §2.2): the app's own origin
-// stays in the window, https://github.com/ opens in the default browser,
-// meeting links on the calendar allowlist (CALENDAR-SPEC §6, C-G) open there
-// too, and everything else is blocked.
+// stays in the window; any https URL (GitHub, a meeting link on the calendar
+// allowlist, or a link in an issue description) opens in the default browser;
+// everything else is blocked.
 //
 // The allowlist is repeated in lib/calendar/join.ts (the page decides whether
 // to draw a "Join" button; main is what enforces the rule). This file cannot
 // import lib/, and a test fails if the two lists ever differ.
 
-export type NavDecision = "app" | "github" | "meeting" | "blocked";
+export type NavDecision = "app" | "github" | "meeting" | "external" | "blocked";
 
 /** Exact hosts, and hosts under a suffix ("*.zoom.us" = any subdomain). */
 export const MEETING_HOSTS = ["meet.google.com", "teams.microsoft.com", "teams.live.com"];
@@ -36,13 +36,17 @@ export function classifyUrl(url: string, appOrigin: string): NavDecision {
   if (u.origin === appOrigin) return "app";
   if (u.protocol === "https:" && u.hostname === "github.com" && u.port === "" && !u.username && !u.password) return "github";
   if (meetingUrl(url)) return "meeting";
+  // Any other https link (an external doc in an issue body, say) opens in the
+  // default browser, never in this window. Credentials in a URL are a
+  // phishing trick, so those stay blocked.
+  if (u.protocol === "https:" && !u.username && !u.password) return "external";
   return "blocked";
 }
 
 /** Whether the window may open this URL in the default browser at all. */
 export function opensExternally(url: string, appOrigin: string): boolean {
   const where = classifyUrl(url, appOrigin);
-  return where === "github" || where === "meeting";
+  return where === "github" || where === "meeting" || where === "external";
 }
 
 /** Hosts the window may load images and videos from: GitHub avatars and issue attachments. */
