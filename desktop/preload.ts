@@ -22,6 +22,13 @@ const bridge: DeskaBridge = {
     ipcRenderer.on("deska:open-task", handler);
     return () => void ipcRenderer.removeListener("deska:open-task", handler);
   },
+  onHistoryStep: (listener) => {
+    const handler = (_e: unknown, dir: unknown, from: unknown) => {
+      if ((dir === 1 || dir === -1) && (from === "menu" || from === "gesture")) listener(dir, from);
+    };
+    ipcRenderer.on("deska:history-step", handler);
+    return () => void ipcRenderer.removeListener("deska:history-step", handler);
+  },
   token: {
     set: (token) => invoke("deska:token-set", String(token)),
     clear: () => invoke("deska:token-clear"),

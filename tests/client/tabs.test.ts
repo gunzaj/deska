@@ -23,12 +23,40 @@ import {
 const urls = (s: TabsState) => s.tabs.map((t) => currentUrl(t));
 
 describe("tab history", () => {
-  it("a new page and opening a side panel are history steps; the rest replaces", () => {
+  it("a new page and every issue or task a side panel shows are history steps; the rest replaces", () => {
     expect(classifyNav("/my", "/backlog")).toBe("push");
     expect(classifyNav("/backlog", "/backlog?issue=100")).toBe("push");
-    expect(classifyNav("/backlog?issue=100", "/backlog?issue=101")).toBe("replace");
+    expect(classifyNav("/backlog?issue=100", "/backlog?issue=101")).toBe("push");
+    expect(classifyNav("/backlog?issue=100", "/backlog?task=t1")).toBe("push");
     expect(classifyNav("/backlog?issue=100", "/backlog")).toBe("replace");
     expect(classifyNav("/issues?s=a", "/issues?s=b")).toBe("replace");
+    expect(classifyNav("/issues?s=a&issue=100", "/issues?s=b&issue=100")).toBe("replace");
+  });
+
+  it("Back and Forward walk the issues the panel showed, and bring each one back exactly", () => {
+    let s = initTabs("/my");
+    s = recordNavigation(s, "/backlog");
+    s = recordNavigation(s, "/backlog?issue=100");
+    s = recordNavigation(s, "/backlog?issue=101");
+    expect(activeTab(s).entries).toEqual(["/my", "/backlog", "/backlog?issue=100", "/backlog?issue=101"]);
+    s = step(s, -1);
+    expect(currentUrl(activeTab(s))).toBe("/backlog?issue=100");
+    s = step(s, -1);
+    expect(currentUrl(activeTab(s))).toBe("/backlog");
+    s = step(s, 1);
+    s = step(s, 1);
+    expect(currentUrl(activeTab(s))).toBe("/backlog?issue=101");
+  });
+
+  it("walking a list with the panel open keeps one step", () => {
+    let s = initTabs("/backlog");
+    s = recordNavigation(s, "/backlog?issue=100");
+    s = recordNavigation(s, "/backlog?issue=101", true);
+    s = recordNavigation(s, "/backlog?issue=102", true);
+    expect(activeTab(s).entries).toEqual(["/backlog", "/backlog?issue=102"]);
+    // A new page is a step all the same.
+    s = recordNavigation(s, "/epics", true);
+    expect(activeTab(s).entries).toEqual(["/backlog", "/backlog?issue=102", "/epics"]);
   });
 
   it("closing a panel lands on the step before it opened, and Back/Forward walk the tab's own entries", () => {
@@ -36,9 +64,19 @@ describe("tab history", () => {
     s = recordNavigation(s, "/backlog");
     s = recordNavigation(s, "/backlog?issue=100");
     s = recordNavigation(s, "/backlog?issue=101");
-    expect(activeTab(s).entries).toEqual(["/my", "/backlog", "/backlog?issue=101"]);
     s = recordNavigation(s, "/backlog");
     expect(activeTab(s).entries).toEqual(["/my", "/backlog"]);
+    // Closed after going Back inside the panel: the issues ahead go too.
+    s = recordNavigation(s, "/backlog?issue=100");
+    s = recordNavigation(s, "/backlog?issue=101");
+    s = step(s, -1);
+    s = recordNavigation(s, "/backlog");
+    expect(activeTab(s).entries).toEqual(["/my", "/backlog"]);
+    // A panel the tab started with has no step before it: the page takes its place.
+    let p = initTabs("/issues?issue=100");
+    p = recordNavigation(p, "/issues?issue=101");
+    p = recordNavigation(p, "/issues");
+    expect(activeTab(p).entries).toEqual(["/issues"]);
     s = step(s, -1);
     expect(currentUrl(activeTab(s))).toBe("/my");
     s = step(s, -1);

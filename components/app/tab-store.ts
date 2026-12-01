@@ -25,7 +25,7 @@ import {
 /**
  * In-app tabs (browser-style): ⌘-click or middle-click an issue (or any in-app
  * link) opens it in a background tab; ⌘⇧-click opens it and switches. Every
- * tab keeps its own Back/Forward (⌘[ / ⌘]) and scroll position. Only the
+ * tab keeps its own Back/Forward (the ← → buttons, ⌘[ / ⌘]) and scroll position. Only the
  * active tab is rendered: switching shows the tab's URL again.
  */
 export type Store = {
@@ -52,6 +52,15 @@ export type Store = {
   /** Save now what is waiting to be saved (the window is closing). */
   flush: () => void;
 };
+
+/**
+ * The next URL change keeps the current history step (J/K walking a list with
+ * the side panel open moves the panel without adding a step per row).
+ */
+let keepAt = 0;
+export function keepStep() {
+  keepAt = Date.now();
+}
 
 /** How long a tab's own navigation may take before a URL change counts as the user's again. */
 const PENDING_MS = 4000;
@@ -201,7 +210,9 @@ export function createStore(saved: unknown, persist: boolean): Store {
         }
         return;
       }
-      set(recordNavigation(ensure(), url));
+      const keep = Date.now() - keepAt < 1000;
+      keepAt = 0;
+      set(recordNavigation(ensure(), url, keep));
     },
     setNavigate: (f) => {
       navigate = f;

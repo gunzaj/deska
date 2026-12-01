@@ -45,7 +45,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["⌘", "⇧", "T"], "Reopen closed tab"],
       [["⌘", "1", "–", "9"], "Go to tab"],
       [["⌘", "⇧", "[ ]"], "Previous / next tab"],
-      [["⌘", "[ ]"], "Back / forward in the tab"],
+      [["⌘", "[ ]"], "Back / forward in the tab (also ⌘← / ⌘→ and the mouse's back / forward buttons)"],
     ],
   },
   {

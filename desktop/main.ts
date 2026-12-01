@@ -8,12 +8,12 @@ import { accessSync, constants as fsConstants, existsSync, readFileSync, statSyn
 import net from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, powerMonitor, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
-import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
+import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
 import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
-import { classifyUrl, opensExternally, requestAllowed } from "./navigation";
+import { classifyUrl, historyStepOf, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs } from "./prefs";
 import { actionRequest } from "./reminder-notification";
 import { secretStore } from "./secrets";
@@ -102,12 +102,24 @@ function showAbout() {
   });
 }
 
+/** Back or Forward in the main window's active tab; the page owns the history (SPEC §4.2 [Tabs]). */
+function historyStep(dir: 1 | -1, from: HistoryStepSource) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CHANNELS.historyStep, dir, from);
+}
+
 function installMenu() {
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
       { label: app.name, submenu: [{ label: `About ${app.name}`, click: showAbout }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] },
       { role: "editMenu" },
       { role: "viewMenu" },
+      {
+        label: "Go",
+        submenu: [
+          { label: "Back", accelerator: "CmdOrCtrl+[", click: () => historyStep(-1, "menu") },
+          { label: "Forward", accelerator: "CmdOrCtrl+]", click: () => historyStep(1, "menu") },
+        ],
+      },
       { role: "windowMenu" },
     ]),
   );
@@ -277,6 +289,17 @@ function createWindow(origin: string, pathname = "/") {
   });
   lockDown(win.webContents, origin);
   win.once("ready-to-show", () => win.show());
+  // A mouse's Back/Forward buttons that the page never sees as button presses.
+  win.on("swipe", (_e, direction) => {
+    const dir = historyStepOf("swipe", direction);
+    if (dir) historyStep(dir, "gesture");
+  });
+  win.on("app-command", (e, command) => {
+    const dir = historyStepOf("app-command", command);
+    if (!dir) return;
+    e.preventDefault();
+    historyStep(dir, "gesture");
+  });
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = null;
   });

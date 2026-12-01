@@ -67,3 +67,13 @@ export function requestAllowed(url: string, resourceType: string, appOrigin: str
   if (u.protocol === "data:" || u.protocol === "blob:" || u.protocol === "devtools:") return true;
   return (resourceType === "image" || resourceType === "media") && u.protocol === "https:" && GITHUB_ASSET_HOST.test(u.hostname);
 }
+
+/**
+ * Back (-1) or Forward (1) for what a mouse's side buttons arrive as when they
+ * are not plain button presses: a swipe on macOS (Logi Options+ and other
+ * vendor drivers send one), an app command on Windows and Linux.
+ */
+export function historyStepOf(kind: "swipe" | "app-command", value: string): 1 | -1 | null {
+  if (kind === "swipe") return value === "left" ? -1 : value === "right" ? 1 : null;
+  return value === "browser-backward" ? -1 : value === "browser-forward" ? 1 : null;
+}
