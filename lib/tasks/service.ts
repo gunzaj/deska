@@ -113,7 +113,7 @@ function view(t: StoredTask, placement: Placement | undefined, labels: string[] 
 
 async function viewOne(repo: TaskRepo, me: string, t: StoredTask): Promise<Task> {
   // One after the other: this runs inside the task's transaction, whose single
-  // client must not get concurrent queries (pg 9 drops that; v5 2.12).
+  // client runs one query at a time, so these must not overlap (v5 2.12).
   const placements = await repo.placements(me);
   const labels = await repo.labelLinks(me);
   return view(t, placements.get(t.id), labels.get(t.id));

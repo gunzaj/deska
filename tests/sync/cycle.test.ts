@@ -110,7 +110,7 @@ describe("Octokit throttling", () => {
     expect(handler(30, opts, null, 0)).toBe(true);
     expect(handler(30, opts, null, 1)).toBe(false);
     // A primary limit resetting in 40 minutes must surface as "rate limited",
-    // not park the request (and a serverless function) until then.
+    // not park the request until then.
     expect(handler(2400, opts, null, 0)).toBe(false);
   });
 });

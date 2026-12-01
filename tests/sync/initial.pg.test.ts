@@ -1,4 +1,4 @@
-// S2 against Postgres: sync:full seeds the cursors so the cron can take over.
+// S2 against Postgres: sync:full seeds the cursors so the app can take over.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
@@ -23,7 +23,7 @@ describe("sync:full --db (Postgres)", () => {
     expect(res.value.first.inserted).toBeGreaterThan(0);
     expect(res.value.second).toMatchObject({ inserted: 0, updated: 0 });
 
-    // Read the table, not the process cache: the cron runs in another process.
+    // Read the table, not the process cache: a seed run is a separate process.
     const rows = new Map((await getDb().select().from(syncState)).map((r) => [r.key, r.value]));
     const newest = snapshot.issues.map((i) => i.updatedAt).sort().at(-1);
     expect(rows.get("issues.since")).toBe(newest);

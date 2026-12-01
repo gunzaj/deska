@@ -31,7 +31,7 @@ const MAX_INLINE_WAIT_S = 60;
 /**
  * Both throttling handlers used to return true unconditionally: the plugin
  * then retried forever, and a primary limit parked the request until the
- * hourly reset (far past a serverless timeout) instead of surfacing as "rate
+ * hourly reset (far past any request deadline) instead of surfacing as "rate
  * limited until HH:MM". Retry once, and only for a short wait; otherwise the
  * 403/429 reaches the caller, which records the limit.
  */

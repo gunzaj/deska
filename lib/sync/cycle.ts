@@ -71,9 +71,9 @@ export function projectScanDue(kv: Kv, nowMs = Date.now()): boolean {
  * Scan every project item, one GraphQL page (100 items) at a time (S4).
  * Each page is written in its own transaction and checkpointed: the page's
  * end cursor goes to `project.scanCursor` and its items to the scan's seen
- * list. A scan cut off by the serverless time limit (or a rate limit) resumes
- * from the checkpoint on the next cycle instead of starting over, and pruning
- * waits for the last page.
+ * list. A scan cut off by a timeout (or a rate limit) resumes from the
+ * checkpoint on the next cycle instead of starting over, and pruning waits for
+ * the last page.
  */
 export async function scanProject(
   source: Pick<GitHubSource, "scanProjectItems">,

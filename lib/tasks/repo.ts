@@ -554,8 +554,8 @@ function isRefusal(out: unknown): boolean {
 
 /**
  * Run queries together, or one after another inside a `locked()` transaction:
- * its single client must not get concurrent queries (pg 8.23 warns, pg 9 drops
- * them; v5 2.12).
+ * its single client runs one query at a time, so they must not overlap
+ * (v5 2.12).
  */
 async function together<const T extends readonly (() => Promise<unknown>)[]>(fns: T): Promise<{ -readonly [K in keyof T]: Awaited<ReturnType<T[K]>> }> {
   if (!txScope.getStore()) return (await Promise.all(fns.map((f) => f()))) as never;

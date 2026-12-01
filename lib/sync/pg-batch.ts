@@ -1,7 +1,7 @@
 // Batched Postgres writes for the sync cache (IMPROVEMENTS S4). The store used
 // to write row by row (~3 queries per project item, an UPDATE even when
-// nothing changed) with no transactions, so a full project scan could run out
-// of serverless time and a crash mid-issue left new labels next to old fields.
+// nothing changed) with no transactions, so a full project scan could run past
+// any time limit and a crash mid-issue left new labels next to old fields.
 //
 // Here every page of up to 100 rows is one transaction:
 // - rows are upserted with INSERT … ON CONFLICT DO UPDATE … WHERE (cols) IS
