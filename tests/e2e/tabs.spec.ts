@@ -136,8 +136,8 @@ test("Back and Forward walk the issues the panel showed: buttons, keys and the m
   const { context, page } = await as(browser);
   await page.goto("/issues");
   await expect(page.locator("[data-issue='100']")).toBeVisible();
-  const back = page.getByRole("button", { name: "Back", exact: true });
-  const forward = page.getByRole("button", { name: "Forward", exact: true });
+  const back = page.getByRole("button", { name: "Go back" });
+  const forward = page.getByRole("button", { name: "Go forward" });
   // One tab: the buttons show without the tab strip, with nowhere to go yet.
   await expect(back).toBeDisabled();
   await expect(forward).toBeDisabled();

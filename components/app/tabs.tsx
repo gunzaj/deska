@@ -254,10 +254,10 @@ function HistoryButtons({ store, s }: { store: Store; s: TabsState }) {
   const cls = "grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none disabled:text-faint disabled:opacity-50";
   return (
     <div className="flex shrink-0 items-center" data-history-buttons>
-      <button type="button" aria-label="Back" title={`Back (${mac ? "⌘[" : "Ctrl+["})`} disabled={t.index <= 0} onClick={() => store.step(-1)} className={cls}>
+      <button type="button" aria-label="Go back" title={`Back (${mac ? "⌘[" : "Ctrl+["})`} disabled={t.index <= 0} onClick={() => store.step(-1)} className={cls}>
         <Icon name="chevronLeft" size={16} />
       </button>
-      <button type="button" aria-label="Forward" title={`Forward (${mac ? "⌘]" : "Ctrl+]"})`} disabled={t.index >= t.entries.length - 1} onClick={() => store.step(1)} className={cls}>
+      <button type="button" aria-label="Go forward" title={`Forward (${mac ? "⌘]" : "Ctrl+]"})`} disabled={t.index >= t.entries.length - 1} onClick={() => store.step(1)} className={cls}>
         <Icon name="chevronRight" size={16} />
       </button>
     </div>
