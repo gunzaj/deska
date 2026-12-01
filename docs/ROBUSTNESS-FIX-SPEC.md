@@ -1,6 +1,6 @@
 # Deska robustness fix specification
 
-**Status:** Proposed. The audit reproduced five failures and measured one task-query inefficiency. This spec defines the fixes and their acceptance tests.
+**Status:** Proposed. The audit reproduced five failures and measured one task-query inefficiency. This spec defines the fixes and their acceptance tests. [ROBUSTNESS-PLAN.md](ROBUSTNESS-PLAN.md) gives the build order and records the few places where the implementation changes this spec.
 
 | Order | Priority | Change |
 |---|---|---|
