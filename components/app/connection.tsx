@@ -129,7 +129,7 @@ export function ConnectionBanner() {
   };
   const tone = status.state === "invalid" || status.state === "missing" ? "bg-critical-soft" : "bg-warning-soft";
   return (
-    <div role={problem ? "alert" : "status"} data-connection-state={status.state} className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1.5 text-[12.5px] ${tone}`}>
+    <div role={problem ? "alert" : "status"} data-connection-state={status.state} className={`flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1.5 text-dsm ${tone}`}>
       <Icon name="alert" size={13} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {problem ? <strong className="font-semibold">{status.message}</strong> : null}
@@ -138,27 +138,27 @@ export function ConnectionBanner() {
         {problem && problemHint(status) ? <span className="text-muted"> {problemHint(status)}</span> : null}
       </span>
       {status.state === "missing" ? (
-        <Link href="/onboarding" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover">
+        <Link href="/onboarding" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
           Connect GitHub
         </Link>
       ) : status.source === "gh" ? (
         // The GitHub CLI's token isn't replaced here: the way out is another source.
         status.state === "gh-not-found" || status.state === "gh-logged-out" || status.state === "invalid" || status.state === "awaiting-approval" ? (
-          <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover">
+          <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Paste a token instead
           </Link>
         ) : null
       ) : status.state === "invalid" || status.expiryWarning ? (
-        <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover">
+        <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
           Replace token
         </Link>
       ) : null}
       {problem && status.state !== "missing" && (status.state !== "invalid" || status.source === "gh") && (
-        <button type="button" disabled={checking} onClick={() => void recheck()} className="rounded-md px-2 py-0.5 font-medium hover:bg-hover disabled:opacity-60">
+        <button type="button" disabled={checking} onClick={() => void recheck()} className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active disabled:opacity-60">
           {checking ? "Checking…" : "Check again"}
         </button>
       )}
-      <button type="button" aria-label="Dismiss" title="Dismiss" onClick={dismiss} className="rounded-md p-1 hover:bg-hover">
+      <button type="button" aria-label="Dismiss" title="Dismiss" onClick={dismiss} className="rounded-md p-1 hover:bg-hover active:bg-active">
         <Icon name="x" size={13} />
       </button>
     </div>

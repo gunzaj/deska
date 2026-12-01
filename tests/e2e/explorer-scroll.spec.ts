@@ -28,7 +28,8 @@ test("moving the mouse over a scrolled list does not scroll it; j still brings t
     for (let i = 0; i < 4; i++) {
       const row = (await edge())!;
       await page.mouse.move(row.left + 300, Math.max(row.top, box.y) + 4 + i * 3);
-      await page.waitForTimeout(100);
+      // Flush the two frames a hover would need to move anything.
+      await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
     }
     // The hover did focus a row, so this is not a test of a mouse that hit nothing.
     await expect(page.locator("[data-row-key][aria-current=true]")).toHaveCount(1);

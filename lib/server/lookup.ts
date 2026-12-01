@@ -5,13 +5,12 @@
 import { dbDir } from "@/db";
 import { localToken } from "@/lib/github/local-token";
 import { requireTarget } from "@/lib/settings";
-import { getStore, invalidateReadCache } from "@/lib/store";
-import { importFull } from "@/lib/sync/import";
+import { getStore } from "@/lib/store";
 import { redactError } from "@/lib/sync/health";
+import { importIssueFromGitHub } from "@/lib/sync/issue-import";
 import { currentFieldMap } from "@/lib/sync/runtime";
 import { GitHubSource, isRateLimitError } from "@/lib/sync/source-github";
 import { PostgresStore } from "@/lib/sync/store-postgres";
-import { partialSnapshot } from "@/lib/sync/types";
 
 export type IssueLookup =
   | { found: true; cached: boolean }
@@ -23,7 +22,7 @@ export type IssueLookup =
 /** Make issue `number` part of the cache if GitHub has it in the configured repository. */
 export async function lookupIssue(number: number): Promise<IssueLookup> {
   const cache = await getStore();
-  for (const i of cache.issues.values()) if (i.number === number) return { found: true, cached: true };
+  if (cache.issueByNumber(number)) return { found: true, cached: true };
   if (!dbDir()) return { found: false, reason: "sample-data" };
   const token = localToken();
   if (!token) return { found: false, reason: "not-connected" };
@@ -32,17 +31,10 @@ export async function lookupIssue(number: number): Promise<IssueLookup> {
     const source = new GitHubSource(token, store, await currentFieldMap(store), await requireTarget());
     const nodeId = await source.issueNodeId(number);
     if (!nodeId) return { found: false, reason: "not-found" };
-    const node = (await source.fetchNodes([nodeId])).get(nodeId);
-    if (!node || node.kind !== "issue" || node.repo.toLowerCase() !== source.repoName.toLowerCase()) return { found: false, reason: "not-found" };
-    const item = await source.fetchProjectItem(nodeId);
-    await importFull(
-      partialSnapshot({
-        issues: [node.issue],
-        projectItems: item ? [item] : [],
-      }),
-      store,
-    );
-    invalidateReadCache();
+    const imported = await importIssueFromGitHub(token, nodeId);
+    // "skipped": the project, its mapping or the cache changed while GitHub
+    // was answering, so this issue did not land. Nothing to show from here.
+    if (!imported.imported) return { found: false, reason: imported.reason === "not-found" ? "not-found" : "failed" };
     return { found: true, cached: false };
   } catch (e) {
     if (isRateLimitError(e)) return { found: false, reason: "rate-limited" };

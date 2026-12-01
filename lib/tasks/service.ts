@@ -1,28 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { addDays, daysBetween, localToday, shiftInstant, zonedToUtc } from "./dates";
 import { tasksChanged } from "../desktop/events";
-import {
-  COMPLETED_DAYS,
-  type AppNotification,
-  type CompletedItem,
-  type CreateTaskInput,
-  type PatchTaskInput,
-  type SearchHit,
-  type Prefs,
-  type ProjectSource,
-  type Reminder,
-  type ReminderInput,
-  type Task,
-  type TaskComment,
-  type TaskLabel,
-  type TaskLink,
-  type TaskProject,
-  type TaskSection,
-} from "./model";
-import { fireWatchDigest } from "../watch/digest";
-import { DEFAULT_REMINDER_TIME, fireReminders } from "./notify";
+import type { CreateTaskInput, PatchTaskInput, Reminder, ReminderInput, Task, TaskLabel, TaskLink, TaskProject, TaskSection } from "./model";
+import { DEFAULT_REMINDER_TIME } from "./notify";
 import { nextOccurrence, pinMonthDay, repinMonthDay } from "./recurrence";
-import { SEARCH_LIMIT, taskRepo, type Placement, type StoredSection, type StoredTask, type TaskRepo } from "./repo";
+import { taskRepo, type StoredTask, type TaskRepo } from "./repo";
+import { bad, noResolve, notFound, type Resolve, type Result } from "./result";
+import { ensureLabels, ownProject, ownSection, publicSection, view, viewOne } from "./task-view";
 
 /**
  * Task operations for the API (SPEC §12). Nothing here calls GitHub or depends
@@ -31,21 +15,6 @@ import { SEARCH_LIMIT, taskRepo, type Placement, type StoredSection, type Stored
  * Every function takes the owner key (LOCAL_OWNER, lib/local-owner.ts): all
  * tasks belong to this install, whichever GitHub account is connected (§4.6).
  */
-export type Result<T> =
-  | { ok: true; value: T }
-  | { ok: false; status: 400 | 403 | 404; error: string }
-  /** The task changed since the client's `expectedUpdatedAt` (S9). */
-  | { ok: false; status: 409; error: string; current: Task }
-  /** A unique name was taken between the check and the insert. */
-  | { ok: false; status: 409; error: string; current?: undefined };
-
-/** Look up an issue in the cache by number. */
-export type Resolve = (n: number) => (TaskLink & { title: string }) | null;
-
-const noResolve: Resolve = () => null;
-const bad = (error: string) => ({ ok: false, status: 400, error }) as const;
-const notFound = { ok: false, status: 404, error: "task not found" } as const;
-
 /**
  * Turn requested numbers into links. Numbers already linked keep their stored
  * link even if the item has since left the cache; new ones must resolve.
@@ -105,46 +74,13 @@ function shiftAbsolute(list: Reminder[], days: number, tz: string, dropSnoozes: 
   });
 }
 
-/** The task with its filing and labels. */
-function view(t: StoredTask, placement: Placement | undefined, labels: string[] | undefined): Task {
-  const { deletedAt: _deleted, ...core } = t;
-  return { ...core, projectId: placement?.projectId ?? null, position: placement?.position ?? 0, labels: labels ?? [] };
-}
+const FILING_FIELDS = new Set<keyof PatchTaskInput>(["projectId", "position", "sectionId", "labels", "expectedUpdatedAt"]);
 
-async function viewOne(repo: TaskRepo, me: string, t: StoredTask): Promise<Task> {
-  // One after the other: this runs inside the task's transaction, whose single
-  // client must not get concurrent queries (pg 9 drops that; v5 2.12).
-  const placements = await repo.placements(me);
-  const labels = await repo.labelLinks(me);
-  return view(t, placements.get(t.id), labels.get(t.id));
-}
-
-/** The label IDs for these names; unknown names become new labels (§12.4 `+label`). */
-async function ensureLabels(repo: TaskRepo, me: string, names: string[]): Promise<string[]> {
-  const byName = async () => new Map((await repo.labels(me)).map((l) => [l.name.toLowerCase(), l.id]));
-  let known = await byName();
-  const wanted = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
-  const missing = wanted.filter((n) => !known.has(n.toLowerCase()));
-  if (missing.length) {
-    // Insert ignores a name another request created first, so re-read to get the winning IDs.
-    for (const name of missing) await repo.insertLabel({ id: randomUUID(), owner: me, name, color: "grey" });
-    known = await byName();
-  }
-  return [...new Set(wanted.map((n) => known.get(n.toLowerCase())).filter((id): id is string => !!id))];
-}
-
-async function ownProject(repo: TaskRepo, me: string, id: string | null): Promise<boolean> {
-  if (id == null) return true;
-  return (await repo.projects(me)).some((p) => p.id === id && !p.archived);
-}
-
-/** A section the viewer owns, in the project it belongs to. */
-async function ownSection(repo: TaskRepo, me: string, id: string): Promise<StoredSection | null> {
-  return (await repo.sections(me)).find((s) => s.id === id) ?? null;
-}
-
-const publicSection = ({ owner: _o, ...s }: StoredSection): TaskSection => s;
-
+/**
+ * Update a task. The read, the checks and every write run under the task's
+ * row lock in one transaction (S9), so a double-click or two tabs can't log a
+ * recurring task's completion twice or move its date twice.
+ */
 export async function listTasks(me: string): Promise<{ tasks: Task[]; projects: TaskProject[]; labels: TaskLabel[]; sections: TaskSection[] }> {
   const repo = taskRepo();
   const [stored, placements, labelLinks, projects, labels, sections] = await Promise.all([
@@ -262,13 +198,7 @@ export async function createTasks(me: string, inputs: CreateTaskInput[], resolve
 }
 
 // Filing changes (project, position, labels) are never refused for a stale task.
-const FILING_FIELDS = new Set<keyof PatchTaskInput>(["projectId", "position", "sectionId", "labels", "expectedUpdatedAt"]);
 
-/**
- * Update a task. The read, the checks and every write run under the task's
- * row lock in one transaction (S9), so a double-click or two tabs can't log a
- * recurring task's completion twice or move its date twice.
- */
 export async function updateTask(me: string, id: string, patch: PatchTaskInput, resolve: Resolve = noResolve): Promise<Result<Task>> {
   const repo = taskRepo();
   const r = await repo.locked(id, () => applyUpdate(repo, me, id, patch, resolve));
@@ -302,7 +232,10 @@ export async function snoozeTask(me: string, id: string, when: "1h" | "tomorrow"
     if (i < 0 || i === reminders.length - 1) return bad("too many reminders to snooze");
     reminders.splice(i, 1);
   }
-  return updateTask(me, id, { reminders });
+  // The reminders were built from the task as read above: if it changed since
+  // (an edit, the notification's own Complete pressed twice), refuse instead of
+  // writing the old reminder list over the newer one.
+  return updateTask(me, id, { reminders, expectedUpdatedAt: t.updatedAt });
 }
 
 async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchTaskInput, resolve: Resolve): Promise<Result<Task>> {
@@ -480,195 +413,11 @@ export async function restoreTask(me: string, id: string): Promise<Result<Task>>
   return r;
 }
 
-export async function listComments(_me: string, taskId: string): Promise<Result<TaskComment[]>> {
-  const repo = taskRepo();
-  if (!(await repo.get(taskId))) return notFound;
-  return { ok: true, value: await repo.comments(taskId) };
-}
-
-export async function addComment(me: string, taskId: string, body: string): Promise<Result<TaskComment>> {
-  const repo = taskRepo();
-  if (!(await repo.get(taskId))) return notFound;
-  const now = new Date().toISOString();
-  const c: TaskComment = { id: randomUUID(), taskId, author: me, body, createdAt: now, updatedAt: now };
-  await repo.insertComment(c);
-  return { ok: true, value: c };
-}
-
-async function findComment(taskId: string, id: string): Promise<Result<TaskComment>> {
-  const repo = taskRepo();
-  if (!(await repo.get(taskId))) return notFound;
-  const c = await repo.comment(taskId, id);
-  return c ? { ok: true, value: c } : { ok: false, status: 404, error: "comment not found" };
-}
-
-export async function editComment(_me: string, taskId: string, id: string, body: string): Promise<Result<TaskComment>> {
-  const r = await findComment(taskId, id);
-  if (!r.ok) return r;
-  await taskRepo().updateComment(id, body);
-  return { ok: true, value: { ...r.value, body, updatedAt: new Date().toISOString() } };
-}
-
-export async function removeComment(_me: string, taskId: string, id: string): Promise<Result<true>> {
-  const r = await findComment(taskId, id);
-  if (!r.ok) return r;
-  await taskRepo().deleteComment(id);
-  return { ok: true, value: true };
-}
-
-// --- notifications and preferences (§12.6) --------------------------------------
-
-/**
- * Fire due reminders, then return the latest notifications. `meLogin` is the
- * GitHub login a watched view's `me` means.
- */
-export async function notificationsFor(me: string, now = new Date(), meLogin = ""): Promise<{ list: AppNotification[]; unread: number }> {
-  await fireReminders(now, me);
-  // The daily watchlist digest (F6). A failure here must never cost the person their notifications.
-  await fireWatchDigest(me, now, meLogin).catch((e) => console.error(`deska: watch digest failed: ${String(e)}`));
-  return taskRepo().notifications(me, 50);
-}
-
-export async function markNotificationsRead(me: string, ids: string[] | "all"): Promise<void> {
-  await taskRepo().markRead(me, ids);
-}
-
-export async function getPrefs(me: string): Promise<Prefs> {
-  return taskRepo().prefs(me);
-}
-
-export async function setPrefs(me: string, p: Partial<Prefs>): Promise<Prefs> {
-  return taskRepo().setPrefs(me, p);
-}
-
-// --- projects and labels (personal, §12.3) ----------------------------------------
-
-export async function createProject(me: string, input: { name: string; color: string }): Promise<Result<TaskProject>> {
-  const repo = taskRepo();
-  const all = await repo.projects(me);
-  if (all.some((x) => x.name.toLowerCase() === input.name.trim().toLowerCase())) return bad("a project with that name exists");
-  const p = { id: randomUUID(), owner: me, name: input.name, color: input.color, position: Math.max(0, ...all.map((x) => x.position)) + 1, archived: false, source: null };
-  // The check above is not atomic: the unique index decides a race.
-  if (!(await repo.insertProject(p))) return { ok: false, status: 409, error: "a project with that name exists" };
-  const { owner: _o, ...out } = p;
-  return { ok: true, value: out };
-}
-
-export async function updateProject(
-  me: string,
-  id: string,
-  patch: Partial<{ name: string; color: string; position: number; archived: boolean; source: ProjectSource | null }>,
-): Promise<Result<TaskProject>> {
-  const repo = taskRepo();
-  const all = await repo.projects(me);
-  const prev = all.find((p) => p.id === id);
-  if (!prev) return { ok: false, status: 404, error: "project not found" };
-  if (patch.name && all.some((p) => p.id !== id && p.name.toLowerCase() === patch.name!.trim().toLowerCase())) return bad("a project with that name exists");
-  await repo.updateProject(id, patch);
-  const { owner: _o, ...out } = { ...prev, ...patch };
-  return { ok: true, value: out };
-}
-
-// --- sections (§4.6, D13) ---------------------------------------------------------
-
-export async function createSection(me: string, input: { projectId: string; name: string }): Promise<Result<TaskSection>> {
-  const repo = taskRepo();
-  if (!(await ownProject(repo, me, input.projectId)) || input.projectId == null) return bad("unknown project");
-  const s: StoredSection = { id: randomUUID(), owner: me, projectId: input.projectId, name: input.name, position: (await repo.maxSectionPosition(me, input.projectId)) + 1, collapsed: false };
-  await repo.insertSection(s);
-  return { ok: true, value: publicSection(s) };
-}
-
-export async function updateSection(me: string, id: string, patch: Partial<{ name: string; position: number; collapsed: boolean }>): Promise<Result<TaskSection>> {
-  const repo = taskRepo();
-  const prev = await ownSection(repo, me, id);
-  if (!prev) return { ok: false, status: 404, error: "section not found" };
-  await repo.updateSection(id, patch);
-  return { ok: true, value: publicSection({ ...prev, ...patch }) };
-}
-
-/** Its tasks stay in the project, without a section. */
-export async function deleteSection(me: string, id: string): Promise<Result<true>> {
-  const repo = taskRepo();
-  if (!(await ownSection(repo, me, id))) return { ok: false, status: 404, error: "section not found" };
-  await repo.deleteSection(id);
-  return { ok: true, value: true };
-}
-
-// --- completed view and search (§4.6, D13) -----------------------------------------
-
-/** Most lines either source adds to the Completed view. */
-const COMPLETED_CAP = 1000;
-
-/**
- * The last COMPLETED_DAYS days of completions: tasks completed in that time,
- * and occurrences of recurring tasks (which stay open), newest first. Only the
- * newest occurrence of a task can be undone, and only while its due date is
- * still ahead of it.
- */
-export async function listCompleted(me: string, now = new Date()): Promise<{ items: CompletedItem[] }> {
-  const repo = taskRepo();
-  const since = new Date(now.getTime() - COMPLETED_DAYS * 86_400_000).toISOString();
-  const [done, occurrences, placements, labelLinks] = await Promise.all([repo.completedSince(since, COMPLETED_CAP), repo.completionsSince(since, COMPLETED_CAP), repo.placements(me), repo.labelLinks(me)]);
-  const items: CompletedItem[] = done.map((t) => ({ key: `t:${t.id}`, task: view(t, placements.get(t.id), labelLinks.get(t.id)), at: t.completedAt!, occurrence: null, undoable: true }));
-  const seen = new Set<string>();
-  const byId = new Map((await repo.getMany([...new Set(occurrences.map((o) => o.taskId))])).map((t) => [t.id, t]));
-  for (const o of occurrences) {
-    const t = byId.get(o.taskId);
-    if (!t) continue;
-    // `occurrences` is newest first: the first one seen for a task is its latest.
-    const latest = !seen.has(o.taskId);
-    seen.add(o.taskId);
-    items.push({
-      key: `o:${o.taskId}:${o.dueDate ?? ""}:${o.at}`,
-      task: view(t, placements.get(t.id), labelLinks.get(t.id)),
-      at: o.at,
-      occurrence: o.dueDate,
-      undoable: latest && Boolean(t.recurrence && t.dueDate && o.dueDate && o.dueDate < t.dueDate),
-    });
-  }
-  return { items: items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, COMPLETED_CAP) };
-}
-
-/** Tasks whose title, description or comments contain every word of `query` (⌘K, §4.6). */
-export async function searchTasks(me: string, query: string): Promise<{ hits: SearchHit[] }> {
-  const repo = taskRepo();
-  const words = [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean).map((w) => w.slice(0, 100)))].slice(0, 8);
-  if (!words.length) return { hits: [] };
-  const [found, placements, labelLinks] = await Promise.all([repo.search(words, SEARCH_LIMIT), repo.placements(me), repo.labelLinks(me)]);
-  const all = (text: string) => words.every((w) => text.includes(w));
-  return {
-    hits: found.map((t) => {
-      const title = t.title.toLowerCase();
-      const where = all(title) ? "title" : all(`${title}\n${t.description.toLowerCase()}`) ? "description" : "comment";
-      return { task: view(t, placements.get(t.id), labelLinks.get(t.id)), in: where };
-    }),
-  };
-}
-
-export async function createLabel(me: string, input: { name: string; color: string }): Promise<Result<TaskLabel>> {
-  const repo = taskRepo();
-  if ((await repo.labels(me)).some((l) => l.name.toLowerCase() === input.name.toLowerCase())) return bad("a label with that name exists");
-  const l = { id: randomUUID(), owner: me, name: input.name, color: input.color };
-  if (!(await repo.insertLabel(l))) return bad("a label with that name exists");
-  const { owner: _o, ...out } = l;
-  return { ok: true, value: out };
-}
-
-export async function updateLabel(me: string, id: string, patch: Partial<{ name: string; color: string }>): Promise<Result<TaskLabel>> {
-  const repo = taskRepo();
-  const mine = await repo.labels(me);
-  const prev = mine.find((l) => l.id === id);
-  if (!prev) return { ok: false, status: 404, error: "label not found" };
-  if (patch.name && mine.some((l) => l.id !== id && l.name.toLowerCase() === patch.name!.toLowerCase())) return bad("a label with that name exists");
-  await repo.updateLabel(id, patch);
-  const { owner: _o, ...out } = { ...prev, ...patch };
-  return { ok: true, value: out };
-}
-
-export async function deleteLabel(me: string, id: string): Promise<Result<true>> {
-  const repo = taskRepo();
-  if (!(await repo.labels(me)).some((l) => l.id === id)) return { ok: false, status: 404, error: "label not found" };
-  await repo.deleteLabel(id);
-  return { ok: true, value: true };
-}
+// The task API is one import for the routes and the tests, whichever file a
+// section lives in now.
+export { addComment, editComment, listComments, removeComment } from "./comments";
+export { listCompleted, searchTasks } from "./completions";
+export { createLabel, createProject, deleteLabel, updateLabel, updateProject } from "./organize";
+export { getPrefs, markNotificationsRead, notificationsFor, setPrefs } from "./prefs";
+export { type Resolve, type Result } from "./result";
+export { createSection, deleteSection, updateSection } from "./sections";

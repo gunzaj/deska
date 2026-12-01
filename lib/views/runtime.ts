@@ -9,10 +9,9 @@ import { getStore } from "../store";
 /**
  * Saved views — the one thing GitHub does not hold (SPEC §1).
  *
- * With DESKA_DB_DIR they live in the `views` table, so they survive restarts
- * and every serverless instance sees the same set. Previously they lived only
- * in a module-level Map: every deploy or cold start silently dropped all saved
- * views, and two Vercel instances showed different ones.
+ * With DESKA_DB_DIR they live in the `views` table, so they survive a restart
+ * or a rebuild. Previously they lived only in a module-level Map: every
+ * restart silently dropped all saved views.
  *
  * Without a database (dev fixtures, tests) the Map is the store.
  */

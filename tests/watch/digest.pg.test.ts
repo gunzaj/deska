@@ -1,6 +1,7 @@
 // F6 digest against Postgres: a notification with no task (task_id is nullable now).
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { PostgresTaskRepo, type StoredTask } from "@/lib/tasks/repo";
@@ -8,7 +9,7 @@ import { PostgresTaskRepo, type StoredTask } from "@/lib/tasks/repo";
 describe("watch digest notifications (Postgres)", () => {
   const repo = new PostgresTaskRepo();
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE tasks, notifications RESTART IDENTITY CASCADE`);
+    await resetTasks();
   });
 
   it("stores and lists a digest without a task and dedupes it; a deleted task's notification stays out", async () => {

@@ -6,6 +6,7 @@
 // that can filter the list to the issues that failed. Over 50 issues asks
 // first, stating the count and the change (SPEC §5).
 import { useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { bulkConfirmText, bulkEdit, describeChange, type BulkChange, type BulkSetField } from "@/lib/client/bulk";
 import { dimensionOf, sprintOn } from "@/lib/client/explorer";
 import { rankChoices } from "@/lib/client/frequent";
@@ -158,9 +159,9 @@ export function BulkBar({
   return (
     <>
       <div role="toolbar" aria-label="Bulk edit" className="anim-fade absolute inset-x-3 bottom-3 z-20 mx-auto flex max-w-max flex-wrap items-center gap-1 rounded-xl border border-line bg-popover px-2 py-1.5 shadow-modal">
-        <span className="px-1.5 text-[12.5px] font-semibold tabular-nums">{progress ? `${progress.done} / ${progress.total}` : `${selected.length} selected`}</span>
+        <span className="px-1.5 text-dsm font-semibold tabular-nums">{progress ? `${progress.done} / ${progress.total}` : `${selected.length} selected`}</span>
         {progress ? (
-          <span role="status" aria-label="Applying" className="mx-1 size-3 animate-spin rounded-full border-2 border-line border-t-brand" />
+          <Spinner label="Applying" className="mx-1" />
         ) : (
           MENUS.map((m) => (
             <button key={m.id} ref={(el) => void anchors.current.set(m.id, el)} type="button" onClick={() => setMenu(m.id)} className={btn.ghost}>
@@ -188,7 +189,7 @@ export function BulkBar({
       <Dialog open={confirm != null} onClose={() => setConfirm(null)} label="Confirm bulk edit" width={420}>
         {confirm && (
           <div className="p-4">
-            <p className="text-[14px] font-semibold">{confirm.text}</p>
+            <p className="text-dmd font-semibold">{confirm.text}</p>
             <p className="mt-1 text-muted">Each issue is written to GitHub separately, one after another.</p>
             <div className="mt-4 flex justify-end gap-1.5">
               <button type="button" onClick={() => setConfirm(null)} className={btn.outline}>

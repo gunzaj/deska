@@ -5,6 +5,7 @@
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
 import { MAX_RAMBLE_TASKS, type RambleTaskSuggestion } from "@/lib/ai/ramble";
 import { usePoll } from "@/lib/client/poll";
@@ -13,6 +14,7 @@ import { useTasks } from "./store";
 import { useToday } from "./notifications";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
+import { fieldClass } from "../ui/button";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
 
@@ -29,8 +31,8 @@ type Row = {
   labelIds: string[];
 };
 
-const field = "h-8 w-full rounded-md border border-line bg-field px-2 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
-const label = "block text-[11.5px] font-medium text-muted";
+const field = fieldClass("md", "w-full");
+const label = "block text-dxs font-medium text-muted";
 const MAX_RECORD_MS = 120_000;
 
 const newRow = (): Row => ({ key: crypto.randomUUID(), title: "", dueDate: "", dueTime: "", priority: 4, projectId: "", sectionId: "", labelIds: [] });
@@ -333,11 +335,11 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       {open && phase === "ready" && (
         <div className="space-y-3 p-4" data-ramble-ready>
           <div>
-            <p className="text-[14px] font-semibold">{title}</p>
-            <p className="text-[12px] text-faint">Say what you have to do, in your own words. Deska turns it into tasks you can check before creating them.</p>
+            <p className="text-dmd font-semibold">{title}</p>
+            <p className="text-dxs text-faint">Say what you have to do, in your own words. Deska turns it into tasks you can check before creating them.</p>
           </div>
           {error && (
-            <p role="alert" className="text-[12.5px] font-medium text-critical">
+            <p role="alert" className="text-dsm font-medium text-critical">
               {error}
             </p>
           )}
@@ -352,7 +354,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
               onChange={(e) => setTranscript(e.target.value)}
               rows={5}
               placeholder="Or type the tasks here, one per line…"
-              className="mt-1 w-full rounded-md border border-line bg-field p-2 text-[12.5px] outline-none hover:border-line-field focus:border-focus"
+              className="mt-1 w-full rounded-md border border-line bg-field p-2 text-dsm outline-none hover:border-line-field focus:border-focus"
             />
           </label>
           <div className="flex justify-end gap-1.5">
@@ -368,8 +370,8 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
 
       {open && phase === "recording" && (
         <div className="space-y-3 p-4" data-ramble-recording>
-          <p className="text-[14px] font-semibold">Recording…</p>
-          <p role="status" className="text-[12.5px] text-muted tabular-nums">
+          <p className="text-dmd font-semibold">Recording…</p>
+          <p role="status" className="text-dsm text-muted tabular-nums">
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} · up to two minutes
           </p>
           <button type="button" onClick={stopRecording} className={btn.primary} data-ramble-stop>
@@ -379,15 +381,15 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       )}
 
       {open && phase === "transcribing" && (
-        <div className="flex items-center gap-2 p-4 text-[12.5px] text-muted" role="status">
-          <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Transcribing" />
+        <div className="flex items-center gap-2 p-4 text-dsm text-muted" role="status">
+          <Spinner label="Transcribing" />
           Transcribing the recording…
         </div>
       )}
 
       {open && phase === "parsing" && (
-        <div className="flex items-center gap-2 p-4 text-[12.5px] text-muted" role="status">
-          <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Reading the transcript" />
+        <div className="flex items-center gap-2 p-4 text-dsm text-muted" role="status">
+          <Spinner label="Reading the transcript" />
           Reading the transcript…
           <button type="button" onClick={() => void cancelParse()} className={btn.ghost} data-ramble-cancel>
             Cancel
@@ -398,11 +400,11 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       {open && (phase === "review" || phase === "creating") && (
         <div className="space-y-3 p-4" data-ramble-review>
           <div>
-            <h3 className="text-[14px] font-semibold">Review {rows.length === 1 ? "the task" : `${rows.length} tasks`}</h3>
-            <p className="text-[12px] text-faint">Edit anything before creating. Nothing is saved until you click Create.</p>
+            <h3 className="text-dmd font-semibold">Review {rows.length === 1 ? "the task" : `${rows.length} tasks`}</h3>
+            <p className="text-dxs text-faint">Edit anything before creating. Nothing is saved until you click Create.</p>
           </div>
           {error && (
-            <p role="alert" className="text-[12.5px] font-medium text-critical">
+            <p role="alert" className="text-dsm font-medium text-critical">
               {error}
             </p>
           )}
@@ -413,7 +415,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               rows={3}
-              className="mt-1 w-full rounded-md border border-line bg-field p-2 text-[12px] outline-none hover:border-line-field focus:border-focus"
+              className="mt-1 w-full rounded-md border border-line bg-field p-2 text-dxs outline-none hover:border-line-field focus:border-focus"
             />
           </label>
           <div className="flex justify-end">
@@ -485,7 +487,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
                       const l = labelOf(id);
                       if (!l) return null;
                       return (
-                        <span key={id} className="inline-flex h-5 items-center gap-1 rounded border border-line px-1.5 text-[11px]">
+                        <span key={id} className="inline-flex h-5 items-center gap-1 rounded border border-line px-1.5 text-dxs">
                           {l.name}
                           <button type="button" aria-label={`Remove label ${l.name} from task ${i + 1}`} onClick={() => edit(r.key, { labelIds: r.labelIds.filter((x) => x !== id) })} className="text-faint hover:text-fg">
                             <Icon name="x" size={10} />
@@ -518,8 +520,8 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
               </button>
             </div>
           </div>
-          {job?.state === "error" && error && <p className="text-[11.5px] text-faint">The transcript is kept; you can edit the rows and create them, or read it again.</p>}
-          {!job && error && <p className="text-[11.5px] text-faint">The transcript is kept; you can edit the row and create it.</p>}
+          {job?.state === "error" && error && <p className="text-dxs text-faint">The transcript is kept; you can edit the rows and create them, or read it again.</p>}
+          {!job && error && <p className="text-dxs text-faint">The transcript is kept; you can edit the row and create it.</p>}
         </div>
       )}
     </Dialog>

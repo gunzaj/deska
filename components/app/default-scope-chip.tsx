@@ -22,7 +22,7 @@ export function DefaultScopeChip({ filters = [], base = [], fixed = false }: { f
   const value = plainName(defaultScope.name) || defaultScope.name;
   if (fixed) {
     return (
-      <span data-team-scope-chip title={`Your default ${defaultScope.dimension.name} was on when this walk-through started. Change it on the triage list.`} className="flex h-7 items-center rounded-md border border-brand-border bg-brand-soft px-2 text-[12px] font-medium text-brand-text">
+      <span data-team-scope-chip title={`Your default ${defaultScope.dimension.name} was on when this walk-through started. Change it on the triage list.`} className="flex h-7 items-center rounded-md border border-brand-border bg-brand-soft px-2 text-dxs font-medium text-brand-text">
         {off ? `Default off: ${value}` : `Default: ${value}`}
       </span>
     );
@@ -34,7 +34,7 @@ export function DefaultScopeChip({ filters = [], base = [], fixed = false }: { f
       aria-pressed={!off}
       onClick={() => setOff(!off)}
       title={off ? `Filter by your default ${defaultScope.dimension.name} again` : `Showing your default ${defaultScope.dimension.name} only. Click to show all.`}
-      className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-[12px] font-medium ${off ? "border-line text-faint hover:text-fg" : "border-brand-border bg-brand-soft text-brand-text"}`}
+      className={`flex h-7 items-center gap-1.5 rounded-md border px-2 text-dxs font-medium ${off ? "border-line text-faint hover:text-fg" : "border-brand-border bg-brand-soft text-brand-text"}`}
     >
       {off ? `Default off: ${value}` : `Default: ${value}`}
       <Icon name={off ? "plus" : "x"} size={12} />

@@ -2,6 +2,7 @@
 // and a project scan that resumes from its checkpoint.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb, onQuery } from "@/db";
 import { projectItems } from "@/db/schema";
@@ -18,9 +19,7 @@ const SCAN_START = new Date(Date.now() + 60_000).toISOString();
 const SCAN_RESUME = new Date(Date.now() + 120_000).toISOString();
 
 async function truncate() {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
 }
 
 /** Every SQL statement sent while `fn` runs. */

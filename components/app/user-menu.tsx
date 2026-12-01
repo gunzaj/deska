@@ -37,17 +37,17 @@ export function UserMenu() {
         aria-haspopup="dialog"
         aria-expanded={open}
         data-user-menu
-        className="flex h-9 w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-hover"
+        className="flex h-9 w-full items-center gap-2 rounded-md px-1.5 text-left hover:bg-hover active:bg-active"
       >
         <Avatar login={viewer} url={avatarOf(viewer)} size={22} />
-        <span className="min-w-0 flex-1 leading-tight">
-          <span className="block truncate text-[12.5px] font-medium">{viewer}</span>
-          {teamName && <span className="block truncate text-[11px] text-faint">{plainName(teamName) || teamName}</span>}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-dsm font-medium">{viewer}</span>
+          {teamName && <span className="block truncate text-dxs text-faint">{plainName(teamName) || teamName}</span>}
         </span>
         <Icon name="chevronDown" size={13} className="rotate-180 text-faint" />
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="start" width={272}>
-        <div className="space-y-4 p-3 text-[12.5px]" role="group" aria-label="User menu">
+        <div className="space-y-4 p-3 text-dsm" role="group" aria-label="User menu">
           <div>
             <p className="mb-1.5 font-medium text-muted">Theme</p>
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-hover p-1" role="radiogroup" aria-label="Theme">
@@ -58,7 +58,7 @@ export function UserMenu() {
                   role="radio"
                   aria-checked={theme === t.id}
                   onClick={() => setTheme(t.id)}
-                  className={`flex h-7 items-center justify-center gap-1.5 rounded-md text-[12px] font-medium ${theme === t.id ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"}`}
+                  className={`flex h-7 items-center justify-center gap-1.5 rounded-md text-dxs font-medium ${theme === t.id ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"}`}
                 >
                   <Icon name={t.icon} size={12} />
                   {t.label}
@@ -76,7 +76,7 @@ export function UserMenu() {
               value={defaultScope?.optionId ?? ""}
               onChange={(e) => void setPrefs({ defaultTeam: e.target.value || null })}
               disabled={!dims.length}
-              className="h-8 w-full rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none hover:border-line-field"
+              className="h-8 w-full rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
             >
               <option value="">No default (everything)</option>
               {dims.map((d) => (
@@ -89,13 +89,13 @@ export function UserMenu() {
                 </optgroup>
               ))}
             </select>
-            <p className="mt-1 text-[11.5px] text-faint">
+            <p className="mt-1 text-dxs text-faint">
               {dims.length ? "Lists, triage, the backlog and Insights start filtered to this value. Switch it off on a page with its chip in the filter bar." : "Map a dimension (such as a team field) in Settings to pick a default."}
             </p>
           </div>
 
           <div className="border-t border-line pt-2.5">
-            <Link href="/settings" onClick={() => setOpen(false)} className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-muted hover:bg-hover hover:text-fg">
+            <Link href="/settings" onClick={() => setOpen(false)} className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-muted hover:bg-hover active:bg-active hover:text-fg">
               <Icon name="sliders" size={14} />
               Settings
             </Link>

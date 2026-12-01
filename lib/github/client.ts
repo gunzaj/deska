@@ -31,7 +31,7 @@ const MAX_INLINE_WAIT_S = 60;
 /**
  * Both throttling handlers used to return true unconditionally: the plugin
  * then retried forever, and a primary limit parked the request until the
- * hourly reset (far past a serverless timeout) instead of surfacing as "rate
+ * hourly reset (far past any request deadline) instead of surfacing as "rate
  * limited until HH:MM". Retry once, and only for a short wait; otherwise the
  * 403/429 reaches the caller, which records the limit.
  */
@@ -56,12 +56,14 @@ function buildRestClient(token: string) {
   });
 }
 
-type GqlClient = ReturnType<typeof buildGqlClient>;
-function buildGqlClient(token: string) {
-  return graphql.defaults({ baseUrl: githubApiBase(), headers: { authorization: `bearer ${token}` }, request: { fetch: timedFetch } }) as (
-    q: string,
-    p?: Record<string, unknown>,
-  ) => Promise<any>;
+/**
+ * One typed GraphQL call: the answer's shape is the caller's to declare, so the
+ * write client, the live source and the probe read fields instead of `any`.
+ */
+export type GqlClient = <T = unknown>(q: string, p?: Record<string, unknown>) => Promise<T>;
+
+function buildGqlClient(token: string): GqlClient {
+  return graphql.defaults({ baseUrl: githubApiBase(), headers: { authorization: `bearer ${token}` }, request: { fetch: timedFetch } }) as unknown as GqlClient;
 }
 
 // The throttling plugin keeps rate-limit state on the instance, so building a

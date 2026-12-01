@@ -9,6 +9,7 @@ import type { GithubAuthStatus } from "@/desktop/bridge";
 import { GH_COMMANDS, PERMISSIONS, type ConnectionStatus, type PermissionResult } from "@/lib/github/token-states";
 import { Icon } from "../icons";
 import { fetchConnection } from "../app/connection";
+import { buttonClass } from "../ui/button";
 
 const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
@@ -39,7 +40,7 @@ export function useGithubCli(): { cli: GithubAuthStatus | null; reload: () => Pr
 /** A command for the user to run in a terminal. Deska shows it and never runs it. */
 export function Command({ children }: { children: string }) {
   return (
-    <code data-command className="block w-fit max-w-full select-all overflow-x-auto rounded-md border border-line bg-field px-2 py-1 font-mono text-[12px]">
+    <code data-command className="block w-fit max-w-full select-all overflow-x-auto rounded-md border border-line bg-field px-2 py-1 font-mono text-dxs">
       {children}
     </code>
   );
@@ -75,18 +76,18 @@ export function GithubCliOption({ cli, label, always = false, onChecked }: { cli
 
   return (
     <div className="space-y-2" data-github-cli={state}>
-      <button type="button" disabled={busy} onClick={() => void use()} className="inline-flex h-9 items-center gap-2 rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60">
+      <button type="button" disabled={busy} onClick={() => void use()} className={buttonClass("primary", "lg")}>
         {busy ? "Checking…" : label}
         {state === "ok" && cli.cliLogin ? <span className="font-normal">(signed in as {cli.cliLogin})</span> : null}
       </button>
       {state !== "ok" ? (
-        <div role="alert" className="space-y-1.5 text-[12.5px]">
+        <div role="alert" className="space-y-1.5 text-dsm">
           <p className="font-medium text-critical">{state === "not-found" ? "GitHub CLI isn't installed" : "GitHub CLI isn't logged in"}</p>
           <p className="text-muted">{state === "not-found" ? "Install it (brew install gh), then run this in a terminal and try again:" : "Run this in a terminal, then try again:"}</p>
           <Command>{GH_COMMANDS.login}</Command>
         </div>
       ) : (
-        <p className="text-[11.5px] text-faint">Deska reads the token from the GitHub CLI each time it starts and never stores it. It never logs the CLI in or out.</p>
+        <p className="text-dxs text-faint">Deska reads the token from the GitHub CLI each time it starts and never stores it. It never logs the CLI in or out.</p>
       )}
     </div>
   );
@@ -129,7 +130,7 @@ export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?
 
   return (
     <form onSubmit={(e) => void submit(e)} className="space-y-2" id="token">
-      <label htmlFor="github-token" className="block text-[12.5px] font-medium">
+      <label htmlFor="github-token" className="block text-dsm font-medium">
         Personal access token
       </label>
       <div className="flex gap-2">
@@ -143,18 +144,18 @@ export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?
           placeholder="github_pat_… or ghp_…"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-field px-2.5 font-mono text-[12.5px] outline-none hover:border-line-field focus:border-focus"
+          className="h-9 min-w-0 flex-1 rounded-md border border-line bg-field px-2.5 font-mono text-dsm outline-none hover:border-line-field focus:border-focus"
         />
-        <button type="submit" disabled={busy || !value.trim()} className="inline-flex h-9 items-center rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60">
+        <button type="submit" disabled={busy || !value.trim()} className={buttonClass("primary", "lg")}>
           {busy ? "Checking…" : submitLabel}
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-[12.5px] text-critical">
+        <p role="alert" className="text-dsm text-critical">
           {error}
         </p>
       )}
-      <p className="text-[11.5px] text-faint">Stored encrypted with your macOS keychain. It never leaves this Mac except to GitHub.</p>
+      <p className="text-dxs text-faint">Stored encrypted with your macOS keychain. It never leaves this Mac except to GitHub.</p>
     </form>
   );
 }
@@ -162,7 +163,7 @@ export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?
 /** "How to create it": the token Deska needs (SPEC §3.1, §3.2). */
 export function TokenGuide() {
   return (
-    <div className="space-y-3 text-[12.5px]">
+    <div className="space-y-3 text-dsm">
       <ol className="list-decimal space-y-1.5 pl-5 text-muted">
         <li>
           On GitHub, open{" "}
@@ -226,7 +227,7 @@ const STATUS_TEXT: Record<PermissionResult["status"], string> = {
 export function TokenSummary({ status }: { status: ConnectionStatus }) {
   const problem = status.state !== "ok" && status.state !== "preview";
   return (
-    <div className="space-y-3 text-[12.5px]" data-connection-summary={status.state}>
+    <div className="space-y-3 text-dsm" data-connection-summary={status.state}>
       {status.login && (
         <p>
           Connected as <strong className="font-semibold">@{status.login}</strong>

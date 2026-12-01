@@ -5,6 +5,8 @@ import { buildClientData } from "@/lib/client/build";
 import { decodeState, runExplorer } from "@/lib/client/explorer";
 import {
   ATTENTION_ROWS,
+  tileNumber,
+  tweenValue,
   CHANGE_ROWS,
   EPIC_ROWS,
   greeting,
@@ -108,6 +110,20 @@ describe("header", () => {
   });
 });
 
+describe("a tile's number is drawn as it changes", () => {
+  it("finds the number in a value, and counts between two of them", () => {
+    expect(tileNumber("2")).toEqual({ prefix: "", n: 2, suffix: "" });
+    expect(tileNumber("50%")).toEqual({ prefix: "", n: 50, suffix: "%" });
+    expect(tileNumber("—")).toBeNull();
+    expect(tweenValue("2", "10", 0)).toBe("2");
+    expect(tweenValue("2", "10", 0.5)).toBe("6");
+    expect(tweenValue("2", "10", 1)).toBe("10");
+    expect(tweenValue("50%", "70%", 0.5)).toBe("60%");
+    // Not a number on one side: swap, never invent one.
+    expect(tweenValue("—", "10", 0.5)).toBe("10");
+  });
+});
+
 describe("tiles equal what their page shows", () => {
   it("Tasks due today is the Today count (sidebar and Dock badge), with the overdue ones called out", async () => {
     const tasks = [task({ dueDate: TODAY }), task({ dueDate: "2026-10-10" }), task({ dueDate: "2026-10-13" }), task({ dueDate: TODAY, completedAt: "2026-10-12T09:00:00Z" }), task({ dueDate: TODAY, projectId: "arch" }), task({ dueDate: TODAY, parentId: "t1" })];
@@ -134,13 +150,13 @@ describe("tiles equal what their page shows", () => {
     const snoozes = new Map([["I_301", "2026-10-20"]]);
     const m = model(data);
     expect(tile(m, "triage")).toMatchObject({ value: String(queueRows(queues[0]!, data, new Map(), null).length), sub: `${queueRows(queues[1]!, data, new Map(), null).length} new this week`, href: "/triage" });
-    expect(tile(m, "triage")).toMatchObject({ value: "2", sub: "2 new this week" });
+    expect(tile(m, "triage")).toMatchObject({ value: "2", sub: "2 new this week", critical: true, good: false });
     expect(tile(model(data, { snoozes }), "triage")).toMatchObject({ value: "1", sub: "1 new this week" });
   });
 
   it("Watching is the watchlist's unseen count", async () => {
     const data = await client();
-    expect(tile(model(data), "watching")).toMatchObject({ value: "0", sub: "Nothing new", href: "/watching" });
+    expect(tile(model(data), "watching")).toMatchObject({ value: "0", sub: "Nothing new", good: true, href: "/watching" });
     expect(tile(model(data, { watch: { unseen: 2, changes: {} } }), "watching")).toMatchObject({ value: "2", sub: "Unseen changes" });
   });
 
@@ -270,7 +286,8 @@ describe("tasks-only mode", () => {
     const m = model(await client(), { tasksOnly: true, tasks: [task({ dueDate: TODAY })] });
     expect(m.tiles.map((t) => t.id)).toEqual(["due"]);
     expect(m.tabs.map((t) => t.id)).toEqual(["today", "upcoming"]);
-    expect(m).toMatchObject({ context: "", sprint: null, attention: null, changes: null, epics: null });
+    // The greeting's summary line leans on the tasks, not only on GitHub.
+    expect(m).toMatchObject({ context: "1 task due", sprint: null, attention: null, changes: null, epics: null });
   });
 });
 

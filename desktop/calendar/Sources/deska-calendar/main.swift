@@ -172,7 +172,9 @@ func eventObject(_ event: EKEvent) -> [String: Any] {
 
 func calendars(ids: [String]?) -> [EKCalendar] {
     let all = store.calendars(for: .event)
-    guard let ids, !ids.isEmpty else { return all }
+    // No list at all means "every calendar". An empty list is a choice too:
+    // the user turned every calendar off, and none is what they get.
+    guard let ids else { return all }
     let wanted = Set(ids)
     return all.filter { wanted.contains($0.calendarIdentifier) }
 }
@@ -216,8 +218,13 @@ func handle(_ line: String) {
             fail(id, "invalid window")
             return
         }
-        let ids = raw["calendarIds"] as? [String]
-        let chosen = calendars(ids: ids)
+        let chosen = calendars(ids: raw["calendarIds"] as? [String])
+        // EventKit reads an empty list as "all calendars"; the answer to
+        // "none chosen" is no events, without asking it.
+        guard !chosen.isEmpty else {
+            reply(id, [])
+            return
+        }
         let predicate = store.predicateForEvents(withStart: from, end: to, calendars: chosen)
         reply(id, store.events(matching: predicate).map(eventObject))
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "../ui/spinner";
 import { normalizeTaskSuggestion } from "@/lib/ai/task-assist";
 import type { ClientIssue } from "@/lib/client/types";
 import { dueLabel } from "@/lib/tasks/dates";
@@ -191,7 +192,7 @@ export function ComposeForm({
         id: `#${i.number}`,
         label: i.title,
         insert: `#${i.number}`,
-        icon: <span className="font-mono text-[11px] text-faint">#{i.number}</span>,
+        icon: <span className="font-mono text-dxs text-faint">#{i.number}</span>,
         hint: i.state === "closed" ? "closed" : undefined,
       }));
       // A number query lists issues by number; a text query keeps the search ranking.
@@ -253,7 +254,7 @@ export function ComposeForm({
       }}
     >
       <div className="px-4 pt-4">
-        {parentTitle && <p className="mb-1 truncate text-[12px] text-faint">Sub-task of {parentTitle}</p>}
+        {parentTitle && <p className="mb-1 truncate text-dxs text-faint">Sub-task of {parentTitle}</p>}
         <QuickAddInput
           autoFocus
           label="Task"
@@ -273,8 +274,8 @@ export function ComposeForm({
           </div>
         )}
         {(assist.phase === "checking" || assist.phase === "running") && (
-          <p role="status" className="mt-2 flex items-center gap-2 text-[12.5px] text-muted" data-ai-assist-progress>
-            <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+          <p role="status" className="mt-2 flex items-center gap-2 text-dsm text-muted" data-ai-assist-progress>
+            <Spinner label="Asking the model" />
             {assist.phase === "checking" ? "Checking AI assist…" : "Asking the model…"}
             <button type="button" onClick={() => void assist.cancel()} className={btn.ghost}>
               Cancel
@@ -287,7 +288,7 @@ export function ComposeForm({
           </div>
         )}
         {assist.error && (
-          <p role="alert" className="mt-2 text-[12.5px] text-critical" data-ai-assist-error>
+          <p role="alert" className="mt-2 text-dsm text-critical" data-ai-assist-error>
             {assist.error.kind === "failed" ? `AI unavailable — ${assist.error.message}` : assist.error.message}
           </p>
         )}
@@ -296,7 +297,7 @@ export function ComposeForm({
             {attached.map((n) => (
               <span key={n} className="inline-flex items-center">
                 <LinkChip link={{ kind: "issue", nodeId: byNumber.get(n)?.nodeId ?? "", number: n }} compact />
-                <button type="button" onClick={() => setAttached((a) => a.filter((x) => x !== n))} aria-label={`Detach #${n}`} className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover hover:text-fg">
+                <button type="button" onClick={() => setAttached((a) => a.filter((x) => x !== n))} aria-label={`Detach #${n}`} className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
                   <Icon name="x" size={11} />
                 </button>
               </span>
@@ -311,10 +312,10 @@ export function ComposeForm({
             onChange={(e) => setDescription(e.target.value)}
             placeholder="Description (markdown)"
             rows={3}
-            className="mt-2 w-full resize-none bg-transparent text-[13px] outline-none placeholder:text-faint"
+            className="mt-2 w-full resize-none bg-transparent text-dsm outline-none placeholder:text-faint"
           />
         ) : (
-          <button type="button" onClick={() => setShowDesc(true)} className="mt-1.5 text-[12.5px] text-faint hover:text-muted">
+          <button type="button" onClick={() => setShowDesc(true)} className="mt-1.5 text-dsm text-faint hover:text-muted">
             + Description
           </button>
         )}
@@ -327,12 +328,12 @@ export function ComposeForm({
         {issues && canAddLinks && <AddLinkButton linked={links} onAdd={(n) => setAttached((a) => [...a, n])} />}
       </div>
       {error && (
-        <p role="alert" className="px-4 pb-2 text-[12.5px] text-critical">
+        <p role="alert" className="px-4 pb-2 text-dsm text-critical">
           {error}
         </p>
       )}
       <div className="flex items-center gap-1.5 border-t border-line px-3 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">
+        <span className="min-w-0 flex-1 truncate text-dxs text-faint">
           <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> — Backspace on a highlight keeps it as text
         </span>
         <button
@@ -376,10 +377,10 @@ function TokenChip({ token, today, onRevert }: { token: Token; today: string; on
                 ? token.name
                 : `#${token.number}`;
   return (
-    <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface pl-2 pr-0.5 text-[12px] text-muted">
+    <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface pl-2 pr-0.5 text-dxs text-muted">
       <Icon name={TOKEN_ICON[token.kind]} size={12} className="text-faint" />
       {text}
-      <button type="button" onClick={onRevert} aria-label={`Keep "${token.text}" as text`} title="Keep as text" className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover hover:text-fg">
+      <button type="button" onClick={onRevert} aria-label={`Keep "${token.text}" as text`} title="Keep as text" className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="x" size={11} />
       </button>
     </span>

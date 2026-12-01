@@ -3,6 +3,7 @@
 // mapping stored in app_settings, a remap that needs no new scan, and the
 // migration that carries the old team/platform columns over.
 import { readFileSync } from "node:fs";
+import { resetTables } from "../setup/db";
 import path from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -18,9 +19,7 @@ import { importFull } from "@/lib/sync/import";
 import { PostgresStore, readSnapshot } from "@/lib/sync/store-postgres";
 
 async function reset() {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_item_dims, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, app_settings, issue_field_changes RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
   resetSettingsCache();
   invalidateReadCache();
 }

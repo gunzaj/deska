@@ -148,8 +148,8 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
         <div className="space-y-3 p-4" data-ai-queue-dialog>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[14px] font-semibold">{title}</p>
-              <p className="text-[12px] text-faint">
+              <p className="text-dmd font-semibold">{title}</p>
+              <p className="text-dxs text-faint">
                 {label} · {numbers.length} {numbers.length === 1 ? "issue" : "issues"}
               </p>
             </div>
@@ -158,14 +158,14 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
             </button>
           </div>
 
-          {phase === "status" && <p role="status" className="text-[12.5px] text-muted">Checking AI assist…</p>}
+          {phase === "status" && <p role="status" className="text-dsm text-muted">Checking AI assist…</p>}
 
           {phase === "confirm" && status && !status.ready && (
             <div className="space-y-2">
-              <p role="alert" className="text-[12.5px] text-critical">
+              <p role="alert" className="text-dsm text-critical">
                 {status.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
               </p>
-              <p className="text-[12px] text-faint">Nothing is sent until AI is on and Test connection passed.</p>
+              <p className="text-dxs text-faint">Nothing is sent until AI is on and Test connection passed.</p>
               <button type="button" onClick={close} className={btn.outline}>
                 Close
               </button>
@@ -174,16 +174,16 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
 
           {phase === "confirm" && status?.ready && (
             <div className="space-y-2">
-              <p className="text-[12.5px] text-muted">
+              <p className="text-dsm text-muted">
                 One suggestion per issue, one at a time. Each issue and its comments go to the model you chose; nothing changes on GitHub.
               </p>
               {sending.length > QUEUE_CONFIRM_ABOVE && (
-                <p className="rounded-lg bg-banner-warning px-3 py-2 text-[12.5px] text-warning" data-ai-queue-big>
+                <p className="rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning" data-ai-queue-big>
                   That is a big batch: {sending.length} issues, so it can take a while. Deska asks each one in turn.
                 </p>
               )}
               {numbers.length > sending.length && (
-                <p className="text-[12.5px] text-muted" data-ai-queue-capped>
+                <p className="text-dsm text-muted" data-ai-queue-capped>
                   Only the first {sending.length} of {numbers.length} issues are sent. Run it again for the rest once these are triaged.
                 </p>
               )}
@@ -200,14 +200,14 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
           )}
 
           {phase === "starting" && (
-            <p role="status" className="text-[12.5px] text-muted" data-ai-queue-starting>
+            <p role="status" className="text-dsm text-muted" data-ai-queue-starting>
               Reading {sending.length} {sending.length === 1 ? "issue" : "issues"}…
             </p>
           )}
 
           {phase === "running" && (
             <div className="space-y-2">
-              <p role="status" className="text-[12.5px] text-muted" data-ai-queue-progress>
+              <p role="status" className="text-dsm text-muted" data-ai-queue-progress>
                 {done + failed + cancelled} of {list.length} done
                 {active.length > 0 ? " · one at a time" : ""}
                 {list[0] ? <> · <Elapsed since={list[0].createdAt} /></> : null}
@@ -221,7 +221,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
 
           {phase === "finished" && (
             <div className="space-y-2">
-              <p role="status" className="text-[12.5px] text-muted" data-ai-queue-done>
+              <p role="status" className="text-dsm text-muted" data-ai-queue-done>
                 {message ??
                   (failed > 0
                     ? `${done} suggestions ready, ${failed} failed. Open an issue to review them.`

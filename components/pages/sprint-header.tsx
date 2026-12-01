@@ -9,6 +9,7 @@ import { filterSummary, sprintStats, sprintTiming } from "@/lib/client/sprint";
 import type { ClientIssue, ClientRelease } from "@/lib/client/types";
 import type { Filter } from "@/lib/views/view";
 import { useAppData } from "../app/provider";
+import { Icon } from "../icons";
 import { OptionDot } from "../props";
 import { useScopeAdded } from "./release-risk";
 
@@ -36,11 +37,17 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
     <div className="shrink-0 border-b border-line px-4 py-2.5" data-sprint-header data-release-summary data-filtered={filtered || undefined}>
       <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
         <div>
-          <p className="text-[22px] font-medium leading-none tracking-tight tabular-nums" data-sprint-done>
+          <p className="text-dlg font-medium tracking-tight tabular-nums" data-sprint-done>
             {stats.done} / {stats.counted}
-            {stats.pct != null && <span className="ml-2 text-[15px] text-muted">{stats.pct}%</span>}
+            {stats.pct != null && <span className="ml-2 text-dmd text-muted">{stats.pct}%</span>}
+            {stats.pct === 100 && (
+              <span data-sprint-complete className="anim-celebrate ml-3 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-dxs font-semibold text-brand-text">
+                <Icon name="check" size={12} />
+                Sprint complete
+              </span>
+            )}
           </p>
-          <p className="mt-1 text-[12px] text-muted">
+          <p className="mt-1 text-dxs text-muted">
             done
             {filtered && (
               <>
@@ -53,22 +60,22 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
             )}
           </p>
         </div>
-        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[12px]">
+        <dl className="flex flex-wrap gap-x-5 gap-y-1 text-dxs">
           <div>
             <dt className="text-faint">Remaining</dt>
-            <dd className="text-[14px] font-semibold tabular-nums" data-sprint-remaining>
+            <dd className="text-dmd font-semibold tabular-nums" data-sprint-remaining>
               {stats.remaining}
             </dd>
           </div>
           <div>
             <dt className="text-faint">Not planned</dt>
-            <dd className="text-[14px] font-semibold tabular-nums text-muted" data-sprint-not-planned title="Closed as not planned: left out of the percentage">
+            <dd className="text-dmd font-semibold tabular-nums text-muted" data-sprint-not-planned title="Closed as not planned: left out of the percentage">
               {stats.notPlanned}
             </dd>
           </div>
           <div>
             <dt className="text-faint">Scope added</dt>
-            <dd className="text-[14px] font-semibold tabular-nums" data-sprint-added title="Put into the sprint after it started">
+            <dd className="text-dmd font-semibold tabular-nums" data-sprint-added title="Put into the sprint after it started">
               {scope.loaded ? added : "…"}
             </dd>
           </div>
@@ -76,7 +83,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
             <dt className="text-faint">
               {formatDate(sprint.startDate)} – {formatDate(end)}
             </dt>
-            <dd className="text-[14px] font-semibold" data-sprint-when>
+            <dd className="text-dmd font-semibold" data-sprint-when>
               {when}
             </dd>
           </div>
@@ -91,7 +98,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
         </div>
       )}
       {stats.byStatus.length > 0 && (
-        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted" aria-label="Open issues by Status" data-sprint-statuses>
+        <ul className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Open issues by Status" data-sprint-statuses>
           {stats.byStatus.map((s) => {
             const o = s.id ? meta.fields.status.find((x) => x.id === s.id) : null;
             return (
@@ -104,7 +111,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
           })}
         </ul>
       )}
-      {filtered && rows.length === 0 && <p className="mt-1 text-[12px] text-faint">No issues match the filters ({pluralize(all.length, "issue")} in the sprint).</p>}
+      {filtered && rows.length === 0 && <p className="mt-1 text-dxs text-faint">No issues match the filters ({pluralize(all.length, "issue")} in the sprint).</p>}
     </div>
   );
 }

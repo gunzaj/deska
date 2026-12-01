@@ -53,3 +53,6 @@ desktop/calendar/.build/
 
 # Local PGlite databases (DESKA_DB_DIR)
 .deska-db/
+
+# Promo video project (local only: captures, frames and renders are large)
+/promo/

@@ -183,3 +183,9 @@ onMessage((msg) => {
   } else if (msg.type === "sync") requestSync(msg.reason);
   else if (msg.type === "stop") void stop();
 });
+
+// The app went away without the "stop" handshake (a crash, or main quitting
+// through app.exit()): close the database here instead of leaving a second
+// process holding it. In the packaged app the utilityProcess dies with main;
+// in dev the server is a forked Node process and would otherwise keep running.
+process.on("disconnect", () => void stop());

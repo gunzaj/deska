@@ -15,10 +15,7 @@ const found = (d: IssueDetail | null) => (d ? NextResponse.json(d) : NextRespons
  * synthetic thread; if GitHub is unreachable the cached body is returned with
  * a reason, so the panel still shows something useful.
  */
-export async function detailResponse(rawNumber: string, fresh = false): Promise<NextResponse> {
-  const number = Number(rawNumber);
-  if (!Number.isInteger(number) || number <= 0) return NextResponse.json({ error: "bad issue number" }, { status: 400 });
-
+export async function detailResponse(number: number, fresh = false): Promise<NextResponse> {
   const store = await getStore();
   if (!dbDir()) return found(await demoDetail(store, number));
   const token = localToken();
@@ -27,7 +24,7 @@ export async function detailResponse(rawNumber: string, fresh = false): Promise<
     // Ask GitHub for the item the cache actually stored. Rebuilding the URL
     // from GITHUB_REPO + the route number opens a different repository's item
     // whenever the synced link points somewhere else.
-    const stored = [...store.issues.values()].find((i) => i.number === number)?.url;
+    const stored = store.issueByNumber(number)?.url;
     const target = githubTarget(stored, number, await linkRepo());
     return NextResponse.json(await fetchIssueDetail(target.number, token, target.repo, fresh), { headers: { "cache-control": fresh ? "no-store" : "private, max-age=30" } });
   } catch (e) {

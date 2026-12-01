@@ -4,6 +4,7 @@
 // posts through POST /api/issues/[n]/comments (the write gate and the outbox).
 // The draft stays until GitHub has the comment; a failure puts it back.
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
 import type { ClientIssue } from "@/lib/client/types";
@@ -142,10 +143,10 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
               void send();
             }
           }}
-          className="block min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-[14px] outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:opacity-60"
+          className="block min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-dmd outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:opacity-60"
         />
         <div className="mt-2 flex min-h-7 items-center gap-2">
-          <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-faint" role={queued ? "status" : undefined}>
+          <p className="flex min-w-0 items-center gap-1.5 text-dxs text-faint" role={queued ? "status" : undefined}>
             {off ? (
               <>
                 <Icon name="lock" size={11} /> {disabledReason}
@@ -163,7 +164,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
             </a>
           ) : null}
           <button type="submit" disabled={off || busy || !text.trim()} title={disabledReason ?? "Post this comment on GitHub (⌘↵)"} className={btn.primary}>
-            {busy && <span role="status" aria-label="Sending" className="size-3 animate-spin rounded-full border-2 border-brand-on/40 border-t-brand-on" />}
+            {busy && <Spinner label="Sending" on="brand" />}
             Comment
           </button>
         </div>

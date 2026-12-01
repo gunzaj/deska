@@ -520,7 +520,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       {children}
       <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete task" width={420}>
         <div className="p-4">
-          <p className="text-[14px] font-semibold">Complete its sub-tasks too?</p>
+          <p className="text-dmd font-semibold">Complete its sub-tasks too?</p>
           <p className="mt-1 text-muted">
             “{confirmParent?.task.title}” has {confirmParent?.open} open sub-task{confirmParent?.open === 1 ? "" : "s"}.
           </p>

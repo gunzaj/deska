@@ -4,6 +4,7 @@
 // Progress is GitHub's own count; the list is fetched live and paged, so
 // children outside the cache and in other repositories show too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Spinner } from "../ui/spinner";
 import { selfAndAncestors } from "@/lib/client/relations";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
@@ -107,7 +108,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
   const sorted = [...live.items].sort((a, b) => (a.state === b.state ? a.number - b.number : a.state === "open" ? -1 : 1));
   return (
     <section aria-label="Sub-issues" data-sub-issues>
-      <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
+      <h3 className="mb-2 flex items-center gap-2 text-dsm font-semibold text-muted">
         Sub-issues
         <span className="font-normal tabular-nums text-faint" title={p.kind === "counted" ? PROGRESS_TOOLTIP : undefined} data-sub-progress={p.kind}>
           {progressText(p)}
@@ -117,11 +118,11 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
             <span className="block h-full rounded-full bg-brand-border" style={{ width: `${p.pct}%` }} />
           </span>
         ) : null}
-        {isPending(issue.nodeId, "subIssues") && <span role="status" aria-label="Saving" className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        {isPending(issue.nodeId, "subIssues") && <Spinner label="Saving" />}
         <span className="ml-auto font-normal">{add}</span>
       </h3>
       {live.loading && !live.items.length ? (
-        <p role="status" className="text-[12.5px] text-faint">Loading sub-issues…</p>
+        <p role="status" className="text-dsm text-faint">Loading sub-issues…</p>
       ) : null}
       {sorted.length ? (
         <ul className="overflow-hidden rounded-lg border border-line">
@@ -129,11 +130,11 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
             const status = option("status", s.statusOptionId);
             const external = s.repo.toLowerCase() !== data.meta.repo.toLowerCase();
             return (
-              <li key={s.nodeId} className="flex h-9 items-center gap-2.5 border-b border-line-soft px-3 last:border-b-0 hover:bg-hover" data-sub-issue={s.number}>
+              <li key={s.nodeId} className="flex h-9 items-center gap-2.5 border-b border-line-soft px-3 last:border-b-0 hover:bg-hover active:bg-active" data-sub-issue={s.number}>
                 <span title={s.state === "closed" ? "Closed" : (status?.name ?? "No status")}>
                   <StatusIcon option={status} total={nStatus} state={s.state} stateReason={s.stateReason} />
                 </span>
-                <span className="w-14 shrink-0 font-mono text-[11.5px] tabular-nums text-faint">#{s.number}</span>
+                <span className="w-14 shrink-0 font-mono text-dxs tabular-nums text-faint">#{s.number}</span>
                 {external ? (
                   <a href={s.url} target="_blank" rel="noreferrer" className={`min-w-0 flex-1 truncate ${s.state === "closed" ? "text-muted line-through decoration-faint" : ""}`} title={s.repo}>
                     {s.title}
@@ -143,7 +144,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
                     {s.title}
                   </button>
                 )}
-                {status ? <span className="hidden shrink-0 text-[11.5px] text-faint sm:inline">{status.name}</span> : null}
+                {status ? <span className="hidden shrink-0 text-dxs text-faint sm:inline">{status.name}</span> : null}
                 <a href={s.url} target="_blank" rel="noreferrer" aria-label={`Open #${s.number} on GitHub`} title="Open on GitHub" className="shrink-0 text-faint hover:text-fg">
                   <Icon name="external" size={13} />
                 </a>
@@ -165,7 +166,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
         </ul>
       ) : null}
       {partial ? (
-        <p role="status" className="mt-1.5 flex items-center gap-2 text-[12.5px] text-muted" data-sub-issues-partial>
+        <p role="status" className="mt-1.5 flex items-center gap-2 text-dsm text-muted" data-sub-issues-partial>
           Showing {live.items.length} of {total ?? "?"} — couldn&apos;t load the rest
           <button type="button" onClick={live.retry} className="rounded px-1.5 text-brand-text hover:underline">
             Retry

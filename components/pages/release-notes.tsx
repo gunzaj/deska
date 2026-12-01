@@ -39,8 +39,8 @@ export function ReleaseNotesButton({ release, issues }: { release: ClientRelease
       <Dialog open={open} onClose={() => setOpen(false)} label="Release notes" width={720}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div>
-            <p className="text-[14px] font-semibold">Release notes · {release.title}</p>
-            <p className="text-[12px] text-faint">
+            <p className="text-dmd font-semibold">Release notes · {release.title}</p>
+            <p className="text-dxs text-faint">
               {shipped.length} issue{shipped.length === 1 ? "" : "s"} closed. Issues closed as not planned are left out.
             </p>
           </div>
@@ -52,10 +52,10 @@ export function ReleaseNotesButton({ release, issues }: { release: ClientRelease
         {labels.length > 0 && (
           <fieldset className="border-b border-line px-4 py-2">
             <legend className="sr-only">Group by label</legend>
-            <p className="mb-1 text-[12px] text-faint">Sub-group by label (an issue goes under the first one it has):</p>
+            <p className="mb-1 text-dxs text-faint">Sub-group by label (an issue goes under the first one it has):</p>
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               {labels.slice(0, 12).map((l) => (
-                <label key={l.id} className="flex items-center gap-1.5 text-[12.5px]">
+                <label key={l.id} className="flex items-center gap-1.5 text-dsm">
                   <input type="checkbox" checked={labelSet.includes(l.id)} onChange={() => toggle(l.id)} className="size-3.5 accent-brand" />
                   {l.name} <span className="text-faint">{l.n}</span>
                 </label>
@@ -63,7 +63,7 @@ export function ReleaseNotesButton({ release, issues }: { release: ClientRelease
             </div>
           </fieldset>
         )}
-        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap px-4 py-3 font-mono text-[12.5px] leading-relaxed" data-notes-text tabIndex={0} aria-label="Markdown">
+        <pre className="max-h-[55vh] overflow-auto whitespace-pre-wrap px-4 py-3 font-mono text-dsm" data-notes-text tabIndex={0} aria-label="Markdown">
           {text}
         </pre>
       </Dialog>

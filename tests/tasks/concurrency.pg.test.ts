@@ -1,6 +1,7 @@
 // S9 against Postgres: updateTask runs under the row lock in one transaction.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { PostgresTaskRepo, type StoredTask } from "@/lib/tasks/repo";
@@ -35,7 +36,7 @@ function task(p: Partial<StoredTask> = {}): StoredTask {
 describe("safe task updates (Postgres)", () => {
   const repo = new PostgresTaskRepo();
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE tasks, task_completions, notifications RESTART IDENTITY CASCADE`);
+    await resetTasks();
   });
 
   const completions = async (id: string) => (await getDb().execute(sql`SELECT due_date::text AS d FROM task_completions WHERE task_id = ${id}`)).rows.map((r) => r.d);

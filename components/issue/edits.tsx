@@ -323,11 +323,11 @@ function ConflictDialog({
       {c && (
         <div className="p-4">
           {/* The re-read doesn't say who made the change. */}
-          <p className="text-[14px] font-semibold">Changed on GitHub by someone</p>
+          <p className="text-dmd font-semibold">Changed on GitHub by someone</p>
           <p className="mt-1 text-muted">
             {label} of #{c.issue.number} changed since you opened it.
           </p>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[13px]">
+          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-dsm">
             <dt className="text-faint">Theirs</dt>
             <dd data-testid="conflict-theirs">{valueText(meta, c.field, c.remote, issueOf)}</dd>
             <dt className="text-faint">Yours</dt>

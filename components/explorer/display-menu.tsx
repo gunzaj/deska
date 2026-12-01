@@ -25,7 +25,7 @@ function Select<T extends string>({ value, options, onChange, label }: { value: 
       <select
         value={value}
         onChange={(e) => onChange(e.target.value as T)}
-        className="h-7 w-40 rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none hover:border-line-field focus:border-focus"
+        className="h-7 w-40 rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
       >
         {options.map((o) => (
           <option key={o.key} value={o.key}>
@@ -63,7 +63,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
         Display
       </button>
       <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end" width={320}>
-        <div className="space-y-3 overflow-y-auto p-3 text-[12.5px]">
+        <div className="space-y-3 overflow-y-auto p-3 text-dsm">
           <div className="grid grid-cols-3 gap-1 rounded-lg bg-hover p-1">
             {LAYOUTS.map((l) => (
               <button
@@ -71,7 +71,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                 type="button"
                 aria-pressed={state.layout === l.key}
                 onClick={() => onChange({ ...state, layout: l.key })}
-                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[12px] font-medium ${
+                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-dxs font-medium ${
                   state.layout === l.key ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"
                 }`}
               >
@@ -112,7 +112,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                       const rest = state.sort.slice(1).filter((s) => s.field !== e.target.value).slice(0, MAX_SORT_KEYS - 1);
                       onChange({ ...state, sort: [{ field: e.target.value, dir: def?.defaultDir ?? "asc" }, ...rest] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
                   >
                     {SORT_OPTIONS.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -126,7 +126,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                     onClick={() =>
                       onChange({ ...state, sort: [{ ...primarySort, dir: primarySort.dir === "asc" ? "desc" : "asc" }, ...state.sort.slice(1)] })
                     }
-                    className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover hover:text-fg"
+                    className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover active:bg-active hover:text-fg"
                   >
                     <Icon name="arrowUpDown" size={13} className={primarySort.dir === "asc" ? "" : "rotate-180"} />
                   </button>
@@ -136,13 +136,13 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                 <div key={k.field} className="flex items-center justify-between gap-3 py-1">
                   <span className="text-muted">Then by</span>
                   <div className="flex items-center gap-1">
-                    <span className="w-[8.5rem] truncate px-2 text-[12.5px] text-fg">{SORT_OPTIONS.find((o) => o.key === k.field)?.label ?? k.field}</span>
+                    <span className="w-[8.5rem] truncate px-2 text-dsm text-fg">{SORT_OPTIONS.find((o) => o.key === k.field)?.label ?? k.field}</span>
                     <button
                       type="button"
                       title={k.dir === "asc" ? "Ascending" : "Descending"}
                       aria-label={`Flip direction of sort key ${n + 2}`}
                       onClick={() => onChange({ ...state, sort: state.sort.map((x, i) => (i === n + 1 ? { ...x, dir: x.dir === "asc" ? "desc" : "asc" } : x)) })}
-                      className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover hover:text-fg"
+                      className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover active:bg-active hover:text-fg"
                     >
                       <Icon name="arrowUpDown" size={13} className={k.dir === "asc" ? "" : "rotate-180"} />
                     </button>
@@ -151,7 +151,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                       title="Remove sort key"
                       aria-label={`Remove sort key ${n + 2}`}
                       onClick={() => onChange({ ...state, sort: state.sort.filter((_, i) => i !== n + 1) })}
-                      className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover hover:text-fg"
+                      className="grid size-7 place-items-center rounded-md border border-line text-muted hover:bg-hover active:bg-active hover:text-fg"
                     >
                       <Icon name="x" size={13} />
                     </button>
@@ -168,7 +168,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                       const o = SORT_OPTIONS.find((x) => x.key === e.target.value);
                       if (o) onChange({ ...state, sort: [...state.sort, { field: o.key, dir: o.defaultDir }] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
                   >
                     <option value="">Choose…</option>
                     {SORT_OPTIONS.filter((o) => !state.sort.some((k) => k.field === o.key)).map((o) => (
@@ -190,7 +190,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                     type="button"
                     aria-pressed={closed === v}
                     onClick={() => onChange({ ...state, filters: withStateFilter(state.filters, v) })}
-                    className={`h-6 rounded-md text-[12px] font-medium capitalize ${closed === v ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"}`}
+                    className={`h-6 rounded-md text-dxs font-medium capitalize ${closed === v ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"}`}
                   >
                     {v}
                   </button>
@@ -214,7 +214,7 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                           columns: on ? columns.filter((c) => c !== p.key) : DISPLAY_PROPS.map((d) => d.key).filter((k) => k === p.key || columns.includes(k)),
                         })
                       }
-                      className={`h-6 rounded-md border px-2 text-[12px] font-medium ${
+                      className={`h-6 rounded-md border px-2 text-dxs font-medium ${
                         on ? "border-line-field bg-active text-fg" : "border-line text-faint hover:text-muted"
                       }`}
                     >

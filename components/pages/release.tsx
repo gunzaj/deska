@@ -54,7 +54,7 @@ function ReleaseSummary({ sprint, all, scopeFilters, rows, filtered, filters }: 
   );
   if (collapsed) {
     return (
-      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-1.5 text-[12px]" data-summary-collapsed>
+      <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-1.5 text-dxs" data-summary-collapsed>
         {toggleBtn}
         <span className="font-semibold tabular-nums">
           {stats.done} / {stats.counted}
@@ -177,7 +177,7 @@ export function ReleasePage({ id }: { id: string }) {
       title={
         <span className="flex items-center gap-2">
           Release {r.title}
-          {isCurrent && <span className="rounded-full bg-brand-soft px-1.5 py-px text-[10.5px] font-semibold text-brand-text">Current</span>}
+          {isCurrent && <span className="rounded-full bg-brand-soft px-1.5 py-px text-d2xs font-semibold text-brand-text">Current</span>}
         </span>
       }
       summary={({ rows, filtered, filters }) => (

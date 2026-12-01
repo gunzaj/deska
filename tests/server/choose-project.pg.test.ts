@@ -81,8 +81,7 @@ describe("choosing a project", async () => {
     // A cycle holds the sync lock.
     const cycle = withSyncLock(() => held);
     const run = remap(mapping).then(() => (done = true));
-    await new Promise((r) => setTimeout(r, 400));
-    expect(sync.interrupts).toBe(1);
+    await vi.waitFor(() => expect(sync.interrupts).toBe(1));
     expect(done).toBe(false);
     release();
     await cycle;

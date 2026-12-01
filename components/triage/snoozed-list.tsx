@@ -30,7 +30,7 @@ export function SnoozedList() {
         Snoozed ({list.length})
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="end" width={360}>
-        <ul aria-label="Snoozed issues" className="max-h-80 divide-y divide-line-soft overflow-y-auto p-1 text-[12.5px]">
+        <ul aria-label="Snoozed issues" className="max-h-80 divide-y divide-line-soft overflow-y-auto p-1 text-dsm">
           {list.map(({ issue, nodeId, until }) => (
             <li key={nodeId} className="flex items-center gap-2 px-2 py-1.5">
               <span className="min-w-0 flex-1 truncate">{issue ? `#${issue.number} ${issue.title}` : nodeId}</span>

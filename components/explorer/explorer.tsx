@@ -27,6 +27,7 @@ import { ISSUE_LIST_KEYS } from "@/lib/client/shortcuts";
 import { toggleSortKey } from "@/lib/client/sort";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 import { viewSchema, type Filter, type View } from "@/lib/views/view";
 import Link from "next/link";
 import { Page } from "../app/shell";
@@ -36,6 +37,7 @@ import { peekedIssue, useOpenIssue } from "../app/open-issue";
 import { AskList } from "../ai/ask";
 import { Icon } from "../icons";
 import { EmptyHint, Kbd } from "../props";
+import { Skeleton } from "../ui/skeleton";
 import { useTasks } from "../tasks/store";
 import { DisplayMenu } from "./display-menu";
 import { AddFilter, FilterChips } from "./filter-bar";
@@ -44,7 +46,18 @@ import { keyboardBusy } from "@/lib/client/keyboard";
 // The board and @dnd-kit load when a board is first shown, not with every route (v5 3.9).
 const BoardLayout = dynamic(() => import("./board").then((m) => m.BoardLayout), {
   ssr: false,
-  loading: () => <p role="status" className="p-6 text-muted">Loading board…</p>,
+  loading: () => (
+    <div role="status" aria-busy="true" aria-label="Loading board" className="flex gap-3 overflow-hidden p-4">
+      {Array.from({ length: 4 }, (_, c) => (
+        <div key={c} className="w-64 shrink-0 space-y-2" style={{ opacity: 1 - c * 0.12 }}>
+          <Skeleton className="h-3 w-24" />
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-card" />
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
 });
 import { BulkBar } from "./bulk";
 import { ListLayout, TableLayout, type Reveal, type RowSelection } from "./layouts";
@@ -68,6 +81,7 @@ import { useListKeyboard } from "./use-list-keyboard";
 import { useSearchDraft } from "./use-search-draft";
 import { useUrlExplorerState } from "./use-url-state";
 import { ViewActions } from "./view-menu";
+import { buttonClass } from "../ui/button";
 
 const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
 
@@ -120,7 +134,7 @@ export function Explorer({
   const router = useRouter();
   const params = useSearchParams();
   // The issue open in the side panel (improvement 1): the row stays highlighted.
-  const peeked = Number(params.get("issue")) || null;
+  const peeked = parseIssueNumber(params.get("issue"));
   const openIssue = useOpenIssue();
   // A built-in page opens with its saved defaults (§4.2), or the factory preset until one is saved.
   const pageSaved = prefsKey ? listPrefs[prefsKey] : undefined;
@@ -140,7 +154,7 @@ export function Explorer({
 
   // Search box: debounced into a `text` filter.
   const textValue = (state.filters.find((f) => f.field === "text") as { value?: string } | undefined)?.value ?? "";
-  const searchedNumber = /^#?[1-9]\d*$/.test(textValue.trim()) ? Number(textValue.trim().replace("#", "")) : null;
+  const searchedNumber = parseIssueNumber(textValue);
   const [q, setQ] = useSearchDraft(textValue, (want) => {
     const rest = state.filters.filter((f) => f.field !== "text");
     setState({ ...state, filters: want ? [...rest, { field: "text", op: "contains", value: want }] : rest });
@@ -299,7 +313,7 @@ export function Explorer({
   // open issue whenever any issue changed.
   const revealedPeek = useRef<number | null>(null);
   useEffect(() => {
-    const n = Number(peek);
+    const n = parseIssueNumber(peek);
     if (!n) {
       revealedPeek.current = null;
       return;
@@ -400,7 +414,7 @@ export function Explorer({
           }}
           placeholder="Search title or #number"
           aria-label="Search issues"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
         />
         {q ? (
           <button
@@ -411,7 +425,7 @@ export function Explorer({
             }}
             aria-label="Clear search"
             title="Clear search"
-            className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
+            className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg"
             data-clear-search
           >
             <Icon name="x" size={12} />
@@ -421,7 +435,7 @@ export function Explorer({
         )}
       </label>
       {onlyIds && (
-        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-[12px] font-medium text-critical">
+        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
           Failed edits ({onlyIds.size})
           <Icon name="x" size={12} />
         </button>
@@ -430,13 +444,13 @@ export function Explorer({
       <FilterChips filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       <AddFilter filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       {state.filters.length > 0 && (
-        <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-[12px] text-faint hover:text-fg" data-clear-all>
+        <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-dxs text-faint hover:text-fg" data-clear-all>
           Clear all ({state.filters.length})
         </button>
       )}
       <span className="ml-auto flex items-center gap-2">
         <AskList rows={rows} />
-        <span className="text-[12px] tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
+        <span className="text-dxs tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
         <DisplayMenu state={state} onChange={setState} />
       </span>
     </div>
@@ -459,8 +473,8 @@ export function Explorer({
         {(data.meta.pendingCreates?.length ?? 0) > 0 && (
           <div data-pending-creates className="sticky top-0 z-10 space-y-1 border-b border-line bg-hover px-3 py-1.5">
             {data.meta.pendingCreates!.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 text-[12.5px]" data-pending-create>
-                <span className="rounded-full bg-active px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
+              <div key={p.id} className="flex items-center gap-2 text-dsm" data-pending-create>
+                <span className="rounded-full bg-active px-1.5 py-px text-d2xs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
                 <span className="truncate">{p.title}</span>
                 <span className="text-faint">— GitHub has not confirmed it yet</span>
               </div>
@@ -478,7 +492,7 @@ export function Explorer({
               title={connection!.message ?? "Can't load issues from GitHub"}
               hint={problemHint(connection!) ?? undefined}
               action={
-                <Link href="/settings" className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover">
+                <Link href="/settings" className={buttonClass("outline", "md")}>
                   Open Settings
                 </Link>
               }
@@ -504,11 +518,11 @@ export function Explorer({
                   <div className="flex flex-wrap justify-center gap-2">
                     {/* A number that matched nothing here: the issue is hidden by the filters, or not in the cache yet (the panel looks it up). */}
                     {searchedNumber != null && (
-                      <button type="button" onClick={() => openIssue(searchedNumber)} className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover" data-open-searched>
+                      <button type="button" onClick={() => openIssue(searchedNumber)} className={buttonClass("outline", "md")} data-open-searched>
                         Open #{searchedNumber}
                       </button>
                     )}
-                    <button type="button" onClick={clearAll} className="inline-flex h-8 items-center rounded-md border border-line px-3 font-medium hover:bg-hover" data-clear-filters>
+                    <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
                       Clear filters
                     </button>
                   </div>

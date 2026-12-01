@@ -1,5 +1,5 @@
 // The preload bridge (SPEC §2.2): the only thing the renderer can reach in the
-// main process. Token entry, notifications, open-external and app info,
+// main process. Token entry, notifications and app info,
 // nothing else. Types only; preload.ts and main.ts implement it.
 
 export type AppInfo = { name: string; version: string; platform: string };
@@ -118,8 +118,6 @@ export type ReminderItem = { notificationId: string; taskId: string; title: stri
 
 export interface DeskaBridge {
   appInfo(): Promise<AppInfo>;
-  /** Opens a https://github.com/ URL in the default browser; anything else is refused (false). */
-  openExternal(url: string): Promise<boolean>;
   /** A native notification. */
   notify(notification: { title: string; body?: string }): Promise<void>;
   /** Desktop-only settings; `set` reports a shortcut that could not be registered. */
@@ -207,7 +205,6 @@ export interface DeskaBridge {
 /** IPC channels the bridge uses. */
 export const CHANNELS = {
   appInfo: "deska:app-info",
-  openExternal: "deska:open-external",
   notify: "deska:notify",
   tokenSet: "deska:token-set",
   tokenClear: "deska:token-clear",

@@ -2,6 +2,7 @@
 // are not cached, so choosing a project or reloading fields must not report
 // success: they answer 409 "A sync is running, try again".
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 vi.mock("@/lib/github/projects", async (orig) => {
@@ -38,7 +39,7 @@ describe("caching fields while a sync holds the lock", async () => {
   const mapping = suggestMapping([{ id: "PVTSSF_acme_status", name: "Status", dataType: "SINGLE_SELECT", options: [{ id: "o_todo", name: "Todo" }] }]);
 
   beforeEach(async () => {
-    await q(`TRUNCATE issues, project_fields, field_options, sync_state, app_settings RESTART IDENTITY CASCADE`);
+    await resetTables();
     resetSettingsCache();
     invalidateReadCache();
     setLocalToken(TOKEN, "launch");

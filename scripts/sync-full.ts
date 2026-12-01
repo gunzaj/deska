@@ -26,9 +26,9 @@ async function main() {
   }
   if (useDb) await ensureMigrated();
   const store = useDb ? new PostgresStore() : new MemoryStore();
-  // One sync at a time (lib/sync/lock.ts): wait for a running cron, worker or
-  // "Sync now" cycle to finish, but give up after 10 minutes. The import also
-  // seeds the sync cursors, so the cron can take over from here (S2).
+  // One sync at a time (lib/sync/lock.ts): wait for a running sync cycle to
+  // finish, but give up after 10 minutes. The import also seeds the sync
+  // cursors, so the app's next cycle can take over from here (S2).
   const locked = await syncFull(snapshot, store);
   if (!locked.ran) {
     console.error(`sync:full: another sync still held the lock after ${SYNC_FULL_LOCK_WAIT_MS / 60_000} min; giving up.`);

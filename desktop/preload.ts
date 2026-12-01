@@ -9,7 +9,6 @@ const invoke = <T>(channel: Channel, ...args: unknown[]) => ipcRenderer.invoke(c
 
 const bridge: DeskaBridge = {
   appInfo: () => invoke("deska:app-info"),
-  openExternal: (url) => invoke("deska:open-external", String(url)),
   notify: (n) => invoke("deska:notify", { title: String(n?.title ?? ""), body: n?.body === undefined ? undefined : String(n.body) }),
   desktop: {
     get: () => invoke("deska:desktop-get"),

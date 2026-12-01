@@ -143,7 +143,7 @@ function afterPackHook() {
   const hook = path.join(BUILD, "after-pack.cjs");
   writeFileSync(
     hook,
-    `const { cpSync } = require("node:fs");
+    `const { cpSync, readdirSync } = require("node:fs");
 const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 exports.default = async (context) => {
@@ -153,8 +153,27 @@ exports.default = async (context) => {
   // universal build). Without a sealed signature macOS has no identity to
   // keep a privacy grant against, and asks for the microphone on every use.
   if (context.appOutDir.endsWith("-temp")) return;
-  execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--options", "runtime", "--entitlements", ${JSON.stringify(path.join(root, "desktop", "assets", "entitlements.mac.plist"))}, app], { stdio: "inherit" });
-  execFileSync("codesign", ["--verify", "--deep", "--strict", app], { stdio: "inherit" });
+  // Sign inside out, each piece with the identity it needs, and the app last
+  // without --deep: a --deep app signature would replace every nested one.
+  const sign = (target, extra = []) => execFileSync("codesign", ["--force", "--sign", "-", "--options", "runtime", ...extra, target], { stdio: "inherit" });
+  // Electron's frameworks and helpers, each sealed with what it contains. They
+  // keep the app's Electron entitlements: under the hardened runtime a nested
+  // binary that loads the framework needs disable-library-validation too, and
+  // an ad-hoc signature has no Team ID for the runtime to match on.
+  const frameworks = path.join(app, "Contents", "Frameworks");
+  for (const entry of readdirSync(frameworks)) {
+    try {
+      const nested = path.join(frameworks, entry);
+      execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--options", "runtime", "--entitlements", ${JSON.stringify(path.join(root, "desktop", "assets", "entitlements.mac.plist"))}, nested], { stdio: "inherit" });
+    } catch {
+      // Not a code object (a stray folder): nothing to sign.
+    }
+  }
+  // The calendar helper asks for Calendars permission itself, so the grant
+  // belongs to its own identifier, not to the app's.
+  sign(path.join(app, "Contents", "Resources", "deska-calendar"), ["--identifier", "app.deska.desktop.calendar", "--entitlements", ${JSON.stringify(path.join(root, "desktop", "assets", "entitlements.calendar.plist"))}]);
+  sign(app, ["--entitlements", ${JSON.stringify(path.join(root, "desktop", "assets", "entitlements.mac.plist"))}]);
+  execFileSync("codesign", ["--verify", "--strict", "--verbose=2", app], { stdio: "inherit" });
 };
 `,
   );

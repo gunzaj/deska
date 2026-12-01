@@ -47,8 +47,8 @@ export async function pollOnce(
 ): Promise<PollResult> {
   const since = kv.get("issues.since");
   // No cursor means no initial import yet (lib/sync/initial.ts). A poll from
-  // null pages the repo's whole history with state=all, which times out on
-  // serverless and, never advancing the cursor, repeats on every tick.
+  // null pages the repo's whole history with state=all, which times out and,
+  // never advancing the cursor, repeats on every tick.
   if (!since) return { applied: false, reason: "needs-initial-import" };
   const checked = await source.checkChanges(since, kv.get("issues.etag"));
   if (checked.kind === "not-modified") {

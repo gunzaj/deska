@@ -3,6 +3,7 @@
 // A property in the issue panel that opens a picker (W2). Options come from
 // the discovered metadata, by ID, shown with their current names.
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "../ui/spinner";
 import type { EditField } from "@/lib/client/edit";
 import { inOrder, rankChoices } from "@/lib/client/frequent";
 import { dimensionOf } from "@/lib/client/explorer";
@@ -159,10 +160,10 @@ export function FieldPicker({ issue, field, label, children }: { issue: ClientIs
           if (disabledReason) return;
           show();
         }}
-        className={`-mx-1.5 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-1.5 text-left ${disabledReason ? "cursor-default" : "hover:bg-hover"}`}
+        className={`-mx-1.5 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-1.5 text-left ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active"}`}
       >
         {children}
-        {pending && <span role="status" aria-label="Saving" className="ml-auto size-3 shrink-0 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        {pending && <Spinner label="Saving" className="ml-auto shrink-0" />}
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={260}>
         <PickList

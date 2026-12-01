@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, dueLabel } from "@/lib/tasks/dates";
 import { compareCompleted, compareTasks, type PatchTaskInput, type Task, type TaskSection } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
@@ -30,6 +30,9 @@ import { GroupSection, subCounts, TaskRow } from "../tasks/task-row";
  * `sectionId` marks a group of a project with sections (null = the tasks in none): dropping a task there files it
  * in that section. `section` makes the header a collapsible section header with `actions`.
  */
+/** Task rows rendered at once; the rest follow on scroll or on the button. */
+const ROWS_PER_PAGE = 200;
+
 type Group = { key: string; title: string; tasks: Task[]; keepEmpty?: boolean; sectionId?: string | null; section?: TaskSection; actions?: ReactNode };
 
 type Ctx = { today: string; byId: Map<string, Task> };
@@ -62,6 +65,30 @@ function overdueSplit(open: Task[], today: string, restTitle: string): Group[] {
     ...(overdue.length ? [{ key: "overdue", title: "Overdue", tasks: overdue }] : []),
     { key: "rest", title: overdue.length ? restTitle : "Open", tasks: rest },
   ];
+}
+
+/** The end of a capped list: fetch the next page when it scrolls into view. */
+function ShowMore({ remaining, onMore }: { remaining: number; onMore: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) onMore();
+      },
+      { rootMargin: "400px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [onMore]);
+  return (
+    <div ref={ref} className="border-b border-line-soft p-3 text-center" data-list-more>
+      <button type="button" onClick={onMore} className={btn.outline}>
+        Show {remaining} more
+      </button>
+    </div>
+  );
 }
 
 function TaskList({ def }: { def: ViewDef }) {
@@ -151,6 +178,36 @@ function TaskList({ def }: { def: ViewDef }) {
     });
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(t.id)}"]`)?.focus());
   };
+  // A row's Alt+↑/↓ reports only its id and direction, so every row gets the
+  // same function: a new closure per row per render would defeat TaskRow's memo.
+  const groupsRef = useRef(groups);
+  groupsRef.current = groups;
+  const moveByRef = useRef(moveBy);
+  moveByRef.current = moveBy;
+  const moveRow = useCallback((id: string, dir: -1 | 1) => {
+    const group = groupsRef.current.find((g) => g.tasks.some((t) => t.id === id));
+    const task = group?.tasks.find((t) => t.id === id);
+    if (group && task) moveByRef.current(task, group.tasks, dir);
+  }, []);
+
+  // Long lists render 200 rows at a time: the DOM (and each row's effects) is
+  // then bounded no matter how many tasks a view matches. Scrolling to the end
+  // adds the next page.
+  const [rowCap, setRowCap] = useState(ROWS_PER_PAGE);
+  useEffect(() => setRowCap(ROWS_PER_PAGE), [def]);
+  const more = useCallback(() => setRowCap((n) => n + ROWS_PER_PAGE), []);
+  const totalRows = groups.reduce((n, g) => n + g.tasks.length, 0) + (showDone ? done.length : 0);
+  const windowed = useMemo(() => {
+    let left = rowCap;
+    const out = groups.map((g) => {
+      const tasks = left > 0 ? g.tasks.slice(0, left) : [];
+      left -= tasks.length;
+      return { group: g, tasks };
+    });
+    const doneTasks = showDone && left > 0 ? done.slice(0, left) : [];
+    return { groups: out, done: doneTasks };
+  }, [groups, done, showDone, rowCap]);
+
   // A collapsed section hides its rows: Tab must land on one that is shown.
   const shown = groups.filter((g) => !g.section?.collapsed);
   const firstOpenId = shown.find((g) => g.tasks.length)?.tasks[0]?.id ?? null;
@@ -194,7 +251,7 @@ function TaskList({ def }: { def: ViewDef }) {
         </div>
       ) : (
         <>
-          {groups.map((g) => (
+          {windowed.groups.map(({ group: g, tasks: shownTasks }) => (
             <GroupSection
               key={g.key}
               title={g.title}
@@ -212,7 +269,7 @@ function TaskList({ def }: { def: ViewDef }) {
                   : undefined
               }
             >
-              {g.tasks.map((t) => (
+              {shownTasks.map((t) => (
                 <TaskRow
                   key={t.id}
                   task={t}
@@ -222,8 +279,8 @@ function TaskList({ def }: { def: ViewDef }) {
                   parentTitle={def.withSubtasks ? parentTitle(t) : null}
                   subs={subs.get(t.id)}
                   tabbable={t.id === tabTaskId}
-                  onFocusRow={() => setFocusTaskId(t.id)}
-                  onMove={def.manual && !showDone ? (dir) => moveBy(t, g.tasks, dir) : undefined}
+                  onFocusRow={setFocusTaskId}
+                  onMove={def.manual && !showDone ? moveRow : undefined}
                   drag={
                     def.manual && !showDone
                       ? {
@@ -251,13 +308,14 @@ function TaskList({ def }: { def: ViewDef }) {
               ))}
             </GroupSection>
           ))}
-          {showDone && done.length > 0 && (
+          {showDone && windowed.done.length > 0 && (
             <GroupSection title="Completed" count={done.length}>
-              {done.map((t) => (
+              {windowed.done.map((t) => (
                 <TaskRow key={t.id} task={t} today={today} now={now} hideProject={def.hideProject} subs={subs.get(t.id)} />
               ))}
             </GroupSection>
           )}
+          {totalRows > rowCap && <ShowMore remaining={totalRows - rowCap} onMore={more} />}
         </>
       )}
       {loaded && def.footer}
@@ -286,7 +344,7 @@ export function TaskInboxPage() {
     },
     [router],
   );
-  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-[12.5px] text-muted outline-none";
+  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none";
   // Stable between renders (v5 3.10): a new `def` each render made TaskList's memo recompute on every drag-over.
   const def = useMemo<ViewDef>(() => ({
     title: "Inbox",
@@ -410,7 +468,7 @@ export function TaskProjectPage({ id }: { id: string }) {
           prefill: () => ({ projectId: id }),
           empty: { title: "No tasks here yet", hint: "Add one, or move tasks here from the task panel. Drag to reorder.", icon: "list" },
           banner: project.archived ? (
-            <div className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-[12.5px] text-warning">
+            <div className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-dsm text-warning">
               <Icon name="box" size={13} />
               <span className="flex-1">Archived: its tasks are hidden from Inbox, Today and Upcoming.</span>
               <button type="button" onClick={() => void updateProject(id, { archived: false })} className={btn.outline}>
@@ -529,8 +587,8 @@ export function TaskSavedViewPage({ id }: { id: string }) {
       <TaskList def={def} />
       <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete view" width={420}>
         <div className="p-4">
-          <p className="text-[14px] font-semibold">Delete “{view.name}”?</p>
-          <p className="mt-1 text-[12.5px] text-muted">Its tasks stay where they are; only the saved view goes.</p>
+          <p className="text-dmd font-semibold">Delete “{view.name}”?</p>
+          <p className="mt-1 text-dsm text-muted">Its tasks stay where they are; only the saved view goes.</p>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => setDeleting(false)} className={btn.ghost}>
               Cancel

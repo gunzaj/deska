@@ -8,6 +8,7 @@ import { COMPLETED_DAYS, type CompletedItem } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
 import { Icon } from "../icons";
 import { EmptyHint } from "../props";
+import { SkeletonRows } from "../ui/skeleton";
 import { TaskCheck, TaskErrorBanner } from "../tasks/bits";
 import { openTask } from "../tasks/open-task";
 import { ColorDot } from "../tasks/organize";
@@ -53,7 +54,7 @@ export function TaskCompletedPage() {
     <Page title="Completed" icon={<Icon name="circleCheck" size={15} />}>
       <TaskErrorBanner />
       {error && (
-        <div role="alert" data-list-state="error" className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-[12.5px] text-warning">
+        <div role="alert" data-list-state="error" className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-dsm text-warning">
           <span className="flex-1">Could not load completed tasks: {error}</span>
           <button type="button" onClick={() => void load()} className={btn.outline}>
             Retry
@@ -61,7 +62,12 @@ export function TaskCompletedPage() {
         </div>
       )}
       {items == null ? (
-        error ? null : <p data-list-state="loading" className="p-6 text-muted">Loading…</p>
+        error ? null : (
+          <div data-list-state="loading" role="status" aria-busy="true">
+            <span className="sr-only">Loading completed tasks…</span>
+            <SkeletonRows count={6} />
+          </div>
+        )
       ) : days.length === 0 ? (
         <div data-list-state="empty">
           <EmptyHint icon="circleCheck" title="Nothing completed yet" hint={`Tasks you complete in the last ${COMPLETED_DAYS} days show up here.`} />
@@ -73,7 +79,7 @@ export function TaskCompletedPage() {
               const project = it.task.projectId ? projects.find((p) => p.id === it.task.projectId) : null;
               const section = it.task.sectionId ? sections.find((s) => s.id === it.task.sectionId) : null;
               return (
-                <li key={it.key} data-completed-row={it.task.id} className="flex min-h-11 items-center gap-3 border-b border-line-soft px-4 py-2.5 hover:bg-hover">
+                <li key={it.key} data-completed-row={it.task.id} className="flex min-h-11 items-center gap-3 border-b border-line-soft px-4 py-2.5 hover:bg-hover active:bg-active">
                   {it.occurrence ? (
                     <button
                       type="button"
@@ -88,18 +94,18 @@ export function TaskCompletedPage() {
                   ) : (
                     <TaskCheck done priority={it.task.priority} title={it.task.title} onToggle={() => void reopen(it)} />
                   )}
-                  <button type="button" onClick={() => openTask(it.task.id)} className="min-w-0 flex-1 truncate text-left text-[13.5px] text-muted line-through decoration-faint">
+                  <button type="button" onClick={() => openTask(it.task.id)} className="min-w-0 flex-1 truncate text-left text-dmd text-muted line-through decoration-faint">
                     {it.task.title}
                   </button>
-                  {it.occurrence && <span className="shrink-0 text-[12px] text-faint">repeat · due {it.occurrence}</span>}
+                  {it.occurrence && <span className="shrink-0 text-dxs text-faint">repeat · due {it.occurrence}</span>}
                   {project && (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[12px] text-faint">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-dxs text-faint">
                       <ColorDot color={project.color} size={7} />
                       {project.name}
                       {section ? ` / ${section.name}` : ""}
                     </span>
                   )}
-                  <time dateTime={it.at} className="shrink-0 text-[12px] tabular-nums text-faint">
+                  <time dateTime={it.at} className="shrink-0 text-dxs tabular-nums text-faint">
                     {new Date(it.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: tz })}
                   </time>
                 </li>

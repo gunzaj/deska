@@ -12,6 +12,7 @@ import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
+import { buttonClass } from "../ui/button";
 
 export function ViewPage({ id }: { id: string }) {
   const { views } = useAppViews();
@@ -61,8 +62,8 @@ function ImportViewDialog({ open, onClose }: { open: boolean; onClose: () => voi
         }}
       >
         <div className="p-4">
-          <p className="text-[14px] font-semibold">Import view</p>
-          <p className="mt-1 text-[12.5px] text-muted">Paste the text from “Copy view”. It only works with a project that has the same fields.</p>
+          <p className="text-dmd font-semibold">Import view</p>
+          <p className="mt-1 text-dsm text-muted">Paste the text from “Copy view”. It only works with a project that has the same fields.</p>
           <textarea
             autoFocus
             aria-label="View text"
@@ -72,10 +73,10 @@ function ImportViewDialog({ open, onClose }: { open: boolean; onClose: () => voi
               setError(null);
             }}
             rows={5}
-            className="mt-3 w-full rounded-lg border border-line-field bg-field p-2 font-mono text-[12px] outline-none focus:border-focus"
+            className="mt-3 w-full rounded-lg border border-line-field bg-field p-2 font-mono text-dxs outline-none focus:border-focus"
           />
           {error && (
-            <p role="alert" className="mt-2 text-[12.5px] text-critical">
+            <p role="alert" className="mt-2 text-dsm text-critical">
               {error}
             </p>
           )}
@@ -105,7 +106,7 @@ export function ViewsIndexPage() {
           <button type="button" onClick={() => setImporting(true)} className={btn.ghost}>
             Import view
           </button>
-          <Link href="/views/new" className="inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-[12.5px] font-semibold text-brand-on hover:bg-brand-hover">
+          <Link href="/views/new" className={buttonClass("primary", "sm")}>
             <Icon name="plus" size={14} /> New view
           </Link>
         </>
@@ -115,7 +116,7 @@ export function ViewsIndexPage() {
       <ul className="divide-y divide-line-soft">
         {views.map((v) => (
           <li key={v.id}>
-            <Link href={`/views/${v.id}`} className="flex h-11 items-center gap-3 px-4 hover:bg-hover">
+            <Link href={`/views/${v.id}`} className="flex h-11 items-center gap-3 px-4 hover:bg-hover active:bg-active">
               <Icon name={v.layout === "board" ? "board" : v.layout === "table" ? "table" : "list"} size={15} className="text-faint" />
               <span className="flex-1 truncate font-medium">{v.name}</span>
             </Link>

@@ -72,7 +72,7 @@ function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardFie
         <span className="flex-1" />
         {has("assignee") && issue.assignees.length > 0 && c.assignee(issue)}
       </div>
-      <p className={`mt-1 flex items-start gap-1.5 text-[13px] font-medium leading-snug ${issue.state === "closed" ? "text-muted" : ""}`}>
+      <p className={`mt-1 flex items-start gap-1.5 text-dsm font-medium ${issue.state === "closed" ? "text-muted" : ""}`}>
         {field !== "status" && has("status") && <span className="mt-[2px]">{c.status(issue)}</span>}
         <span className="line-clamp-3">
           <span data-peek-title>{issue.title}</span>
@@ -260,13 +260,13 @@ export function BoardLayout({
             >
               <Icon name={disabledReason ? "lock" : "inbox"} size={13} /> Backlog <span className="tabular-nums text-faint">{backlog.length}</span>
             </button>
-            {disabledReason ? <span className="text-[12px] text-faint">{disabledReason}: dragging and the backlog drawer are off.</span> : backlogOpen && <span className="text-[12px] text-faint">Drag an issue onto the board to plan it into the Release.</span>}
+            {disabledReason ? <span className="text-dxs text-faint">{disabledReason}: dragging and the backlog drawer are off.</span> : backlogOpen && <span className="text-dxs text-faint">Drag an issue onto the board to plan it into the Release.</span>}
           </div>
         )}
         <div className="flex min-h-0 flex-1 gap-2.5 overflow-x-auto p-3">
           {backlogOpen && planInto && !disabledReason && (
             <section aria-label="Backlog" className="flex w-[17.5rem] shrink-0 flex-col rounded-xl border border-dashed border-line bg-bg/40">
-              <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 text-[12.5px] font-semibold">
+              <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 text-dsm font-semibold">
                 <Icon name="inbox" size={13} className="text-faint" />
                 Backlog <span className="font-normal tabular-nums text-faint">{backlog.length}</span>
               </h2>
@@ -274,7 +274,7 @@ export function BoardLayout({
                 {backlog.slice(0, CARD_PAGE).map((i) => (
                   <BoardCard key={i.nodeId} idPrefix="backlog:" issue={i} field={field} colKey={null} navKey={`backlog:${i.nodeId}`} props={props} focused={`backlog:${i.nodeId}` === focusedKey} peeked={i.number === peeked} canDrag onOpen={onOpen} onFocus={onFocus} />
                 ))}
-                {backlog.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-faint">Nothing unplanned</p>}
+                {backlog.length === 0 && <p className="px-2 py-3 text-center text-dxs text-faint">Nothing unplanned</p>}
               </div>
             </section>
           )}
@@ -282,7 +282,7 @@ export function BoardLayout({
             const limit = limits[col.key] ?? CARD_PAGE;
             return (
               <Column key={col.key} colKey={col.key} className="flex w-[17.5rem] shrink-0 flex-col rounded-xl bg-bg/70">
-                <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 text-[12.5px] font-semibold">
+                <h2 className="flex h-10 shrink-0 items-center gap-2 px-3 text-dsm font-semibold">
                   {iconOf(col.key) ?? <OptionDot color={col.color} />}
                   <span className="truncate">{col.label}</span>
                   <span className="font-normal tabular-nums text-faint">{col.rows.length}</span>
@@ -308,12 +308,12 @@ export function BoardLayout({
                     <button
                       type="button"
                       onClick={() => setLimits((l) => ({ ...l, [col.key]: limit + CARD_PAGE * 2 }))}
-                      className="h-8 rounded-md text-[12px] text-muted hover:bg-hover hover:text-fg"
+                      className="h-8 rounded-md text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg"
                     >
                       Show {Math.min(col.rows.length - limit, CARD_PAGE * 2)} more
                     </button>
                   )}
-                  {col.rows.length === 0 && <p className="px-2 py-3 text-center text-[12px] text-faint">No issues</p>}
+                  {col.rows.length === 0 && <p className="px-2 py-3 text-center text-dxs text-faint">No issues</p>}
                 </div>
               </Column>
             );

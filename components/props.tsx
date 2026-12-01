@@ -26,8 +26,8 @@ export function StatusIcon({
   if (state === "closed") {
     const notPlanned = stateReason === "not_planned" || stateReason === "duplicate";
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label={notPlanned ? "Closed, not planned" : "Closed"} className="shrink-0">
-        <circle cx="8" cy="8" r="7" fill={notPlanned ? "var(--fg-faint)" : "#8c6fe6"} />
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={notPlanned ? "Closed, not planned" : "Closed"} className="shrink-0">
+        <circle cx="8" cy="8" r="7" fill={notPlanned ? "var(--fg-faint)" : "var(--closed)"} />
         {notPlanned ? (
           <path d="M5.2 10.8 10.8 5.2" stroke="var(--surface)" strokeWidth="1.6" strokeLinecap="round" />
         ) : (
@@ -38,7 +38,7 @@ export function StatusIcon({
   }
   if (!option) {
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label="No status" className="shrink-0">
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label="No status" className="shrink-0">
         <circle cx="8" cy="8" r="6.2" fill="none" stroke="var(--fg-faint)" strokeWidth="1.4" strokeDasharray="2 2.2" />
       </svg>
     );
@@ -48,7 +48,7 @@ export function StatusIcon({
   const r = 3.2;
   const circ = 2 * Math.PI * r;
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-label={option.name} className="shrink-0">
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={option.name} className="shrink-0">
       <circle cx="8" cy="8" r="6.2" fill="none" stroke={c} strokeWidth="1.6" />
       {frac > 0 && (
         <circle
@@ -70,7 +70,7 @@ export function StatusIcon({
 export function PriorityIcon({ option, total, size = 14 }: { option: ClientOption | null | undefined; total: number; size?: number }) {
   if (!option) {
     return (
-      <svg viewBox="0 0 16 16" width={size} height={size} aria-label="No priority" className="shrink-0">
+      <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label="No priority" className="shrink-0">
         {[3, 7, 11].map((x) => (
           <rect key={x} x={x} y="7.3" width="2.4" height="1.4" rx="0.7" fill="var(--fg-faint)" />
         ))}
@@ -81,7 +81,7 @@ export function PriorityIcon({ option, total, size = 14 }: { option: ClientOptio
   const lit = total > 1 ? Math.round(((option.position + 1) / total) * bars) : bars;
   const c = optionColor(option.color);
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-label={option.name} className="shrink-0">
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={option.name} className="shrink-0">
       {[0, 1, 2].map((i) => (
         <rect key={i} x={2.5 + i * 4} y={10 - i * 3.5} width="3" height={3.5 + i * 3.5} rx="1" fill={i < lit ? c : "var(--border-field)"} />
       ))}
@@ -119,7 +119,7 @@ export function AvatarStack({ logins, urlOf, size = 20 }: { logins: string[]; ur
         </span>
       ))}
       {logins.length > 3 && (
-        <span className="grid place-items-center rounded-full bg-active text-[9px] font-semibold text-muted ring-2 ring-surface" style={{ width: size, height: size }}>
+        <span className="grid place-items-center rounded-full bg-active text-d2xs font-semibold text-muted ring-2 ring-surface" style={{ width: size, height: size }}>
           +{logins.length - 3}
         </span>
       )}
@@ -129,7 +129,7 @@ export function AvatarStack({ logins, urlOf, size = 20 }: { logins: string[]; ur
 
 export function Chip({ children, color, title }: { children: ReactNode; color?: string | null; title?: string }) {
   return (
-    <span title={title} className="inline-flex h-5 max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-line px-2 text-[11.5px] font-medium text-muted">
+    <span title={title} className="inline-flex h-5 max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-line px-2 text-dxs font-medium text-muted">
       {color !== undefined && <OptionDot color={color} size={7} />}
       <span className="truncate">{children}</span>
     </span>
@@ -138,7 +138,7 @@ export function Chip({ children, color, title }: { children: ReactNode; color?: 
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-[10.5px] font-medium text-muted shadow-raised">
+    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted shadow-raised">
       {children}
     </kbd>
   );
@@ -149,7 +149,7 @@ export function ProgressRing({ done, total, size = 14 }: { done: number; total: 
   const c = 2 * Math.PI * r;
   const f = total ? done / total : 0;
   return (
-    <svg viewBox="0 0 16 16" width={size} height={size} className="shrink-0" aria-label={`${done} of ${total} done`}>
+    <svg viewBox="0 0 16 16" width={size} height={size} role="img" className="shrink-0" aria-label={`${done} of ${total} done`}>
       <circle cx="8" cy="8" r={r} fill="none" stroke="var(--border-field)" strokeWidth="2" />
       <circle cx="8" cy="8" r={r} fill="none" stroke="var(--brand-border)" strokeWidth="2" strokeDasharray={`${c * f} ${c}`} transform="rotate(-90 8 8)" strokeLinecap="round" />
     </svg>
@@ -158,21 +158,38 @@ export function ProgressRing({ done, total, size = 14 }: { done: number; total: 
 
 export function TypeBadge({ name, color }: { name: string; color?: string | null }) {
   return (
-    <span className="inline-flex h-5 items-center gap-1 rounded px-1.5 text-[11px] font-semibold" style={{ color: optionColor(color), background: `color-mix(in srgb, ${optionColor(color)} 14%, transparent)` }}>
+    <span className="inline-flex h-5 items-center gap-1 rounded px-1.5 text-dxs font-semibold" style={{ color: optionColor(color), background: `color-mix(in srgb, ${optionColor(color)} 14%, transparent)` }}>
       {name}
     </span>
   );
 }
 
-export function EmptyHint({ icon = "search", title, hint, action }: { icon?: Parameters<typeof Icon>[0]["name"]; title: string; hint?: ReactNode; action?: ReactNode }) {
+export function EmptyHint({
+  icon = "search",
+  title,
+  hint,
+  action,
+  size = "md",
+  tone = "muted",
+}: {
+  icon?: Parameters<typeof Icon>[0]["name"];
+  title: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+  /** `sm` for a compact panel; `md` for a page. */
+  size?: "sm" | "md";
+  /** `error` colours the mark; the words stay the caller's. */
+  tone?: "muted" | "error";
+}) {
+  const small = size === "sm";
   return (
-    <div className="grid place-items-center px-6 py-20 text-center">
-      <span className="grid size-10 place-items-center rounded-xl bg-hover text-faint">
-        <Icon name={icon} size={18} />
+    <div className={`grid place-items-center px-6 text-center ${small ? "py-8" : "py-16"}`} data-empty-hint>
+      <span className={`grid place-items-center ${small ? "size-8 rounded-lg" : "size-10 rounded-xl"} ${tone === "error" ? "bg-critical-soft text-critical" : "bg-hover text-faint"}`}>
+        <Icon name={icon} size={small ? 15 : 18} />
       </span>
-      <p className="mt-3 text-[14px] font-semibold">{title}</p>
-      {hint && <p className="mt-1 max-w-sm text-muted">{hint}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className={`font-semibold ${small ? "mt-2 text-dsm" : "mt-3 text-dmd"}`}>{title}</p>
+      {hint && <p className={`mt-1 max-w-sm text-muted ${small ? "text-dxs" : ""}`}>{hint}</p>}
+      {action && <div className={small ? "mt-3" : "mt-4"}>{action}</div>}
     </div>
   );
 }

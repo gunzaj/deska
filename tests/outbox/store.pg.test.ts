@@ -1,6 +1,7 @@
 // W0/W1 against Postgres: the single-process outbox, with GitHub faked.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 // The cache re-read after a write goes through GitHubSource: fake it, and
@@ -10,6 +11,7 @@ vi.mock("@/lib/sync/source-github", async (orig) => {
   const real = await orig<typeof import("@/lib/sync/source-github")>();
   const { fixtureSnapshot } = await import("@/lib/demo/fixtures");
   class FakeSource {
+    repoName = "acme/widgets";
     constructor(_token: string, _ids?: unknown) {}
     async fetchNodes(ids: string[]) {
       const issue = fixtureSnapshot().issues.find((i) => i.nodeId === ids[0])!;
@@ -68,9 +70,7 @@ describe("the outbox (W0: one process, no lease)", async () => {
   const count = async (table: string) => Number((await getDb().execute(sql.raw(`SELECT count(*)::int AS n FROM ${table}`))).rows[0]!.n);
 
   beforeEach(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, outbox, audit_log RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
     invalidateReadCache();
     github.issueTitle = "Bug: crash on start";
@@ -178,6 +178,28 @@ describe("the outbox (W0: one process, no lease)", async () => {
       const { processed } = await drainOutbox(async () => ({ client, doneStatusOptionId: "" }));
       expect(processed.map((p) => p.status)).toEqual(["done", "done", "done", "done"]);
       expect(client.applied).toHaveLength(4);
+    });
+
+    it("leaves the rest pending when the write gate closes between two rows", async () => {
+      await queue(3);
+      const client = fakeClient({ priority: null });
+      client.readField = async () => null;
+      let asked = 0;
+      const { processed } = await drainOutbox(async () => {
+        asked += 1;
+        // The user turned "GitHub writes" off while the first row was in flight.
+        return asked === 2 ? { paused: "GitHub writes are off in Settings" } : { client, doneStatusOptionId: "" };
+      });
+      expect(processed.map((p) => p.status)).toEqual(["done"]);
+      expect(client.applied).toHaveLength(1);
+      expect((await listOpenEdits()).filter((e) => e.status === "pending")).toHaveLength(2);
+    });
+
+    it("fails a row with an honest message when GitHub is not connected at all", async () => {
+      await queue(1);
+      const { processed } = await drainOutbox(async () => null);
+      expect(processed.map((p) => p.status)).toEqual(["failed"]);
+      expect(processed[0]!.error).toBe("GitHub is not connected; connect GitHub and retry");
     });
 
     it("stops starting rows once the deadline has passed", async () => {

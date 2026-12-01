@@ -28,7 +28,7 @@ function StatusBar({ issues }: { issues: ClientIssue[] }) {
   const segs = [
     ...opts.map((o) => ({ key: o.id, label: o.name, color: optionColor(o.color), n: issues.filter((i) => i.state === "open" && i.statusId === o.id).length })),
     { key: "none", label: "No status", color: "var(--border-field)", n: issues.filter((i) => i.state === "open" && !i.statusId).length },
-    { key: "closed", label: "Closed", color: "#8c6fe6", n: issues.filter((i) => i.state === "closed").length },
+    { key: "closed", label: "Closed", color: "var(--closed)", n: issues.filter((i) => i.state === "closed").length },
   ].filter((s) => s.n > 0);
   return (
     <div className="flex h-2 gap-[2px] overflow-hidden rounded-full" role="img" aria-label={segs.map((s) => `${s.label}: ${s.n}`).join(", ")}>
@@ -69,34 +69,34 @@ function ReleaseCard({ r, phase, issues }: { r: ClientRelease; phase: Phase; iss
     >
       <div className="flex items-center gap-2">
         <Icon name="calendar" size={15} className={phase === "current" ? "text-brand-text" : "text-faint"} />
-        <h2 className="text-[15px] font-semibold">Release {r.title}</h2>
-        {phase === "current" && <span className="rounded-full bg-brand-soft px-1.5 text-[10.5px] font-semibold text-brand-text">Current</span>}
+        <h2 className="text-dmd font-semibold">Release {r.title}</h2>
+        {phase === "current" && <span className="rounded-full bg-brand-soft px-1.5 text-d2xs font-semibold text-brand-text">Current</span>}
         <span className="flex-1" />
         <Icon name="chevronRight" size={14} className="text-faint transition-transform group-hover:translate-x-0.5" />
       </div>
-      <p className="mt-1 text-[12px] text-faint">
+      <p className="mt-1 text-dxs text-faint">
         {formatDate(r.startDate)} – {formatDate(lastDay(r.endDate))} ·{" "}
         {phase === "current" ? `${left} day${left === 1 ? "" : "s"} left` : phase === "upcoming" ? `starts in ${until} day${until === 1 ? "" : "s"}` : "ended"}
       </p>
 
       <div className="mt-4 flex items-end justify-between gap-3">
         <div>
-          <p className="text-[24px] font-medium leading-none tracking-tight tabular-nums">{pct}%</p>
-          <p className="mt-1 text-[12px] text-muted">
+          <p className="text-dlg font-medium tracking-tight tabular-nums">{pct}%</p>
+          <p className="mt-1 text-dxs text-muted">
             {closed} of {issues.length} closed
           </p>
         </div>
-        <div className="flex gap-4 text-right text-[12px]">
+        <div className="flex gap-4 text-right text-dxs">
           <div>
-            <p className="text-[15px] font-semibold tabular-nums">{open}</p>
+            <p className="text-dmd font-semibold tabular-nums">{open}</p>
             <p className="text-faint">open</p>
           </div>
           <div>
-            <p className={`text-[15px] font-semibold tabular-nums ${urgent ? "text-critical" : ""}`}>{urgent}</p>
+            <p className={`text-dmd font-semibold tabular-nums ${urgent ? "text-critical" : ""}`}>{urgent}</p>
             <p className="text-faint">high prio</p>
           </div>
           <div>
-            <p className={`text-[15px] font-semibold tabular-nums ${unassigned ? "text-warning" : ""}`}>{unassigned}</p>
+            <p className={`text-dmd font-semibold tabular-nums ${unassigned ? "text-warning" : ""}`}>{unassigned}</p>
             <p className="text-faint">unassigned</p>
           </div>
         </div>
@@ -112,7 +112,7 @@ function ReleaseCard({ r, phase, issues }: { r: ClientRelease; phase: Phase; iss
       </div>
 
       {teams.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted">
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted">
           {teams.map(([id, n]) => (
             <span key={id} className="flex items-center gap-1.5">
               <OptionDot color={option(dim!.key, id)?.color} size={7} />
@@ -148,7 +148,7 @@ export function ReleasesPage() {
   const section = (title: string, list: typeof all) =>
     list.length > 0 && (
       <section>
-        <h2 className="mb-2.5 text-[12.5px] font-semibold text-muted">{title}</h2>
+        <h2 className="mb-2.5 text-dsm font-semibold text-muted">{title}</h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {list.map(({ r, phase }) => (
             <ReleaseCard key={r.id} r={r} phase={phase} issues={byRelease.get(r.id) ?? []} />
@@ -169,7 +169,7 @@ export function ReleasesPage() {
       }
     >
       <div className="space-y-8 p-4 md:p-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted" aria-label="Legend">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-dxs text-muted" aria-label="Legend">
           {meta.fields.status.map((o) => (
             <span key={o.id} className="flex items-center gap-1.5">
               <StatusIcon option={o} total={meta.fields.status.length} size={12} />

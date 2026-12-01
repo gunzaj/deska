@@ -25,7 +25,17 @@ export type SkipReason = "sync-in-progress" | "too-soon";
 export type TriggerOutcome =
   | { kind: "ran"; result: CycleResult; nightly: NightlyResult | null }
   | { kind: "imported"; result: ImportResult }
-  | { kind: "skipped"; skipped: SkipReason; lastSync: string | null };
+  | { kind: "skipped"; skipped: SkipReason; lastSync: string | null }
+  /** There is no project to sync: `prepare` found none inside the lock. */
+  | { kind: "idle"; reason: "no-project" };
+
+/** What one run works on, resolved inside the lock (`triggerSyncResolved`). */
+export type TriggerSources = {
+  source: CycleSource;
+  store: ImportStore;
+  importer?: ImportSource;
+  reconciler?: ReconcileSource;
+};
 
 /** Whether any run (the loop, wake, Sync now) started less than `ms` ago. */
 export function attemptedWithin(kv: Kv, ms: number, nowMs = Date.now()): boolean {
@@ -74,8 +84,23 @@ export async function refreshUnknownMetadata(source: Pick<ReconcileSource, "fetc
   }
 }
 
-/** One locked run. A skip never calls GitHub. */
-export async function triggerSync(source: CycleSource, store: ImportStore, opts: TriggerOptions): Promise<TriggerOutcome> {
+/** One locked run with sources built up front. A skip never calls GitHub. */
+export function triggerSync(source: CycleSource, store: ImportStore, opts: TriggerOptions): Promise<TriggerOutcome> {
+  return triggerWith(() => ({ source, store, importer: opts.importer, reconciler: opts.reconciler }), opts);
+}
+
+/**
+ * One locked run whose target, field map and sources are resolved *after* the
+ * lock is taken. Reading them first is a race: "Change project" or a remap
+ * holds this lock while it stores its change, so a run that read the old
+ * repository before it would import that repository into the new cache
+ * (SPEC §2.4, §4.1). `resolve` returns null when there is no project to sync.
+ */
+export function triggerSyncResolved(resolve: () => Promise<TriggerSources | null>, opts: TriggerOptions): Promise<TriggerOutcome> {
+  return triggerWith(resolve, opts);
+}
+
+async function triggerWith(resolve: () => TriggerSources | null | Promise<TriggerSources | null>, opts: TriggerOptions): Promise<TriggerOutcome> {
   if (opts.manual) {
     const kv = await readSharedKv();
     if (attemptedWithin(kv, syncNowMinIntervalMs())) {
@@ -83,20 +108,23 @@ export async function triggerSync(source: CycleSource, store: ImportStore, opts:
     }
   }
   // recordCycle sets sync.lastAttemptAt and the success/failure state (S3).
-  const res = await withLockedSyncKv((kv) =>
-    recordCycle(kv, async (): Promise<Exclude<TriggerOutcome, { kind: "skipped" }>> => {
-      if (!kv.get("issues.since") && opts.importer) {
-        return { kind: "imported", result: await runFirstImport(opts.importer, store, kv, { signal: opts.signal, onProgress: opts.onProgress }) };
+  const res = await withLockedSyncKv(async (kv) => {
+    const sources = await resolve();
+    if (!sources) return { kind: "idle", reason: "no-project" } as const;
+    const { source, store, importer, reconciler } = sources;
+    return recordCycle(kv, async (): Promise<Exclude<TriggerOutcome, { kind: "skipped" }>> => {
+      if (!kv.get("issues.since") && importer) {
+        return { kind: "imported", result: await runFirstImport(importer, store, kv, { signal: opts.signal, onProgress: opts.onProgress }) };
       }
       const result = await runSyncCycle(source, store, kv, { forceProjectScan: opts.manual });
       // Reconcile once a day (on launch when the last one is older than that).
       // Not while rate limited or before the first import.
       const reached = result.issues.applied || result.issues.reason === "not-modified";
-      const nightly = opts.reconciler && reached ? await runNightly(opts.reconciler, store, kv) : null;
-      if (opts.reconciler && reached) await refreshUnknownMetadata(opts.reconciler, store, kv, { fetched: !!nightly?.ran });
+      const nightly = reconciler && reached ? await runNightly(reconciler, store, kv) : null;
+      if (reconciler && reached) await refreshUnknownMetadata(reconciler, store, kv, { fetched: !!nightly?.ran });
       return { kind: "ran", result, nightly };
-    }),
-  );
+    });
+  });
   if (!res.ran) {
     const kv = await readSharedKv();
     return { kind: "skipped", skipped: "sync-in-progress", lastSync: kv.get("sync.lastSync") };

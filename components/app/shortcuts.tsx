@@ -169,15 +169,15 @@ export function GlobalShortcuts() {
   return (
     <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard shortcuts" width={560}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <p className="text-[14px] font-semibold">Keyboard shortcuts</p>
-        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))} className="text-[12px] text-faint hover:text-fg">
+        <p className="text-dmd font-semibold">Keyboard shortcuts</p>
+        <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))} className="text-dxs text-faint hover:text-fg">
           Open palette
         </button>
       </div>
       <div className="grid gap-x-8 gap-y-5 p-4 sm:grid-cols-2">
         {GROUPS.map((g) => (
           <section key={g.title} className={g.title === "Issue lists" || g.title === "Task lists" || g.title === "Triage mode" ? "sm:col-span-2" : ""}>
-            <h3 className="mb-1.5 text-[11.5px] font-semibold text-faint">{g.title}</h3>
+            <h3 className="mb-1.5 text-dxs font-semibold text-faint">{g.title}</h3>
             <ul className={g.title === "Issue lists" || g.title === "Task lists" || g.title === "Triage mode" ? "grid gap-x-8 sm:grid-cols-2" : ""}>
               {g.keys.map(([keys, label]) => (
                 <li key={label} className="flex h-8 items-center justify-between gap-3">

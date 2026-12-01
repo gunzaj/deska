@@ -1,3 +1,4 @@
+import { isRateLimit } from "@/lib/github/errors";
 import type { CreateIssuePayload } from "./create";
 import type { OutboxEntry, OutboxStatus } from "./queue";
 import { closeSequence, createSequence } from "./mutations";
@@ -64,19 +65,10 @@ export function isRetryable(e: unknown): boolean {
   // No HTTP status at all: a connection reset, DNS failure or timeout. Those
   // are transient, so retry rather than fail the edit permanently.
   if (status === 0) return true;
-  if (status === 403) {
-    // GitHub returns 403 for rate limits *and* for real permission problems.
-    // Retrying a missing-scope or insufficient-permission 403 three times only
-    // burns rate limit, so only retry when the response looks like throttling.
-    const headers = ((e as { response?: { headers?: Record<string, unknown> } })?.response
-      ?.headers ?? {}) as Record<string, unknown>;
-    return (
-      headers["retry-after"] != null ||
-      headers["x-ratelimit-remaining"] === "0" ||
-      /rate limit|secondary rate/i.test(String((e as { message?: string })?.message ?? ""))
-    );
-  }
-  return false;
+  // GitHub returns 403 for rate limits *and* for real permission problems.
+  // Retrying a missing-scope 403 three times only burns rate limit, so only a
+  // response that looks like throttling is retried.
+  return status === 403 && isRateLimit(e);
 }
 
 function same(a: unknown, b: unknown): boolean {

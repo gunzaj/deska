@@ -37,7 +37,7 @@ function NextLine({ events, tz }: { events: readonly CalendarEventView[]; tz: st
           ? `Free until ${next.until}`
           : "No more meetings today";
   return (
-    <p className="truncate text-[12px] text-muted" data-calendar-next={next.kind} title={text}>
+    <p className="truncate text-dxs text-muted" data-calendar-next={next.kind} title={text}>
       {text}
     </p>
   );
@@ -48,8 +48,8 @@ function EventPopover({ event, anchor, onClose, tz }: { event: CalendarEventView
   const bridge = typeof window === "undefined" ? undefined : window.deska?.calendar;
   return (
     <Popover anchor={anchor} open onClose={onClose} width={300}>
-      <div className="space-y-2 p-3.5 text-[12.5px]" data-calendar-popover>
-        <p className="pr-4 font-semibold leading-snug">{event.title}</p>
+      <div className="space-y-2 p-3.5 text-dsm" data-calendar-popover>
+        <p className="pr-4 font-semibold">{event.title}</p>
         <p className="text-muted">
           <span data-calendar-popover-time>{eventTimeLabel(event, tz)}</span>
           {zone && <span className="text-faint"> · {zone}</span>}
@@ -136,16 +136,16 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
   return (
     <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state={connected ? "connected" : denied ? "denied" : unavailable ? "unavailable" : "not-connected"} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
       <header className="flex min-h-10 items-center gap-2 border-b border-line px-4 py-1.5">
-        <h2 className="min-w-0 truncate text-[13.5px] font-semibold">{title}</h2>
-        <span className="min-w-0 truncate text-[12px] text-faint" data-calendar-date>
+        <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
+        <span className="min-w-0 truncate text-dxs text-faint" data-calendar-date>
           {shortDate(day)}
         </span>
         {!denied && !unavailable && (
           <span className="ml-auto flex shrink-0 items-center gap-0.5">
-            <button type="button" onClick={() => setDay(today)} disabled={day === today} aria-label="Previous day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
+            <button type="button" onClick={() => setDay(today)} disabled={day === today} aria-label="Previous day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
               <Icon name="chevronLeft" size={13} />
             </button>
-            <button type="button" onClick={() => setDay(tomorrow)} disabled={day === tomorrow} aria-label="Next day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
+            <button type="button" onClick={() => setDay(tomorrow)} disabled={day === tomorrow} aria-label="Next day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
               <Icon name="chevronRight" size={13} />
             </button>
           </span>
@@ -153,7 +153,7 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
       </header>
 
       {denied ? (
-        <div className="space-y-2 px-4 py-4 text-[12.5px]">
+        <div className="space-y-2 px-4 py-4 text-dsm">
           <p className="font-medium">Deska can’t read your calendars</p>
           <p className="text-muted">macOS has not given Deska access to Calendars.</p>
           {typeof window !== "undefined" && window.deska?.calendar ? (
@@ -165,22 +165,22 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
           )}
         </div>
       ) : unavailable ? (
-        <div className="px-4 py-4 text-[12.5px]">
+        <div className="px-4 py-4 text-dsm">
           <p className="font-medium">See your meetings here</p>
           <p className="mt-1 text-muted">Calendar access is available in the Deska desktop app.</p>
         </div>
       ) : !data && feed.error ? (
         // The first read failed: say so instead of waiting forever (§3.3).
-        <div className="space-y-2 px-4 py-4 text-[12.5px]" data-calendar-error>
+        <div className="space-y-2 px-4 py-4 text-dsm" data-calendar-error>
           <p className="font-medium">Couldn’t read your calendar</p>
           <button type="button" className={btn.outline} onClick={feed.refresh}>
             Try again
           </button>
         </div>
       ) : !connected && (feed.loading || !data) ? (
-        <p className="px-4 py-6 text-center text-[12.5px] text-faint">Reading your calendar…</p>
+        <p className="px-4 py-6 text-center text-dsm text-faint">Reading your calendar…</p>
       ) : !connected ? (
-        <div className="space-y-2 px-4 py-4 text-[12.5px]">
+        <div className="space-y-2 px-4 py-4 text-dsm">
           <p className="font-medium">See your meetings here</p>
           <p className="text-muted">Read the calendars already in Calendar.app. Nothing is uploaded.</p>
           <button type="button" className={btn.outline} onClick={() => void connect()} disabled={busy} data-calendar-connect>
@@ -189,12 +189,12 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
           {note && <p className="text-critical">{note}</p>}
         </div>
       ) : feed.loading ? (
-        <p className="px-4 py-6 text-center text-[12.5px] text-faint">Reading your calendar…</p>
+        <p className="px-4 py-6 text-center text-dsm text-faint">Reading your calendar…</p>
       ) : (
         <div className="px-4 py-2.5">
-          {day === today ? <NextLine events={events} tz={tz} /> : <p className="text-[12px] text-muted">{tomorrowLine(countMeetings(events, day, tz))}</p>}
+          {day === today ? <NextLine events={events} tz={tz} /> : <p className="text-dxs text-muted">{tomorrowLine(countMeetings(events, day, tz))}</p>}
           {feed.error && (
-            <p className="mt-1 text-[11.5px] text-critical" data-calendar-stale>
+            <p className="mt-1 text-dxs text-critical" data-calendar-stale>
               Couldn’t refresh · showing the last read
             </p>
           )}

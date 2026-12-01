@@ -66,6 +66,14 @@ test("the sidebar is Favorites, then the sections in their default order", async
   await expect(nav.locator('[data-sidebar-section="Projects"]').getByRole("button", { name: "New project", exact: true })).toBeVisible();
   await expect(nav.locator('[data-sidebar-section="Labels"]').getByRole("button", { name: "New label", exact: true })).toBeVisible();
   await expect(tasks.getByRole("link", { name: "All issues" })).toHaveCount(0);
+  // A section folds to its heading: its rows leave the accessibility tree and
+  // Tab order, and the heading says so.
+  await tasks.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(tasks.getByRole("button", { name: "Tasks", exact: true })).toHaveAttribute("aria-expanded", "false");
+  await expect(tasks.getByRole("link", { name: "Inbox", exact: false })).toHaveCount(0);
+  await expect(tasks.locator("[aria-hidden='true'][inert]")).toHaveCount(1);
+  await tasks.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(tasks.getByRole("link", { name: "Inbox", exact: false }).first()).toBeVisible();
 
   const github = nav.locator('[data-sidebar-section="GitHub"]');
   for (const name of ["All issues", "Backlog", "Releases", "Epics", "Insights"]) await expect(github.getByRole("link", { name, exact: false }).first()).toBeVisible();

@@ -6,9 +6,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CalendarInfo } from "@/lib/calendar/types";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
+import { buttonClass } from "../ui/button";
 import { connectCalendars, readCalendarSettings, saveCalendarSettings, type CalendarSettingsView } from "./use-calendar";
 
-const field = "h-8 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none focus:border-focus";
+const field = fieldClass("md");
 
 export function CalendarSettings() {
   const [view, setView] = useState<CalendarSettingsView | null>(null);
@@ -63,16 +65,16 @@ export function CalendarSettings() {
 
   return (
     <section aria-labelledby="calendar-h" className="space-y-3" data-calendar-settings>
-      <h2 id="calendar-h" className="text-[15px] font-semibold">
+      <h2 id="calendar-h" className="text-dmd font-semibold">
         Calendar
       </h2>
-      <div className="space-y-3 rounded-lg border border-line p-4 text-[13px]">
+      <div className="space-y-3 rounded-lg border border-line p-4 text-dsm">
         {unavailable ? (
           <p className="text-muted">Calendar access needs the Deska desktop app.</p>
         ) : denied ? (
           <div className="space-y-2">
             <p className="font-medium">Deska can’t read your calendars</p>
-            <p className="text-[12px] text-muted">macOS has not given Deska access to Calendars.</p>
+            <p className="text-dxs text-muted">macOS has not given Deska access to Calendars.</p>
             <button
               type="button"
               disabled={busy}
@@ -81,17 +83,17 @@ export function CalendarSettings() {
                 if (bridge) void bridge.openSettings();
                 setOpenSettings(true);
               }}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover">
+              className={buttonClass("outline", "md")}>
               Open System Settings
             </button>
             {openSettings && (
-              <p className="text-[12px] text-faint">Open System Settings → Privacy &amp; Security → Calendars and allow Deska, then come back to Settings.</p>
+              <p className="text-dxs text-faint">Open System Settings → Privacy &amp; Security → Calendars and allow Deska, then come back to Settings.</p>
             )}
           </div>
         ) : !prefs?.enabled || !granted ? (
           <div className="space-y-2">
             <p className="font-medium">Meetings next to your tasks</p>
-            <p className="text-[12px] text-muted">
+            <p className="text-dxs text-muted">
               {lostAccess
                 ? "macOS needs to allow Calendars for Deska again; this can happen after an update. Your calendar choices are kept."
                 : "Deska reads the calendars already in Calendar.app (Google, iCloud, Exchange). Nothing is uploaded and no event is stored."}
@@ -111,7 +113,7 @@ export function CalendarSettings() {
                   return "Calendars connected.";
                 })
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 font-medium text-on-brand hover:opacity-90 disabled:opacity-60"
+              className={buttonClass("primary", "md")}
             >
               Connect calendars
             </button>
@@ -121,11 +123,11 @@ export function CalendarSettings() {
             <div className="space-y-1.5">
               <p className="font-medium">Calendars to show</p>
               {grouped.length === 0 ? (
-                <p className="text-[12px] text-muted">Calendar.app has no calendars Deska can read.</p>
+                <p className="text-dxs text-muted">Calendar.app has no calendars Deska can read.</p>
               ) : (
                 grouped.map(([source, calendars]) => (
                   <fieldset key={source} className="space-y-1">
-                    <legend className="text-[11.5px] font-medium uppercase tracking-wide text-faint">{source}</legend>
+                    <legend className="text-dxs font-medium uppercase tracking-wide text-faint">{source}</legend>
                     {calendars.map((c) => (
                       <label key={c.id} className="flex items-center gap-2">
                         <input
@@ -138,20 +140,20 @@ export function CalendarSettings() {
                         />
                         <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
                         <span className="min-w-0 truncate">{c.title}</span>
-                        {c.subscribed && <span className="text-[11px] text-faint">subscribed</span>}
+                        {c.subscribed && <span className="text-dxs text-faint">subscribed</span>}
                       </label>
                     ))}
                   </fieldset>
                 ))
               )}
-              <p className="text-[11.5px] text-faint">Subscribed holiday and birthday calendars start turned off.</p>
+              <p className="text-dxs text-faint">Subscribed holiday and birthday calendars start turned off.</p>
             </div>
 
             <div className="space-y-2 border-t border-line pt-2">
               <label className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Hide declined events</span>
-                  <span className="block text-[12px] text-muted">Leave out meetings you said no to.</span>
+                  <span className="block text-dxs text-muted">Leave out meetings you said no to.</span>
                 </span>
                 <input type="checkbox" checked={prefs.hideDeclined} onChange={(e) => void save({ hideDeclined: e.target.checked })} aria-label="Hide declined events" />
               </label>
@@ -165,7 +167,7 @@ export function CalendarSettings() {
               <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-2">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Working hours</span>
-                  <span className="block text-[12px] text-muted">The grid opens on this range and grows for earlier or later meetings.</span>
+                  <span className="block text-dxs text-muted">The grid opens on this range and grows for earlier or later meetings.</span>
                 </span>
                 <span className="flex items-center gap-1.5">
                   <input type="time" value={prefs.workStart} aria-label="Work day starts" className={field} onChange={(e) => e.target.value && void save({ workStart: e.target.value })} />
@@ -176,17 +178,17 @@ export function CalendarSettings() {
             </div>
 
             <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
-              <p className="text-[11.5px] text-faint">Calendar choices belong to this Mac; a backup from another Mac drops unknown ones.</p>
-              <button type="button" disabled={busy} onClick={() => void save({ enabled: false, calendarIds: [] })} className="shrink-0 rounded px-1.5 py-0.5 text-[12px] text-muted hover:bg-hover hover:text-fg">
+              <p className="text-dxs text-faint">Calendar choices belong to this Mac; a backup from another Mac drops unknown ones.</p>
+              <button type="button" disabled={busy} onClick={() => void save({ enabled: false, calendarIds: [] })} className="shrink-0 rounded px-1.5 py-0.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
                 Disconnect
               </button>
             </div>
           </>
         )}
-        {message && <p className={message.kind === "error" ? "text-[12px] text-critical" : "text-[12px] text-muted"} data-calendar-settings-message>{message.text}</p>}
-        {granted && !prefs?.enabled && <p className="text-[11.5px] text-faint">macOS access is already allowed; connecting only turns reading on.</p>}
+        {message && <p className={message.kind === "error" ? "text-dxs text-critical" : "text-dxs text-muted"} data-calendar-settings-message>{message.text}</p>}
+        {granted && !prefs?.enabled && <p className="text-dxs text-faint">macOS access is already allowed; connecting only turns reading on.</p>}
       </div>
-      {granted && <p className="flex items-center gap-1.5 text-[11.5px] text-faint"><Icon name="calendar" size={12} /> After an update, macOS may ask again because the app is signed ad hoc.</p>}
+      {granted && <p className="flex items-center gap-1.5 text-dxs text-faint"><Icon name="calendar" size={12} /> After an update, macOS may ask again because the app is signed ad hoc.</p>}
     </section>
   );
 }

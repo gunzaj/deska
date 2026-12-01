@@ -6,6 +6,7 @@
 // any other field (SPEC §4.8); the dependency lists are read live, since sync
 // doesn't cache them.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Spinner } from "../ui/spinner";
 import type { Delta } from "@/lib/client/edit";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import { searchIssues, selfAndDescendants } from "@/lib/client/relations";
@@ -108,7 +109,7 @@ export function IssuePicker({ label, exclude, onPick, children }: { label: strin
         aria-disabled={disabledReason ? true : undefined}
         title={disabledReason ?? label}
         onClick={() => !disabledReason && setOpen(true)}
-        className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-[12.5px] text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover hover:text-fg"}`}
+        className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-dsm text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
       >
         {children}
       </button>
@@ -138,18 +139,18 @@ function RelatedRow({ item, onRemove, removeLabel, extra }: { item: RelatedIssue
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${item.state === "closed" ? "text-muted" : ""}`}>{item.title}</span>
-        <span className="block font-mono text-[11.5px] tabular-nums text-faint">{external ? `${item.repo}#${item.number}` : `#${item.number}`}</span>
+        <span className="block font-mono text-dxs tabular-nums text-faint">{external ? `${item.repo}#${item.number}` : `#${item.number}`}</span>
       </span>
     </>
   );
   return (
-    <li className="group flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover" data-related={item.number}>
+    <li className="group flex items-start gap-2 rounded-md px-1.5 py-1 hover:bg-hover active:bg-active" data-related={item.number}>
       {external ? (
-        <a href={item.url} target="_blank" rel="noreferrer" title={item.repo} className="flex min-w-0 flex-1 items-start gap-2 text-[13px]">
+        <a href={item.url} target="_blank" rel="noreferrer" title={item.repo} className="flex min-w-0 flex-1 items-start gap-2 text-dsm">
           {body}
         </a>
       ) : (
-        <button type="button" data-tab-issue={item.number} onClick={() => open(item.number)} className="flex min-w-0 flex-1 items-start gap-2 text-left text-[13px]">
+        <button type="button" data-tab-issue={item.number} onClick={() => open(item.number)} className="flex min-w-0 flex-1 items-start gap-2 text-left text-dsm">
           {body}
         </button>
       )}
@@ -242,14 +243,14 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
           onRemove={() => void edit(issue, "parent", null)}
           extra={
             progressText(subProgress(parent)) ? (
-              <span className="mt-0.5 shrink-0 rounded-full border border-line px-1.5 text-[11.5px] tabular-nums text-muted" title={PROGRESS_TOOLTIP}>
+              <span className="mt-0.5 shrink-0 rounded-full border border-line px-1.5 text-dxs tabular-nums text-muted" title={PROGRESS_TOOLTIP}>
                 {progressText(subProgress(parent))}
               </span>
             ) : null
           }
         />
       ) : (
-        <li className="px-1.5 py-1 text-[12.5px] text-muted">{issue.parentNumber ? `#${issue.parentNumber}` : "An issue outside Deska"}</li>
+        <li className="px-1.5 py-1 text-dsm text-muted">{issue.parentNumber ? `#${issue.parentNumber}` : "An issue outside Deska"}</li>
       );
       return [{ mode, heading, rows: row }];
     }
@@ -277,8 +278,8 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
   return (
     <section aria-label="Relationships" data-relationships className="border-t border-line-soft pb-1 pt-2 sm:col-span-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-[12.5px] text-faint">Relationships</h3>
-        {saving && <span role="status" aria-label="Saving" className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" />}
+        <h3 className="text-dsm text-faint">Relationships</h3>
+        {saving && <Spinner label="Saving" />}
         <span className="flex-1" />
         <button
           ref={anchor}
@@ -289,7 +290,7 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
           aria-disabled={disabledReason ? true : undefined}
           title={disabledReason ?? "Edit relationships"}
           onClick={() => !disabledReason && setStep("menu")}
-          className={`grid size-6 place-items-center rounded-md text-faint ${disabledReason ? "cursor-default" : "hover:bg-hover hover:text-fg"}`}
+          className={`grid size-6 place-items-center rounded-md text-faint ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
         >
           <Icon name="sliders" size={14} />
         </button>
@@ -298,17 +299,17 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
         <div className="mt-1 space-y-2">
           {groups.map((g) => (
             <div key={g.mode} data-relation={g.mode}>
-              <p className="px-1.5 text-[12px] text-muted">{g.heading}</p>
+              <p className="px-1.5 text-dxs text-muted">{g.heading}</p>
               <ul>{g.rows}</ul>
             </div>
           ))}
         </div>
       ) : rel.loading ? (
-        <p className="px-1.5 pt-1 text-[12.5px] text-faint">Loading…</p>
+        <p className="px-1.5 pt-1 text-dsm text-faint">Loading…</p>
       ) : (
-        <p className="px-1.5 pt-1 text-[12.5px] text-faint">None yet</p>
+        <p className="px-1.5 pt-1 text-dsm text-faint">None yet</p>
       )}
-      {rel.failed ? <p className="px-1.5 pt-1 text-[12.5px] text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
+      {rel.failed ? <p className="px-1.5 pt-1 text-dsm text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
       <Popover anchor={anchor} open={step != null} onClose={() => setStep(null)} width={step === "menu" ? 280 : 340}>
         {step === "menu" ? (
           <PickList

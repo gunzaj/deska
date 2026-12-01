@@ -3,7 +3,7 @@
 // default browser; everything else is blocked. The window loads nothing from
 // the network but the app and GitHub images.
 import { describe, expect, it } from "vitest";
-import { classifyUrl, opensExternally, requestAllowed } from "@/desktop/navigation";
+import { classifyUrl, meetingUrl, opensExternally, requestAllowed } from "@/desktop/navigation";
 
 const APP = "http://127.0.0.1:43123";
 
@@ -14,13 +14,14 @@ describe("classifyUrl", () => {
   });
 
   it("sends github.com links to the default browser", () => {
-    expect(classifyUrl("https://github.com/acme/widgets/issues/101", APP)).toBe("github");
-    expect(classifyUrl("https://github.com/", APP)).toBe("github");
+    expect(classifyUrl("https://github.com/acme/widgets/issues/101", APP)).toBe("external");
+    expect(classifyUrl("https://github.com/", APP)).toBe("external");
   });
 
   it("sends meeting links on the calendar allowlist there too (CALENDAR-SPEC §6)", () => {
     for (const url of ["https://meet.google.com/abc-defg-hij", "https://teams.microsoft.com/l/meetup-join/x", "https://teams.live.com/meet/1", "https://zoom.us/j/1", "https://acme.zoom.us/j/1", "https://acme.webex.com/meet/alice"]) {
-      expect(classifyUrl(url, APP), url).toBe("meeting");
+      expect(meetingUrl(url), url).toBe(true);
+      expect(classifyUrl(url, APP), url).toBe("external");
     }
   });
 

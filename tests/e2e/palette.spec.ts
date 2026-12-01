@@ -99,3 +99,51 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
     await context.close();
   }
 });
+
+test("⌘K does not offer a GitHub lookup for sample data", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("#999");
+  await expect(page.getByRole("option", { name: /Look up #999 on GitHub/ })).toHaveCount(0);
+  await context.close();
+});
+
+test("⌘K offers a GitHub lookup for a number the cache does not hold", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  // The fixture dataset is sample data, and sample data is never looked up on
+  // GitHub. The dialog only needs the flag: the cache is still the fixtures.
+  await page.route("**/api/data", async (route) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const res = await route.fetch({ headers });
+    const json = await res.json();
+    json.meta.demo = false;
+    await route.fulfill({ response: res, json, headers: { ...res.headers(), etag: "" } });
+  });
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("#9876");
+  const option = page.getByRole("option", { name: /Look up #9876 on GitHub/ });
+  await expect(option).toBeVisible();
+  // A number the cache does hold is a plain jump, not a lookup.
+  await input.fill("#101");
+  await expect(page.getByRole("option", { name: /Look up #101 on GitHub/ })).toHaveCount(0);
+  await context.close();
+});
+
+test("⌘K Customize Home works from another page", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("Customize Home");
+  await page.getByRole("option", { name: "Customize Home", exact: true }).click();
+  await expect(page).toHaveURL(/\/home(\?|$)/);
+  await expect(page.locator("[data-home-edit-toolbar]")).toBeVisible({ timeout: 30_000 });
+  // The flag is consumed, so a later reload does not reopen the editor.
+  await expect(page).not.toHaveURL(/customize=/);
+  await context.close();
+});

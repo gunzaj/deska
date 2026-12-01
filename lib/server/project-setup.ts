@@ -13,6 +13,7 @@ import { localToken } from "../github/local-token";
 import { currentTarget, readMapping, readTarget, saveMapping, saveTarget, saveTasksOnly, type StoredTarget } from "../settings";
 import { bumpGeneration } from "../sync/generation";
 import { importFull } from "../sync/import";
+import { bumpGithubCacheEpoch } from "../sync/issue-import";
 import { followRenames, missingFields, ROLES, sameFieldMap, suggestMapping, validateMapping, type FieldMapping, type MissingField } from "../sync/field-map";
 import type { ReadModel } from "../sync/read-model";
 import { initialImportDone, withLockedSyncKv } from "../sync/runtime";
@@ -112,6 +113,10 @@ export async function previewProject(repo: string, org: string, number: number):
 async function withSyncPaused<T>(fn: () => Promise<T>): Promise<T> {
   if (!dbDir()) return fn();
   await syncService().interrupt();
+  // A single-issue import (lookup, outbox re-read) holds no lock: it reads
+  // GitHub, then writes. Anything it read before this point belongs to the
+  // old project or mapping and must not land.
+  bumpGithubCacheEpoch();
   const res = await withLockedSyncKv(fn, { waitMs: 30_000, retryMs: 250 });
   // The lock never came free: nothing was stored, so this must not report success.
   if (!res.ran) throw new HttpError(409, "A sync is running, try again");

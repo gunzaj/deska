@@ -84,7 +84,7 @@ export function HomeEditBar({
       >
         <Icon name="grip" size={14} />
       </span>
-      <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-muted">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-dxs font-medium text-muted">{label}</span>
       <button type="button" onClick={() => onMove(-1)} disabled={first} aria-label={`Move ${label} up`} className={tool}>
         <Icon name="chevronUp" size={13} />
       </button>
@@ -96,7 +96,7 @@ export function HomeEditBar({
         onChange={(e) => onSize(e.target.value as HomeSize)}
         aria-label={`Size of ${label}`}
         title="Width"
-        className="h-6 rounded-md border border-line bg-surface px-1 text-[11.5px] text-muted"
+        className="h-6 rounded-md border border-line bg-surface px-1 text-dxs text-muted"
       >
         {HOME_SIZES.map((s) => (
           <option key={s} value={s}>
@@ -116,14 +116,14 @@ export function HiddenPanels({ rows, onShow }: { rows: HomeRow[]; onShow: (id: H
   if (rows.length === 0) return null;
   return (
     <div data-home-hidden className="flex flex-wrap items-center gap-1.5 rounded-xl border border-dashed border-line px-3 py-2">
-      <span className="text-[12px] text-faint">Hidden</span>
+      <span className="text-dxs text-faint">Hidden</span>
       {rows.map((r) => (
         <button
           key={r.id}
           type="button"
           onClick={() => onShow(r.id)}
           aria-label={`Show ${PANEL_LABELS[r.id]}`}
-          className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-[12px] text-muted hover:bg-hover hover:text-fg"
+          className="flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg"
         >
           <Icon name="plus" size={12} />
           {PANEL_LABELS[r.id]}

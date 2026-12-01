@@ -126,7 +126,7 @@ describe("reminders (§12.6)", () => {
     vi.useFakeTimers({ now: new Date("2026-10-12T08:00:00Z"), toFake: ["Date"] });
     const { body } = await create({ title: "Review", dueDate: "2026-10-12", dueTime: "08:10", tz: "UTC", reminders: [{ kind: "relative", offsetMin: 5 }] });
     vi.setSystemTime(new Date("2026-10-12T08:05:30Z"));
-    expect(await fireReminders()).toBe(1); // cron: the 08:05 "5 min before"
+    expect(await fireReminders()).toBe(1); // the 08:05 "5 min before"
     expect(await fireReminders()).toBe(0);
     vi.setSystemTime(new Date("2026-10-12T08:10:45Z"));
     const n = await notes("bob"); // another GitHub account sees the same reminders

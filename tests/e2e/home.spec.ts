@@ -97,6 +97,22 @@ test("My work: the tabs switch, the choice is remembered, and an issue row opens
   await context.close();
 });
 
+test("My work tabs move with the arrow keys and keep one tab in the tab order", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await openHome(page);
+  const panel = page.locator('[data-home-panel="work"]');
+  const today = panel.getByRole("tab", { name: /Today/ });
+  await today.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("tabpanel")).toHaveAttribute("data-home-tab", "sprint");
+  await expect.poll(() => panel.getByRole("tab", { name: /This sprint/ }).evaluate((el) => el === document.activeElement)).toBe(true);
+  await page.keyboard.press("ArrowLeft");
+  await expect(panel.getByRole("tabpanel")).toHaveAttribute("data-home-tab", "today");
+  await expect(today).toHaveAttribute("tabindex", "0");
+  await expect(panel.getByRole("tab", { name: /This sprint/ })).toHaveAttribute("tabindex", "-1");
+  await context.close();
+});
+
 test("completing a task on Home updates the tile and the sidebar; Undo restores it", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Home task");
@@ -224,5 +240,44 @@ test("Epics in this sprint shows GitHub's progress and links to Epics", async ({
   await expect(panel.getByRole("button", { name: /#100/ })).toContainText("0% · 0/1");
   await panel.getByRole("link", { name: "All epics" }).click();
   await expect(page).toHaveURL(/\/epics$/);
+  await context.close();
+});
+
+test("panels are packed by their real height at 1280 px, with one gap between them", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 1280, height: 900 } });
+  await openHome(page);
+  const grid = page.locator("[data-home-grid]");
+  // The layout runs in a layout effect after the panels mount.
+  await expect
+    .poll(() => grid.evaluate((el) => [...el.children].every((c) => (c as HTMLElement).style.gridRowEnd.startsWith("span "))))
+    .toBe(true);
+  const measured = () =>
+    grid.evaluate((el) =>
+      [...el.children].map((item) => {
+        const inner = item.firstElementChild as HTMLElement;
+        const a = item.getBoundingClientRect();
+        const b = inner.getBoundingClientRect();
+        return { extra: a.height - b.height, top: a.top, bottom: a.bottom, left: Math.round(a.left), right: Math.round(a.right), name: item.getAttribute("data-home-widget") };
+      }),
+    );
+  // Each panel's box is its content plus the one gap its span added. A late
+  // content change re-spans the panel in a ResizeObserver, so wait for every
+  // span to have caught up rather than reading one just before it does.
+  await expect.poll(async () => (await measured()).every((p) => p.extra >= 15 && p.extra < 19)).toBe(true);
+  const panels = await measured();
+  expect(panels.length).toBeGreaterThan(2);
+  // Two panels in the same column never overlap: the span is tall enough for its own content.
+  for (const a of panels) {
+    for (const b of panels) {
+      if (a === b || a.left !== b.left || a.right !== b.right) continue;
+      const overlap = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      expect(overlap, `${a.name} / ${b.name}`).toBeLessThanOrEqual(1);
+    }
+  }
+  // Below 900 px the grid is one column on ordinary rows: the inline styles go.
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect.poll(() => grid.evaluate((el) => (el as HTMLElement).style.gridAutoRows)).toBe("");
+  const columns = await grid.evaluate((el) => new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().left))).size);
+  expect(columns).toBe(1);
   await context.close();
 });

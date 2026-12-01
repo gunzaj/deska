@@ -21,12 +21,12 @@ body {
   background: var(--brand-soft);
 }
 
-/* In the base layer so utilities like outline-none can override it. */
+/* In the base layer so utilities like outline-none can override it. The
+   outline follows the element's own radius, so a square row stays square. */
 @layer base {
   :focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: 1px;
-    border-radius: 6px;
   }
 }
 
@@ -112,6 +112,57 @@ body {
 }
 .anim-fade {
   animation: deska-fade 120ms ease-out;
+}
+
+/* Toasts (UI pass §5): in with a small lift, out with a fade instead of a cut,
+   and a thin bar that shows the time left. */
+@keyframes deska-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes deska-toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes deska-toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes deska-celebrate {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent);
+  }
+  55% {
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 0 10px transparent;
+  }
+}
+.anim-celebrate {
+  animation: deska-celebrate 420ms cubic-bezier(0.3, 1.3, 0.6, 1) both;
+}
+.anim-toast-in {
+  animation: deska-toast-in 140ms ease-out;
+}
+.anim-toast-out {
+  animation: deska-toast-out 160ms ease-in both;
 }
 
 /* GitHub-rendered issue/comment HTML (body_html). */

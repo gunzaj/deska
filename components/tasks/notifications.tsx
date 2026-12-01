@@ -288,18 +288,18 @@ export function NotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         title="Notifications"
-        className="relative grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
+        className="relative grid size-7 place-items-center rounded-md text-muted hover:bg-hover active:bg-active hover:text-fg"
       >
         <Icon name="bell" size={15} />
         {unread > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--prio-1)] px-1 text-[10px] font-semibold tabular-nums text-white">
+          <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--prio-1)] px-1 text-d2xs font-semibold tabular-nums text-white">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={340}>
         <div className="flex items-center gap-2 border-b border-line px-3 py-2">
-          <p className="flex-1 text-[13px] font-semibold">Notifications</p>
+          <p className="flex-1 text-dsm font-semibold">Notifications</p>
           {unread > 0 && (
             <button type="button" onClick={() => void markRead("all")} className={btn.ghost}>
               Mark all read
@@ -307,7 +307,7 @@ export function NotificationBell() {
           )}
         </div>
         <div className="max-h-[60vh] overflow-y-auto p-1" role="list" aria-label="Notifications">
-          {list.length === 0 && <p className="px-3 py-6 text-center text-[12.5px] text-faint">Nothing yet. Reminders, assignments, completions, comments and changes on what you watch show up here.</p>}
+          {list.length === 0 && <p className="px-3 py-6 text-center text-dsm text-faint">Nothing yet. Reminders, assignments, completions, comments and changes on what you watch show up here.</p>}
           {list.map((n) => (
             <button
               key={n.id}
@@ -318,14 +318,14 @@ export function NotificationBell() {
                 setOpen(false);
                 openNotification(n);
               }}
-              className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover ${n.readAt ? "" : "bg-[var(--info-soft)]/40"}`}
+              className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-hover active:bg-active ${n.readAt ? "" : "bg-[var(--info-soft)]/40"}`}
             >
               <Icon name={KIND_TEXT[n.kind].icon} size={14} className="mt-0.5 text-faint" />
               <span className="min-w-0 flex-1">
-                <span className="block text-[12px] text-muted">{KIND_TEXT[n.kind].text(n)}</span>
-                <span className="block truncate text-[13px]">{n.title}</span>
+                <span className="block text-dxs text-muted">{KIND_TEXT[n.kind].text(n)}</span>
+                <span className="block truncate text-dsm">{n.title}</span>
               </span>
-              <span className="shrink-0 text-[11px] text-faint">{shortAgo(n.createdAt)}</span>
+              <span className="shrink-0 text-dxs text-faint">{shortAgo(n.createdAt)}</span>
               {!n.readAt && <span aria-label="Unread" className="mt-1.5 size-1.5 shrink-0 rounded-full bg-[var(--info)]" />}
             </button>
           ))}
@@ -350,16 +350,16 @@ function NotificationSettings() {
     await setPrefs({ browserNotifications: p === "granted" });
   };
   return (
-    <div className="space-y-2 border-t border-line px-3 py-2.5 text-[12.5px]">
+    <div className="space-y-2 border-t border-line px-3 py-2.5 text-dsm">
       {desktop ? (
-        <p className="text-[11.5px] text-faint">Reminders also appear as macOS notifications. Turn them off in Settings → Desktop.</p>
+        <p className="text-dxs text-faint">Reminders also appear as macOS notifications. Turn them off in Settings → Desktop.</p>
       ) : (
         <>
           <label className="flex items-center gap-2">
             <input type="checkbox" checked={prefs.browserNotifications} onChange={() => void toggleBrowser()} disabled={permission === "unsupported" || permission === "denied"} />
             <span className="flex-1">Browser notifications while Deska is open</span>
           </label>
-          {permission === "denied" && <p className="text-[11.5px] text-faint">Blocked in this browser&apos;s site settings. The bell keeps working.</p>}
+          {permission === "denied" && <p className="text-dxs text-faint">Blocked in this browser&apos;s site settings. The bell keeps working.</p>}
         </>
       )}
     </div>

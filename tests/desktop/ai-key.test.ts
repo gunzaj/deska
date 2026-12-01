@@ -27,16 +27,16 @@ describe("AI key (desktop bridge)", () => {
     const preload = readFileSync(path.join(__dirname, "../../desktop/preload.ts"), "utf8");
     expect(preload).toContain('transcribeKey: {');
     expect(preload).toContain('invoke("deska:transcribe-key-set", String(key))');
-    const main = readFileSync(path.join(__dirname, "../../desktop/main.ts"), "utf8");
+    const main = readFileSync(path.join(__dirname, "../../desktop/ipc.ts"), "utf8");
     const handlers = main.slice(main.indexOf("CHANNELS.transcribeKeySet"), main.indexOf("CHANNELS.githubStatus"));
-    expect(handlers.match(/return transcribeKeyStatus\(\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(handlers.match(/return d\.transcribeKeyStore\.status\(\)/g)?.length).toBeGreaterThanOrEqual(3);
     expect(handlers).not.toMatch(/log\(|console\./);
   });
 
   it("main answers with a status only and never logs the key", () => {
-    const main = readFileSync(path.join(__dirname, "../../desktop/main.ts"), "utf8");
+    const main = readFileSync(path.join(__dirname, "../../desktop/ipc.ts"), "utf8");
     const handlers = main.slice(main.indexOf("CHANNELS.aiKeySet"), main.indexOf("CHANNELS.githubStatus"));
-    expect(handlers.match(/return aiKeyStatus\(\)/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(handlers.match(/return d\.aiKeyStore\.status\(\)/g)?.length).toBeGreaterThanOrEqual(3);
     expect(handlers).not.toMatch(/log\(|console\./);
   });
 });

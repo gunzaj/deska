@@ -6,6 +6,7 @@
 // output is retried once and then errors without storing anything, and nothing
 // here writes to GitHub.
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import type { AiTask } from "@/lib/ai/prompt";
@@ -38,9 +39,7 @@ const QUESTION = "What is this about?";
 let fake: FakeClaude;
 
 beforeAll(async () => {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
   await importFull(fixtureSnapshot(), new PostgresStore());
   invalidateReadCache();
   const store = await getStore();

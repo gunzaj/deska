@@ -5,12 +5,12 @@
 // a typed line; "Tidy Inbox" shows the same chips per Inbox task. AI is only an
 // explicit action (the ✨ button): nothing is sent until /api/ai/status says AI may
 // run, and a suggestion is text until the user saves or accepts it.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
 import type { TaskAssistSuggestion } from "@/lib/ai/task-assist";
 import { dueLabel } from "@/lib/tasks/dates";
 import { PRIORITIES, type TaskLabel, type TaskProject, type TaskSection } from "@/lib/tasks/model";
-import { usePoll } from "@/lib/client/poll";
+import { useAiJob } from "../ai/use-ai-job";
 import { Icon, type IconName } from "../icons";
 import { btn } from "../ui/popover";
 
@@ -145,11 +145,11 @@ export function TaskAssistChips({
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label={label} data-ai-chips>
       {chips.map((c) => (
-        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-2 text-[12px] text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
+        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-2 text-dxs text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
           <Icon name={c.icon} size={12} className="text-faint" />
           <span className="truncate">{c.label}</span>
           {onRemove && (
-            <button type="button" onClick={() => onRemove(c.field, c.id)} aria-label={`Remove ${c.label}`} title="Remove" className="grid size-5 shrink-0 place-items-center rounded-full text-faint hover:bg-hover hover:text-fg">
+            <button type="button" onClick={() => onRemove(c.field, c.id)} aria-label={`Remove ${c.label}`} title="Remove" className="grid size-5 shrink-0 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
               <Icon name="x" size={11} />
             </button>
           )}
@@ -170,100 +170,55 @@ export function TaskAssistChips({
  * for the typed line, polls the job every 800 ms, and exposes the answer.
  */
 export function useTaskAssist(): TaskAssist {
-  const [phase, setPhase] = useState<TaskAssistPhase>("idle");
   const [suggestion, setSuggestion] = useState<TaskAssistSuggestion | null>(null);
   const [resultId, setResultId] = useState<string | null>(null);
-  const [error, setError] = useState<TaskAssistProblem | null>(null);
-  const job = useRef<string | null>(null);
-  // A run started before this one (or a reset) must not apply its answer.
-  const seq = useRef(0);
+  /** The status route's reason: AI is not set up, so nothing was sent. */
+  const [notReady, setNotReady] = useState<string | null>(null);
+  const ai = useAiJob((j) => {
+    // A job that ended before the first poll is shown at once, as one that finished later.
+    if (j.state === "done" && j.result != null) {
+      setSuggestion(j.result as TaskAssistSuggestion);
+      setResultId(j.resultId);
+    }
+  });
+  const { busy, running, error: aiError, start: startJob, reset: resetJob } = ai;
+  const phase: TaskAssistPhase = busy ? "checking" : running ? "running" : suggestion ? "done" : "idle";
+  const error: TaskAssistProblem | null = notReady
+    ? { kind: "not-ready", message: notReady }
+    : aiError
+      ? { kind: "failed", message: aiError }
+      : null;
 
   const reset = useCallback(() => {
-    seq.current++;
-    const id = job.current;
-    job.current = null;
-    setPhase("idle");
+    resetJob();
     setSuggestion(null);
     setResultId(null);
-    setError(null);
-    // Typing while the model asks for the old line: the answer is stale.
-    if (id) void aiCall(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
-  }, []);
+    setNotReady(null);
+  }, [resetJob]);
 
-  const run = useCallback(async (text: string, clock: TaskAssistClock) => {
-    const typed = text.trim();
-    if (!typed) return;
-    const my = ++seq.current;
-    job.current = null;
-    setPhase("checking");
-    setSuggestion(null);
-    setResultId(null);
-    setError(null);
-    try {
-      // Nothing is sent to a model before the status says AI may run (SPEC §4.9).
-      const status = (await aiCall("/api/ai/status", "GET")) as unknown as { ready: boolean; reason: string | null };
-      if (my !== seq.current) return;
-      if (!status.ready) {
-        setError({ kind: "not-ready", message: status.reason ?? "AI assist is off. Choose a provider in Settings → AI." });
-        setPhase("idle");
-        return;
-      }
-      const body = (await aiCall("/api/ai/task-assist", "POST", { text: typed, today: clock.today, now: clock.now, tz: clock.tz })) as unknown as { job: Job };
-      if (my !== seq.current) {
-        // Cancelled or retyped while the job was being queued: stop it unseen.
-        void aiCall(`/api/ai/jobs/${body.job.id}/cancel`, "POST").catch(() => null);
-        return;
-      }
-      if (body.job.state === "done" && body.job.result != null) {
-        // A job that ended before the first poll is shown at once.
-        setSuggestion(body.job.result as TaskAssistSuggestion);
-        setResultId(body.job.resultId);
-        setPhase("done");
-        return;
-      }
-      if (body.job.state === "error" || body.job.state === "cancelled") {
-        if (body.job.state === "error") setError({ kind: "failed", message: body.job.error?.message ?? "The suggestion failed." });
-        setPhase("idle");
-        return;
-      }
-      job.current = body.job.id;
-      setPhase("running");
-    } catch (e) {
-      if (my !== seq.current) return;
-      setError({ kind: "failed", message: e instanceof Error ? e.message : String(e) });
-      setPhase("idle");
-    }
-  }, []);
+  const run = useCallback(
+    async (text: string, clock: TaskAssistClock) => {
+      const typed = text.trim();
+      if (!typed) return;
+      // Typing while the model asks for the old line: the answer is stale.
+      setSuggestion(null);
+      setResultId(null);
+      setNotReady(null);
+      await startJob(async () => {
+        // Nothing is sent to a model before the status says AI may run (SPEC §4.9).
+        const status = (await aiCall("/api/ai/status", "GET")) as unknown as { ready: boolean; reason: string | null };
+        if (!status.ready) {
+          setNotReady(status.reason ?? "AI assist is off. Choose a provider in Settings → AI.");
+          return null;
+        }
+        const body = (await aiCall("/api/ai/task-assist", "POST", { text: typed, today: clock.today, now: clock.now, tz: clock.tz })) as unknown as { job: Job };
+        return body.job;
+      });
+    },
+    [startJob],
+  );
 
-  const poll = useCallback(async () => {
-    const id = job.current;
-    if (!id) return;
-    try {
-      const body = (await aiCall(`/api/ai/jobs/${id}`, "GET")) as unknown as { job: Job };
-      if (job.current !== id) return;
-      if (body.job.state === "done" && body.job.result != null) {
-        job.current = null;
-        setSuggestion(body.job.result as TaskAssistSuggestion);
-        setResultId(body.job.resultId);
-        setPhase("done");
-      } else if (body.job.state === "error" || body.job.state === "cancelled") {
-        job.current = null;
-        if (body.job.state === "error") setError({ kind: "failed", message: body.job.error?.message ?? "The suggestion failed." });
-        setPhase("idle");
-      }
-    } catch {
-      /* a transient poll failure: try again next tick */
-    }
-  }, []);
-  usePoll(poll, { every: 800, enabled: phase === "running" });
-
-  const cancel = useCallback(async () => {
-    const id = job.current;
-    job.current = null;
-    seq.current++;
-    setPhase("idle");
-    if (id) await aiCall(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
-  }, []);
+  const cancel = useCallback(async () => resetJob(), [resetJob]);
 
   const dismiss = useCallback(() => {
     const id = resultId;

@@ -84,3 +84,21 @@ test("T-9: undoing a recurring completion closes the sub-tasks it reopened", asy
   await expect.poll(done).toBe(true);
   await context.close();
 });
+
+test("a toast with Undo waits while the pointer is on it (WCAG 2.2.1)", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Toast hold");
+  await page.request.post("/api/tasks", { data: { title, dueDate: "2030-03-01" } });
+  await page.goto("/tasks");
+  const row = page.getByRole("listitem").filter({ hasText: title }).first();
+  await row.getByRole("checkbox", { name: `Complete "${title}"` }).click();
+  const toast = page.locator("[data-toast]").filter({ hasText: `Completed “${title}”` });
+  await expect(toast).toBeVisible();
+  await toast.hover();
+  // Past the 6 s auto-dismiss: still there, because it is hovered.
+  await page.waitForTimeout(7_000);
+  await expect(toast).toBeVisible();
+  await toast.getByRole("button", { name: "Undo" }).click();
+  await expect(toast).toHaveCount(0);
+  await context.close();
+});

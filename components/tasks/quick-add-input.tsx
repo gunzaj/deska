@@ -92,7 +92,7 @@ export function QuickAddInput({
   for (const t of tokens) {
     if (t.start > at) parts.push(value.slice(at, t.start));
     parts.push(
-      <mark key={t.start} className="rounded-[4px] text-fg" style={{ background: TOKEN_STYLE[t.kind], boxShadow: `0 0 0 1.5px ${TOKEN_STYLE[t.kind]}` }}>
+      <mark key={t.start} className="rounded-control text-fg" style={{ background: TOKEN_STYLE[t.kind], boxShadow: `0 0 0 1.5px ${TOKEN_STYLE[t.kind]}` }}>
         {value.slice(t.start, t.end)}
       </mark>,
     );
@@ -100,7 +100,7 @@ export function QuickAddInput({
   }
   parts.push(value.slice(at));
 
-  const textClass = "px-0 text-[15px] font-semibold leading-7 tracking-normal";
+  const textClass = "px-0 text-dmd font-semibold tracking-normal";
 
   return (
     <div className="relative">
@@ -197,12 +197,12 @@ export function QuickAddInput({
                 e.preventDefault();
                 pick(s);
               }}
-              className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] ${i === current ? "bg-hover" : ""}`}
+              className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm ${i === current ? "bg-hover" : ""}`}
             >
               {/* At least 16 px for dots and flags; wider for an issue number such as #15040. */}
               {s.icon && <span className="grid min-w-4 shrink-0 place-items-center">{s.icon}</span>}
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
-              {s.hint && <span className="shrink-0 text-[11.5px] text-faint">{s.hint}</span>}
+              {s.hint && <span className="shrink-0 text-dxs text-faint">{s.hint}</span>}
             </button>
           ))}
         </div>

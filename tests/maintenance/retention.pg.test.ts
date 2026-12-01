@@ -1,6 +1,7 @@
 // S8 against Postgres: one test per retention rule, rows on both sides of
 // each cut-off. Runs on in-memory PGlite (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { runRetention } from "@/lib/maintenance/retention";
@@ -12,7 +13,7 @@ const count = async (table: string) => Number((await getDb().execute(sql.raw(`SE
 
 describe("retention (Postgres)", () => {
   beforeEach(async () => {
-    await getDb().execute(sql`TRUNCATE tasks, task_comments, notifications, audit_log, task_completions, issues, issue_field_changes RESTART IDENTITY CASCADE`);
+    await resetTables();
     await getDb().execute(sql`INSERT INTO tasks (id, creator_login, title) VALUES ('50000000-0000-0000-0000-000000000001', 'alice', 'Live')`);
   });
 

@@ -1,6 +1,7 @@
 // S6 against Postgres: the nightly reconcile on a fixture source.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { NextRequest } from "next/server";
 import { sql } from "drizzle-orm";
 
@@ -40,9 +41,7 @@ describe("nightly reconcile (Postgres)", async () => {
   }
 
   async function reset() {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, tasks, task_links RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   }
   const row = async (nodeId: string) => (await getDb().select().from(issues).where(sql`${issues.ghNodeId} = ${nodeId}`))[0]!;
@@ -86,12 +85,18 @@ describe("nightly reconcile (Postgres)", async () => {
     // A second old closed issue that a task links.
     const linked = { ...snap.issues.find((i) => i.nodeId === "I_bug")!, nodeId: "I_linked", number: 150, title: "Linked old issue" };
     await importFull({ ...snap, issues: [linked], projectItems: [] }, new PostgresStore());
+    // A third old closed issue the user looked up by number (lib/sync/issue-import.ts).
+    const looked = { ...snap.issues.find((i) => i.nodeId === "I_bug")!, nodeId: "I_looked", number: 160, title: "Looked-up old issue" };
+    await importFull({ ...snap, issues: [looked], projectItems: [] }, new PostgresStore());
+    await getDb().execute(sql`UPDATE issues SET origin = 'lookup' WHERE gh_node_id = 'I_looked'`);
     await getDb().execute(sql`INSERT INTO tasks (id, creator_login, title) VALUES ('00000000-0000-0000-0000-000000000001', 'alice', 'Follow up')`);
     await getDb().execute(sql`INSERT INTO task_links (task_id, target_kind, target_node_id, target_number) VALUES ('00000000-0000-0000-0000-000000000001', 'issue', 'I_linked', 150)`);
 
     const res = await reconcile(fakeSource({ open: ["I_sub"] }), new PostgresStore(), new MapKv(), { closedCutoff: CUTOFF, now: NOW });
     expect(await row("I_bug")).toMatchObject({ deleted: true, deletedReason: "aged-out" });
     expect((await row("I_linked")).deleted).toBe(false);
+    // Looked up by number: kept, however old it is.
+    expect((await row("I_looked")).deleted).toBe(false);
     // I_epic is closed and old, but the parent of the open I_sub.
     expect((await row("I_epic")).deleted).toBe(false);
     expect(res.agedOut).toBe(1);

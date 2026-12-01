@@ -30,16 +30,19 @@ async function warmAnonymous(base: string) {
   }
 }
 
-// Only the servers this run started (playwright.config.ts, E2E_PROJECT).
+// Only the servers this run started (playwright.config.ts, E2E_PROJECT), on the
+// ports it gave them (E2E_PORT_BASE, the same default).
+const BASE = Number(process.env.E2E_PORT_BASE ?? 3100);
+
 export default async function warmup(config: FullConfig) {
   const running = (project: string) => config.projects.some((p) => p.name === project);
   if (running("mocks")) {
-    await warmAnonymous("http://localhost:3100");
-    await warm("http://localhost:3100");
+    await warmAnonymous(`http://localhost:${BASE}`);
+    await warm(`http://localhost:${BASE}`);
   }
-  if (running("e2e-db")) await warm("http://localhost:3101");
+  if (running("e2e-db")) await warm(`http://localhost:${BASE + 1}`);
   if (running("mocks-settings")) {
-    await warmAnonymous("http://localhost:3102");
-    await warm("http://localhost:3102");
+    await warmAnonymous(`http://localhost:${BASE + 2}`);
+    await warm(`http://localhost:${BASE + 2}`);
   }
 }

@@ -2,6 +2,7 @@
 // project item per issue, and a store that survives a cache rebuild.
 // Runs on PGlite (tests/setup/db.ts); the migration test uses its own instance.
 import { join } from "node:path";
+import { resetTables } from "../setup/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { pg_trgm } from "@electric-sql/pglite/contrib/pg_trgm";
@@ -50,9 +51,7 @@ describe("schema integrity (Postgres)", () => {
 
   describe("on the test database", () => {
     beforeEach(async () => {
-      await getDb().execute(
-        sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, tasks, task_projects RESTART IDENTITY CASCADE`,
-      );
+      await resetTables();
     });
 
     it("deleting a task removes its placements, links, reminders, comments and notifications, but keeps completions (in the DB)", async () => {

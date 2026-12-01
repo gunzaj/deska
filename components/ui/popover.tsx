@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 
@@ -35,6 +35,7 @@ export function Popover({
   children,
   align = "start",
   width,
+  label = "Options",
 }: {
   anchor: RefObject<HTMLElement | null>;
   open: boolean;
@@ -42,6 +43,8 @@ export function Popover({
   children: ReactNode;
   align?: "start" | "end";
   width?: number;
+  /** The panel's accessible name: it is a dialog, and a dialog needs one. */
+  label?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
@@ -90,6 +93,17 @@ export function Popover({
         anchor.current?.focus();
       }
     };
+    // Tab out of the panel closes it; it must not stay open behind the focus.
+    // Focus dropping to nothing — the row under it was replaced (the field
+    // picker becoming the value picker), or the window lost focus — is not a
+    // Tab out, and closing on it would shut the panel the user is using.
+    const panelEl = panel.current;
+    const onFocusOut = (e: FocusEvent) => {
+      const next = e.relatedTarget as Node | null;
+      if (!next || panelEl?.contains(next) || anchor.current?.contains(next)) return;
+      close.current();
+    };
+    panelEl?.addEventListener("focusout", onFocusOut);
     const ro = new ResizeObserver(place);
     if (panel.current) ro.observe(panel.current);
     window.addEventListener("mousedown", onDown);
@@ -97,6 +111,7 @@ export function Popover({
     window.addEventListener("resize", place);
     return () => {
       ro.disconnect();
+      panelEl?.removeEventListener("focusout", onFocusOut);
       window.removeEventListener("mousedown", onDown);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", place);
@@ -122,6 +137,7 @@ export function Popover({
     <div
       ref={panel}
       role="dialog"
+      aria-label={label}
       className="anim-pop fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop"
       // Until it is placed the panel is transparent, not `visibility: hidden`:
       // a hidden input can't take focus, so `autoFocus` inside would be lost.
@@ -176,6 +192,7 @@ export function PickList({
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const listId = useId();
   const needle = q.trim().toLowerCase();
   const shown = needle && !onSearch ? items.filter((i) => i.label.toLowerCase().includes(needle) || i.id.toLowerCase() === needle) : items;
   const capped = shown.slice(0, 300);
@@ -200,7 +217,12 @@ export function PickList({
           value={q}
           onChange={(e) => setQ(e.target.value)}
           placeholder={placeholder}
-          className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+          role="combobox"
+          aria-expanded
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={capped[active] ? `${listId}-${capped[active]!.id}` : undefined}
+          className="h-9 min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -216,25 +238,32 @@ export function PickList({
           }}
         />
       </div>
-      <div ref={list} role="listbox" aria-multiselectable={multi} className="min-h-0 flex-1 overflow-y-auto p-1">
-        {capped.length === 0 && <p className="px-2 py-3 text-center text-faint">{emptyText}</p>}
+      <div ref={list} id={listId} role="listbox" aria-label={placeholder} aria-multiselectable={multi} className="min-h-0 flex-1 overflow-y-auto p-1">
+        {capped.length === 0 && (
+          <p role="presentation" className="px-2 py-3 text-center text-faint">
+            {emptyText}
+          </p>
+        )}
         {capped.map((it, idx) => {
           const prev = capped[idx - 1];
           return (
-            <div key={it.id}>
+            <div key={it.id} role="presentation">
               {it.section && it.section !== prev?.section && (
-                <p className="px-2 pb-1 pt-2 text-[11px] font-semibold text-faint">{it.section}</p>
+                <p role="presentation" className="px-2 pb-1 pt-2 text-dxs font-semibold text-faint">
+                  {it.section}
+                </p>
               )}
               <button
                 type="button"
                 role="option"
+                id={`${listId}-${it.id}`}
                 aria-selected={it.checked ?? false}
                 data-idx={idx}
                 onMouseEnter={() => setActive(idx)}
                 // Keep the caret in the search field, so the next pick can be typed straight away.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onPick(it.id)}
-                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] ${idx === active ? "bg-hover" : ""}`}
+                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm ${idx === active ? "bg-hover" : ""}`}
               >
                 {multi && (
                   <span
@@ -247,25 +276,18 @@ export function PickList({
                 )}
                 {it.icon && <span className="grid w-4 shrink-0 place-items-center">{it.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint != null && <span className="shrink-0 text-[11.5px] tabular-nums text-faint">{it.hint}</span>}
+                {it.hint != null && <span className="shrink-0 text-dxs tabular-nums text-faint">{it.hint}</span>}
                 {!multi && it.checked && <Icon name="check" size={13} className="text-brand-text" />}
               </button>
             </div>
           );
         })}
-        {shown.length > capped.length && <p className="px-2 py-1.5 text-[11.5px] text-faint">Keep typing to narrow {shown.length - capped.length} more…</p>}
+        {shown.length > capped.length && <p className="px-2 py-1.5 text-dxs text-faint">Keep typing to narrow {shown.length - capped.length} more…</p>}
       </div>
       {footer && <div className="border-t border-line p-1">{footer}</div>}
     </div>
   );
 }
 
-export const btn = {
-  ghost:
-    "inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium text-muted transition-colors hover:bg-hover hover:text-fg disabled:opacity-50",
-  outline:
-    "inline-flex h-7 items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 text-[12.5px] font-medium text-fg shadow-raised transition-colors hover:bg-hover disabled:opacity-50",
-  primary:
-    "inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-[12.5px] font-semibold text-brand-on transition-colors hover:bg-brand-hover disabled:opacity-50",
-  icon: "grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-fg",
-};
+/** Kept here so the 30 files that import `btn` with a picker keep one import. */
+export { btn } from "./button";

@@ -1,8 +1,8 @@
 // W2: the Done Status for closing and the close gate (SPEC §4.8).
 // Runs on an in-memory PGlite database; the Status field is the fixture's.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { NextRequest } from "next/server";
-import { sql } from "drizzle-orm";
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 
@@ -11,7 +11,6 @@ const json = (url: string, body?: unknown) =>
 const get = (url: string) => new NextRequest(`http://127.0.0.1:3000${url}`);
 
 describe("the Done Status for closing (W2)", async () => {
-  const { getDb } = await import("@/db");
   const { fixtureSnapshot } = await import("../fixtures/github");
   const { importFull } = await import("@/lib/sync/import");
   const { PostgresStore } = await import("@/lib/sync/store-postgres");
@@ -22,9 +21,7 @@ describe("the Done Status for closing (W2)", async () => {
   const { loadClientData } = await import("@/lib/server/data");
 
   beforeEach(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, app_settings, outbox, audit_log RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
     invalidateReadCache();
     const store = await getStore();

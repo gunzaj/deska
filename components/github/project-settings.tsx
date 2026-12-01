@@ -9,6 +9,7 @@ import type { SetupState } from "@/lib/server/project-setup";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
 import { loadSetup, MappingForm, ProjectPicker } from "./mapping";
+import { buttonClass } from "../ui/button";
 
 export function ProjectSettings() {
   const { refresh } = useAppData();
@@ -48,11 +49,11 @@ export function ProjectSettings() {
   return (
     <section id="mapping" aria-labelledby="mapping-settings" className="space-y-5 border-t border-line pt-6">
       <div className="flex items-center gap-2">
-        <h2 id="mapping-settings" className="flex-1 text-[15px] font-semibold">
+        <h2 id="mapping-settings" className="flex-1 text-dmd font-semibold">
           Project and fields
         </h2>
         {state?.canDiscover && t?.source === "settings" && (
-          <button type="button" disabled={reloading} onClick={() => void reload()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium hover:bg-hover disabled:opacity-60">
+          <button type="button" disabled={reloading} onClick={() => void reload()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
             {reloading ? "Reloading…" : "Reload fields"}
           </button>
@@ -60,7 +61,7 @@ export function ProjectSettings() {
       </div>
 
       {error && (
-        <p role="alert" className="text-[12.5px] font-medium text-critical">
+        <p role="alert" className="text-dsm font-medium text-critical">
           {error}
         </p>
       )}
@@ -68,7 +69,7 @@ export function ProjectSettings() {
 
       {state && (
         <>
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-[12.5px]" data-project-target>
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-dsm" data-project-target>
             <dt className="text-faint">Repository</dt>
             <dd>{t?.repo ?? "Not chosen yet"}</dd>
             <dt className="text-faint">Project</dt>
@@ -76,12 +77,12 @@ export function ProjectSettings() {
             {t?.projectId && (
               <>
                 <dt className="text-faint">Pinned node ID</dt>
-                <dd className="font-mono text-[11.5px]">{t.projectId}</dd>
+                <dd className="font-mono text-dxs">{t.projectId}</dd>
               </>
             )}
           </dl>
           {state.missing.length > 0 && (
-            <p role="alert" className="rounded-md bg-hover px-3 py-2 text-[12.5px] text-warning" data-missing-summary>
+            <p role="alert" className="rounded-md bg-hover px-3 py-2 text-dsm text-warning" data-missing-summary>
               {state.missing.map((m) => `“${m.name}”`).join(", ")} {state.missing.length === 1 ? "is" : "are"} no longer in the project. Map {state.missing.length === 1 ? "it" : "them"} again below.
             </p>
           )}
@@ -98,7 +99,7 @@ export function ProjectSettings() {
                   }}
                 />
               ) : (
-                <button type="button" onClick={() => setChanging(true)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 text-[12.5px] font-medium hover:bg-hover">
+                <button type="button" onClick={() => setChanging(true)} className={buttonClass("outline", "md")}>
                   Change project…
                 </button>
               )}
@@ -107,9 +108,9 @@ export function ProjectSettings() {
 
           {!changing && (
             <div className="space-y-2">
-              <h3 className="text-[13px] font-semibold">Field mapping</h3>
+              <h3 className="text-dsm font-semibold">Field mapping</h3>
               {state.fields.length === 0 ? (
-                <p className="text-[12.5px] text-faint">No project fields are known yet.</p>
+                <p className="text-dsm text-faint">No project fields are known yet.</p>
               ) : (
                 <MappingForm
                   key={version}

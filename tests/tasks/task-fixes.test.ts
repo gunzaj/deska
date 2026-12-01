@@ -62,6 +62,37 @@ describe("snooze on a recurring task is one-shot", () => {
   });
 });
 
+describe("snoozing does not overwrite a concurrent edit", () => {
+  it("refuses when the task changed after the snooze read it", async () => {
+    const t = await make({ title: "Call", dueDate: "2026-10-12" });
+    const repo = taskRepo();
+    // The version the snooze read, before the edit below landed (a second
+    // older, since the two writes can land inside the same millisecond).
+    const read = (await repo.get(t.id))!;
+    read.updatedAt = new Date(Date.parse(read.updatedAt) - 1_000).toISOString();
+    await update(t.id, { title: "Call the bank", dueDate: "2026-10-14" });
+    // Only the snooze's own read is stale; the write path reads again inside
+    // the lock and sees the edit.
+    let first = true;
+    const original = repo.get.bind(repo);
+    const spy = vi.spyOn(repo, "get").mockImplementation(async (id: string) => {
+      if (id === t.id && first) {
+        first = false;
+        return read;
+      }
+      return original(id);
+    });
+    try {
+      expect(await snoozeTask(me, t.id, "1h")).toMatchObject({ ok: false, status: 409 });
+    } finally {
+      spy.mockRestore();
+    }
+    const now = (await repo.get(t.id))!;
+    expect(now.title).toBe("Call the bank");
+    expect(now.reminders).toEqual([]);
+  });
+});
+
 describe("an absolute reminder that already fired stays fired", () => {
   it("a one-off reminder fired before the upgrade keeps its old dedupe key", async () => {
     const t = await make({ title: "Call", dueDate: "2026-10-12", reminders: [{ kind: "absolute", at: "2026-10-12T08:00:00Z" }] });

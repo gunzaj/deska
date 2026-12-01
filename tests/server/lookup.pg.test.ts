@@ -7,7 +7,7 @@ import { NextRequest } from "next/server";
 // Anything that slipped past the fakes hits a closed local port, never GitHub.
 process.env.DESKA_GITHUB_API_URL = "http://127.0.0.1:10";
 
-const calls = vi.hoisted(() => ({ nodeId: 0, fetchNodes: 0 }));
+const calls = vi.hoisted(() => ({ nodeId: 0, fetchNodes: 0, foreignRepo: false, bumpEpoch: false }));
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 vi.mock("@/lib/sync/source-github", async (orig) => {
   const real = await orig<typeof import("@/lib/sync/source-github")>();
@@ -19,12 +19,14 @@ vi.mock("@/lib/sync/source-github", async (orig) => {
     }
     async fetchNodes(ids: string[]) {
       calls.fetchNodes++;
+      // What "Change project" does while the GitHub call is in flight.
+      if (calls.bumpEpoch) (await import("@/lib/sync/issue-import")).bumpGithubCacheEpoch();
       return new Map(
         ids.map((id) => [
           id,
           {
             kind: "issue" as const,
-            repo: "acme/widgets",
+            repo: calls.foreignRepo ? "acme/gadgets" : "acme/widgets",
             issue: {
               nodeId: id,
               number: 4242,
@@ -64,6 +66,8 @@ describe("POST /api/issues/{n}/lookup (Postgres, fake GitHub)", async () => {
   beforeEach(async () => {
     calls.nodeId = 0;
     calls.fetchNodes = 0;
+    calls.foreignRepo = false;
+    calls.bumpEpoch = false;
     await getDb().execute(sql`TRUNCATE issues, project_items RESTART IDENTITY CASCADE`);
     invalidateReadCache();
   });
@@ -77,6 +81,18 @@ describe("POST /api/issues/{n}/lookup (Postgres, fake GitHub)", async () => {
 
     expect(await (await post("4242")).json()).toEqual({ found: true, cached: true });
     expect(calls.fetchNodes).toBe(1);
+  });
+
+  it("an issue from another repository never lands in this cache", async () => {
+    calls.foreignRepo = true;
+    expect(await (await post("4242")).json()).toEqual({ found: false, reason: "failed" });
+    expect(await numbers()).toEqual([]);
+  });
+
+  it("lands nothing when the project or the cache changed while GitHub was answering", async () => {
+    calls.bumpEpoch = true;
+    expect(await (await post("4242")).json()).toEqual({ found: false, reason: "failed" });
+    expect(await numbers()).toEqual([]);
   });
 
   it("a number GitHub doesn't know (or a pull request's) writes nothing", async () => {

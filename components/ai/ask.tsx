@@ -6,18 +6,20 @@
 // there is no Accept. AI runs only when the user asks; a stored answer stays
 // readable with AI off.
 import Link from "next/link";
+import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { longAgo, pluralize } from "@/lib/client/format";
-import { usePoll } from "@/lib/client/poll";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Elapsed } from "./elapsed";
+import { useAiJob } from "./use-ai-job";
 import { useOpenIssue } from "../app/open-issue";
 import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
+import { Skeleton } from "../ui/skeleton";
 import { useToast } from "../ui/toast";
 
 /** The list's numbers a question may name: the server sends at most this many (SPEC §4.9). */
@@ -64,17 +66,10 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
   const { toast } = useToast();
   const [view, setView] = useState<AskView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [job, setJob] = useState<Job | null>(null);
-  const [runError, setRunError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  // A GET or a run started before the newest one must not fill the surface.
+  // A GET started before the newest one must not fill the surface.
   const seq = useRef(0);
   // What Retry asks again: the last question sent, also when the input changed since.
   const lastQuestion = useRef<string | null>(null);
-  // The job being polled, by id; a ref so the poll reads the latest one.
-  const runningJob = useRef<string | null>(null);
-  runningJob.current = job?.id ?? null;
-  const running = !!job && (job.state === "queued" || job.state === "running");
 
   const load = useCallback(
     async (signal?: AbortSignal) => {
@@ -92,18 +87,21 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
     [loadView],
   );
 
+  // The answer is stored server-side: when the job is done, read it again (SPEC §4.9).
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const ai = useAiJob((j) => {
+    if (j.state === "done") void loadRef.current();
+  });
+  const { job, busy, running, error: runError, reset: resetJob, start, cancel } = ai;
+
   /** Forget the surface; a job still running is cancelled (closing or switching issues). */
   const reset = useCallback(() => {
     seq.current++;
-    const id = runningJob.current;
-    runningJob.current = null;
-    if (id) void call(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
+    resetJob();
     setView(null);
     setLoadError(null);
-    setJob(null);
-    setRunError(null);
-    setBusy(false);
-  }, []);
+  }, [resetJob]);
 
   /** The one action that sends the issue or the list to the model. */
   const run = useCallback(
@@ -111,70 +109,11 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
       const q = question.trim();
       if (!q || running || busy) return;
       lastQuestion.current = q;
-      const my = ++seq.current;
-      setBusy(true);
-      setRunError(null);
-      setJob(null);
-      try {
-        const next = await askQuestion(q);
-        if (my !== seq.current) {
-          // The surface was closed or reset while the job was being queued: stop it unseen.
-          void call(`/api/ai/jobs/${next.id}/cancel`, "POST").catch(() => null);
-          return;
-        }
-        if (next.state === "done") {
-          // A job that ended before the first poll: read its stored answer.
-          setBusy(false);
-          void load();
-          return;
-        }
-        if (next.state === "error") setRunError(next.error?.message ?? "The question failed.");
-        else if (next.state !== "cancelled") setJob(next);
-      } catch (e) {
-        if (my === seq.current) setRunError(errorText(e));
-      } finally {
-        if (my === seq.current) setBusy(false);
-      }
+      seq.current++;
+      await start(async () => askQuestion(q));
     },
-    [askQuestion, busy, load, running],
+    [askQuestion, busy, running, start],
   );
-
-  const poll = useCallback(async () => {
-    const id = runningJob.current;
-    if (!id) return;
-    let next: Job;
-    try {
-      next = ((await call(`/api/ai/jobs/${id}`, "GET")) as unknown as { job: Job }).job;
-    } catch {
-      return; // a transient poll failure: try again next tick
-    }
-    if (runningJob.current !== id) return;
-    if (next.state === "done") {
-      // The answer is stored server-side: read it again (SPEC §4.9).
-      runningJob.current = null;
-      setJob(null);
-      void load();
-    } else if (next.state === "error") {
-      runningJob.current = null;
-      setJob(null);
-      setRunError(next.error?.message ?? "The question failed.");
-    } else if (next.state === "cancelled") {
-      runningJob.current = null;
-      setJob(null);
-    } else {
-      setJob(next);
-    }
-  }, [load]);
-  usePoll(poll, { every: 800, enabled: running });
-
-  const cancel = useCallback(async () => {
-    const id = runningJob.current;
-    runningJob.current = null;
-    seq.current++;
-    setJob(null);
-    setRunError(null);
-    if (id) await call(`/api/ai/jobs/${id}/cancel`, "POST").catch(() => null);
-  }, []);
 
   /** Ask the last question again (the error's Retry). */
   const retry = useCallback(() => {
@@ -238,14 +177,14 @@ function AskForm({
           placeholder={placeholder}
           autoFocus={autoFocus}
           disabled={disabled}
-          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none placeholder:text-faint focus:border-focus disabled:opacity-50"
+          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none placeholder:text-faint focus:border-focus disabled:opacity-50"
         />
         <button type="submit" className={btn.outline} disabled={empty || disabled} data-ask-run>
           <Icon name="message" size={13} />
           Ask
         </button>
       </div>
-      <p className="text-[11.5px] text-faint">{hint}</p>
+      <p className="text-dxs text-faint">{hint}</p>
     </form>
   );
 }
@@ -287,7 +226,7 @@ function AskAnswer({
   );
   return (
     <div className="space-y-2">
-      <p className="text-[12.5px] text-muted" data-ask-question>
+      <p className="text-dsm text-muted" data-ask-question>
         {view.question}
       </p>
       <div className="gh-markdown" data-ask-answer onClick={onClick} onAuxClick={onClick} dangerouslySetInnerHTML={{ __html: view.answerHtml }} />
@@ -302,7 +241,7 @@ function AskAnswer({
                 data-tab-issue={n}
                 onClick={() => open(n)}
                 title={issue ? `Open #${n}: ${issue.title}` : `Open #${n} in Deska`}
-                className="inline-flex h-6 max-w-full items-center rounded-full border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                className="inline-flex h-6 max-w-full items-center rounded-full border border-line bg-surface px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
               >
                 <span className="truncate">
                   <span className="font-medium text-faint">#{n}</span>
@@ -313,14 +252,14 @@ function AskAnswer({
           })}
         </div>
       )}
-      <p className="text-[11.5px] text-faint" data-ask-meta>
+      <p className="text-dxs text-faint" data-ask-meta>
         {view.provider || "AI"}
         {view.model ? ` · ${view.model}` : ""} · {longAgo(view.createdAt)}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
         {!view.fresh && (
           <>
-            <span className="text-[11.5px] font-medium text-warning" data-ask-outdated>
+            <span className="text-dxs font-medium text-warning" data-ask-outdated>
               Outdated · Run again
             </span>
             <button type="button" onClick={onRunAgain} className={btn.ghost} data-ask-run-again>
@@ -362,8 +301,8 @@ function AskBody({
   const error = runError ?? (job?.state === "error" ? (job.error?.message ?? "The question failed.") : null);
   if (running) {
     return (
-      <div className="flex items-center gap-2 text-[12.5px] text-muted" role="status">
-        <span className="size-3 animate-spin rounded-full border-2 border-line border-t-brand" aria-label="Asking the model" />
+      <div className="flex items-center gap-2 text-dsm text-muted" role="status">
+        <Spinner label="Asking the model" />
         Asking the model…
         <Elapsed since={job?.createdAt ?? null} />
         <button type="button" onClick={onCancel} className={btn.ghost} data-ask-cancel>
@@ -375,7 +314,7 @@ function AskBody({
   if (error) {
     return (
       <div className="space-y-1.5">
-        <p role="alert" className="text-[12.5px] text-critical">
+        <p role="alert" className="text-dsm text-critical">
           {error}
         </p>
         <button type="button" onClick={onRetry} className={btn.outline} data-ask-retry>
@@ -392,10 +331,10 @@ function AskBody({
 function AiOff({ reason }: { reason: string | null }) {
   return (
     <div className="space-y-2">
-      <p role="alert" className="text-[12.5px] text-critical">
+      <p role="alert" className="text-dsm text-critical">
         {reason ?? "AI assist is off. Choose a provider in Settings → AI."}
       </p>
-      <Link href="/settings#ai" className="text-[12.5px] font-medium text-brand hover:underline">
+      <Link href="/settings#ai" className="text-dsm font-medium text-brand hover:underline">
         Settings → AI
       </Link>
     </div>
@@ -421,13 +360,13 @@ export function IssueAsk({ number }: { number: number }) {
 
   // Loading, or AI off with nothing stored: the issue panel stays clean.
   if (!view) {
-    return loadError ? <p className="text-[12.5px] text-critical">Could not load the answer: {loadError}</p> : null;
+    return loadError ? <p className="text-dsm text-critical">Could not load the answer: {loadError}</p> : null;
   }
   if (!ready && !answer) return null;
 
   return (
     <section aria-label="Ask about this issue" data-ask-issue className="space-y-2">
-      <h3 className="text-[12.5px] font-semibold text-muted">Ask about this issue</h3>
+      <h3 className="text-dsm font-semibold text-muted">Ask about this issue</h3>
       {ready && (
         <AskForm
           question={question}
@@ -528,8 +467,8 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
         <div className="max-h-[80vh] space-y-3 overflow-y-auto p-4" data-ask-list-dialog>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[14px] font-semibold">Ask about this list</p>
-              <p className="text-[12px] text-faint">{pluralize(total, "issue")}</p>
+              <p className="text-dmd font-semibold">Ask about this list</p>
+              <p className="text-dxs text-faint">{pluralize(total, "issue")}</p>
             </div>
             <button type="button" onClick={close} aria-label="Close" className={btn.icon}>
               <Icon name="x" size={15} />
@@ -537,7 +476,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
           </div>
 
           {subject && subject.total > ASK_LIST_MAX && (
-            <p className="rounded-lg bg-banner-warning px-3 py-2 text-[12.5px] text-warning" data-ask-limit>
+            <p className="rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning" data-ask-limit>
               Only the first {ASK_LIST_MAX} of {subject.total} issues are sent.
             </p>
           )}
@@ -545,7 +484,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
           {!view ? (
             loadError ? (
               <div className="space-y-2">
-                <p role="alert" className="text-[12.5px] text-critical">
+                <p role="alert" className="text-dsm text-critical">
                   Could not read the answer: {loadError}
                 </p>
                 <button type="button" onClick={() => void load()} className={btn.outline} data-ask-retry>
@@ -554,9 +493,12 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                 </button>
               </div>
             ) : (
-              <p role="status" className="text-[12.5px] text-muted">
-                Reading the stored answer…
-              </p>
+              <div role="status" aria-busy="true" className="space-y-2" data-ask-loading>
+                <span className="sr-only">Reading the stored answer…</span>
+                <Skeleton className="h-3 w-11/12" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
             )
           ) : !ready && !answer ? (
             <AiOff reason={view.ai.reason} />

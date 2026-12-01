@@ -5,6 +5,7 @@
 // candidate marks the plan outdated, a snoozed issue is not planned before its
 // date, Dismiss hides it and Accept is a local outcome (no GitHub write).
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables, resetTasks } from "../setup/db";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";
 import type { FakeClaude } from "./helpers";
@@ -46,9 +47,7 @@ let fake: FakeClaude;
 let projectId: string;
 
 beforeAll(async () => {
-  await getDb().execute(
-    sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
   await importFull(fixtureSnapshot(), new PostgresStore());
   invalidateReadCache();
   const store = await getStore();
@@ -63,9 +62,7 @@ beforeEach(async () => {
   delete process.env.DESKA_WRITES;
   resetSettingsCache();
   resetJobs();
-  await getDb().execute(
-    sql`TRUNCATE tasks, task_links, task_projects, task_sections, task_placements, task_labels, task_label_links, task_reminders, task_completions, task_comments, notifications, user_prefs, triage_snoozes, ai_results RESTART IDENTITY CASCADE`,
-  );
+  await resetTasks();
   fake = fakeClaude();
   process.env.DESKA_LOGIN_PATH = fake.path;
   projectId = await newProject("Home");

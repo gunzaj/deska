@@ -9,6 +9,7 @@ import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
+import { Skeleton } from "../ui/skeleton";
 import { DueChip, DueInput, PriorityPicker, TaskCheck, TaskErrorBanner } from "./bits";
 import { TaskComments } from "./comments";
 import { AddLinkButton, LinkChip } from "./links";
@@ -50,7 +51,7 @@ export function TaskPeek() {
       role="complementary"
       data-side-panel
       aria-label="Task"
-      className="anim-slide fixed inset-0 z-30 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal"
+      className="anim-slide fixed inset-0 z-30 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']"
     >
       <TaskPanel key={id} id={id} />
     </aside>
@@ -60,8 +61,8 @@ export function TaskPeek() {
 function Prop({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-8 items-center gap-2">
-      <dt className="w-[5.5rem] shrink-0 text-[12.5px] text-faint">{label}</dt>
-      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13px]">{children}</dd>
+      <dt className="w-[5.5rem] shrink-0 text-dsm text-faint">{label}</dt>
+      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-dsm">{children}</dd>
     </div>
   );
 }
@@ -107,7 +108,13 @@ function TaskPanel({ id }: { id: string }) {
         ) : failed ? (
           <EmptyHint icon="alert" title="Could not load the task" hint="Check the connection and open it again." />
         ) : (
-          <p className="p-6 text-muted">Loading…</p>
+          <div role="status" aria-busy="true" className="space-y-3 p-5">
+            <span className="sr-only">Loading task…</span>
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-2.5 w-1/3" />
+            <Skeleton className="mt-4 h-3 w-full" />
+            <Skeleton className="h-3 w-5/6" />
+          </div>
         )}
       </>
     );
@@ -126,7 +133,7 @@ function PanelHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="flex h-12 shrink-0 items-center gap-1.5 border-b border-line px-3">
       <Icon name="check" size={14} className="text-faint" />
-      <span className="flex-1 text-[12.5px] font-medium text-muted">Task</span>
+      <span className="flex-1 text-dsm font-medium text-muted">Task</span>
       {children}
       <button type="button" onClick={closeTask} className={btn.icon} aria-label="Close task" title="Close (Esc)">
         <Icon name="x" size={15} />
@@ -203,7 +210,7 @@ function TaskBody({
       </PanelTop>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {parent && (
-          <button type="button" onClick={() => openTask(parent.id)} className="mb-2 flex max-w-full items-center gap-1 pl-[30px] text-[12.5px] text-muted hover:text-fg" title="Open parent task">
+          <button type="button" onClick={() => openTask(parent.id)} className="mb-2 flex max-w-full items-center gap-1 pl-[30px] text-dsm text-muted hover:text-fg" title="Open parent task">
             <span className="truncate">{parent.title}</span>
             <Icon name="chevronRight" size={12} className="shrink-0 text-faint" />
           </button>
@@ -227,7 +234,7 @@ function TaskBody({
                   setTitle(task.title);
                 }
               }}
-              className={`field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-[18px] font-semibold leading-snug outline-none ${done ? "text-muted line-through" : ""}`}
+              className={`field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-dlg font-semibold outline-none ${done ? "text-muted line-through" : ""}`}
             />
           </div>
 
@@ -248,7 +255,7 @@ function TaskBody({
                     }
                   }}
                   placeholder="Add context, links, acceptance notes… (markdown)"
-                  className="min-h-32 w-full resize-y rounded-lg border border-line bg-surface p-2.5 font-mono text-[12.5px] outline-none focus:border-[var(--focus)]"
+                  className="min-h-32 w-full resize-y rounded-lg border border-line bg-surface p-2.5 font-mono text-dsm outline-none focus:border-[var(--focus)]"
                 />
                 <div className="mt-1.5 flex items-center gap-1.5">
                   <button type="button" onClick={() => void saveDesc()} className={btn.primary}>
@@ -264,19 +271,19 @@ function TaskBody({
                   >
                     Cancel
                   </button>
-                  <span className="ml-auto text-[11.5px] text-faint">Markdown · ⌘↵ to save</span>
+                  <span className="ml-auto text-dxs text-faint">Markdown · ⌘↵ to save</span>
                 </div>
               </div>
             ) : task.description ? (
-              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover" aria-label="Edit description">
+              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit description">
                 {html != null ? (
                   <div className="gh-markdown px-1 py-1" dangerouslySetInnerHTML={{ __html: html }} />
                 ) : (
-                  <p className="whitespace-pre-wrap px-1 py-1 text-[14px]">{task.description}</p>
+                  <p className="whitespace-pre-wrap px-1 py-1 text-dmd">{task.description}</p>
                 )}
               </button>
             ) : (
-              <button type="button" onClick={() => setEditingDesc(true)} className="text-[13px] text-faint hover:text-muted">
+              <button type="button" onClick={() => setEditingDesc(true)} className="text-dsm text-faint hover:text-muted">
                 Add description…
               </button>
             )}
@@ -354,7 +361,7 @@ function TaskBody({
 
       <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} label="Delete task" width={400}>
         <div className="p-4">
-          <p className="text-[14px] font-semibold">Delete this task?</p>
+          <p className="text-dmd font-semibold">Delete this task?</p>
           <p className="mt-1 text-muted">
             “{task.title}” will be removed.
           </p>
@@ -370,7 +377,7 @@ function TaskBody({
                   if (ok) closeTask();
                 });
               }}
-              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-dsm font-semibold text-white hover:opacity-90"
             >
               Delete
             </button>
@@ -399,7 +406,7 @@ function SubTasks({ parent }: { parent: Task }) {
   };
   return (
     <section className="mt-4 pl-[30px]" aria-label="Sub-tasks">
-      <h3 className="mb-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
+      <h3 className="mb-1.5 flex items-center gap-2 text-dsm font-semibold text-muted">
         Sub-tasks
         {subs.length > 0 && (
           <span className="font-normal text-faint">
@@ -414,7 +421,7 @@ function SubTasks({ parent }: { parent: Task }) {
             return (
               <li key={t.id} className="flex items-center gap-2.5 px-2.5 py-1.5">
                 <TaskCheck done={isDone} priority={t.priority} title={t.title} onToggle={() => toggleComplete(t)} />
-                <button type="button" onClick={() => openTask(t.id)} className={`min-w-0 flex-1 truncate text-left text-[13px] ${isDone ? "text-faint line-through" : ""}`}>
+                <button type="button" onClick={() => openTask(t.id)} className={`min-w-0 flex-1 truncate text-left text-dsm ${isDone ? "text-faint line-through" : ""}`}>
                   {t.title}
                 </button>
                 {t.dueDate && <DueChip date={t.dueDate} time={t.dueTime} repeat={Boolean(t.recurrence)} today={today} now={now} done={isDone} />}
@@ -435,7 +442,7 @@ function SubTasks({ parent }: { parent: Task }) {
         }}
         placeholder="+ Add sub-task"
         maxLength={500}
-        className="h-8 w-full rounded-md bg-transparent px-1 text-[13px] outline-none placeholder:text-faint focus:bg-field"
+        className="h-8 w-full rounded-md bg-transparent px-1 text-dsm outline-none placeholder:text-faint focus:bg-field"
       />
     </section>
   );

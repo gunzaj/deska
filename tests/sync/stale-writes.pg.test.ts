@@ -1,8 +1,7 @@
 // v5 2.1 against Postgres: an older payload never overwrites a newer cache row.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeAll, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { resetTables } from "../setup/db";
 import { importFull } from "@/lib/sync/import";
 import { PostgresStore, readSnapshot } from "@/lib/sync/store-postgres";
 import { partialSnapshot } from "@/lib/sync/types";
@@ -10,9 +9,7 @@ import { fixtureSnapshot } from "../fixtures/github";
 
 describe("a stale payload cannot go backwards (v5 2.1)", () => {
   beforeAll(async () => {
-    await getDb().execute(
-      sql`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-    );
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   });
 

@@ -9,10 +9,12 @@ import type { OrgProject } from "@/lib/github/projects";
 import type { SetupField, SetupState } from "@/lib/server/project-setup";
 import { MISSING_FIELD, priorityLowToHigh, type FieldMapping, type FieldRef } from "@/lib/sync/field-map";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
+import { buttonClass } from "../ui/button";
 
-const input = "h-8 min-w-0 rounded-md border border-line bg-field px-2.5 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
-const primary = "inline-flex h-8 items-center rounded-md bg-brand px-3.5 font-semibold text-brand-on hover:bg-brand-hover disabled:opacity-60";
-const secondary = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
+const input = fieldClass("md", "px-2.5");
+const primary = buttonClass("primary", "md");
+const secondary = buttonClass("outline", "md");
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
@@ -29,7 +31,7 @@ function FieldSelect({ label, id, fields, value, onChange, optional, missing }: 
   const known = !value || fields.some((f) => f.id === value.id);
   return (
     <div className="grid grid-cols-[6.5rem_1fr] items-center gap-3">
-      <label htmlFor={id} className="text-[12.5px] font-medium">
+      <label htmlFor={id} className="text-dsm font-medium">
         {label}
         {!optional && <span className="text-faint"> *</span>}
       </label>
@@ -44,7 +46,7 @@ function FieldSelect({ label, id, fields, value, onChange, optional, missing }: 
           ))}
         </select>
         {(missing || !known) && (
-          <span role="alert" data-missing-field className="shrink-0 text-[12px] font-medium text-warning">
+          <span role="alert" data-missing-field className="shrink-0 text-dxs font-medium text-warning">
             {MISSING_FIELD}
           </span>
         )}
@@ -106,7 +108,7 @@ export function MappingForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="space-y-4 text-[12.5px]" aria-label="Field mapping" data-mapping-form>
+    <form onSubmit={(e) => void submit(e)} className="space-y-4 text-dsm" aria-label="Field mapping" data-mapping-form>
       <div className="space-y-2">
         <FieldSelect label="Status" id="map-status" fields={singles} value={m.status} onChange={(f) => setRole("status", f)} missing={!!m.status && missingIds.has(m.status.id)} />
         <FieldSelect label="Priority" id="map-priority" fields={singles} value={m.priority} onChange={(f) => setRole("priority", f)} optional missing={!!m.priority && missingIds.has(m.priority.id)} />
@@ -241,7 +243,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
 
   return (
     <div className="space-y-5">
-      <form onSubmit={(e) => void find(e)} className="grid gap-2 text-[12.5px] sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="Repository and organization or user">
+      <form onSubmit={(e) => void find(e)} className="grid gap-2 text-dsm sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="Repository and organization or user">
         <label className="grid gap-1">
           <span className="font-medium">Repository</span>
           <input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repo" spellCheck={false} autoCapitalize="off" className={input} aria-label="Repository" />
@@ -257,13 +259,13 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
       </form>
 
       {error && (
-        <p role="alert" className="text-[12.5px] font-medium text-critical">
+        <p role="alert" className="text-dsm font-medium text-critical">
           {error}
         </p>
       )}
 
       {projects && (
-        <fieldset className="space-y-1 text-[12.5px]">
+        <fieldset className="space-y-1 text-dsm">
           <legend className="mb-1 font-medium">Project</legend>
           {projects.length === 0 && <p className="text-faint">This token can read no projects in {org}.</p>}
           {projects.map((p) => (
@@ -281,7 +283,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
 
       {preview && number != null && (
         <section aria-label={`Fields of ${preview.title}`} className="space-y-3 border-t border-line pt-4">
-          <h3 className="text-[13px] font-semibold">Map the fields of “{preview.title}”</h3>
+          <h3 className="text-dsm font-semibold">Map the fields of “{preview.title}”</h3>
           <MappingForm
             key={`${number}:${preview.fields.length}`}
             fields={preview.fields}

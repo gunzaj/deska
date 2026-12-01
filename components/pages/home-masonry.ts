@@ -7,6 +7,15 @@ const GAP = 16;
 const WIDE = "(min-width: 900px)";
 
 /**
+ * How many 1 px grid rows a panel needs: its height, plus the gap below it so
+ * the next panel in the column starts one gap lower (the last row's gap is
+ * taken back with a negative margin).
+ */
+export function rowSpan(innerHeight: number, gap = GAP): number {
+  return Math.ceil(innerHeight) + gap;
+}
+
+/**
  * Pack Home's panels by their real height. A plain grid makes every row as tall
  * as its tallest panel, so a short panel beside a tall one leaves a hole under
  * it. Here the grid's rows are 1 px and each panel spans as many as its content
@@ -34,7 +43,7 @@ export function useMasonry<T extends HTMLElement>(key: string) {
       grid.style.marginBottom = on ? `-${GAP}px` : "";
       for (const el of items) {
         const inner = el.firstElementChild;
-        el.style.gridRowEnd = on && inner ? `span ${Math.ceil(inner.getBoundingClientRect().height) + GAP}` : "";
+        el.style.gridRowEnd = on && inner ? `span ${rowSpan(inner.getBoundingClientRect().height)}` : "";
       }
     };
     const observer = new ResizeObserver(layout);
@@ -44,6 +53,10 @@ export function useMasonry<T extends HTMLElement>(key: string) {
     return () => {
       observer.disconnect();
       mq.removeEventListener("change", layout);
+      // Every style the layout set goes, so a one-column grid has no leftovers.
+      grid.style.gridAutoRows = "";
+      grid.style.rowGap = "";
+      grid.style.marginBottom = "";
       for (const el of items) el.style.gridRowEnd = "";
     };
   }, [key]);

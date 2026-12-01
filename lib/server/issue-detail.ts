@@ -246,7 +246,7 @@ async function removedDetail(number: number, reason: string | null): Promise<Iss
 
 /** Body from the sync cache (read per item, S5), rendered locally (no comments). */
 export async function cachedDetail(store: ReadModel, number: number, reason: string | null): Promise<IssueDetail | null> {
-  const issue = [...store.issues.values()].find((i) => i.number === number);
+  const issue = store.issueByNumber(number);
   if (!issue) return removedDetail(number, reason);
   const body = await cachedBody(issue.nodeId, issue.body);
   return {
@@ -273,7 +273,7 @@ export async function demoDetail(store: ReadModel, number: number): Promise<Issu
   const base = await cachedDetail(store, number, null);
   if (!base) return null;
   const users = [...store.ghUsers.values()].map((u) => u.login);
-  const issue = [...store.issues.values()].find((i) => i.number === number)!;
+  const issue = store.issueByNumber(number)!;
   const count = number % 4;
   const start = Date.parse(issue.createdAt);
   const span = Math.max(1, Date.parse(issue.updatedAt) - start);

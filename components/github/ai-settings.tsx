@@ -36,8 +36,9 @@ type View = {
 
 const PROVIDER_LABEL: Record<AiProvider, string> = { off: "Off", "claude-code": "Claude Code (your own Claude login)", openai: "OpenAI-compatible endpoint" };
 const TRANSCRIBE_LABEL: Record<TranscribeApi, string> = { openai: "OpenAI-compatible endpoint", local: "Local dictation app" };
-const field = "h-9 min-w-0 rounded-md border border-line bg-field px-2.5 text-[12.5px] outline-none hover:border-line-field focus:border-focus";
-const button = "inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-3 font-medium hover:bg-hover disabled:opacity-60";
+const field = fieldClass("lg");
+import { buttonClass, fieldClass } from "../ui/button";
+const button = buttonClass("outline", "md");
 const CUSTOM = "__custom";
 
 async function call(url: string, body?: unknown): Promise<Record<string, unknown>> {
@@ -196,21 +197,21 @@ export function AiSettingsSection() {
   const custom = customModel || !draft.model || !options.includes(draft.model);
   return (
     <section id="ai" aria-labelledby="ai-settings" className="space-y-5 border-t border-line pt-6">
-      <h2 id="ai-settings" className="text-[15px] font-semibold">
+      <h2 id="ai-settings" className="text-dmd font-semibold">
         AI assist
       </h2>
-      <p className="text-[12.5px] text-muted">
+      <p className="text-dsm text-muted">
         Optional help with triage and tasks. It only suggests; you decide. It is off until you choose a provider and it passes Test connection, and it runs only when you ask.
       </p>
 
       {message && (
-        <p role={message.kind === "error" ? "alert" : "status"} className={`text-[12.5px] font-medium ${message.kind === "error" ? "text-critical" : ""}`} data-ai-message>
+        <p role={message.kind === "error" ? "alert" : "status"} className={`text-dsm font-medium ${message.kind === "error" ? "text-critical" : ""}`} data-ai-message>
           {message.text}
         </p>
       )}
 
       <div className="space-y-1.5">
-        <label htmlFor="ai-provider" className="block text-[12.5px] font-medium">
+        <label htmlFor="ai-provider" className="block text-dsm font-medium">
           Provider
         </label>
         <select id="ai-provider" value={provider} disabled={!view} onChange={(e) => pickProvider(e.target.value as AiProvider)} className={`${field} w-full max-w-sm`}>
@@ -220,24 +221,24 @@ export function AiSettingsSection() {
             </option>
           ))}
         </select>
-        {provider !== "off" && view && <p className="text-[11.5px] text-faint">{view.destinations[provider]}</p>}
-        {isClaude && <p className="text-[11.5px] text-faint">Needs the Claude Code CLI (claude) installed and signed in; the Claude desktop app alone is not enough. Deska stores no Anthropic key.</p>}
+        {provider !== "off" && view && <p className="text-dxs text-faint">{view.destinations[provider]}</p>}
+        {isClaude && <p className="text-dxs text-faint">Needs the Claude Code CLI (claude) installed and signed in; the Claude desktop app alone is not enough. Deska stores no Anthropic key.</p>}
       </div>
 
       {provider !== "off" && (
         <>
           {provider === "openai" && (
             <div className="space-y-1.5">
-              <label htmlFor="ai-base-url" className="block text-[12.5px] font-medium">
+              <label htmlFor="ai-base-url" className="block text-dsm font-medium">
                 Base URL
               </label>
               <input id="ai-base-url" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} placeholder="http://localhost:11434/v1" spellCheck={false} autoCapitalize="off" className={`${field} w-full font-mono`} />
-              <p className="text-[11.5px] text-faint">https for any host; plain http only for this machine and your own network.</p>
+              <p className="text-dxs text-faint">https for any host; plain http only for this machine and your own network.</p>
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label htmlFor="ai-model" className="block text-[12.5px] font-medium">
+            <label htmlFor="ai-model" className="block text-dsm font-medium">
               Model
             </label>
             <select
@@ -274,24 +275,24 @@ export function AiSettingsSection() {
               />
             )}
             {isClaude ? (
-              <p className="text-[11.5px] text-faint">sonnet, opus and haiku are aliases the CLI resolves to the current model of that kind. A custom name is passed as it is.</p>
+              <p className="text-dxs text-faint">sonnet, opus and haiku are aliases the CLI resolves to the current model of that kind. A custom name is passed as it is.</p>
             ) : modelsLoading ? (
-              <p className="text-[11.5px] text-faint">Loading the endpoint's model list…</p>
+              <p className="text-dxs text-faint">Loading the endpoint's model list…</p>
             ) : modelsError ? (
-              <p className="text-[11.5px] text-faint">Could not list models: {modelsError} You can still type one.</p>
+              <p className="text-dxs text-faint">Could not list models: {modelsError} You can still type one.</p>
             ) : models.length > 0 ? (
-              <p className="text-[11.5px] text-faint">{models.length} models listed by the endpoint. You can also type one.</p>
+              <p className="text-dxs text-faint">{models.length} models listed by the endpoint. You can also type one.</p>
             ) : (
-              <p className="text-[11.5px] text-faint">The endpoint lists no models. Type the model name.</p>
+              <p className="text-dxs text-faint">The endpoint lists no models. Type the model name.</p>
             )}
           </div>
 
           {isClaude ? (
             view && !view.claude.found ? (
-              <p className="text-[11.5px] text-faint">Claude Code is not installed, so there is no effort to choose. Install it, then test the connection.</p>
+              <p className="text-dxs text-faint">Claude Code is not installed, so there is no effort to choose. Install it, then test the connection.</p>
             ) : view?.claude.effort ? (
               <div className="space-y-1.5">
-                <label htmlFor="ai-effort" className="block text-[12.5px] font-medium">
+                <label htmlFor="ai-effort" className="block text-dsm font-medium">
                   Effort
                 </label>
                 <select id="ai-effort" value={draft.effort} onChange={(e) => setDraft({ ...draft, effort: e.target.value as AiEffort })} className={`${field} w-40`}>
@@ -301,18 +302,18 @@ export function AiSettingsSection() {
                     </option>
                   ))}
                 </select>
-                <p className="text-[11.5px] text-faint">Passed to Claude Code as --effort. Default lets the CLI decide.</p>
+                <p className="text-dxs text-faint">Passed to Claude Code as --effort. Default lets the CLI decide.</p>
               </div>
             ) : (
-              view && <p className="text-[11.5px] text-faint">This Claude Code version has no --effort option. Update Claude Code to choose an effort.</p>
+              view && <p className="text-dxs text-faint">This Claude Code version has no --effort option. Update Claude Code to choose an effort.</p>
             )
           ) : (
-            <p className="text-[11.5px] text-faint">Effort is not available for this provider.</p>
+            <p className="text-dxs text-faint">Effort is not available for this provider.</p>
           )}
 
           {provider === "openai" && (
             <div className="space-y-1.5" data-ai-key>
-              <label htmlFor="ai-key" className="block text-[12.5px] font-medium">
+              <label htmlFor="ai-key" className="block text-dsm font-medium">
                 API key (optional)
               </label>
               {bridge ? (
@@ -328,23 +329,23 @@ export function AiSettingsSection() {
                       </button>
                     )}
                   </div>
-                  <p className="text-[11.5px] text-faint">Stored encrypted with your macOS keychain. It goes only to this endpoint.</p>
+                  <p className="text-dxs text-faint">Stored encrypted with your macOS keychain. It goes only to this endpoint.</p>
                 </>
               ) : (
-                <p className="text-[12.5px] text-muted">API keys can be entered in the desktop app only.</p>
+                <p className="text-dsm text-muted">API keys can be entered in the desktop app only.</p>
               )}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label htmlFor="ai-timeout" className="block text-[12.5px] font-medium">
+            <label htmlFor="ai-timeout" className="block text-dsm font-medium">
               Timeout (seconds)
             </label>
             <input id="ai-timeout" type="number" min={MIN_TIMEOUT_SEC} max={MAX_TIMEOUT_SEC} value={draft.timeoutSec} onChange={(e) => setDraft({ ...draft, timeoutSec: Number(e.target.value) })} className={`${field} w-28`} />
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="ai-extra" className="block text-[12.5px] font-medium">
+            <label htmlFor="ai-extra" className="block text-dsm font-medium">
               Extra instructions
             </label>
             <textarea
@@ -354,24 +355,24 @@ export function AiSettingsSection() {
               onChange={(e) => setDraft({ ...draft, extraInstructions: e.target.value })}
               rows={3}
               placeholder="Team conventions, what your labels mean…"
-              className="w-full rounded-md border border-line bg-field p-2.5 text-[12.5px] outline-none hover:border-line-field focus:border-focus"
+              className="w-full rounded-md border border-line bg-field p-2.5 text-dsm outline-none hover:border-line-field focus:border-focus"
             />
-            <p className="text-[11.5px] text-faint">Added to every prompt.</p>
+            <p className="text-dxs text-faint">Added to every prompt.</p>
           </div>
 
         </>
       )}
 
       <div className="space-y-3 border-t border-line-soft pt-4" data-ai-transcription>
-        <h3 className="text-[13px] font-semibold">Transcription (Ramble)</h3>
-        <p className="text-[12.5px] text-muted">
+        <h3 className="text-dsm font-semibold">Transcription (Ramble)</h3>
+        <p className="text-dsm text-muted">
           A voice note is turned into text here, then the provider above turns the text into tasks.
           {draft.transcribeApi === "local"
             ? " The local dictation app transcribes it on this Mac with the model you selected there."
             : ` Leave the base URL empty to use the OpenAI-compatible chat endpoint${provider === "openai" && draft.baseUrl ? ` (${draft.baseUrl})` : ""}. Claude Code has no audio input, so set an endpoint here.`}
         </p>
         <div className="space-y-1.5">
-          <label htmlFor="ai-transcribe-api" className="block text-[12.5px] font-medium">
+          <label htmlFor="ai-transcribe-api" className="block text-dsm font-medium">
             Transcription source
           </label>
           <select
@@ -392,7 +393,7 @@ export function AiSettingsSection() {
         {draft.transcribeApi === "openai" ? (
           <>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-[12.5px] font-medium">
+              <label className="block text-dsm font-medium">
                 Transcription base URL
                 <input
                   id="ai-transcribe-url"
@@ -405,7 +406,7 @@ export function AiSettingsSection() {
                   className={`mt-1 ${field} w-full font-mono`}
                 />
               </label>
-              <label className="block text-[12.5px] font-medium">
+              <label className="block text-dsm font-medium">
                 Transcription model
                 <input
                   id="ai-transcribe-model"
@@ -420,7 +421,7 @@ export function AiSettingsSection() {
               </label>
             </div>
             <div className="space-y-1.5" data-ai-transcribe-key>
-              <label htmlFor="ai-transcribe-key" className="block text-[12.5px] font-medium">
+              <label htmlFor="ai-transcribe-key" className="block text-dsm font-medium">
                 Transcription API key (optional)
               </label>
               {transcribeBridge ? (
@@ -446,16 +447,16 @@ export function AiSettingsSection() {
                       </button>
                     )}
                   </div>
-                  <p className="text-[11.5px] text-faint">Stored encrypted with your macOS keychain. It goes only to this endpoint.</p>
+                  <p className="text-dxs text-faint">Stored encrypted with your macOS keychain. It goes only to this endpoint.</p>
                 </>
               ) : (
-                <p className="text-[12.5px] text-muted">Keys can be entered in the desktop app only.</p>
+                <p className="text-dsm text-muted">Keys can be entered in the desktop app only.</p>
               )}
             </div>
           </>
         ) : (
           <div className="space-y-1.5">
-            <label htmlFor="ai-transcribe-local-url" className="block text-[12.5px] font-medium">
+            <label htmlFor="ai-transcribe-local-url" className="block text-dsm font-medium">
               Local server URL
             </label>
             <div className="flex max-w-md gap-2">
@@ -473,7 +474,7 @@ export function AiSettingsSection() {
                 {busy ? "Working…" : "Check server"}
               </button>
             </div>
-            <p className="text-[11.5px] text-faint">
+            <p className="text-dxs text-faint">
               Start the dictation app and turn on its local server. Deska sends the recording only to this Mac; no key is needed and the model is not copied.
             </p>
           </div>
@@ -489,7 +490,7 @@ export function AiSettingsSection() {
             <button type="button" disabled={busy} onClick={() => void test()} className={button} data-ai-test>
               {busy ? "Working…" : "Test connection"}
             </button>
-            <span className="text-[12.5px] text-muted" data-ai-verified>
+            <span className="text-dsm text-muted" data-ai-verified>
               {view?.verified && !dirty ? "Tested. AI assist is on." : "Not tested. Nothing is sent until the test passes."}
             </span>
           </>
@@ -498,16 +499,16 @@ export function AiSettingsSection() {
 
       {view && (
         <div className="space-y-2" data-ai-sends>
-          <h3 className="text-[13px] font-semibold">What is sent, per feature</h3>
-          <ul className="space-y-1.5 text-[12.5px] text-muted">
+          <h3 className="text-dsm font-semibold">What is sent, per feature</h3>
+          <ul className="space-y-1.5 text-dsm text-muted">
             {view.features.map((f) => (
               <li key={f.id}>
                 <strong className="text-fg">{f.name}:</strong> {f.sends}
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-muted">Never sent: {view.neverSent}</p>
-          <p className="text-[11.5px] text-faint">The model gets no tools, no files and no network from Deska. Its answers are shown as text; nothing is applied without you accepting it.</p>
+          <p className="text-dsm text-muted">Never sent: {view.neverSent}</p>
+          <p className="text-dxs text-faint">The model gets no tools, no files and no network from Deska. Its answers are shown as text; nothing is applied without you accepting it.</p>
         </div>
       )}
     </section>

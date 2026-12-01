@@ -6,6 +6,7 @@ import type { Recurrence, ReminderInput, Task } from "@/lib/tasks/model";
 import { parseQuickAdd, weekday } from "@/lib/tasks/quick-add";
 import { describeRule, firstOccurrence, formatRule, nextOccurrence, ordinal, parseRule, type Rule } from "@/lib/tasks/recurrence";
 import { Icon } from "../icons";
+import { fieldClass } from "../ui/button";
 import { btn, Popover } from "../ui/popover";
 
 // Recurrence and reminders on the task panel (SPEC §12.5, §12.6).
@@ -13,7 +14,7 @@ import { btn, Popover } from "../ui/popover";
 const ONLY_RECURRENCE = new Set(["recurrence"] as const);
 const BYDAY = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
 const WEEK = [1, 2, 3, 4, 5, 6, 0];
-const field = "h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] text-fg outline-none focus:border-[var(--focus)]";
+const field = fieldClass("sm");
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const dayName = (wd: number, style: "long" | "short" = "long") =>
@@ -125,7 +126,7 @@ function RepeatMenu({
     if (!p.recurrence) return setError(true);
     onPick(p.recurrence.rule, p.recurrence.fromCompletion, p.recurrence.label);
   };
-  const item = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] hover:bg-hover";
+  const item = "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm hover:bg-hover active:bg-active";
   const check = (on: boolean) => <Icon name="check" size={13} className={on ? "text-brand-text" : "invisible"} />;
   return (
     <div className="flex min-h-0 flex-col">
@@ -140,9 +141,9 @@ function RepeatMenu({
           }}
           onKeyDown={(e) => onEnter(e, typed)}
           placeholder="Type, e.g. every other friday"
-          className="h-7 w-full bg-transparent text-[13px] outline-none placeholder:text-faint"
+          className="h-7 w-full bg-transparent text-dsm outline-none placeholder:text-faint"
         />
-        {error && <p className="text-[11.5px] text-critical">Try “every monday”, “every 2 weeks” or “every! 3 days”</p>}
+        {error && <p className="text-dxs text-critical">Try “every monday”, “every 2 weeks” or “every! 3 days”</p>}
       </div>
       <div className="min-h-0 overflow-y-auto p-1" role="group" aria-label="Repeat options">
         <button type="button" onClick={onNone} className={item}>
@@ -153,14 +154,14 @@ function RepeatMenu({
           <button key={p.rule} type="button" onClick={() => onPick(p.rule, false)} className={item}>
             {check(value?.rule === p.rule && !value.fromCompletion)}
             <span className="min-w-0 flex-1 truncate">{p.label}</span>
-            {p.hint && <span className="shrink-0 text-[11.5px] text-faint">{p.hint}</span>}
+            {p.hint && <span className="shrink-0 text-dxs text-faint">{p.hint}</span>}
           </button>
         ))}
         <div className="my-1 border-t border-line" />
         <button type="button" onClick={onCustom} className={item}>
           {check(Boolean(value) && !isPreset)}
           <span className="min-w-0 flex-1 truncate">{value && !isPreset ? capital(value.text) : "Custom…"}</span>
-          <span className="shrink-0 text-[11.5px] text-faint">{value && !isPreset ? "Edit" : ""}</span>
+          <span className="shrink-0 text-dxs text-faint">{value && !isPreset ? "Edit" : ""}</span>
           <Icon name="chevronRight" size={13} className="text-faint" />
         </button>
       </div>
@@ -207,7 +208,7 @@ function CustomRepeat({
   const toggle = (d: number) => setDays((ds) => (ds.includes(d) ? (ds.length > 1 ? ds.filter((x) => x !== d) : ds) : [...ds, d]));
 
   return (
-    <div className="space-y-3 p-3 text-[13px]" aria-label="Custom repeat" role="group">
+    <div className="space-y-3 p-3 text-dsm" aria-label="Custom repeat" role="group">
       <div className="flex items-center gap-1">
         <button type="button" onClick={onBack} className={btn.icon} aria-label="Back to repeat options">
           <Icon name="chevronLeft" size={14} />
@@ -249,8 +250,8 @@ function CustomRepeat({
                 aria-label={dayName(d)}
                 title={dayName(d)}
                 onClick={() => toggle(d)}
-                className={`grid size-8 place-items-center rounded-full border text-[12px] font-medium transition-colors ${
-                  on ? "border-brand-border bg-brand text-brand-on" : "border-line text-muted hover:bg-hover hover:text-fg"
+                className={`grid size-8 place-items-center rounded-full border text-dxs font-medium transition-colors ${
+                  on ? "border-brand-border bg-brand text-brand-on" : "border-line text-muted hover:bg-hover active:bg-active hover:text-fg"
                 }`}
               >
                 {dayName(d, "short").slice(0, 2)}
@@ -275,10 +276,10 @@ function CustomRepeat({
         <input type="checkbox" checked={fromCompletion} onChange={(e) => setFromCompletion(e.target.checked)} className="mt-0.5 accent-[var(--brand)]" />
         <span>
           Count from completion
-          <span className="block text-[11.5px] text-faint">The next date counts from the day you complete it, not from the due date.</span>
+          <span className="block text-dxs text-faint">The next date counts from the day you complete it, not from the due date.</span>
         </span>
       </label>
-      <div className="rounded-md bg-hover px-2.5 py-2 text-[12.5px]" aria-live="polite">
+      <div className="rounded-md bg-hover px-2.5 py-2 text-dsm" aria-live="polite">
         <p className="font-medium">{capital(label)}</p>
         <p className="text-muted">
           {fromCompletion ? `Starts ${shortDate(first)}` : `Next: ${[...new Set(upcoming)].map(shortDate).join(" · ")}`}
@@ -328,14 +329,14 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       {task.dueTime && (
-        <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line px-2 text-[12px] text-muted" title="Timed tasks always remind at their due time">
+        <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line px-2 text-dxs text-muted" title="Timed tasks always remind at their due time">
           <Icon name="clock" size={12} /> At {task.dueTime}
         </span>
       )}
       {task.reminders.map((r, i) => (
-        <span key={r.id} className="inline-flex h-6 items-center gap-1 rounded-full border border-line pl-2 pr-0.5 text-[12px] text-muted">
+        <span key={r.id} className="inline-flex h-6 items-center gap-1 rounded-full border border-line pl-2 pr-0.5 text-dxs text-muted">
           <Icon name="bell" size={12} /> {describe(r, task, tz)}
-          <button type="button" onClick={() => onChange(current.filter((_, j) => j !== i))} aria-label="Remove reminder" className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover hover:text-fg">
+          <button type="button" onClick={() => onChange(current.filter((_, j) => j !== i))} aria-label="Remove reminder" className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="x" size={11} />
           </button>
         </span>
@@ -347,7 +348,7 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
               aria-label="Remind before"
               defaultValue=""
               onChange={(e) => e.target.value !== "" && add({ kind: "relative", offsetMin: Number(e.target.value) })}
-              className="h-7 rounded-md border border-line bg-surface px-1.5 text-[12.5px] outline-none"
+              className={fieldClass("sm", "px-1.5")}
             >
               <option value="" disabled>
                 Before due…
@@ -359,7 +360,7 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
               ))}
             </select>
           )}
-          <input type="datetime-local" aria-label="Remind at" value={at} onChange={(e) => setAt(e.target.value)} className="h-7 rounded-md border border-line bg-surface px-2 text-[12.5px] outline-none" />
+          <input type="datetime-local" aria-label="Remind at" value={at} onChange={(e) => setAt(e.target.value)} className={fieldClass("sm")} />
           <button
             type="button"
             disabled={!at}
@@ -380,7 +381,7 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
           <Icon name="plus" size={13} /> Reminder
         </button>
       )}
-      {!task.dueTime && task.reminders.length === 0 && !adding && <span className="text-[11.5px] text-faint">All-day tasks don&apos;t remind unless you add one</span>}
+      {!task.dueTime && task.reminders.length === 0 && !adding && <span className="text-dxs text-faint">All-day tasks don&apos;t remind unless you add one</span>}
     </span>
   );
 }

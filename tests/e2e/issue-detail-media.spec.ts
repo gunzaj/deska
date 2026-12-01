@@ -87,7 +87,10 @@ test("a video whose signed URL expired gets a new one", async ({ browser }) => {
   const video = page.getByRole("complementary", { name: "Issue #101" }).locator("[data-issue-description] video");
   await expect(video).toHaveAttribute("src", `${clip}?jwt=new`);
   await expect.poll(() => videoLoads.includes("?jwt=new")).toBe(true);
-  await page.waitForTimeout(500);
+  // The second URL failed too: the refresh gives up and marks the player, so
+  // this waits for the settled state rather than a fixed pause.
+  await expect(video).toHaveAttribute("data-media-expired", "");
   expect(renderings).toBe(1);
+  expect(videoLoads.filter((s) => s === "?jwt=new")).toHaveLength(1);
   await context.close();
 });

@@ -4,6 +4,7 @@
 // reconcile, and an ID the metadata never explains costs one fetch, not one
 // per cycle. Runs on in-memory PGlite (tests/setup/db.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 describe("metadata refresh on unknown IDs (Postgres)", async () => {
@@ -22,7 +23,7 @@ describe("metadata refresh on unknown IDs (Postgres)", async () => {
   const link = (label: string) => q(`INSERT INTO issue_labels (issue_id, label_id) SELECT id, '${label}' FROM issues WHERE gh_node_id = 'I_epic'`);
 
   beforeEach(async () => {
-    await q(`TRUNCATE issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state, tasks, task_links RESTART IDENTITY CASCADE`);
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   });
 

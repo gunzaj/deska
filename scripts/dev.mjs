@@ -27,5 +27,10 @@ if (!configured) {
 }
 
 const bin = existsSync("node_modules/.bin/next") ? "node_modules/.bin/next" : "next";
-const child = spawn(bin, ["dev", ...process.argv.slice(2)], { stdio: "inherit", env });
+// Loopback only. `next dev` otherwise listens on every interface, which puts
+// the local-only API (exports, resets, AI settings) on the local network
+// (SPEC §2.2, §4.7). Pass `-H` yourself to override it deliberately.
+const args = process.argv.slice(2);
+const host = args.includes("-H") || args.includes("--hostname") ? [] : ["-H", "127.0.0.1"];
+const child = spawn(bin, ["dev", ...host, ...args], { stdio: "inherit", env });
 child.on("exit", (code, signal) => (signal ? process.kill(process.pid, signal) : process.exit(code ?? 0)));

@@ -2,6 +2,7 @@
 // parts hold; with any part off, `writeContext()` refuses before the outbox is
 // touched, so nothing is ever sent. Runs on an in-memory PGlite database.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
@@ -28,7 +29,7 @@ describe("the write gate (W0, SPEC §3.4)", async () => {
     resetSettingsCache();
     setLocalToken(null, "launch");
     await getDb().execute(sql`DELETE FROM app_settings WHERE key IN (${WRITES_KEY}, ${ACCESS_KEY})`);
-    await getDb().execute(sql`TRUNCATE issues, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`);
+    await resetTables();
     await importFull(fixtureSnapshot(), new PostgresStore());
   });
 

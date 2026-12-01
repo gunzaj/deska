@@ -1,8 +1,7 @@
 // F6 against Postgres: the watchlist and what changed since the last look.
 // Runs on an in-memory PGlite database (tests/setup/db.ts).
 import { beforeEach, describe, expect, it } from "vitest";
-import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { resetTables } from "../setup/db";
 import { importFull } from "@/lib/sync/import";
 import { PostgresStore } from "@/lib/sync/store-postgres";
 import { collectWatchChanges } from "@/lib/watch/changes";
@@ -11,9 +10,7 @@ import { saveView } from "@/lib/views/runtime";
 import { fixtureSnapshot } from "../fixtures/github";
 
 async function truncate() {
-  await getDb().execute(
-    sql`TRUNCATE watches, views, issues, issue_labels, issue_assignees, project_items, project_scan_seen, field_options, iterations, project_fields, labels, milestones, gh_users, issue_types, sync_state RESTART IDENTITY CASCADE`,
-  );
+  await resetTables();
 }
 const tick = () => new Promise((r) => setTimeout(r, 15));
 

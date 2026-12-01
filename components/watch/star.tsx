@@ -16,7 +16,7 @@ export function WatchStar({ kind, id, className = "" }: { kind: WatchKind; id: s
       aria-label={on ? "Stop watching" : "Watch"}
       title={on ? "Watching: see what changes on the Watching page. Click to stop." : "Watch this to see what changes"}
       data-watch-star
-      className={`grid size-7 place-items-center rounded-md hover:bg-hover ${on ? "text-warning" : "text-faint hover:text-fg"} ${className}`}
+      className={`grid size-7 place-items-center rounded-md hover:bg-hover active:bg-active ${on ? "text-warning" : "text-faint hover:text-fg"} ${className}`}
     >
       <Icon name="star" size={15} className={on ? "fill-current" : ""} />
     </button>
