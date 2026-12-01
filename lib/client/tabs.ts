@@ -15,6 +15,8 @@ export type Tab = {
   scroll?: number;
   /** Where a closed tab stood, so ⌘⇧T puts it back there. */
   closedAt?: number;
+  /** Pinned to the left of the strip; a pinned tab cannot be closed. */
+  pinned?: boolean;
 };
 
 export type TabsState = {
@@ -107,15 +109,39 @@ function mapActive(s: TabsState, f: (t: Tab) => Tab): TabsState {
   return { ...s, tabs: s.tabs.map((t) => (t.id === s.active ? f(t) : t)) };
 }
 
+/** Pinned tabs first, each group in its own order: the one invariant the strip shows. */
+function settle<T extends { pinned?: boolean }>(tabs: T[]): T[] {
+  const pinned = tabs.filter((t) => t.pinned);
+  if (pinned.length === 0 || pinned.length === tabs.length) return tabs;
+  return [...pinned, ...tabs.filter((t) => !t.pinned)];
+}
+
+export function isPinned(s: TabsState, id: string): boolean {
+  return s.tabs.some((t) => t.id === id && t.pinned === true);
+}
+
+/** How many tabs sit left of the normal ones. */
+function pinnedCount(tabs: Tab[]): number {
+  return tabs.filter((t) => t.pinned).length;
+}
+
 /**
  * The active tab's page changed to `url` by in-app navigation. `keep` holds
  * the current step even when the panel moved to another issue (walking a list
  * with J/K is one step, not one per row).
  */
-export function recordNavigation(s: TabsState, url: string, keep = false): TabsState {
+export function recordNavigation(s: TabsState, url: string, keep = false, replace = false): TabsState {
   return mapActive(s, (t) => {
     const cur = currentUrl(t);
     if (cur === url) return t;
+    // A redirect (say /settings to /settings/general) takes the place of the
+    // step it came from, so Back leaves the page instead of bouncing through
+    // the redirect again.
+    if (replace) {
+      const entries = [...t.entries];
+      entries[t.index] = url;
+      return { ...t, entries };
+    }
     const a = split(cur);
     const b = split(url);
     if (classifyNav(cur, url) === "push" && !(keep && a.path === b.path)) {
@@ -167,16 +193,20 @@ export function openTab(s: TabsState, url: string, activate: boolean): { state: 
   const at = s.tabs.findIndex((t) => t.id === s.active);
   let insert = at + 1;
   while (insert < s.tabs.length && s.tabs[insert]!.opener === s.active) insert += 1;
+  // A new tab is never pinned, so it lands after the pinned block even when the
+  // tab that opened it is pinned.
+  insert = Math.max(insert, pinnedCount(s.tabs));
   const tabs = [...s.tabs.slice(0, insert), tab, ...s.tabs.slice(insert)];
   return { state: { ...s, tabs, active: activate ? tab.id : s.active }, id: tab.id, existing: false, full: false };
 }
 
-/** Close a tab. The last tab never closes (closing the window is the caller's job). */
+/** Close a tab. The last tab never closes (closing the window is the caller's job), and a pinned tab never closes. */
 export function closeTab(s: TabsState, id: string): TabsState {
   if (s.tabs.length <= 1) return s;
   const at = s.tabs.findIndex((t) => t.id === id);
   if (at < 0) return s;
   const gone = s.tabs[at]!;
+  if (gone.pinned) return s;
   const tabs = s.tabs.filter((t) => t.id !== id);
   let active = s.active;
   if (s.active === id) {
@@ -191,11 +221,51 @@ export function closeTab(s: TabsState, id: string): TabsState {
   return { tabs: cleaned, active, closed: [...s.closed, { ...gone, opener: undefined, closedAt: at }].slice(-MAX_CLOSED) };
 }
 
+/**
+ * Pin a tab: it moves to the right end of the pinned block and stops closing.
+ * Only its place and its closability change; its history stays its own.
+ */
+export function pinTab(s: TabsState, id: string): TabsState {
+  const at = s.tabs.findIndex((t) => t.id === id);
+  if (at < 0 || s.tabs[at]!.pinned) return s;
+  const tab = { ...s.tabs[at]!, pinned: true };
+  const rest = s.tabs.filter((t) => t.id !== id);
+  const cut = pinnedCount(rest);
+  return { ...s, tabs: [...rest.slice(0, cut), tab, ...rest.slice(cut)] };
+}
+
+/** Unpin a tab: it lands at the left edge of the normal tabs, next to the pinned block. */
+export function unpinTab(s: TabsState, id: string): TabsState {
+  const at = s.tabs.findIndex((t) => t.id === id);
+  if (at < 0 || !s.tabs[at]!.pinned) return s;
+  const tab: Tab = { ...s.tabs[at]!, pinned: undefined };
+  const rest = s.tabs.filter((t) => t.id !== id);
+  const cut = pinnedCount(rest);
+  return { ...s, tabs: [...rest.slice(0, cut), tab, ...rest.slice(cut)] };
+}
+
+/**
+ * Drag a tab to `to`, an insertion place measured in the strip without the tab
+ * itself. Dropping inside the pinned block pins it, dropping outside unpins it:
+ * the block edge is the pin, as in a browser.
+ */
+export function moveTab(s: TabsState, id: string, to: number): TabsState {
+  const from = s.tabs.findIndex((t) => t.id === id);
+  if (from < 0) return s;
+  const rest = s.tabs.filter((t) => t.id !== id);
+  const at = Math.max(0, Math.min(Math.round(to), rest.length));
+  if (at === from) return s;
+  const pinned = at < pinnedCount(rest);
+  const tab: Tab = { ...s.tabs[from]!, pinned: pinned ? true : undefined };
+  return { ...s, tabs: [...rest.slice(0, at), tab, ...rest.slice(at)] };
+}
+
 export function reopenClosed(s: TabsState): TabsState {
   const closed = s.closed.at(-1);
   if (!closed || s.tabs.length >= MAX_TABS) return s;
   const { closedAt, ...tab } = closed;
-  const at = Math.min(closedAt ?? s.tabs.length, s.tabs.length);
+  // A closed tab was never pinned; it reopens at the left of the normal tabs at most.
+  const at = Math.min(Math.max(closedAt ?? s.tabs.length, pinnedCount(s.tabs)), s.tabs.length);
   const tabs = [...s.tabs.slice(0, at), tab, ...s.tabs.slice(at)];
   return { tabs, active: tab.id, closed: s.closed.slice(0, -1) };
 }
@@ -229,7 +299,7 @@ export function setScroll(s: TabsState, id: string, scroll: number): TabsState {
 }
 
 /** What is kept across relaunches: tabs and the active one, not the closed stack. */
-export type SavedTabs = { tabs: { entries: string[]; index: number }[]; active: number };
+export type SavedTabs = { tabs: { entries: string[]; index: number; pinned?: true }[]; active: number };
 
 /**
  * A tab's history with only the URLs a tab may show. The entry shown stays the
@@ -252,11 +322,11 @@ function cleanHistory(entries: unknown[], index: number): { entries: string[]; i
 export function serialize(s: TabsState): SavedTabs {
   const tabs: SavedTabs["tabs"] = [];
   let active = 0;
-  for (const t of s.tabs) {
+  for (const t of settle(s.tabs)) {
     const clean = cleanHistory(t.entries, t.index);
     if (!clean) continue;
     if (t.id === s.active) active = tabs.length;
-    tabs.push(clean);
+    tabs.push(t.pinned ? { ...clean, pinned: true } : clean);
   }
   return { tabs, active };
 }
@@ -273,12 +343,16 @@ export function parseSaved(v: unknown): SavedTabs | null {
     if (!Array.isArray(entries)) continue;
     const i = (t as { index?: unknown }).index;
     const clean = cleanHistory(entries, Number.isInteger(i) ? Math.max(i as number, 0) : entries.length - 1);
-    if (clean) tabs.push(clean);
+    if (!clean) continue;
+    tabs.push((t as { pinned?: unknown }).pinned === true ? { ...clean, pinned: true } : clean);
   }
   if (!tabs.length) return null;
+  // A save made before pinning existed has none; a hand-edited one may be in any
+  // order. The pinned block is put back first, and `active` follows its tab.
   const a = (v as { active?: unknown }).active;
-  const active = Number.isInteger(a) ? Math.min(Math.max(a as number, 0), tabs.length - 1) : 0;
-  return { tabs, active };
+  const shown = tabs[Math.min(Math.max(Number.isInteger(a) ? (a as number) : 0, 0), tabs.length - 1)]!;
+  const ordered = settle(tabs);
+  return { tabs: ordered, active: ordered.indexOf(shown) };
 }
 
 /**
@@ -288,7 +362,9 @@ export function parseSaved(v: unknown): SavedTabs | null {
  */
 export function restore(saved: SavedTabs | null, launchUrl: string, isHome: boolean): TabsState {
   if (!saved) return initTabs(launchUrl);
-  const tabs: Tab[] = saved.tabs.map((t) => ({ id: newTabId(), entries: t.entries, index: t.index }));
-  const state: TabsState = { tabs, active: tabs[saved.active]!.id, closed: [] };
+  const r = saved.tabs.map((t) => ({ id: newTabId(), entries: t.entries, index: t.index, pinned: t.pinned }));
+  const tabs: Tab[] = settle(r);
+  const shown = r[saved.active] ?? r[0]!;
+  const state: TabsState = { tabs, active: shown.id, closed: [] };
   return isHome ? state : recordNavigation(state, launchUrl);
 }

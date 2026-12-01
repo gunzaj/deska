@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activate,
   activateNumber,
   activeTab,
   classifyNav,
@@ -7,16 +8,20 @@ import {
   currentUrl,
   cycle,
   initTabs,
+  isPinned,
   isTabUrl,
   MAX_TABS,
+  moveTab,
   normalizeUrl,
   openTab,
   parseSaved,
+  pinTab,
   recordNavigation,
   reopenClosed,
   restore,
   serialize,
   step,
+  unpinTab,
   type TabsState,
 } from "@/lib/client/tabs";
 
@@ -162,6 +167,184 @@ describe("opening and closing tabs", () => {
     expect(activateNumber(s, 7)).toBe(s);
     expect(currentUrl(activeTab(cycle(activateNumber(s, 9), 1)))).toBe("/a");
     expect(currentUrl(activeTab(cycle(activateNumber(s, 1), -1)))).toBe("/d");
+  });
+});
+
+describe("pinned tabs", () => {
+  const three = () =>
+    restore(
+      {
+        tabs: [
+          { entries: ["/my"], index: 0 },
+          { entries: ["/backlog"], index: 0 },
+          { entries: ["/issues/100"], index: 0 },
+        ],
+        active: 2,
+      },
+      "/my",
+      true,
+    );
+  const idOf = (s: TabsState, url: string) => s.tabs.find((t) => currentUrl(t) === url)!.id;
+  const pinnedCount = (s: TabsState) => s.tabs.filter((t) => t.pinned).length;
+
+  it("pinning moves a tab to the right end of the pinned block, which is always leftmost", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/issues/100"));
+    expect(urls(s)).toEqual(["/issues/100", "/my", "/backlog"]);
+    s = pinTab(s, idOf(s, "/backlog"));
+    expect(urls(s)).toEqual(["/issues/100", "/backlog", "/my"]);
+    expect(pinnedCount(s)).toBe(2);
+    // Pinning twice is nothing, and the active tab is not switched.
+    expect(pinTab(s, idOf(s, "/backlog"))).toBe(s);
+    expect(currentUrl(activeTab(s))).toBe("/issues/100");
+    expect(isPinned(s, idOf(s, "/my"))).toBe(false);
+  });
+
+  it("a pinned tab cannot be closed, by any path; unpinning puts it left of the normal tabs", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/issues/100"));
+    const pinned = idOf(s, "/issues/100");
+    expect(closeTab(s, pinned)).toBe(s);
+    // The last tab still never closes.
+    let one = pinTab(initTabs("/my"), initTabs("/my").active);
+    one = pinTab(one, one.active);
+    expect(closeTab(one, one.active)).toBe(one);
+
+    s = unpinTab(s, pinned);
+    // The only pinned tab has nowhere else to go: it is already left of the normal ones.
+    expect(urls(s)).toEqual(["/issues/100", "/my", "/backlog"]);
+    expect(isPinned(s, pinned)).toBe(false);
+    expect(unpinTab(s, pinned)).toBe(s);
+    // And now it closes like any other.
+    s = closeTab(s, pinned);
+    expect(urls(s)).toEqual(["/my", "/backlog"]);
+    expect(s.closed.map((t) => currentUrl(t))).toEqual(["/issues/100"]);
+  });
+
+  it("pinning then unpinning puts the tab back where the pinned block ends", () => {
+    let s = three();
+    const id = idOf(s, "/backlog");
+    s = pinTab(s, id);
+    expect(urls(s)).toEqual(["/backlog", "/my", "/issues/100"]);
+    expect(isPinned(s, id)).toBe(true);
+    s = unpinTab(s, id);
+    expect(isPinned(s, id)).toBe(false);
+    expect(urls(s)).toEqual(["/backlog", "/my", "/issues/100"]);
+  });
+
+  it("a new tab opens after the pinned block even when the active tab is pinned", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/backlog"));
+    s = activate(s, idOf(s, "/backlog"));
+    expect(urls(s)).toEqual(["/backlog", "/my", "/issues/100"]);
+    s = openTab(s, "/epics", false).state;
+    expect(urls(s)).toEqual(["/backlog", "/epics", "/my", "/issues/100"]);
+    // Background tabs still line up after the tab that opened them inside the normal block.
+    s = activate(s, idOf(s, "/my"));
+    s = openTab(s, "/releases", false).state;
+    expect(urls(s)).toEqual(["/backlog", "/epics", "/my", "/releases", "/issues/100"]);
+  });
+
+  it("an issue already open in a pinned tab is found, not opened again", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/issues/100"));
+    const r = openTab(s, "/issues/100", true);
+    expect(r.existing).toBe(true);
+    expect(isPinned(r.state, r.id)).toBe(true);
+    expect(r.state.tabs).toHaveLength(3);
+    expect(currentUrl(activeTab(r.state))).toBe("/issues/100");
+  });
+
+  it("dragging places a tab exactly and the pinned edge pins or unpins it", () => {
+    let s = restore(
+      {
+        tabs: [
+          { entries: ["/issues/100"], index: 0, pinned: true },
+          { entries: ["/issues/101"], index: 0, pinned: true },
+          { entries: ["/my"], index: 0 },
+          { entries: ["/backlog"], index: 0 },
+        ],
+        active: 0,
+      },
+      "/my",
+      true,
+    );
+    // Inside the pinned block: reorders and stays pinned.
+    s = moveTab(s, idOf(s, "/issues/101"), 0);
+    expect(urls(s)).toEqual(["/issues/101", "/issues/100", "/my", "/backlog"]);
+    expect(pinnedCount(s)).toBe(2);
+    // A normal tab dropped into the pinned block is pinned there.
+    s = moveTab(s, idOf(s, "/backlog"), 1);
+    expect(urls(s)).toEqual(["/issues/101", "/backlog", "/issues/100", "/my"]);
+    expect(isPinned(s, idOf(s, "/backlog"))).toBe(true);
+    // And a pinned tab dropped past the edge is unpinned, exactly where it lands.
+    s = moveTab(s, idOf(s, "/backlog"), 3);
+    expect(urls(s)).toEqual(["/issues/101", "/issues/100", "/my", "/backlog"]);
+    expect(isPinned(s, idOf(s, "/backlog"))).toBe(false);
+    expect(moveTab(s, idOf(s, "/my"), 2)).toBe(s);
+    expect(moveTab(s, "nope", 0)).toBe(s);
+  });
+
+  it("a reopened tab never lands inside the pinned block", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/my"));
+    // Closed while standing right after the pinned block…
+    s = closeTab(s, idOf(s, "/backlog"));
+    expect(urls(s)).toEqual(["/my", "/issues/100"]);
+    // …and the block grows before it is reopened: it still comes back after it.
+    s = pinTab(s, idOf(s, "/issues/100"));
+    s = reopenClosed(s);
+    expect(urls(s)).toEqual(["/my", "/issues/100", "/backlog"]);
+    expect(isPinned(s, idOf(s, "/backlog"))).toBe(false);
+  });
+
+  it("pin state is saved, restored, and an old save still loads", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/issues/100"));
+    s = activate(s, idOf(s, "/issues/100"));
+    const saved = serialize(s);
+    expect(saved).toEqual({
+      tabs: [
+        { entries: ["/issues/100"], index: 0, pinned: true },
+        { entries: ["/my"], index: 0 },
+        { entries: ["/backlog"], index: 0 },
+      ],
+      active: 0,
+    });
+    expect(parseSaved(saved)).toEqual(saved);
+    expect(parseSaved(saved)).toEqual(serialize(restore(saved, "/my", true)));
+
+    // Hand-edited or older order: the pinned block is put back first, `active` follows its tab.
+    const messy = parseSaved({
+      tabs: [
+        { entries: ["/my"], index: 0 },
+        { entries: ["/issues/100"], index: 0, pinned: true },
+        { entries: ["/backlog"], index: 0 },
+      ],
+      active: 2,
+    });
+    expect(messy?.tabs.map((t) => t.entries[0])).toEqual(["/issues/100", "/my", "/backlog"]);
+    expect(messy?.active).toBe(2);
+
+    // A save from before pinning has no flag at all and restores exactly as it did.
+    const old = { tabs: [{ entries: ["/my"], index: 0 }, { entries: ["/issues/100"], index: 0 }], active: 1 };
+    expect(parseSaved(old)).toEqual(old);
+    expect(urls(restore(old, "/my", true))).toEqual(["/my", "/issues/100"]);
+    expect(pinnedCount(restore(old, "/my", true))).toBe(0);
+  });
+
+  it("pinned tabs keep their place in the ⌘1–⌘8 order and count toward the limit", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/issues/100"));
+    expect(currentUrl(activeTab(activateNumber(s, 1)))).toBe("/issues/100");
+    expect(currentUrl(activeTab(activateNumber(s, 2)))).toBe("/my");
+    expect(currentUrl(activeTab(activateNumber(s, 9)))).toBe("/backlog");
+
+    let full = initTabs("/my");
+    full = pinTab(full, full.active);
+    for (let n = 1; n < MAX_TABS; n++) full = openTab(full, `/issues/${n}`, false).state;
+    expect(full.tabs).toHaveLength(MAX_TABS);
+    expect(openTab(full, "/issues/9999", false).full).toBe(true);
   });
 });
 
