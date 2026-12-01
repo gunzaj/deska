@@ -13,6 +13,16 @@ async function start(page: import("@playwright/test").Page) {
 
 const rowIds = (page: import("@playwright/test").Page) => page.locator("[data-row-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row-id")));
 
+// The server keeps snoozes in memory, shared by every test: clear them after
+// each one, also when it failed, so a leftover snooze can't empty the next
+// test's queue.
+test.afterEach(async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const { snoozes } = (await (await page.request.get("/api/triage/snoozes")).json()) as { snoozes: { nodeId: string }[] };
+  for (const sn of snoozes) await page.request.delete(`/api/triage/snoozes?nodeId=${encodeURIComponent(sn.nodeId)}`);
+  await context.close();
+});
+
 test("start, skip twice, exit: the queue order is unchanged", async ({ browser }) => {
   const { context, page } = await as(browser);
   // Synthetic issues without Priority or Team make the queue long enough to walk.
@@ -57,9 +67,6 @@ test("writes off: the editing keys say so; Z snoozes and moves on, and the issue
   await expect(page.getByRole("button", { name: /^Snoozed \(1\)/ })).toBeVisible();
   await expect.poll(async () => (await rowIds(page)).length).toBe(before.length - 1);
   expect(await page.locator(`[data-issue="${shown}"]`).count()).toBe(0);
-  // The server keeps snoozes in memory between tests: leave none behind.
-  const { snoozes } = (await (await page.request.get("/api/triage/snoozes")).json()) as { snoozes: { nodeId: string }[] };
-  for (const sn of snoozes) await page.request.delete(`/api/triage/snoozes?nodeId=${encodeURIComponent(sn.nodeId)}`);
   await context.close();
 });
 
@@ -90,8 +97,10 @@ test("a snooze hides the issue whichever GitHub account is connected, and it com
   await a.page.reload();
   await expect.poll(async () => (await rowIds(a.page)).includes(id)).toBe(false);
   // Another connected account sees the same snooze: it belongs to this install (§4.6, D7).
+  // The queue may hold only this issue, so don't wait for a row: wait for the
+  // snoozes to load (the Snoozed button), then check the issue is not listed.
   await b.page.goto("/triage");
-  await expect(b.page.locator("[data-row-id]").first()).toBeVisible();
+  await expect(b.page.getByRole("button", { name: /^Snoozed \(1\)/ })).toBeVisible();
   await expect.poll(async () => (await rowIds(b.page)).includes(id)).toBe(false);
   expect(((await (await b.page.request.get("/api/triage/snoozes")).json()) as { snoozes: { nodeId: string }[] }).snoozes.map((s) => s.nodeId)).toContain(id);
 
@@ -99,8 +108,6 @@ test("a snooze hides the issue whichever GitHub account is connected, and it com
   expect((await put(today)).ok()).toBe(true);
   await a.page.reload();
   await expect.poll(async () => (await rowIds(a.page)).includes(id)).toBe(true);
-  // Clean up (the server keeps snoozes in memory between tests).
-  await a.page.request.delete(`/api/triage/snoozes?nodeId=${encodeURIComponent(id)}`);
   await a.context.close();
   await b.context.close();
 });
