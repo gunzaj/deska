@@ -37,6 +37,7 @@ import { peekedIssue, useOpenIssue } from "../app/open-issue";
 import { AskList } from "../ai/ask";
 import { Icon } from "../icons";
 import { EmptyHint, Kbd } from "../props";
+import { Skeleton } from "../ui/skeleton";
 import { useTasks } from "../tasks/store";
 import { DisplayMenu } from "./display-menu";
 import { AddFilter, FilterChips } from "./filter-bar";
@@ -45,7 +46,18 @@ import { keyboardBusy } from "@/lib/client/keyboard";
 // The board and @dnd-kit load when a board is first shown, not with every route (v5 3.9).
 const BoardLayout = dynamic(() => import("./board").then((m) => m.BoardLayout), {
   ssr: false,
-  loading: () => <p role="status" className="p-6 text-muted">Loading board…</p>,
+  loading: () => (
+    <div role="status" aria-busy="true" aria-label="Loading board" className="flex gap-3 overflow-hidden p-4">
+      {Array.from({ length: 4 }, (_, c) => (
+        <div key={c} className="w-64 shrink-0 space-y-2" style={{ opacity: 1 - c * 0.12 }}>
+          <Skeleton className="h-3 w-24" />
+          {Array.from({ length: 3 }, (_, i) => (
+            <Skeleton key={i} className="h-16 w-full rounded-card" />
+          ))}
+        </div>
+      ))}
+    </div>
+  ),
 });
 import { BulkBar } from "./bulk";
 import { ListLayout, TableLayout, type Reveal, type RowSelection } from "./layouts";
@@ -402,7 +414,7 @@ export function Explorer({
           }}
           placeholder="Search title or #number"
           aria-label="Search issues"
-          className="min-w-0 flex-1 bg-transparent text-[12.5px] outline-none placeholder:text-faint"
+          className="min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
         />
         {q ? (
           <button
@@ -413,7 +425,7 @@ export function Explorer({
             }}
             aria-label="Clear search"
             title="Clear search"
-            className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
+            className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg"
             data-clear-search
           >
             <Icon name="x" size={12} />
@@ -423,7 +435,7 @@ export function Explorer({
         )}
       </label>
       {onlyIds && (
-        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-[12px] font-medium text-critical">
+        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
           Failed edits ({onlyIds.size})
           <Icon name="x" size={12} />
         </button>
@@ -432,13 +444,13 @@ export function Explorer({
       <FilterChips filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       <AddFilter filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       {state.filters.length > 0 && (
-        <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-[12px] text-faint hover:text-fg" data-clear-all>
+        <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-dxs text-faint hover:text-fg" data-clear-all>
           Clear all ({state.filters.length})
         </button>
       )}
       <span className="ml-auto flex items-center gap-2">
         <AskList rows={rows} />
-        <span className="text-[12px] tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
+        <span className="text-dxs tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
         <DisplayMenu state={state} onChange={setState} />
       </span>
     </div>
@@ -461,8 +473,8 @@ export function Explorer({
         {(data.meta.pendingCreates?.length ?? 0) > 0 && (
           <div data-pending-creates className="sticky top-0 z-10 space-y-1 border-b border-line bg-hover px-3 py-1.5">
             {data.meta.pendingCreates!.map((p) => (
-              <div key={p.id} className="flex items-center gap-2 text-[12.5px]" data-pending-create>
-                <span className="rounded-full bg-active px-1.5 py-px text-[10.5px] font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
+              <div key={p.id} className="flex items-center gap-2 text-dsm" data-pending-create>
+                <span className="rounded-full bg-active px-1.5 py-px text-d2xs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
                 <span className="truncate">{p.title}</span>
                 <span className="text-faint">— GitHub has not confirmed it yet</span>
               </div>

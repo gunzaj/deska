@@ -143,10 +143,10 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
               void send();
             }
           }}
-          className="block min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-[14px] outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:opacity-60"
+          className="block min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-dmd outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:opacity-60"
         />
         <div className="mt-2 flex min-h-7 items-center gap-2">
-          <p className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-faint" role={queued ? "status" : undefined}>
+          <p className="flex min-w-0 items-center gap-1.5 text-dxs text-faint" role={queued ? "status" : undefined}>
             {off ? (
               <>
                 <Icon name="lock" size={11} /> {disabledReason}

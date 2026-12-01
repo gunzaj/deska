@@ -156,12 +156,15 @@ exports.default = async (context) => {
   // Sign inside out, each piece with the identity it needs, and the app last
   // without --deep: a --deep app signature would replace every nested one.
   const sign = (target, extra = []) => execFileSync("codesign", ["--force", "--sign", "-", "--options", "runtime", ...extra, target], { stdio: "inherit" });
-  // Electron's frameworks and helpers, each sealed with what it contains.
+  // Electron's frameworks and helpers, each sealed with what it contains. They
+  // keep the app's Electron entitlements: under the hardened runtime a nested
+  // binary that loads the framework needs disable-library-validation too, and
+  // an ad-hoc signature has no Team ID for the runtime to match on.
   const frameworks = path.join(app, "Contents", "Frameworks");
   for (const entry of readdirSync(frameworks)) {
     try {
       const nested = path.join(frameworks, entry);
-      execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--options", "runtime", nested], { stdio: "inherit" });
+      execFileSync("codesign", ["--force", "--deep", "--sign", "-", "--options", "runtime", "--entitlements", ${JSON.stringify(path.join(root, "desktop", "assets", "entitlements.mac.plist"))}, nested], { stdio: "inherit" });
     } catch {
       // Not a code object (a stray folder): nothing to sign.
     }

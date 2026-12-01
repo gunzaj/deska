@@ -27,7 +27,7 @@ export function StatusIcon({
     const notPlanned = stateReason === "not_planned" || stateReason === "duplicate";
     return (
       <svg viewBox="0 0 16 16" width={size} height={size} role="img" aria-label={notPlanned ? "Closed, not planned" : "Closed"} className="shrink-0">
-        <circle cx="8" cy="8" r="7" fill={notPlanned ? "var(--fg-faint)" : "#8c6fe6"} />
+        <circle cx="8" cy="8" r="7" fill={notPlanned ? "var(--fg-faint)" : "var(--closed)"} />
         {notPlanned ? (
           <path d="M5.2 10.8 10.8 5.2" stroke="var(--surface)" strokeWidth="1.6" strokeLinecap="round" />
         ) : (
@@ -119,7 +119,7 @@ export function AvatarStack({ logins, urlOf, size = 20 }: { logins: string[]; ur
         </span>
       ))}
       {logins.length > 3 && (
-        <span className="grid place-items-center rounded-full bg-active text-[9px] font-semibold text-muted ring-2 ring-surface" style={{ width: size, height: size }}>
+        <span className="grid place-items-center rounded-full bg-active text-d2xs font-semibold text-muted ring-2 ring-surface" style={{ width: size, height: size }}>
           +{logins.length - 3}
         </span>
       )}
@@ -129,7 +129,7 @@ export function AvatarStack({ logins, urlOf, size = 20 }: { logins: string[]; ur
 
 export function Chip({ children, color, title }: { children: ReactNode; color?: string | null; title?: string }) {
   return (
-    <span title={title} className="inline-flex h-5 max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-line px-2 text-[11.5px] font-medium text-muted">
+    <span title={title} className="inline-flex h-5 max-w-[14rem] items-center gap-1.5 truncate rounded-full border border-line px-2 text-dxs font-medium text-muted">
       {color !== undefined && <OptionDot color={color} size={7} />}
       <span className="truncate">{children}</span>
     </span>
@@ -138,7 +138,7 @@ export function Chip({ children, color, title }: { children: ReactNode; color?: 
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-[10.5px] font-medium text-muted shadow-raised">
+    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted shadow-raised">
       {children}
     </kbd>
   );
@@ -158,21 +158,38 @@ export function ProgressRing({ done, total, size = 14 }: { done: number; total: 
 
 export function TypeBadge({ name, color }: { name: string; color?: string | null }) {
   return (
-    <span className="inline-flex h-5 items-center gap-1 rounded px-1.5 text-[11px] font-semibold" style={{ color: optionColor(color), background: `color-mix(in srgb, ${optionColor(color)} 14%, transparent)` }}>
+    <span className="inline-flex h-5 items-center gap-1 rounded px-1.5 text-dxs font-semibold" style={{ color: optionColor(color), background: `color-mix(in srgb, ${optionColor(color)} 14%, transparent)` }}>
       {name}
     </span>
   );
 }
 
-export function EmptyHint({ icon = "search", title, hint, action }: { icon?: Parameters<typeof Icon>[0]["name"]; title: string; hint?: ReactNode; action?: ReactNode }) {
+export function EmptyHint({
+  icon = "search",
+  title,
+  hint,
+  action,
+  size = "md",
+  tone = "muted",
+}: {
+  icon?: Parameters<typeof Icon>[0]["name"];
+  title: ReactNode;
+  hint?: ReactNode;
+  action?: ReactNode;
+  /** `sm` for a compact panel; `md` for a page. */
+  size?: "sm" | "md";
+  /** `error` colours the mark; the words stay the caller's. */
+  tone?: "muted" | "error";
+}) {
+  const small = size === "sm";
   return (
-    <div className="grid place-items-center px-6 py-20 text-center">
-      <span className="grid size-10 place-items-center rounded-xl bg-hover text-faint">
-        <Icon name={icon} size={18} />
+    <div className={`grid place-items-center px-6 text-center ${small ? "py-8" : "py-16"}`} data-empty-hint>
+      <span className={`grid place-items-center ${small ? "size-8 rounded-lg" : "size-10 rounded-xl"} ${tone === "error" ? "bg-critical-soft text-critical" : "bg-hover text-faint"}`}>
+        <Icon name={icon} size={small ? 15 : 18} />
       </span>
-      <p className="mt-3 text-[14px] font-semibold">{title}</p>
-      {hint && <p className="mt-1 max-w-sm text-muted">{hint}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className={`font-semibold ${small ? "mt-2 text-dsm" : "mt-3 text-dmd"}`}>{title}</p>
+      {hint && <p className={`mt-1 max-w-sm text-muted ${small ? "text-dxs" : ""}`}>{hint}</p>}
+      {action && <div className={small ? "mt-3" : "mt-4"}>{action}</div>}
     </div>
   );
 }

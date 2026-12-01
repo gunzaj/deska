@@ -160,7 +160,7 @@ export function FieldPicker({ issue, field, label, children }: { issue: ClientIs
           if (disabledReason) return;
           show();
         }}
-        className={`-mx-1.5 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-1.5 text-left ${disabledReason ? "cursor-default" : "hover:bg-hover"}`}
+        className={`-mx-1.5 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-1.5 text-left ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active"}`}
       >
         {children}
         {pending && <Spinner label="Saving" className="ml-auto shrink-0" />}

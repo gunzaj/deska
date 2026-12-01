@@ -120,8 +120,8 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         aria-current={active ? "page" : undefined}
         {...(item.drop ? drop.handlers : {})}
         data-drop-target={item.drop?.kind}
-        className={`flex h-7 items-center gap-2 rounded-md px-2 text-[13px] font-medium transition-colors ${
-          active ? "bg-active text-fg" : "text-muted hover:bg-hover hover:text-fg"
+        className={`flex h-7 items-center gap-2 rounded-md px-2 text-dsm font-medium transition-colors ${
+          active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"
         } ${item.drop && drop.over ? "ring-2 ring-brand-border bg-brand-soft" : ""} ${dnd.drag?.key === item.key ? "opacity-50" : ""}`}
       >
         {item.icon ? (
@@ -132,7 +132,7 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         <span id={labelId} className="min-w-0 flex-1 truncate">{item.label}</span>
         {/* The star takes the count's place while the row is hovered. */}
         {item.count != null && item.count > 0 && (
-          <span className="text-[11px] tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{item.count.toLocaleString()}</span>
+          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{item.count.toLocaleString()}</span>
         )}
       </Link>
       <button
@@ -184,7 +184,7 @@ function NavList({ list, items, onNavigate, children }: { list: SidebarList; ite
 function ArchivedLink({ href, label, color, onNavigate }: { href: string; label: string; color: string; onNavigate?: () => void }) {
   const active = usePathname() === href;
   return (
-    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={`flex h-7 items-center gap-2 rounded-md px-2 text-[13px] font-medium ${active ? "bg-active text-fg" : "text-muted hover:bg-hover hover:text-fg"}`}>
+    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={`flex h-7 items-center gap-2 rounded-md px-2 text-dsm font-medium ${active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}>
       <span className="grid size-[15px] place-items-center">
         <ColorDot color={color} size={8} />
       </span>
@@ -200,14 +200,22 @@ function Section({ title, children, action, first }: { title: string; children: 
     <div className={first ? "" : "mt-3"} role="group" aria-label={title} data-sidebar-section={title}>
       <div className="group flex h-6 items-center px-2">
         <h2 className="flex flex-1">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-1 items-center gap-1 text-[11.5px] font-medium text-faint hover:text-muted">
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-1 items-center gap-1 text-dxs font-medium text-faint hover:text-muted">
             {title}
-            <Icon name={open ? "chevronDown" : "chevronRight"} size={12} className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100" />
+            <Icon name="chevronRight" size={12} className={`opacity-0 transition-transform group-hover:opacity-100 group-focus-within:opacity-100 ${open ? "rotate-90" : ""}`} />
           </button>
         </h2>
         {action}
       </div>
-      {open && <div className="mt-0.5 space-y-px">{children}</div>}
+      {/* The height animates: the rows stay mounted, hidden from the pointer and
+          from assistive tech (and from Tab) while the section is closed. */}
+      <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+        <div className="overflow-hidden">
+          <div className="mt-0.5 space-y-px" inert={!open} aria-hidden={!open}>
+            {children}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -327,13 +335,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   /** The Tasks heading carries the task actions. */
   const taskActions = (
     <>
-      <button type="button" onClick={() => setRamble(true)} title="Ramble: speak your tasks" aria-label="Ramble" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+      <button type="button" onClick={() => setRamble(true)} title="Ramble: speak your tasks" aria-label="Ramble" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="mic" size={13} />
       </button>
-      <button type="button" onClick={() => setSaveView(true)} title="Save view" aria-label="Save view" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+      <button type="button" onClick={() => setSaveView(true)} title="Save view" aria-label="Save view" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="sliders" size={13} />
       </button>
-      <button type="button" onClick={() => openCompose()} title="New task" aria-label="New task" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+      <button type="button" onClick={() => openCompose()} title="New task" aria-label="New task" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="plus" size={13} />
       </button>
     </>
@@ -350,15 +358,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="projects"
         title="Projects"
         action={
-          <button type="button" onClick={() => setNewProject(true)} title="New project" aria-label="New project" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+          <button type="button" onClick={() => setNewProject(true)} title="New project" aria-label="New project" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </button>
         }
       >
         <NavList list="projects" items={rows("projects")} onNavigate={onNavigate} />
-        {projects.every((p) => p.archived) && <p className="px-2 py-1 text-[12px] text-faint">No projects yet</p>}
+        {projects.every((p) => p.archived) && <p className="px-2 py-1 text-dxs text-faint">No projects yet</p>}
         {projects.some((p) => p.archived) && (
-          <details className="px-2 text-[12px] text-faint">
+          <details className="px-2 text-dxs text-faint">
             <summary className="cursor-pointer py-1 hover:text-muted">Archived</summary>
             {projects
               .filter((p) => p.archived)
@@ -374,13 +382,13 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="labels"
         title="Labels"
         action={
-          <button type="button" onClick={() => setNewLabel(true)} title="New label" aria-label="New label" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+          <button type="button" onClick={() => setNewLabel(true)} title="New label" aria-label="New label" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </button>
         }
       >
         <NavList list="labels" items={rows("labels")} onNavigate={onNavigate} />
-        {labels.length === 0 && <p className="px-2 py-1 text-[12px] text-faint">No labels yet</p>}
+        {labels.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No labels yet</p>}
       </Section>
     ),
     workspace: (
@@ -393,18 +401,18 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="views"
         title="Views"
         action={
-          <Link href="/views/new" onClick={onNavigate} title="New view" aria-label="New view" className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg">
+          <Link href="/views/new" onClick={onNavigate} title="New view" aria-label="New view" className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </Link>
         }
       >
         <NavList list="views" items={rows("views")} onNavigate={onNavigate} />
-        {views.length === 0 && <p className="px-2 py-1 text-[12px] text-faint">No views yet</p>}
+        {views.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No views yet</p>}
       </Section>
     ),
     teams: (
       <Section key="teams" title={dim?.name ?? "Dimensions"}>
-        {!dim && <p className="px-2 py-1 text-[12px] text-faint">No dimension mapped</p>}
+        {!dim && <p className="px-2 py-1 text-dxs text-faint">No dimension mapped</p>}
         <NavList list="teams" items={rows("teams")} onNavigate={onNavigate} />
       </Section>
     ),
@@ -414,11 +422,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <div className="flex h-full flex-col px-2.5 pb-2.5 pt-3">
       <div className="flex items-center gap-2 px-1.5">
         <Logo size={22} />
-        <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[13.5px] font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-dmd font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
             {tasksOnly ? "Deska" : meta.projectTitle || "Deska"}
           </p>
-          <p className="truncate text-[11px] text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
+          <p className="truncate text-dxs text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
             {tasksOnly ? "Tasks" : meta.repo}
           </p>
         </div>
@@ -429,7 +437,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             title={meta.writeMode ? "New issue" : (meta.editOffReason ?? "Editing is off for this deployment")}
             aria-label="New issue"
             data-new-issue
-            className="grid size-7 place-items-center rounded-md text-muted hover:bg-hover hover:text-fg"
+            className="grid size-7 place-items-center rounded-md text-muted hover:bg-hover active:bg-active hover:text-fg"
           >
             <Icon name="plus" size={15} />
           </button>
@@ -458,7 +466,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NavDndContext.Provider value={dnd}>
           <Section title="Favorites" first>
             <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
-              {lists.favorites.length === 0 && <p className="px-2 py-1 text-[12px] text-faint">Star a page, or drag it here, to keep it on top</p>}
+              {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
             </NavList>
           </Section>
 
@@ -474,7 +482,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mt-2 space-y-1.5 border-t border-line pt-2.5">
         {tasksOnly ? (
-          <Link href="/onboarding" onClick={onNavigate} className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-muted hover:bg-hover hover:text-fg">
+          <Link href="/onboarding" onClick={onNavigate} className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} className="text-faint" />
             <span className="min-w-0 flex-1 truncate">Connect GitHub</span>
           </Link>
@@ -482,11 +490,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <SyncChip demo={meta.demo} />
         )}
         <div className="flex gap-1">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[12px] text-muted hover:bg-hover hover:text-fg">
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="keyboard" size={14} className="text-faint" />
             <span className="truncate">Shortcuts</span>
           </button>
-          <button type="button" onClick={() => setCustomize(true)} title="Customize sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[12px] text-muted hover:bg-hover hover:text-fg">
+          <button type="button" onClick={() => setCustomize(true)} title="Customize sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="sliders" size={14} className="text-faint" />
             <span className="truncate">Customize</span>
           </button>
@@ -524,7 +532,7 @@ function SyncChip({ demo }: { demo: boolean }) {
               : "Sync now")
       }
       data-sync-stale={stale ? "" : undefined}
-      className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-muted hover:bg-hover"
+      className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted hover:bg-hover active:bg-active"
     >
       <span
         aria-hidden

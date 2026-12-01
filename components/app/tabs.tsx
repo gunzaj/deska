@@ -315,8 +315,8 @@ function Strip({ store }: { store: Store }) {
                   store.switchTo(t.id);
                 }
               }}
-              className={`group flex h-7 min-w-[7rem] max-w-[14rem] flex-1 cursor-default items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-[12.5px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
-                on ? "border border-line bg-surface text-fg shadow-raised" : "border border-transparent text-muted hover:bg-hover hover:text-fg"
+              className={`group flex h-7 min-w-[7rem] max-w-[14rem] flex-1 cursor-default items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
+                on ? "border border-line bg-surface text-fg shadow-raised" : "border border-transparent text-muted hover:bg-hover active:bg-active hover:text-fg"
               } ${lit === t.id ? "ring-2 ring-brand-border" : ""}`}
             >
               <Icon name={issue ? "circleDot" : "layers"} size={12} className="shrink-0 text-faint" />
@@ -343,7 +343,7 @@ function Strip({ store }: { store: Store }) {
         aria-label="New tab"
         title="New tab"
         onClick={() => store.open(home, true)}
-        className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hover hover:text-fg"
+        className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hover active:bg-active hover:text-fg"
       >
         <Icon name="plus" size={14} />
       </button>

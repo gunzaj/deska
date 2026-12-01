@@ -25,7 +25,7 @@ function ChangeList({ changes }: { changes: FieldChange[] }) {
         const issue = byNodeId.get(c.issueNodeId);
         const line = describeFieldChange(data.meta, c);
         return (
-          <li key={`${c.issueNodeId}:${c.field}:${c.observedAt}:${n}`} className="flex flex-wrap items-baseline gap-x-2 px-4 py-1.5 text-[12.5px]" data-change={c.field}>
+          <li key={`${c.issueNodeId}:${c.field}:${c.observedAt}:${n}`} className="flex flex-wrap items-baseline gap-x-2 px-4 py-1.5 text-dsm" data-change={c.field}>
             {issue ? (
               <button
                 type="button"
@@ -44,7 +44,7 @@ function ChangeList({ changes }: { changes: FieldChange[] }) {
             <span className="text-muted">
               <span className="text-faint">{line.label}:</span> {line.text}
             </span>
-            <span className="ml-auto text-[11.5px] text-faint">
+            <span className="ml-auto text-dxs text-faint">
               {c.source === "deska" ? "by you in Deska · " : ""}
               {longAgo(c.observedAt)}
             </span>
@@ -69,20 +69,20 @@ function Row({ w }: { w: WatchItem }) {
         <Icon name={w.kind === "view" ? "eye" : "circleDot"} size={14} className="text-faint" />
         {w.kind === "issue" ? (
           issue ? (
-            <button type="button" data-tab-issue={issue.number} className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium hover:underline" onClick={() => { openIssue(issue.number); void markSeen("issue", w.targetId); }}>
+            <button type="button" data-tab-issue={issue.number} className="min-w-0 flex-1 truncate text-left text-dmd font-medium hover:underline" onClick={() => { openIssue(issue.number); void markSeen("issue", w.targetId); }}>
               <span className="text-faint">#{issue.number}</span> {issue.title}
             </button>
           ) : (
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted">An issue that isn&apos;t in the cache any more</span>
+            <span className="min-w-0 flex-1 truncate text-dmd text-muted">An issue that isn&apos;t in the cache any more</span>
           )
         ) : view ? (
-          <Link href={`/views/${view.id}`} className="min-w-0 flex-1 truncate text-[13.5px] font-medium hover:underline">
+          <Link href={`/views/${view.id}`} className="min-w-0 flex-1 truncate text-dmd font-medium hover:underline">
             {view.name} <span className="font-normal text-faint">view</span>
           </Link>
         ) : (
-          <span className="min-w-0 flex-1 truncate text-[13.5px] text-muted">A view that doesn&apos;t exist any more</span>
+          <span className="min-w-0 flex-1 truncate text-dmd text-muted">A view that doesn&apos;t exist any more</span>
         )}
-        <span className={`rounded-full px-2 text-[11.5px] tabular-nums ${list.length ? "bg-brand-soft text-brand-text" : "text-faint"}`} data-change-count>
+        <span className={`rounded-full px-2 text-dxs tabular-nums ${list.length ? "bg-brand-soft text-brand-text" : "text-faint"}`} data-change-count>
           {list.length ? `${list.length} change${list.length === 1 ? "" : "s"}` : "no changes"}
         </span>
         {list.length > 0 && (
@@ -114,7 +114,7 @@ export function WatchingPage() {
           <EmptyHint icon="star" title="Nothing watched yet" hint="Star an issue or a saved view to see here what changes on it: Status, Priority, the mapped fields, Release, state, labels and assignees." />
         ) : (
           <>
-            <p className="text-[12px] text-faint">What changed since you last opened each one. Opening it clears its changes.</p>
+            <p className="text-dxs text-faint">What changed since you last opened each one. Opening it clears its changes.</p>
             <ul className="space-y-3">
               {sorted.map((w) => (
                 <Row key={watchKey(w.kind, w.targetId)} w={w} />

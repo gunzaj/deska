@@ -20,8 +20,8 @@ export function SprintGate({ title, children }: { title: string; children: React
     <Page title={title}>
       <div role="status" data-no-sprint className="mx-auto mt-16 max-w-md px-6 text-center">
         <Icon name="calendar" size={22} className="mx-auto text-faint" />
-        <h2 className="mt-3 text-[15px] font-semibold">{missing ? MISSING_FIELD : "No Sprint field mapped"}</h2>
-        <p className="mt-1.5 text-[13px] text-muted">
+        <h2 className="mt-3 text-dmd font-semibold">{missing ? MISSING_FIELD : "No Sprint field mapped"}</h2>
+        <p className="mt-1.5 text-dsm text-muted">
           {missing
             ? `The iteration field mapped as Sprint ("${data.meta.mapping.sprint!.name}") is no longer in the project.`
             : "Sprints, the backlog and planning need an iteration field. Map one in Settings if the project has it."}

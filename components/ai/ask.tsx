@@ -19,6 +19,7 @@ import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
+import { Skeleton } from "../ui/skeleton";
 import { useToast } from "../ui/toast";
 
 /** The list's numbers a question may name: the server sends at most this many (SPEC §4.9). */
@@ -176,14 +177,14 @@ function AskForm({
           placeholder={placeholder}
           autoFocus={autoFocus}
           disabled={disabled}
-          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none placeholder:text-faint focus:border-focus disabled:opacity-50"
+          className="h-7 min-w-0 flex-1 rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none placeholder:text-faint focus:border-focus disabled:opacity-50"
         />
         <button type="submit" className={btn.outline} disabled={empty || disabled} data-ask-run>
           <Icon name="message" size={13} />
           Ask
         </button>
       </div>
-      <p className="text-[11.5px] text-faint">{hint}</p>
+      <p className="text-dxs text-faint">{hint}</p>
     </form>
   );
 }
@@ -225,7 +226,7 @@ function AskAnswer({
   );
   return (
     <div className="space-y-2">
-      <p className="text-[12.5px] text-muted" data-ask-question>
+      <p className="text-dsm text-muted" data-ask-question>
         {view.question}
       </p>
       <div className="gh-markdown" data-ask-answer onClick={onClick} onAuxClick={onClick} dangerouslySetInnerHTML={{ __html: view.answerHtml }} />
@@ -240,7 +241,7 @@ function AskAnswer({
                 data-tab-issue={n}
                 onClick={() => open(n)}
                 title={issue ? `Open #${n}: ${issue.title}` : `Open #${n} in Deska`}
-                className="inline-flex h-6 max-w-full items-center rounded-full border border-line bg-surface px-2 text-[12px] text-muted transition-colors hover:bg-hover hover:text-fg"
+                className="inline-flex h-6 max-w-full items-center rounded-full border border-line bg-surface px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
               >
                 <span className="truncate">
                   <span className="font-medium text-faint">#{n}</span>
@@ -251,14 +252,14 @@ function AskAnswer({
           })}
         </div>
       )}
-      <p className="text-[11.5px] text-faint" data-ask-meta>
+      <p className="text-dxs text-faint" data-ask-meta>
         {view.provider || "AI"}
         {view.model ? ` · ${view.model}` : ""} · {longAgo(view.createdAt)}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
         {!view.fresh && (
           <>
-            <span className="text-[11.5px] font-medium text-warning" data-ask-outdated>
+            <span className="text-dxs font-medium text-warning" data-ask-outdated>
               Outdated · Run again
             </span>
             <button type="button" onClick={onRunAgain} className={btn.ghost} data-ask-run-again>
@@ -300,7 +301,7 @@ function AskBody({
   const error = runError ?? (job?.state === "error" ? (job.error?.message ?? "The question failed.") : null);
   if (running) {
     return (
-      <div className="flex items-center gap-2 text-[12.5px] text-muted" role="status">
+      <div className="flex items-center gap-2 text-dsm text-muted" role="status">
         <Spinner label="Asking the model" />
         Asking the model…
         <Elapsed since={job?.createdAt ?? null} />
@@ -313,7 +314,7 @@ function AskBody({
   if (error) {
     return (
       <div className="space-y-1.5">
-        <p role="alert" className="text-[12.5px] text-critical">
+        <p role="alert" className="text-dsm text-critical">
           {error}
         </p>
         <button type="button" onClick={onRetry} className={btn.outline} data-ask-retry>
@@ -330,10 +331,10 @@ function AskBody({
 function AiOff({ reason }: { reason: string | null }) {
   return (
     <div className="space-y-2">
-      <p role="alert" className="text-[12.5px] text-critical">
+      <p role="alert" className="text-dsm text-critical">
         {reason ?? "AI assist is off. Choose a provider in Settings → AI."}
       </p>
-      <Link href="/settings#ai" className="text-[12.5px] font-medium text-brand hover:underline">
+      <Link href="/settings#ai" className="text-dsm font-medium text-brand hover:underline">
         Settings → AI
       </Link>
     </div>
@@ -359,13 +360,13 @@ export function IssueAsk({ number }: { number: number }) {
 
   // Loading, or AI off with nothing stored: the issue panel stays clean.
   if (!view) {
-    return loadError ? <p className="text-[12.5px] text-critical">Could not load the answer: {loadError}</p> : null;
+    return loadError ? <p className="text-dsm text-critical">Could not load the answer: {loadError}</p> : null;
   }
   if (!ready && !answer) return null;
 
   return (
     <section aria-label="Ask about this issue" data-ask-issue className="space-y-2">
-      <h3 className="text-[12.5px] font-semibold text-muted">Ask about this issue</h3>
+      <h3 className="text-dsm font-semibold text-muted">Ask about this issue</h3>
       {ready && (
         <AskForm
           question={question}
@@ -466,8 +467,8 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
         <div className="max-h-[80vh] space-y-3 overflow-y-auto p-4" data-ask-list-dialog>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[14px] font-semibold">Ask about this list</p>
-              <p className="text-[12px] text-faint">{pluralize(total, "issue")}</p>
+              <p className="text-dmd font-semibold">Ask about this list</p>
+              <p className="text-dxs text-faint">{pluralize(total, "issue")}</p>
             </div>
             <button type="button" onClick={close} aria-label="Close" className={btn.icon}>
               <Icon name="x" size={15} />
@@ -475,7 +476,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
           </div>
 
           {subject && subject.total > ASK_LIST_MAX && (
-            <p className="rounded-lg bg-banner-warning px-3 py-2 text-[12.5px] text-warning" data-ask-limit>
+            <p className="rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning" data-ask-limit>
               Only the first {ASK_LIST_MAX} of {subject.total} issues are sent.
             </p>
           )}
@@ -483,7 +484,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
           {!view ? (
             loadError ? (
               <div className="space-y-2">
-                <p role="alert" className="text-[12.5px] text-critical">
+                <p role="alert" className="text-dsm text-critical">
                   Could not read the answer: {loadError}
                 </p>
                 <button type="button" onClick={() => void load()} className={btn.outline} data-ask-retry>
@@ -492,9 +493,12 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                 </button>
               </div>
             ) : (
-              <p role="status" className="text-[12.5px] text-muted">
-                Reading the stored answer…
-              </p>
+              <div role="status" aria-busy="true" className="space-y-2" data-ask-loading>
+                <span className="sr-only">Reading the stored answer…</span>
+                <Skeleton className="h-3 w-11/12" />
+                <Skeleton className="h-3 w-4/5" />
+                <Skeleton className="h-3 w-2/3" />
+              </div>
             )
           ) : !ready && !answer ? (
             <AiOff reason={view.ai.reason} />

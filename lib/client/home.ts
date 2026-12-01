@@ -58,7 +58,35 @@ export type HomeInput = {
 };
 
 export type HomeTileId = "due" | "mine" | "triage" | "watching" | "sprint";
-export type HomeTile = { id: HomeTileId; label: string; value: string; sub: string; critical?: boolean; href: string };
+export type HomeTile = {
+  id: HomeTileId;
+  label: string;
+  value: string;
+  sub: string;
+  /** Needs action: the tile and its line are drawn in the critical colour. */
+  critical?: boolean;
+  /** Nothing wrong here: the sub line is drawn in the brand colour. */
+  good?: boolean;
+  href: string;
+};
+
+/**
+ * The number inside a tile's value, for drawing it as it changes: `50%` gives
+ * `{ n: 50, suffix: "%" }`, `—` gives null (nothing to count).
+ */
+export function tileNumber(value: string): { n: number; prefix: string; suffix: string } | null {
+  const m = /^(\D*)(\d+)(.*)$/.exec(value);
+  return m ? { prefix: m[1]!, n: Number(m[2]), suffix: m[3]! } : null;
+}
+
+/** The value at point `t` (0–1) between two tile values; `to` when either is not a number. */
+export function tweenValue(from: string, to: string, t: number): string {
+  const a = tileNumber(from);
+  const b = tileNumber(to);
+  if (!a || !b || a.prefix !== b.prefix || a.suffix !== b.suffix) return to;
+  // A count goes up and down one at a time; 12.7 is not a count.
+  return `${b.prefix}${Math.round(a.n + (b.n - a.n) * Math.min(1, Math.max(0, t)))}${b.suffix}`;
+}
 
 export type HomeTabId = "today" | "sprint" | "upcoming";
 type TabBase = { label: string; count: number; more: boolean; href: string; empty: string };
@@ -273,6 +301,7 @@ export function homeModel(input: HomeInput): HomeModel {
       value: String(dueCount(tasks, projects, today)),
       sub: overdue ? `${overdue} overdue` : "Nothing overdue",
       critical: overdue > 0,
+      good: overdue === 0,
       href: "/tasks/today",
     },
   ];
@@ -280,8 +309,13 @@ export function homeModel(input: HomeInput): HomeModel {
   const upcomingTab: HomeTab = { id: "upcoming", kind: "tasks", label: "Upcoming", ...tab(upcoming), href: "/tasks/upcoming", empty: "Nothing due this week" };
   // "3 meetings today", only while calendar reading is on (CALENDAR-SPEC §3.2).
   const meetingLine = input.calendar?.connected ? `${input.calendar.meetings} meeting${input.calendar.meetings === 1 ? "" : "s"} today` : "";
+  // The greeting's one line of summary (UI pass §5) opens with what is due.
+  const dueLine = due.length ? `${due.length} task${due.length === 1 ? "" : "s"} due` : "";
 
-  if (tasksOnly) return { context: meetingLine, tiles, tabs: [todayTab, upcomingTab], sprint: null, attention: null, changes: null, epics: null };
+  if (tasksOnly) {
+    const context = [dueLine, meetingLine].filter(Boolean).join(" · ");
+    return { context, tiles, tabs: [todayTab, upcomingTab], sprint: null, attention: null, changes: null, epics: null };
+  }
 
   const meta = metaOn(data.meta, today);
   const onDay: ClientData = meta === data.meta ? data : { ...data, meta };
@@ -298,14 +332,15 @@ export function homeModel(input: HomeInput): HomeModel {
 
   tiles.push(
     { id: "mine", label: "My open issues", value: String(mine.length), sub: current ? `${mine.filter((i) => i.releaseId === current.id).length} in ${current.title}` : "", href: "/my" },
-    { id: "triage", label: "Needs triage", value: String(needs.length), sub: `${newThisWeek} new this week`, href: "/triage" },
-    { id: "watching", label: "Watching", value: String(unseen), sub: unseen ? "Unseen changes" : "Nothing new", href: "/watching" },
+    { id: "triage", label: "Needs triage", value: String(needs.length), sub: `${newThisWeek} new this week`, critical: needs.length > 0, good: needs.length === 0, href: "/triage" },
+    { id: "watching", label: "Watching", value: String(unseen), sub: unseen ? "Unseen changes" : "Nothing new", good: unseen === 0, href: "/watching" },
   );
 
   const tabs: HomeTab[] = [todayTab];
   let sprint: HomeSprint | null = null;
   let epics: HomeEpic[] | null = null;
   const context: string[] = [];
+  if (dueLine) context.push(dueLine);
   if (sprints && current) {
     const all = data.issues.filter((i) => i.releaseId === current.id);
     // The panel follows the default team scope, like the sprint page [Default H-B].

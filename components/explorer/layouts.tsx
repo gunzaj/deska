@@ -64,14 +64,14 @@ function GroupHeader({ group, collapsed, onToggle }: { group: Group; collapsed: 
       type="button"
       onClick={onToggle}
       aria-expanded={!collapsed}
-      className="flex h-full w-full items-center gap-2 border-b border-line bg-bg/70 px-4 text-left text-[12.5px] font-semibold hover:bg-hover"
+      className="flex h-full w-full items-center gap-2 border-b border-line bg-bg/70 px-4 text-left text-dsm font-semibold hover:bg-hover active:bg-active"
     >
-      <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={13} className="text-faint" />
+      <Icon name="chevronRight" size={13} className={`text-faint transition-transform ${collapsed ? "" : "rotate-90"}`} />
       {icon}
       <span className="truncate">{group.label}</span>
       <span className="font-normal tabular-nums text-faint">{group.rows.length}</span>
       {group.field === "release" && group.key === meta.currentReleaseId && (
-        <span className="rounded-full bg-brand-soft px-1.5 text-[10.5px] font-semibold text-brand-text">Current</span>
+        <span className="rounded-full bg-brand-soft px-1.5 text-d2xs font-semibold text-brand-text">Current</span>
       )}
     </button>
   );
@@ -154,7 +154,7 @@ export const IssueRow = memo(function IssueRow({
       }}
       onMouseMove={() => onFocus(key)}
       onFocus={() => onFocus(key)}
-      className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
+      className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
     >
       {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
       {selection && <SelectBox issue={issue} rowKey={key} selection={selection} />}
@@ -443,7 +443,7 @@ export function TableLayout({
       >
         {label}
         {active && <Icon name="chevronDown" size={12} className={dir === "asc" ? "rotate-180" : ""} />}
-        {active && sort.length > 1 && <span className="text-[10.5px] text-faint">{at + 1}</span>}
+        {active && sort.length > 1 && <span className="text-d2xs text-faint">{at + 1}</span>}
       </button>
     ) : (
       label
@@ -452,7 +452,7 @@ export function TableLayout({
 
   return (
     <div style={{ width: Math.max(width, 0), minWidth: "100%" }} role="table">
-      <div role="row" className="sticky top-0 z-10 flex border-b border-line bg-surface text-[11.5px] font-semibold text-faint" style={{ height: HEAD }}>
+      <div role="row" className="sticky top-0 z-10 flex border-b border-line bg-surface text-dxs font-semibold text-faint" style={{ height: HEAD }}>
         {selection && (
           <div role="columnheader" className="flex w-8 shrink-0 items-center justify-end">
             <input type="checkbox" aria-label="Select all visible issues" checked={selection.all} onChange={selection.toggleAll} className="size-3.5 accent-brand" />
@@ -494,7 +494,7 @@ export function TableLayout({
                 onOpen(i);
               }}
               onMouseMove={() => onFocus(key)}
-              className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-[12.5px] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
+              className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
               style={{ top: idx * ROW_H, height: ROW_H }}
             >
               {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
@@ -506,7 +506,7 @@ export function TableLayout({
               <div role="cell" className="w-[76px] shrink-0 pl-4">
                 <span data-tab-title>{c.id(i)}</span>
               </div>
-              <div role="cell" className={`min-w-[360px] flex-1 truncate px-2 text-[13px] font-medium ${i.state === "closed" ? "text-muted" : ""}`}>
+              <div role="cell" className={`min-w-[360px] flex-1 truncate px-2 text-dsm font-medium ${i.state === "closed" ? "text-muted" : ""}`}>
                 <span data-peek-title data-tab-title>{i.title}</span>
               </div>
               {cols.map((p) => (

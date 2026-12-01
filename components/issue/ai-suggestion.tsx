@@ -64,8 +64,8 @@ async function call(url: string, method: "GET" | "POST", body?: unknown): Promis
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex items-start gap-2 text-[13px]">
-      <span className="w-[4.5rem] shrink-0 text-[12.5px] text-faint">{label}</span>
+    <div className="flex items-start gap-2 text-dsm">
+      <span className="w-[4.5rem] shrink-0 text-dsm text-faint">{label}</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
@@ -164,7 +164,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
 
   // Loading, or AI off with nothing to show: the issue panel stays clean.
   if (!view) {
-    return loadError ? <p className="text-[12.5px] text-critical">Could not load the AI suggestion: {loadError}</p> : null;
+    return loadError ? <p className="text-dsm text-critical">Could not load the AI suggestion: {loadError}</p> : null;
   }
 
   const suggestionField = (label: string, s: TriageSuggestion["status"], value: string | undefined) =>
@@ -172,7 +172,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
       <Row label={label}>
         <span className="font-medium">{value ?? "missing option"}</span>
         <span className="text-faint"> · {CONFIDENCE[s.confidence] ?? s.confidence}</span>
-        <p className="text-[12px] text-muted">{s.reason}</p>
+        <p className="text-dxs text-muted">{s.reason}</p>
       </Row>
     ) : null;
 
@@ -184,12 +184,12 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     if (!view.ai.ready) return null;
     return (
       <section aria-label="AI suggestion" data-ai-suggestion className="space-y-1.5">
-        <h3 className="text-[12.5px] font-semibold text-muted">AI suggestion</h3>
+        <h3 className="text-dsm font-semibold text-muted">AI suggestion</h3>
         <button type="button" onClick={() => void run()} className={btn.outline} data-ai-run>
           <Icon name="zap" size={13} />
           Suggest with AI
         </button>
-        <p className="text-[11.5px] text-faint">Sends this issue and its comments to the model you chose. Nothing changes until you accept.</p>
+        <p className="text-dxs text-faint">Sends this issue and its comments to the model you chose. Nothing changes until you accept.</p>
       </section>
     );
   }
@@ -197,16 +197,16 @@ export function IssueAiSuggestion({ number }: { number: number }) {
   return (
     <section aria-label="AI suggestion" data-ai-suggestion className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-[12.5px] font-semibold text-muted">AI suggestion</h3>
+        <h3 className="text-dsm font-semibold text-muted">AI suggestion</h3>
         {suggestion && !suggestion.fresh && (
-          <span className="text-[11.5px] font-medium text-warning" data-ai-outdated>
+          <span className="text-dxs font-medium text-warning" data-ai-outdated>
             Outdated · Run again
           </span>
         )}
       </div>
 
       {running ? (
-        <div className="flex items-center gap-2 text-[12.5px] text-muted" role="status">
+        <div className="flex items-center gap-2 text-dsm text-muted" role="status">
           <Spinner label="Asking the model" />
           Asking the model…
           <Elapsed since={job?.createdAt ?? null} />
@@ -216,7 +216,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         </div>
       ) : error ? (
         <div className="space-y-1.5">
-          <p role="alert" className="text-[12.5px] text-critical">
+          <p role="alert" className="text-dsm text-critical">
             {error}
           </p>
           <button type="button" onClick={() => void run()} className={btn.outline} data-ai-retry>
@@ -225,7 +225,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         </div>
       ) : suggestion ? (
         <>
-          <p className="text-[13.5px] leading-snug">{suggestion.result.summary}</p>
+          <p className="text-dmd">{suggestion.result.summary}</p>
           <div className="space-y-1">
             {suggestionField("Status", suggestion.result.status, suggestion.result.status ? plainName(option("status", suggestion.result.status.id)?.name ?? "") : undefined)}
             {suggestionField("Priority", suggestion.result.priority, suggestion.result.priority ? plainName(option("priority", suggestion.result.priority.id)?.name ?? "") : undefined)}
@@ -234,7 +234,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
             {(suggestion.result.labels?.length ?? 0) > 0 && (
               <Row label="Labels">
                 <span>{suggestion.result.labels!.map((l) => labelName(l.id)).join(", ")}</span>
-                <ul className="text-[12px] text-muted">
+                <ul className="text-dxs text-muted">
                   {suggestion.result.labels!.map((l) => (
                     <li key={l.id}>{l.reason}</li>
                   ))}
@@ -261,7 +261,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
               </Row>
             )}
           </div>
-          <p className="text-[11.5px] text-faint">
+          <p className="text-dxs text-faint">
             {suggestion.provider || "AI"}
             {suggestion.model ? ` · ${suggestion.model}` : ""} · {longAgo(suggestion.createdAt)}
           </p>
@@ -299,16 +299,16 @@ export function IssueAiSuggestion({ number }: { number: number }) {
               </button>
             )}
           </div>
-          {!meta.writeMode && <p className="text-[11.5px] text-faint">{meta.editOffReason ?? EDITING_OFF}: accepting a GitHub change is off.</p>}
+          {!meta.writeMode && <p className="text-dxs text-faint">{meta.editOffReason ?? EDITING_OFF}: accepting a GitHub change is off.</p>}
           <Dialog open={editing != null} onClose={() => setEditing(null)} label="Accept suggestion" width={420}>
             {editing && (
               <div className="space-y-3 p-4">
-                <p className="text-[13px] font-semibold">Apply which parts?</p>
-                <p className="text-[12px] text-muted">The suggestion only changes the parts you keep checked; nothing else is touched.</p>
+                <p className="text-dsm font-semibold">Apply which parts?</p>
+                <p className="text-dxs text-muted">The suggestion only changes the parts you keep checked; nothing else is touched.</p>
                 <ul className="space-y-1.5">
                   {suggestedParts(suggestion.result, meta.mapping.sprint != null).map((part) => (
                     <li key={part}>
-                      <label className="flex items-center gap-2 text-[13px]">
+                      <label className="flex items-center gap-2 text-dsm">
                         <input
                           type="checkbox"
                           className="size-3.5 accent-brand"
@@ -350,10 +350,10 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         </>
       ) : (
         <div className="space-y-1.5">
-          <p role="alert" className="text-[12.5px] text-critical">
+          <p role="alert" className="text-dsm text-critical">
             {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
           </p>
-          <Link href="/settings#ai" className="text-[12.5px] font-medium text-brand hover:underline">
+          <Link href="/settings#ai" className="text-dsm font-medium text-brand hover:underline">
             Settings → AI
           </Link>
         </div>

@@ -36,14 +36,14 @@ export function TriagePage() {
       title={
         <span className="flex items-center gap-3">
           Triage
-          <nav aria-label="Triage queues" className="flex items-center gap-0.5 overflow-x-auto text-[12.5px] font-medium">
+          <nav aria-label="Triage queues" className="flex items-center gap-0.5 overflow-x-auto text-dsm font-medium">
             {TRIAGE_TABS.map((t) => (
               <Link
                 key={t.id}
                 href={`/triage?tab=${t.id}`}
                 title={t.hint}
                 aria-current={t.id === tab.id ? "page" : undefined}
-                className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover hover:text-fg"}`}
+                className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}
               >
                 {t.label}
                 <span className="tabular-nums text-faint">{counts[t.id]}</span>

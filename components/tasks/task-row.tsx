@@ -103,7 +103,7 @@ function TaskRowView({
         drag.setOver(false);
         drag.onDrop();
       }}
-      className={`group flex min-h-11 cursor-pointer items-start gap-3 border-b border-line-soft px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
+      className={`group flex min-h-11 cursor-pointer items-start gap-3 border-b border-line-soft px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover active:bg-active"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
       data-peek-row
       data-task-row={task.id}
       tabIndex={tabbable ? 0 : -1}
@@ -143,11 +143,11 @@ function TaskRowView({
         <TaskCheck done={done} priority={task.priority} title={task.title} onToggle={() => toggleComplete(task)} />
       </span>
       <div className="min-w-0 flex-1">
-        {parentTitle && <p className="truncate text-[11.5px] text-faint">{parentTitle} ›</p>}
+        {parentTitle && <p className="truncate text-dxs text-faint">{parentTitle} ›</p>}
         <button
           type="button"
           data-peek-title
-          className={`block w-fit max-w-full truncate text-left text-[13.5px] ${done ? "text-faint line-through" : ""}`}
+          className={`block w-fit max-w-full truncate text-left text-dmd ${done ? "text-faint line-through" : ""}`}
           onClick={(e) => {
             e.stopPropagation();
             openTask(task.id);
@@ -158,7 +158,7 @@ function TaskRowView({
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
           {task.dueDate && <DueChip date={task.dueDate} time={task.dueTime} repeat={Boolean(task.recurrence)} today={today} now={now} done={done} />}
           {subs && subs.total > 0 && (
-            <span className="inline-flex items-center gap-1 text-[12px] text-faint" title="Sub-tasks done">
+            <span className="inline-flex items-center gap-1 text-dxs text-faint" title="Sub-tasks done">
               <Icon name="list" size={12} />
               {subs.done}/{subs.total}
             </span>
@@ -203,7 +203,7 @@ function TaskRowView({
           </button>
         )}
         {project && (
-          <span className="inline-flex items-center gap-1 text-[12px] text-faint">
+          <span className="inline-flex items-center gap-1 text-dxs text-faint">
             <ColorDot color={project.color} size={7} />
             {project.name}
           </span>
@@ -261,7 +261,7 @@ export function GroupSection({
   return (
     <section aria-label={title}>
       <h2
-        className={`sticky top-0 z-10 flex h-8 items-center gap-2 border-b border-line bg-surface px-4 text-[12px] font-semibold text-muted ${drop?.over ? "shadow-[inset_0_-2px_0_var(--brand-border)]" : ""}`}
+        className={`sticky top-0 z-10 flex h-8 items-center gap-2 border-b border-line bg-surface px-4 text-dxs font-semibold text-muted ${drop?.over ? "shadow-[inset_0_-2px_0_var(--brand-border)]" : ""}`}
         onDragOver={(e) => {
           if (!drop) return;
           e.preventDefault();
@@ -276,8 +276,8 @@ export function GroupSection({
         }}
       >
         {collapse ? (
-          <button type="button" onClick={collapse.toggle} aria-expanded={!collapsed} className="-ml-1 flex h-6 items-center gap-1 rounded px-1 hover:bg-hover hover:text-fg">
-            <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={13} />
+          <button type="button" onClick={collapse.toggle} aria-expanded={!collapsed} className="-ml-1 flex h-6 items-center gap-1 rounded px-1 hover:bg-hover active:bg-active hover:text-fg">
+            <Icon name="chevronRight" size={13} className={`transition-transform ${collapsed ? "" : "rotate-90"}`} />
             {title}
           </button>
         ) : (

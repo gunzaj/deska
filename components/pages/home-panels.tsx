@@ -4,10 +4,10 @@
 // attention, changes. They only render what `homeModel` decided; the page
 // shell in home.tsx arranges them.
 import Link from "next/link";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { optionColor } from "@/lib/client/colors";
 import { formatDate, lastDay, longAgo, plainName } from "@/lib/client/format";
-import { RISK_LABEL, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId, type HomeTile } from "@/lib/client/home";
+import { RISK_LABEL, tweenValue, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId, type HomeTile } from "@/lib/client/home";
 import type { HomePanel } from "@/lib/tasks/model";
 import { progressText } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
@@ -15,7 +15,7 @@ import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
 import { useAppData } from "../app/provider";
 import { DefaultScopeChip } from "../app/default-scope-chip";
-import { OptionDot } from "../props";
+import { EmptyHint, OptionDot } from "../props";
 import { Icon } from "../icons";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
 import { useToday } from "../tasks/notifications";
@@ -32,8 +32,8 @@ export function Panel({ id, title, meta, action, children }: { id: HomePanel; ti
   return (
     <section aria-label={PANEL_LABELS[id]} data-home-panel={id} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
-        <h2 className="min-w-0 truncate text-[13.5px] font-semibold">{title}</h2>
-        {meta && <span className="min-w-0 truncate text-[12px] text-faint">{meta}</span>}
+        <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
+        {meta && <span className="min-w-0 truncate text-dxs text-faint">{meta}</span>}
         {action && <span className="ml-auto flex shrink-0 items-center gap-1.5">{action}</span>}
       </header>
       {children}
@@ -41,22 +41,64 @@ export function Panel({ id, title, meta, action, children }: { id: HomePanel; ti
   );
 }
 
-export const Empty = ({ children }: { children: ReactNode }) => (
-  <p className="px-4 py-6 text-center text-[12.5px] text-muted" data-home-empty>
-    {children}
-  </p>
+/** A panel's "see all": a ghost button with a chevron that nudges on hover. */
+export function MoreLink({ href, children, homeViewAll = false }: { href: string; children: ReactNode; homeViewAll?: boolean }) {
+  return (
+    <Link href={href} className={`${btn.ghost} group/more -mr-1`} {...(homeViewAll ? { "data-home-view-all": true } : {})}>
+      {children}
+      <Icon name="chevronRight" size={12} className="transition-transform group-hover/more:translate-x-0.5" />
+    </Link>
+  );
+}
+
+export const Empty = ({ children, icon = "check", action }: { children: ReactNode; icon?: Parameters<typeof Icon>[0]["name"]; action?: ReactNode }) => (
+  <div data-home-empty>
+    <EmptyHint size="sm" icon={icon} title={children} action={action} />
+  </div>
 );
 
-export const more = "text-[12px] font-medium text-brand-text hover:underline";
+/**
+ * The value as it is drawn: when the model's number changes, count to it in
+ * about half a second instead of swapping the digit. A value that is not a
+ * number (`—`) simply swaps.
+ */
+function useCountedValue(value: string): string {
+  const [shown, setShown] = useState(value);
+  const previous = useRef(value);
+  useEffect(() => {
+    const from = previous.current;
+    previous.current = value;
+    if (from === value) return;
+    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(value);
+      return;
+    }
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 450);
+      setShown(tweenValue(from, value, 1 - (1 - t) ** 3));
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return shown;
+}
 
 export function Tile({ tile }: { tile: HomeTile }) {
+  const shown = useCountedValue(tile.value);
   return (
-    <Link href={tile.href} data-home-tile={tile.id} className="min-w-0 rounded-xl border border-line bg-surface px-3.5 py-3 shadow-raised transition-colors hover:border-line-field hover:bg-hover">
-      <p className="truncate text-[12px] font-medium text-muted">{tile.label}</p>
-      <p className="mt-1 text-[24px] font-medium leading-none tracking-tight tabular-nums" data-tile-value>
-        {tile.value}
+    <Link
+      href={tile.href}
+      data-home-tile={tile.id}
+      className={`min-w-0 rounded-card border px-3.5 py-3 shadow-raised transition-colors ${tile.critical ? "border-critical-soft bg-critical-surface hover:border-critical-soft/80" : "border-line bg-surface hover:border-line-field hover:bg-hover active:bg-active"}`}
+    >
+      <p className="truncate text-dxs font-medium text-muted">{tile.label}</p>
+      <p className={`mt-1 text-dlg font-medium tracking-tight tabular-nums ${tile.critical ? "text-critical" : ""}`} data-tile-value>
+        {shown}
       </p>
-      <p className={`mt-1.5 text-[12px] ${tile.critical ? "text-critical" : "text-faint"}`} data-tile-sub>
+      <p className={`mt-1.5 text-dxs ${tile.critical ? "text-critical" : tile.good ? "text-brand-text" : "text-faint"}`} data-tile-sub>
         {tile.sub || " "}
       </p>
     </Link>
@@ -69,12 +111,12 @@ export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode
   const open = useOpenIssue();
   return (
     <li className="border-b border-line-soft last:border-b-0">
-      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover">
+      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover active:bg-active">
         {cells.status(issue)}
         <span className="shrink-0">{cells.id(issue)}</span>
-        <span className="min-w-0 flex-1 truncate text-[13.5px]">{issue.title}</span>
+        <span className="min-w-0 flex-1 truncate text-dmd">{issue.title}</span>
         {note}
-        {!note && issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-[11.5px] text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
+        {!note && issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
         <span className="shrink-0">{cells.priority(issue)}</span>
       </button>
     </li>
@@ -82,7 +124,7 @@ export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode
 }
 
 export function MyWork({ tabs }: { tabs: HomeTab[] }) {
-  const { tasks, loaded } = useTasks();
+  const { tasks, loaded, openCompose } = useTasks();
   const { today, now } = useToday();
   // The last tab chosen is remembered per install; read before the first paint,
   // so the remembered tab does not flash "Today" first. A blocked storage falls
@@ -112,9 +154,9 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
       title="My work"
       action={
         tab.more && (
-          <Link href={tab.href} className={more} data-home-view-all>
+          <MoreLink href={tab.href} homeViewAll>
             View all {tab.count}
-          </Link>
+          </MoreLink>
         )
       }
     >
@@ -142,7 +184,7 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
             aria-controls="home-tabpanel"
             tabIndex={t.id === tab.id ? 0 : -1}
             onClick={() => pick(t.id)}
-            className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover hover:text-fg"}`}
+            className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-dsm font-medium ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}
           >
             {t.label}
             <span className="tabular-nums text-faint" data-tab-count>
@@ -156,7 +198,22 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
         {waiting ? (
           <TaskListState />
         ) : tab.count === 0 ? (
-          <Empty>{tab.empty}</Empty>
+          <Empty
+            icon={tab.kind === "tasks" ? "circleCheck" : "search"}
+            action={
+              tab.kind === "tasks" ? (
+                <button type="button" className={btn.ghost} onClick={() => openCompose()}>
+                  Add a task
+                </button>
+              ) : (
+                <Link href={tab.href} className={btn.ghost}>
+                  View all
+                </Link>
+              )
+            }
+          >
+            {tab.empty}
+          </Empty>
         ) : tab.kind === "tasks" ? (
           <ul>
             {tab.rows.map((t, i) => (
@@ -183,12 +240,17 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
         id="sprint"
         title="Current sprint"
         action={
-          <Link href="/releases" className={more}>
-            Releases
-          </Link>
+          <MoreLink href="/releases">Releases</MoreLink>
         }
       >
-        <Empty>
+        <Empty
+          icon="calendar"
+          action={
+            <Link href="/releases" className={btn.ghost}>
+              Releases
+            </Link>
+          }
+        >
           No sprint in progress
           {sprint.next && (
             <span className="mt-1 block text-faint" data-home-next-sprint>
@@ -212,37 +274,45 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
       action={
         <>
           <DefaultScopeChip />
-          <Link href={sprint.href} className={more}>
-            Open sprint
-          </Link>
+          <MoreLink href={sprint.href}>Open sprint</MoreLink>
         </>
       }
     >
       <div className="space-y-3 px-4 py-3">
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <p className="text-[22px] font-medium leading-none tracking-tight tabular-nums" data-home-sprint-done>
+          <p className="text-dlg font-medium tracking-tight tabular-nums" data-home-sprint-done>
             {stats.done} / {stats.counted}
-            {stats.pct != null && <span className="ml-2 text-[15px] text-muted">{stats.pct}%</span>}
+            {stats.pct != null && <span className="ml-2 text-dmd text-muted">{stats.pct}%</span>}
           </p>
-          <p className="text-[12px] text-muted">done</p>
+          <p className="text-dxs text-muted">done</p>
+          {stats.pct === 100 && (
+            <span data-sprint-complete className="anim-celebrate inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-dxs font-semibold text-brand-text">
+              <Icon name="check" size={12} />
+              Sprint complete
+            </span>
+          )}
           {sprint.scopeLabel && (
-            <p className="text-[12px] text-faint" data-home-sprint-scope>
+            <p className="text-dxs text-faint" data-home-sprint-scope>
               {sprint.scopeLabel} (filtered)
             </p>
           )}
           {sprint.added != null && sprint.added > 0 && (
-            <p className="ml-auto text-[12px] text-muted" data-home-sprint-added title="Put into the sprint after it started">
+            <p className="ml-auto text-dxs text-muted" data-home-sprint-added title="Put into the sprint after it started">
               +{sprint.added} added since start
             </p>
           )}
         </div>
         <div className="flex h-2 gap-px overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`}>
           {segments.map((s) => (
-            <span key={s.key} className="h-full" style={{ flexGrow: s.n, flexBasis: 0, background: s.color ? optionColor(s.color) : "var(--fg-faint)" }} />
+            <span
+              key={s.key}
+              className="h-full transition-[flex-grow] duration-500 ease-out"
+              style={{ flexGrow: s.n, flexBasis: 0, background: s.color ? optionColor(s.color) : "var(--fg-faint)" }}
+            />
           ))}
         </div>
         {segments.length > 0 && (
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
+          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
             {segments.map((s) => (
               <li key={s.key} className="flex items-center gap-1.5">
                 <OptionDot color={s.color} size={7} />
@@ -254,7 +324,7 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
         )}
       </div>
       <div className="border-t border-line px-4 py-2.5" data-home-risk>
-        <h3 className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+        <h3 className="flex items-center gap-1.5 text-dsm font-semibold">
           <Icon name="flag" size={13} className={sprint.riskCount ? "text-warning" : "text-faint"} />
           At risk
           <span className="font-normal text-faint">{sprint.riskCount === 0 ? "nothing flagged" : `${sprint.riskCount} flagged`}</span>
@@ -262,14 +332,14 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
         {sprint.risks.length > 0 && (
           <ul className="mt-1.5 space-y-1">
             {sprint.risks.map((r) => (
-              <li key={r.issue.nodeId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-[12.5px]">
+              <li key={r.issue.nodeId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-dsm">
                 <button type="button" data-tab-issue={r.issue.number} onClick={() => open(r.issue.number)} className="min-w-0 max-w-full truncate text-left hover:underline">
                   <span className="text-faint">#{r.issue.number}</span> {r.issue.title}
                 </button>
-                <span className="text-[11.5px] text-faint">{r.rules.map((x) => RISK_LABEL[x]).join(" · ")}</span>
+                <span className="text-dxs text-faint">{r.rules.map((x) => RISK_LABEL[x]).join(" · ")}</span>
               </li>
             ))}
-            {sprint.riskCount > sprint.risks.length && <li className="text-[11.5px] text-faint">and {sprint.riskCount - sprint.risks.length} more</li>}
+            {sprint.riskCount > sprint.risks.length && <li className="text-dxs text-faint">and {sprint.riskCount - sprint.risks.length} more</li>}
           </ul>
         )}
       </div>
@@ -283,17 +353,24 @@ export function Attention({ rows }: { rows: NonNullable<HomeModel["attention"]> 
       id="attention"
       title="Needs attention"
       action={
-        <Link href="/triage" className={more}>
-          Open triage
-        </Link>
+        <MoreLink href="/triage">Open triage</MoreLink>
       }
     >
       {rows.length === 0 ? (
-        <Empty>Nothing needs you right now.</Empty>
+        <Empty
+          icon="circleCheck"
+          action={
+            <Link href="/triage" className={btn.ghost}>
+              Open triage
+            </Link>
+          }
+        >
+          Nothing needs you right now.
+        </Empty>
       ) : (
         <ul>
           {rows.map((r) => (
-            <IssueRow key={r.issue.nodeId} issue={r.issue} note={<span className="shrink-0 text-[11.5px] text-faint" data-attention={r.reason}>{r.text}</span>} />
+            <IssueRow key={r.issue.nodeId} issue={r.issue} note={<span className="shrink-0 text-dxs text-faint" data-attention={r.reason}>{r.text}</span>} />
           ))}
         </ul>
       )}
@@ -317,20 +394,27 @@ export function Changes({ changes }: { changes: NonNullable<HomeModel["changes"]
               Mark all seen
             </button>
           )}
-          <Link href="/watching" className={more}>
-            Watching
-          </Link>
+          <MoreLink href="/watching">Watching</MoreLink>
         </>
       }
     >
       {changes.rows.length === 0 ? (
-        <Empty>Nothing new in the issues you watch.</Empty>
+        <Empty
+          icon="star"
+          action={
+            <Link href="/watching" className={btn.ghost}>
+              Watch an issue
+            </Link>
+          }
+        >
+          Nothing new in the issues you watch.
+        </Empty>
       ) : (
         <ul className="divide-y divide-line-soft">
           {changes.rows.map((c, n) => {
             const issue = byNodeId.get(c.issueNodeId);
             return (
-              <li key={`${c.issueNodeId}:${c.line.field}:${c.observedAt}:${n}`} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2 text-[12.5px]" data-change={c.line.field}>
+              <li key={`${c.issueNodeId}:${c.line.field}:${c.observedAt}:${n}`} className="flex flex-wrap items-baseline gap-x-2 px-4 py-2 text-dsm" data-change={c.line.field}>
                 {issue ? (
                   <button
                     type="button"
@@ -349,14 +433,14 @@ export function Changes({ changes }: { changes: NonNullable<HomeModel["changes"]
                 <span className="text-muted">
                   <span className="text-faint">{c.line.label}:</span> {c.line.text}
                 </span>
-                <span className="ml-auto text-[11.5px] text-faint">
+                <span className="ml-auto text-dxs text-faint">
                   {c.source === "deska" ? "by you in Deska · " : ""}
                   {longAgo(c.observedAt)}
                 </span>
               </li>
             );
           })}
-          {changes.total > changes.rows.length && <li className="px-4 py-2 text-[11.5px] text-faint">and {changes.total - changes.rows.length} more</li>}
+          {changes.total > changes.rows.length && <li className="px-4 py-2 text-dxs text-faint">and {changes.total - changes.rows.length} more</li>}
         </ul>
       )}
     </Panel>
@@ -370,22 +454,29 @@ export function Epics({ rows }: { rows: NonNullable<HomeModel["epics"]> }) {
       id="epics"
       title="Epics in this sprint"
       action={
-        <Link href="/epics" className={more}>
-          All epics
-        </Link>
+        <MoreLink href="/epics">All epics</MoreLink>
       }
     >
       {rows.length === 0 ? (
-        <Empty>No epics in this sprint.</Empty>
+        <Empty
+          icon="epic"
+          action={
+            <Link href="/epics" className={btn.ghost}>
+              All epics
+            </Link>
+          }
+        >
+          No epics in this sprint.
+        </Empty>
       ) : (
         <ul>
           {rows.map(({ issue, progress }) => (
             <li key={issue.nodeId} className="border-b border-line-soft last:border-b-0">
-              <button type="button" data-tab-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-left hover:bg-hover">
-                <span className="min-w-0 flex-1 truncate text-[13.5px]">
-                  <span className="font-mono text-[11.5px] tabular-nums text-faint">#{issue.number}</span> {issue.title}
+              <button type="button" data-tab-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-left hover:bg-hover active:bg-active">
+                <span className="min-w-0 flex-1 truncate text-dmd">
+                  <span className="font-mono text-dxs tabular-nums text-faint">#{issue.number}</span> {issue.title}
                 </span>
-                <span className="flex shrink-0 items-center gap-2 text-[11.5px] tabular-nums text-muted" data-sub-progress={progress.kind}>
+                <span className="flex shrink-0 items-center gap-2 text-dxs tabular-nums text-muted" data-sub-progress={progress.kind}>
                   {progress.kind === "counted" && (
                     <span aria-hidden className="block h-1.5 w-16 overflow-hidden rounded-full bg-active">
                       <span className="block h-full rounded-full bg-brand-border" style={{ width: `${progress.pct}%` }} />

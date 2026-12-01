@@ -251,18 +251,21 @@ test("panels are packed by their real height at 1280 px, with one gap between th
   await expect
     .poll(() => grid.evaluate((el) => [...el.children].every((c) => (c as HTMLElement).style.gridRowEnd.startsWith("span "))))
     .toBe(true);
-  const panels = await grid.evaluate((el) =>
-    [...el.children].map((item) => {
-      const inner = item.firstElementChild as HTMLElement;
-      const a = item.getBoundingClientRect();
-      const b = inner.getBoundingClientRect();
-      return { extra: a.height - b.height, top: a.top, bottom: a.bottom, left: Math.round(a.left), right: Math.round(a.right), name: item.getAttribute("data-home-panel") };
-    }),
-  );
+  const measured = () =>
+    grid.evaluate((el) =>
+      [...el.children].map((item) => {
+        const inner = item.firstElementChild as HTMLElement;
+        const a = item.getBoundingClientRect();
+        const b = inner.getBoundingClientRect();
+        return { extra: a.height - b.height, top: a.top, bottom: a.bottom, left: Math.round(a.left), right: Math.round(a.right), name: item.getAttribute("data-home-widget") };
+      }),
+    );
+  // Each panel's box is its content plus the one gap its span added. A late
+  // content change re-spans the panel in a ResizeObserver, so wait for every
+  // span to have caught up rather than reading one just before it does.
+  await expect.poll(async () => (await measured()).every((p) => p.extra >= 15 && p.extra < 19)).toBe(true);
+  const panels = await measured();
   expect(panels.length).toBeGreaterThan(2);
-  // Each panel's box is its content plus the one gap its span added.
-  for (const p of panels) expect(p.extra, p.name ?? "").toBeGreaterThanOrEqual(15);
-  for (const p of panels) expect(p.extra, p.name ?? "").toBeLessThan(19);
   // Two panels in the same column never overlap: the span is tall enough for its own content.
   for (const a of panels) {
     for (const b of panels) {

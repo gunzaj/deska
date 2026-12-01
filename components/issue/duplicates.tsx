@@ -32,15 +32,15 @@ export function PossibleDuplicates({ number }: { number: number }) {
   if (!list?.length) return null;
   return (
     <section aria-label="Possible duplicates" data-duplicates>
-      <h3 className="mb-1.5 text-[12.5px] font-semibold text-muted">Possible duplicates</h3>
+      <h3 className="mb-1.5 text-dsm font-semibold text-muted">Possible duplicates</h3>
       <ul className="space-y-1">
         {list.map((d) => (
-          <li key={d.number} className="flex items-center gap-2 text-[13px]">
+          <li key={d.number} className="flex items-center gap-2 text-dsm">
             <Icon name={d.state === "open" ? "circleDot" : "circleCheck"} size={13} className={d.state === "open" ? "text-faint" : "text-violet"} />
             <button type="button" data-tab-issue={d.number} onClick={() => open(d.number)} className="min-w-0 truncate text-left hover:underline">
               <span className="text-faint">#{d.number}</span> {d.title}
             </button>
-            <span className="shrink-0 text-[11.5px] text-faint">{d.state === "closed" ? "closed · " : ""}{Math.round(d.similarity * 100)}% alike</span>
+            <span className="shrink-0 text-dxs text-faint">{d.state === "closed" ? "closed · " : ""}{Math.round(d.similarity * 100)}% alike</span>
           </li>
         ))}
       </ul>

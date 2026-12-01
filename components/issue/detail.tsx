@@ -67,8 +67,8 @@ export function useIssueDetail(number: number | null) {
 function Prop({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
   return (
     <div className={`flex min-h-8 items-center gap-2 ${className}`}>
-      <dt className="w-[5.5rem] shrink-0 text-[12.5px] text-faint">{label}</dt>
-      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13px]">{children}</dd>
+      <dt className="w-[5.5rem] shrink-0 text-dsm text-faint">{label}</dt>
+      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-dsm">{children}</dd>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function Skeleton() {
 /** In place of a deleted field's values (§4.1): say so and link to the mapping. */
 function MissingField() {
   return (
-    <Link href="/settings#mapping" data-missing-field className="text-[12.5px] font-medium text-warning hover:underline">
+    <Link href="/settings#mapping" data-missing-field className="text-dsm font-medium text-warning hover:underline">
       {MISSING_FIELD}
     </Link>
   );
@@ -226,7 +226,7 @@ function Comment({ author, avatarUrl, createdAt, html, text, url }: { author: st
     <li className="flex gap-3">
       <Avatar login={author} url={avatarUrl} size={26} />
       <div className="min-w-0 flex-1 rounded-xl border border-line bg-surface">
-        <div className="flex items-center gap-2 border-b border-line-soft px-3 py-2 text-[12.5px]">
+        <div className="flex items-center gap-2 border-b border-line-soft px-3 py-2 text-dsm">
           <span className="font-semibold">{author}</span>
           {url ? (
             <a href={url} target="_blank" rel="noreferrer" className="text-faint hover:text-muted" title={new Date(createdAt).toLocaleString()}>
@@ -237,7 +237,7 @@ function Comment({ author, avatarUrl, createdAt, html, text, url }: { author: st
         {html ? (
           <div className="gh-markdown px-3 py-2.5" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
-          <p className="whitespace-pre-wrap px-3 py-2.5 text-[14px]">{text}</p>
+          <p className="whitespace-pre-wrap px-3 py-2.5 text-dmd">{text}</p>
         )}
       </div>
     </li>
@@ -309,7 +309,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
                   type="button"
                   data-tab-issue={a.number}
                   onClick={() => openIssue(a.number)}
-                  className="flex min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md px-1.5 py-1 text-[12.5px] text-muted hover:bg-hover hover:text-fg"
+                  className="flex min-w-0 max-w-[14rem] items-center gap-1.5 rounded-md px-1.5 py-1 text-dsm text-muted hover:bg-hover active:bg-active hover:text-fg"
                   title={`#${a.number} ${a.title} (⌘-click: new tab)`}
                 >
                   {i === 0 ? <Icon name="epic" size={13} className="shrink-0 text-violet" /> : null}
@@ -320,7 +320,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             ))}
           </nav>
         ) : null}
-        <span className="shrink-0 font-mono text-[12px] text-faint">#{issue.number}</span>
+        <span className="shrink-0 font-mono text-dxs text-faint">#{issue.number}</span>
         <span className="flex-1" />
         <WatchStar kind="issue" id={issue.nodeId} />
         <SeenOnOpen kind="issue" id={issue.nodeId} />
@@ -350,8 +350,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       <div ref={media} className="min-h-0 flex-1 overflow-y-auto">
         <div className={`space-y-6 px-5 py-5 ${mode === "page" ? "mx-auto max-w-3xl md:px-8" : ""}`}>
           <header>
-            <h2 className="text-[20px] font-semibold leading-snug tracking-tight">{issue.title}</h2>
-            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12.5px] text-faint">
+            <h2 className="text-dlg font-semibold tracking-tight">{issue.title}</h2>
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
               <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
               <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
               {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
@@ -362,11 +362,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             <Properties issue={issue} />
             <IssueActions issue={issue} />
             {demo ? (
-              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-[11.5px] text-faint">
+              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
                 <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
               </p>
             ) : !data.meta.writeMode ? (
-              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-[11.5px] text-faint">
+              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
                 <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
                 <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
                   GitHub
@@ -387,7 +387,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
           <SubIssues issue={issue} />
 
           <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5 shadow-raised">
-            <h3 className="mb-2 text-[12.5px] font-semibold text-muted">Description</h3>
+            <h3 className="mb-2 text-dsm font-semibold text-muted">Description</h3>
             {loading && !detail ? (
               <Skeleton />
             ) : detail?.bodyHtml ? (
@@ -405,7 +405,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
                 dangerouslySetInnerHTML={{ __html: detail.bodyHtml }}
               />
             ) : detail?.body ? (
-              <p className="whitespace-pre-wrap text-[14px]">{detail.body}</p>
+              <p className="whitespace-pre-wrap text-dmd">{detail.body}</p>
             ) : error ? (
               <p className="text-critical">Could not load the description: {error}</p>
             ) : (
@@ -418,12 +418,12 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
           </Dialog>
 
           <section>
-            <h3 className="mb-3 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
+            <h3 className="mb-3 flex items-center gap-2 text-dsm font-semibold text-muted">
               Activity
               {detail && <span className="font-normal text-faint">{comments.length} comment{comments.length === 1 ? "" : "s"}</span>}
             </h3>
             {detail?.commentsError && (
-              <p className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-[12.5px] text-warning">{detail.commentsError}</p>
+              <p className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.commentsError}</p>
             )}
             {loading && !detail ? (
               <Skeleton />

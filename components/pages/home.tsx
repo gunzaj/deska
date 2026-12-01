@@ -180,10 +180,10 @@ export function HomePage() {
     >
       <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6" data-home>
         <div>
-          <p className="text-[20px] font-semibold tracking-tight" data-home-greeting>
+          <p className="text-dlg font-semibold tracking-tight" data-home-greeting>
             {greeting(now)}
           </p>
-          <p className="mt-0.5 text-[12.5px] text-muted">
+          <p className="mt-0.5 text-dsm text-muted">
             {longDate(today)}
             {model.context && (
               <>
@@ -202,13 +202,13 @@ export function HomePage() {
 
         {editing && (
           <div data-home-edit-toolbar className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-raised">
-            <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+            <span className="flex items-center gap-1.5 text-dsm font-semibold">
               <Icon name="sliders" size={14} />
               Customize Home
             </span>
-            <span className="text-[12px] text-faint">Drag a panel by its handle, choose a width, or hide it.</span>
+            <span className="text-dxs text-faint">Drag a panel by its handle, choose a width, or hide it.</span>
             <span className="ml-auto flex items-center gap-1.5">
-              <button type="button" onClick={() => void save(null)} className="rounded px-1.5 py-0.5 text-[12px] text-muted hover:bg-hover hover:text-fg">
+              <button type="button" onClick={() => void save(null)} className="rounded px-1.5 py-0.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
                 Reset
               </button>
               <button type="button" onClick={() => setEditing(false)} className={btn.outline}>
@@ -226,7 +226,7 @@ export function HomePage() {
                 key={p.id}
                 data-home-widget={p.id}
                 data-size={p.size}
-                className={`col-span-1 min-w-0 ${span(p.size)} ${drag === p.id ? "opacity-50" : ""}`}
+                className={`col-span-1 min-w-0 ${span(p.size)} ${drag === p.id ? "z-20 opacity-70" : ""}`}
                 onDragOver={
                   editing
                     ? (e) => {
@@ -253,8 +253,13 @@ export function HomePage() {
                 }
               >
                 {/* One child holding everything: useMasonry measures it to size the panel's rows. */}
-                <div className="relative">
-                  {line && <span aria-hidden className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-brand-border ${line === "after" ? "-bottom-2" : "-top-2"}`} />}
+                <div className={`relative rounded-card transition-shadow ${drag === p.id ? "shadow-modal" : ""}`}>
+                  {line && (
+                    <span
+                      aria-hidden
+                      className={`anim-fade pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-brand-border shadow-[0_0_8px_var(--brand-border)] ${line === "after" ? "-bottom-2" : "-top-2"}`}
+                    />
+                  )}
                   {editing && (
                     <HomeEditBar
                       id={p.id}

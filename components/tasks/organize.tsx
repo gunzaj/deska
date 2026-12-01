@@ -27,7 +27,7 @@ export function ColorDot({ color, size = 8, shape = "circle" }: { color: string;
   return (
     <span
       aria-hidden
-      className={`inline-block shrink-0 ${shape === "circle" ? "rounded-full" : "rounded-[2px] rotate-45"}`}
+      className={`inline-block shrink-0 ${shape === "circle" ? "rounded-full" : "rounded-sm rotate-45"}`}
       style={{ width: size, height: size, background: COLOR_HEX[color] ?? COLOR_HEX.grey }}
     />
   );
@@ -35,7 +35,7 @@ export function ColorDot({ color, size = 8, shape = "circle" }: { color: string;
 
 export function LabelChip({ label }: { label: TaskLabel }) {
   return (
-    <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-[11.5px] text-muted" style={{ background: `color-mix(in srgb, ${COLOR_HEX[label.color] ?? COLOR_HEX.grey} 14%, transparent)` }}>
+    <span className="inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-dxs text-muted" style={{ background: `color-mix(in srgb, ${COLOR_HEX[label.color] ?? COLOR_HEX.grey} 14%, transparent)` }}>
       <ColorDot color={label.color} size={6} shape="tag" />
       {label.name}
     </span>
@@ -151,7 +151,7 @@ export function useSubmit(open: boolean) {
 
 export function DialogError({ error }: { error: string | null }) {
   return error ? (
-    <p role="alert" className="mt-3 text-[12.5px] text-critical">
+    <p role="alert" className="mt-3 text-dsm text-critical">
       {error}
     </p>
   ) : null;
@@ -187,7 +187,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
           void save();
         }}
       >
-        <p className="text-[14px] font-semibold">{project ? "Edit project" : "New project"}</p>
+        <p className="text-dmd font-semibold">{project ? "Edit project" : "New project"}</p>
         <input
           autoFocus
           aria-label="Project name"
@@ -195,7 +195,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Specs to finish"
-          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-[14px] outline-none focus:border-focus"
+          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
         />
         <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
           {TASK_COLORS.map((c) => (
@@ -206,7 +206,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
               aria-checked={color === c}
               aria-label={c}
               onClick={() => setColor(c)}
-              className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover"}`}
+              className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover active:bg-active"}`}
             >
               <ColorDot color={c} size={12} />
             </button>
@@ -252,7 +252,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
           void save();
         }}
       >
-        <p className="text-[14px] font-semibold">New label</p>
+        <p className="text-dmd font-semibold">New label</p>
         <input
           autoFocus
           aria-label="Label name"
@@ -260,7 +260,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. waiting"
-          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-[14px] outline-none focus:border-focus"
+          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
         />
         <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
           {TASK_COLORS.map((c) => (
@@ -271,7 +271,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
               aria-checked={color === c}
               aria-label={c}
               onClick={() => setColor(c)}
-              className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover"}`}
+              className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover active:bg-active"}`}
             >
               <ColorDot color={c} size={12} />
             </button>
@@ -322,18 +322,18 @@ export function LabelDialog({ open, onClose, label, onDeleted }: { open: boolean
           void save();
         }}
       >
-        <p className="text-[14px] font-semibold">Edit label</p>
+        <p className="text-dmd font-semibold">Edit label</p>
         <input
           autoFocus
           aria-label="Label name"
           value={name}
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
-          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-[14px] outline-none focus:border-focus"
+          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
         />
         <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
           {TASK_COLORS.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} onClick={() => setColor(c)} className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover"}`}>
+            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} onClick={() => setColor(c)} className={`grid size-7 place-items-center rounded-md ${color === c ? "bg-active" : "hover:bg-hover active:bg-active"}`}>
               <ColorDot color={c} size={11} shape="tag" />
             </button>
           ))}
@@ -351,7 +351,7 @@ export function LabelDialog({ open, onClose, label, onDeleted }: { open: boolean
                   }
                 })
               }
-              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-[12.5px] font-semibold text-white hover:opacity-90"
+              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-dsm font-semibold text-white hover:opacity-90"
             >
               Really delete “{label.name}”?
             </button>

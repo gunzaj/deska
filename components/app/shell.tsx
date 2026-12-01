@@ -56,7 +56,7 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
 
               <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
                 <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
-                  <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover">
+                  <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
                     <Icon name="sidebar" size={16} />
                   </button>
                   <Logo size={20} />
@@ -114,7 +114,7 @@ function SampleBanner() {
   const { data } = useAppData();
   if (!data.meta.demo) return null;
   return (
-    <p className="shrink-0 border-b border-line bg-banner-warning px-3 py-1.5 text-[12.5px] text-warning">
+    <p className="shrink-0 border-b border-line bg-banner-warning px-3 py-1.5 text-dsm text-warning">
       Sample data. Titles, numbers, and assignees on this preview are generated in Deska.
     </p>
   );
@@ -141,7 +141,7 @@ export function Page({
     <>
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
         {icon && <span className="text-faint">{icon}</span>}
-        <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-dmd font-semibold">{title}</h1>
         {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </header>
       {summary}

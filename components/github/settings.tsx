@@ -35,11 +35,11 @@ export function GithubSettings() {
   return (
     <section aria-labelledby="github-settings" className="space-y-5">
       <div className="flex items-center gap-2">
-        <h2 id="github-settings" className="flex-1 text-[15px] font-semibold">
+        <h2 id="github-settings" className="flex-1 text-dmd font-semibold">
           GitHub
         </h2>
         {status && status.state !== "preview" && (
-          <button type="button" disabled={checking} onClick={() => void recheck()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-[12.5px] font-medium hover:bg-hover disabled:opacity-60">
+          <button type="button" disabled={checking} onClick={() => void recheck()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
             {checking ? "Checking…" : "Check again"}
           </button>
@@ -49,7 +49,7 @@ export function GithubSettings() {
       {!status ? (
         <p className="text-muted">Loading…</p>
       ) : status.state === "preview" ? (
-        <p role="status" className="rounded-md border border-line bg-hover p-3 text-[12.5px]">
+        <p role="status" className="rounded-md border border-line bg-hover p-3 text-dsm">
           This preview runs on sample data as @{viewer}. Connecting a GitHub token works only in the Deska desktop app.
         </p>
       ) : (
@@ -58,8 +58,8 @@ export function GithubSettings() {
 
       {desktop && cli && !viaCli && (
         <div className="space-y-2 border-t border-line pt-5">
-          <h3 className="text-[13px] font-semibold">Use GitHub CLI login</h3>
-          <p className="text-[12.5px] text-muted">
+          <h3 className="text-dsm font-semibold">Use GitHub CLI login</h3>
+          <p className="text-dsm text-muted">
             Sign in with the GitHub CLI (<code>gh</code>) you already use instead of a pasted token. The stored token is deleted; Deska reads the CLI&apos;s token when it starts and never stores it.
             &quot;GitHub writes&quot; turns off, as after any token change.
           </p>
@@ -69,14 +69,14 @@ export function GithubSettings() {
 
       {desktop && (
         <div className="space-y-2 border-t border-line pt-5">
-          <h3 className="text-[13px] font-semibold">{viaCli ? "Paste a token instead" : "Replace token"}</h3>
-          <p className="text-[12.5px] text-muted">
+          <h3 className="text-dsm font-semibold">{viaCli ? "Paste a token instead" : "Replace token"}</h3>
+          <p className="text-dsm text-muted">
             {viaCli
               ? "A pasted token replaces the GitHub CLI login as the source. \"GitHub writes\" turns off, as after any token change. Your tasks and the cached GitHub data stay."
               : "A new token replaces the stored one. Your tasks and the cached GitHub data stay."}
           </p>
           <TokenForm submitLabel={viaCli ? "Use this token" : "Replace"} onChecked={(s) => afterSwitch(s?.login)} />
-          <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-[12.5px] font-medium text-brand-text hover:underline">
+          <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-dsm font-medium text-brand-text hover:underline">
             {showGuide ? "Hide" : "How to create it"}
           </button>
           {showGuide && <TokenGuide />}
@@ -85,8 +85,8 @@ export function GithubSettings() {
 
       {desktop && status?.state !== "missing" && (
         <div className="space-y-2 border-t border-line pt-5">
-          <h3 className="text-[13px] font-semibold">Disconnect GitHub</h3>
-          <p className="text-[12.5px] text-muted">
+          <h3 className="text-dsm font-semibold">Disconnect GitHub</h3>
+          <p className="text-dsm text-muted">
             {viaCli ? "Stops using the GitHub CLI login. The GitHub CLI itself stays logged in." : "Deletes the token from this Mac."} The cached GitHub data and your tasks stay.
           </p>
           {confirming ? (
@@ -95,7 +95,7 @@ export function GithubSettings() {
                 <Icon name="logout" size={13} />
                 Disconnect
               </button>
-              <button type="button" onClick={() => setConfirming(false)} className="inline-flex h-8 items-center rounded-md px-3 font-medium hover:bg-hover">
+              <button type="button" onClick={() => setConfirming(false)} className="inline-flex h-8 items-center rounded-md px-3 font-medium hover:bg-hover active:bg-active">
                 Cancel
               </button>
             </div>

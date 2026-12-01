@@ -129,33 +129,33 @@ export function CreateIssue() {
             if (!writesOff && form.title.trim() && !saving) void submit();
           }}
         >
-          <p className="text-[14px] font-semibold">New issue</p>
+          <p className="text-dmd font-semibold">New issue</p>
           {writesOff && (
-            <p role="note" className="text-[12.5px] text-muted">
+            <p role="note" className="text-dsm text-muted">
               {meta.editOffReason ?? EDITING_OFF}: creating an issue is off. You can fill the form; Create stays disabled.
             </p>
           )}
           {error && (
-            <p role="alert" className="text-[12.5px] font-medium text-critical">
+            <p role="alert" className="text-dsm font-medium text-critical">
               {error}
             </p>
           )}
-          <label className="block text-[12.5px] font-medium">
+          <label className="block text-dsm font-medium">
             Title
             <input
               autoFocus
               aria-label="Title"
-              className="mt-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]"
+              className="mt-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-dsm"
               value={form.title}
               maxLength={256}
               onChange={(e) => setForm({ ...form, title: e.target.value })}
             />
           </label>
-          <label className="block text-[12.5px] font-medium">
+          <label className="block text-dsm font-medium">
             Description (Markdown)
             <textarea
               aria-label="Description"
-              className="mt-1 min-h-24 w-full rounded-md border border-line bg-surface px-2 py-1.5 text-[13px]"
+              className="mt-1 min-h-24 w-full rounded-md border border-line bg-surface px-2 py-1.5 text-dsm"
               value={form.body}
               onChange={(e) => setForm({ ...form, body: e.target.value })}
             />
@@ -238,11 +238,11 @@ export function CreateIssue() {
 
 function Select({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void }) {
   return (
-    <label className="block text-[12.5px] font-medium">
+    <label className="block text-dsm font-medium">
       {label}
       <select
         aria-label={label}
-        className="mt-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px]"
+        className="mt-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-dsm"
         value={value}
         onChange={(e) => onChange(e.target.value)}
       >
@@ -296,7 +296,7 @@ function ChipPicker({
       {picked.length > 0 && (
         <div className="flex flex-wrap gap-1" data-create-chips={data}>
           {picked.map((i) => (
-            <span key={i.id} className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-surface px-1.5 text-[11.5px] font-medium">
+            <span key={i.id} className="inline-flex h-6 items-center gap-1 rounded-md border border-line bg-surface px-1.5 text-dxs font-medium">
               {i.name}
               <button type="button" aria-label={`Remove ${noun} ${i.name}`} onClick={() => onToggle(i.id)} className="text-faint hover:text-fg">
                 <Icon name="x" size={11} />

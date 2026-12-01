@@ -28,14 +28,14 @@ function issuesHref(filters: Filter[], extra: Partial<ExplorerState> = {}): stri
 function Tile({ label, value, sub, href, tone }: { label: string; value: number; sub?: ReactNode; href: string; tone?: "warning" | "critical" }) {
   return (
     <Link href={href} className="group rounded-xl border border-line bg-surface p-4 shadow-raised transition-colors hover:border-line-field">
-      <p className="flex items-center justify-between text-[12.5px] text-muted">
+      <p className="flex items-center justify-between text-dsm text-muted">
         {label}
         <Icon name="chevronRight" size={13} className="text-faint opacity-0 transition-opacity group-hover:opacity-100" />
       </p>
-      <p className={`mt-2 text-[28px] font-medium leading-none tracking-tight tabular-nums ${tone === "critical" ? "text-critical" : tone === "warning" ? "text-warning" : ""}`}>
+      <p className={`mt-2 text-dlg font-medium tracking-tight tabular-nums ${tone === "critical" ? "text-critical" : tone === "warning" ? "text-warning" : ""}`}>
         {value.toLocaleString()}
       </p>
-      {sub && <p className="mt-1.5 text-[12px] text-faint">{sub}</p>}
+      {sub && <p className="mt-1.5 text-dxs text-faint">{sub}</p>}
     </Link>
   );
 }
@@ -47,24 +47,24 @@ function BarList({ title, bars, total, note }: { title: string; bars: Bar[]; tot
   const max = Math.max(1, ...bars.map((b) => b.n));
   return (
     <section className="rounded-xl border border-line bg-surface p-4 shadow-raised">
-      <h2 className="text-[13px] font-semibold">{title}</h2>
-      {note && <p className="mt-0.5 text-[11.5px] text-faint">{note}</p>}
+      <h2 className="text-dsm font-semibold">{title}</h2>
+      {note && <p className="mt-0.5 text-dxs text-faint">{note}</p>}
       <ul className="mt-3 space-y-1">
         {bars.map((b) => (
           <li key={b.key}>
-            <Link href={b.href} className="group grid grid-cols-[minmax(0,9.5rem)_1fr_2.75rem] items-center gap-2.5 rounded-md px-1 py-1 hover:bg-hover" title={`${b.label}: ${b.n} (${Math.round((b.n / Math.max(1, total)) * 100)}%)`}>
-              <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted group-hover:text-fg">
+            <Link href={b.href} className="group grid grid-cols-[minmax(0,9.5rem)_1fr_2.75rem] items-center gap-2.5 rounded-md px-1 py-1 hover:bg-hover active:bg-active" title={`${b.label}: ${b.n} (${Math.round((b.n / Math.max(1, total)) * 100)}%)`}>
+              <span className="flex min-w-0 items-center gap-1.5 text-dsm text-muted group-hover:text-fg">
                 {b.icon}
                 <span className="truncate">{b.label}</span>
               </span>
               <span className="h-3.5">
                 <span className="block h-full rounded-r-[4px] bg-series-1 transition-opacity group-hover:opacity-80" style={{ width: `${(b.n / max) * 100}%`, minWidth: b.n ? 3 : 0 }} />
               </span>
-              <span className="text-right text-[12px] tabular-nums text-muted">{b.n.toLocaleString()}</span>
+              <span className="text-right text-dxs tabular-nums text-muted">{b.n.toLocaleString()}</span>
             </Link>
           </li>
         ))}
-        {bars.length === 0 && <li className="py-3 text-center text-[12px] text-faint">No data</li>}
+        {bars.length === 0 && <li className="py-3 text-center text-dxs text-faint">No data</li>}
       </ul>
     </section>
   );
@@ -107,15 +107,15 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
     <section className="rounded-xl border border-line bg-surface p-4 shadow-raised lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h2 className="text-[13px] font-semibold">Opened vs closed per week</h2>
-          <p className="mt-0.5 text-[11.5px] text-faint">Last {WEEKS} weeks · closed issues are synced for the import window only</p>
+          <h2 className="text-dsm font-semibold">Opened vs closed per week</h2>
+          <p className="mt-0.5 text-dxs text-faint">Last {WEEKS} weeks · closed issues are synced for the import window only</p>
         </div>
-        <div className="flex items-center gap-4 text-[12px] text-muted" aria-label="Legend">
+        <div className="flex items-center gap-4 text-dxs text-muted" aria-label="Legend">
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[3px] bg-series-1" /> Opened <span className="tabular-nums text-faint">{totals.created}</span>
+            <span className="size-2.5 rounded-control bg-series-1" /> Opened <span className="tabular-nums text-faint">{totals.created}</span>
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="size-2.5 rounded-[3px] bg-series-2" /> Closed <span className="tabular-nums text-faint">{totals.closed}</span>
+            <span className="size-2.5 rounded-control bg-series-2" /> Closed <span className="tabular-nums text-faint">{totals.closed}</span>
           </span>
         </div>
       </div>
@@ -123,7 +123,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
         <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: H }}>
           {[0, 0.5, 1].map((f) => (
             <div key={f} className="absolute inset-x-0 border-t border-line-soft" style={{ top: H - f * H }}>
-              <span className="absolute -top-2 right-full mr-1 text-[10.5px] tabular-nums text-faint">{Math.round(nice * f)}</span>
+              <span className="absolute -top-2 right-full mr-1 text-d2xs tabular-nums text-faint">{Math.round(nice * f)}</span>
             </div>
           ))}
         </div>
@@ -133,7 +133,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
               <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-1" style={{ height: (w.created / nice) * H }} />
               <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-2" style={{ height: (w.closed / nice) * H }} />
               {hover === k && (
-                <div role="tooltip" className="anim-pop absolute bottom-full z-10 mb-2 w-36 rounded-lg border border-line bg-popover p-2 text-[12px] shadow-pop" style={{ left: k > WEEKS - 3 ? "auto" : "50%", right: k > WEEKS - 3 ? 0 : "auto", transform: k > WEEKS - 3 ? undefined : "translateX(-50%)" }}>
+                <div role="tooltip" className="anim-pop absolute bottom-full z-10 mb-2 w-36 rounded-lg border border-line bg-popover p-2 text-dxs shadow-pop" style={{ left: k > WEEKS - 3 ? "auto" : "50%", right: k > WEEKS - 3 ? 0 : "auto", transform: k > WEEKS - 3 ? undefined : "translateX(-50%)" }}>
                   <p className="font-semibold">Week of {label(w.start)}</p>
                   <p className="mt-1 flex justify-between text-muted">
                     <span className="flex items-center gap-1.5">
@@ -154,7 +154,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
             </div>
           ))}
         </div>
-        <div className="ml-6 mt-1.5 grid gap-1 text-center text-[10.5px] text-faint" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}>
+        <div className="ml-6 mt-1.5 grid gap-1 text-center text-d2xs text-faint" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}>
           {weeks.map((w, k) => (
             <span key={w.start} className={k % 2 ? "hidden sm:block" : ""}>
               {label(w.start)}
@@ -173,13 +173,13 @@ function ScopePicker({ scope, onChange }: { scope: Scope; onChange: (s: Scope) =
   const { meta } = data;
   const value = scopeParam(scope) ?? "";
   return (
-    <label className="flex items-center gap-2 text-[12.5px] text-muted">
+    <label className="flex items-center gap-2 text-dsm text-muted">
       Scope
       <select
         aria-label="Scope"
         value={value}
         onChange={(e) => onChange(parseScope(e.target.value))}
-        className="h-7 max-w-[14rem] rounded-md border border-line bg-field px-2 text-[12.5px] text-fg outline-none hover:border-line-field"
+        className="h-7 max-w-[14rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
       >
         <option value="">Whole repo</option>
         {meta.dimensions
@@ -266,7 +266,7 @@ export function InsightsPage() {
   return (
     <Page title="Insights" icon={<Icon name="chart" size={15} />} actions={<ScopePicker scope={scope} onChange={(sc) => setParam("scope", scopeParam(sc) ?? "all")} />}>
       <div className="space-y-4 p-4 md:p-6">
-        {missingView && <p className="rounded-lg bg-hover px-3 py-2 text-[12.5px] text-muted">That view doesn&apos;t exist any more, so there is nothing to count. Pick another scope.</p>}
+        {missingView && <p className="rounded-lg bg-hover px-3 py-2 text-dsm text-muted">That view doesn&apos;t exist any more, so there is nothing to count. Pick another scope.</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Tile label="Open issues" value={total} href={href([OPEN])} />
           <Tile label="Needs triage" value={s.triage} sub={`${pct(s.triage)} · no priority${triageDim ? ` or ${triageDim.name.toLowerCase()}` : ""}`} href={scope.kind === "all" ? "/triage" : href(tabs[0]!.base)} tone={s.triage ? "warning" : undefined} />
@@ -328,7 +328,7 @@ export function InsightsPage() {
             }))}
           />
         </div>
-        <p className="text-[11.5px] text-faint">
+        <p className="text-dxs text-faint">
           Counts are computed from the synced cache in your browser. Click any number or bar to open the matching issues.
         </p>
       </div>

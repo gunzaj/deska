@@ -145,11 +145,11 @@ export function TaskAssistChips({
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label={label} data-ai-chips>
       {chips.map((c) => (
-        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-2 text-[12px] text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
+        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-2 text-dxs text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
           <Icon name={c.icon} size={12} className="text-faint" />
           <span className="truncate">{c.label}</span>
           {onRemove && (
-            <button type="button" onClick={() => onRemove(c.field, c.id)} aria-label={`Remove ${c.label}`} title="Remove" className="grid size-5 shrink-0 place-items-center rounded-full text-faint hover:bg-hover hover:text-fg">
+            <button type="button" onClick={() => onRemove(c.field, c.id)} aria-label={`Remove ${c.label}`} title="Remove" className="grid size-5 shrink-0 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
               <Icon name="x" size={11} />
             </button>
           )}

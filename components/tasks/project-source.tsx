@@ -27,7 +27,7 @@ function AddTaskButton({ number, projectId }: { number: number; projectId: strin
         e.stopPropagation();
         openCompose({ links: [number], projectId });
       }}
-      className="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] font-medium text-muted shadow-raised hover:text-fg group-hover/gh:inline-flex"
+      className="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-dxs font-medium text-muted shadow-raised hover:text-fg group-hover/gh:inline-flex"
       aria-label={`Add task for #${number}`}
       title="Add a task for this to the project"
     >
@@ -39,7 +39,7 @@ function AddTaskButton({ number, projectId }: { number: number; projectId: strin
 function Section({ title, count, filters, explore, onRemove, children }: { title: string; count: number | null; filters: ReactNode; explore: string; onRemove: () => void; children: ReactNode }) {
   return (
     <section aria-label={title}>
-      <h2 className="sticky top-0 z-10 flex h-8 items-center gap-2 border-b border-line bg-surface px-4 text-[12px] font-semibold text-muted">
+      <h2 className="sticky top-0 z-10 flex h-8 items-center gap-2 border-b border-line bg-surface px-4 text-dxs font-semibold text-muted">
         <Icon name="git" size={12} className="text-faint" />
         {title}
         {count != null && <span className="font-normal tabular-nums text-faint">{count}</span>}
@@ -47,7 +47,7 @@ function Section({ title, count, filters, explore, onRemove, children }: { title
         <Link href={explore} className="font-normal text-faint hover:text-fg" title="Open these filters in the explorer">
           Open in explorer
         </Link>
-        <button type="button" onClick={onRemove} className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg" aria-label={`Stop pulling in ${title.toLowerCase()}`} title="Stop pulling these in">
+        <button type="button" onClick={onRemove} className="grid size-5 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg" aria-label={`Stop pulling in ${title.toLowerCase()}`} title="Stop pulling these in">
           <Icon name="x" size={12} />
         </button>
       </h2>
@@ -60,14 +60,14 @@ function Section({ title, count, filters, explore, onRemove, children }: { title
 function More({ shown, total, onMore }: { shown: number; total: number; onMore: () => void }) {
   if (shown >= total) return null;
   return (
-    <button type="button" onClick={onMore} className="w-full border-b border-line-soft px-4 py-2 text-left text-[12.5px] text-muted hover:bg-hover hover:text-fg">
+    <button type="button" onClick={onMore} className="w-full border-b border-line-soft px-4 py-2 text-left text-dsm text-muted hover:bg-hover active:bg-active hover:text-fg">
       Show all {total}
     </button>
   );
 }
 
 function Hint({ children }: { children: ReactNode }) {
-  return <p className="border-b border-line-soft px-4 py-3 text-[12.5px] text-faint">{children}</p>;
+  return <p className="border-b border-line-soft px-4 py-3 text-dsm text-faint">{children}</p>;
 }
 
 /**

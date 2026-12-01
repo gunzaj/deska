@@ -1,156 +1,84 @@
 /*
  * Deska design tokens (standard + dark themes).
- * Names here are Deska-local; comments give the design token each maps to.
- * Light by default; dark follows the OS unless the user picked a theme
- * (html[data-theme]).
+ * One palette, one block: `light-dark()` picks the side from the color scheme
+ * the browser is in, so light and dark can never drift apart. The user's theme
+ * choice (html[data-theme]) decides which scheme that is; without one the OS
+ * does (prefers-color-scheme).
  */
 :root {
-  --bg: #f4f5f7; /* surfaceFillPage */
-  --sunken: #e6e8eb; /* surfaceFillSunken */
-  --surface: #ffffff; /* surfaceFillRaised */
-  --popover: #ffffff; /* surfaceFillModeless */
-  --elevated: #ffffff; /* elementFillElevated */
-  --hover: #2e395212; /* elementFillGhostHovered */
-  --active: #1f2c471c; /* elementFillNeutralSoft */
-  --field: #203a600d; /* elementFillField */
-  --fg: #0e1115f0; /* contentPrimary */
-  --fg-muted: #212830ba; /* contentSecondary */
-  --fg-faint: #242d38b0; /* contentTertiary, darker than the DS token: 0x99 was 3.8:1 on the page, under WCAG AA (U2) */
-  --fg-disabled: #29334278; /* contentDisabled */
-  --border: #1f2c471c; /* borderNeutral */
-  --border-soft: #2e395212; /* elementBorderNeutralSofter */
-  --border-field: #23304345; /* elementBorderField */
-  --border-field-hover: #242d3899; /* elementBorderFieldHovered */
-  --focus: #8fb6ffba; /* elementBorderFocusRing */
-  --brand: #60e198; /* elementFillBrandBold */
-  --brand-hover: #4bce81; /* elementFillBrandBoldHovered */
-  --brand-on: #062d16; /* contentButtonBrandPrimary */
-  --brand-text: #1e5736; /* contentBrand */
-  --brand-soft: #60e19833; /* elementFillBrandSofter */
-  --brand-border: #36ab66; /* borderBrand */
-  --brand-dark: #062d16; /* surfaceFillBrandDark */
-  --critical: #82262c; /* contentCritical */
-  --critical-on: #ffffff; /* text on a solid critical fill */
-  --critical-surface: #fbe9ea; /* a solid tint for error banners and toasts */
-  --critical-soft: #fd91984d; /* elementFillCriticalSoft */
-  --warning: #744306; /* contentWarning */
-  --warning-soft: #f8b55d5e; /* elementFillWarningSoft */
-  --info: #1d4690; /* contentInfo */
-  --info-soft: #8fb6ff4d; /* elementFillInfoSoft */
-  --violet: #423295; /* contentAccentViolet */
-  --violet-soft: #b3a4fe4d; /* elementFillAccentVioletSoft */
-  --prio-1: #c8352b; /* task priorities (Deska-only): Todoist red, orange, blue */
-  --prio-2: #b86200;
-  --prio-3: #1f63cc;
-  --banner-info: #dde9ff; /* surfaceFillModelessInfo */
-  --banner-warning: #fce4c3; /* surfaceFillModelessWarning */
-  --underlay: #2e395226; /* surfaceFillModalUnderlay, stronger */
-  --series-1: #3b78e0; /* chart series, CVD-validated pair */
-  --series-2: #e07a2f;
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f7, #151719); /* surfaceFillPage */
+  --sunken: light-dark(#e6e8eb, #0e0f10); /* surfaceFillSunken */
+  --surface: light-dark(#ffffff, #1c1e20); /* surfaceFillRaised */
+  --popover: light-dark(#ffffff, #232527); /* surfaceFillModeless */
+  --elevated: light-dark(#ffffff, #313335); /* elementFillElevated */
+  --hover: light-dark(#2e395212, #ffffff0f); /* elementFillGhostHovered */
+  --active: light-dark(#1f2c471c, #ffffff1f); /* elementFillNeutralSoft */
+  --field: light-dark(#203a600d, #ffffff08); /* elementFillField */
+  --fg: light-dark(#0e1115f0, #ffffff); /* contentPrimary */
+  --fg-muted: light-dark(#212830ba, #ffffff9e); /* contentSecondary */
+  --fg-faint: light-dark(#242d38b0, #ffffff80); /* contentTertiary, darker than the DS token: 0x99 was 3.8:1 on the page, under WCAG AA (U2) */
+  --fg-disabled: light-dark(#29334278, #ffffff61); /* contentDisabled */
+  --border: light-dark(#1f2c471c, #ffffff17); /* borderNeutral */
+  --border-soft: light-dark(#2e395212, #ffffff12); /* elementBorderNeutralSofter */
+  --border-field: light-dark(#23304345, #ffffff26); /* elementBorderField */
+  --border-field-hover: light-dark(#242d3899, #ffffff80); /* elementBorderFieldHovered */
+  --focus: light-dark(#8fb6ffba, #6698f5b5); /* elementBorderFocusRing */
+  --brand: light-dark(#60e198, #5ad38e); /* elementFillBrandBold */
+  --brand-hover: light-dark(#4bce81, #83e7af); /* elementFillBrandBoldHovered */
+  --brand-on: light-dark(#062d16, #14231d); /* contentButtonBrandPrimary */
+  --brand-text: light-dark(#1e5736, #83e7af); /* contentBrand */
+  --brand-soft: light-dark(#60e19833, #0fbd5924); /* elementFillBrandSofter */
+  --brand-border: light-dark(#36ab66, #45b374); /* borderBrand */
+  --brand-dark: light-dark(#062d16, #142e22); /* surfaceFillBrandDark */
+  --critical: light-dark(#82262c, #fea9af); /* contentCritical */
+  --critical-on: light-dark(#ffffff, #2a1417); /* text on a solid critical fill */
+  --critical-surface: light-dark(#fbe9ea, #3a2529); /* a solid tint for error banners and toasts */
+  --critical-soft: light-dark(#fd91984d, #d5626942); /* elementFillCriticalSoft */
+  --warning: light-dark(#744306, #ffcc8f); /* contentWarning */
+  --warning-soft: light-dark(#f8b55d5e, #b67a2b42); /* elementFillWarningSoft */
+  --info: light-dark(#1d4690, #acc6f6); /* contentInfo */
+  --info-soft: light-dark(#8fb6ff4d, #5987de42); /* elementFillInfoSoft */
+  --violet: light-dark(#423295, #c4b8fe); /* contentAccentViolet */
+  --violet-soft: light-dark(#b3a4fe4d, #8676d642); /* elementFillAccentVioletSoft */
+  --prio-1: light-dark(#c8352b, #ff7a70); /* task priorities (Deska-only): Todoist red, orange, blue */
+  --prio-2: light-dark(#b86200, #ffa23a);
+  --prio-3: light-dark(#1f63cc, #6aa6ff);
+  --banner-info: light-dark(#dde9ff, #1d2636); /* surfaceFillModelessInfo */
+  --banner-warning: light-dark(#fce4c3, #2c2418); /* surfaceFillModelessWarning */
+  --underlay: light-dark(#2e395226, #00000080); /* surfaceFillModalUnderlay, stronger */
+  --series-1: light-dark(#3b78e0, #5b8ff0); /* chart series, CVD-validated pair */
+  --series-2: light-dark(#e07a2f, #d66f26);
   --shadow-raised: 0 2px 4px -2px rgba(0, 40, 71, 0.08), 0 0 2px 0 rgba(0, 40, 71, 0.06); /* elementShadowElevated */
   --shadow-pop: 0 12px 20px -2px rgba(0, 40, 71, 0.06), 0 0 12px 0 rgba(0, 40, 71, 0.04), 0 0 0 1px #2e395212; /* surfaceShadowModeless */
   --shadow-modal: 0 32px 64px -4px rgba(0, 40, 71, 0.08), 0 0 32px 0 rgba(0, 40, 71, 0.06), 0 0 0 1px #2e395212; /* surfaceShadowModal */
-  color-scheme: light;
+  /* A closed issue's dot and progress bar: one purple in both themes. */
+  --closed: #8c6fe6;
 }
 
+/*
+ * Shadows are a shape plus a colour, and light-dark() takes colours only: the
+ * three shadow tokens keep a small dark block of their own.
+ */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #151719;
-    --sunken: #0e0f10;
-    --surface: #1c1e20;
-    --popover: #232527;
-    --elevated: #313335;
-    --hover: #ffffff0f;
-    --active: #ffffff1f;
-    --field: #ffffff08;
-    --fg: #ffffff;
-    --fg-muted: #ffffff9e;
-    --fg-faint: #ffffff80;
-    --fg-disabled: #ffffff61;
-    --border: #ffffff17;
-    --border-soft: #ffffff12;
-    --border-field: #ffffff26;
-    --border-field-hover: #ffffff80;
-    --focus: #6698f5b5;
-    --brand: #5ad38e;
-    --brand-hover: #83e7af;
-    --brand-on: #14231d;
-    --brand-text: #83e7af;
-    --brand-soft: #0fbd5924;
-    --brand-border: #45b374;
-    --brand-dark: #142e22;
-    --critical: #fea9af;
-    --critical-on: #2a1417;
-    --critical-surface: #3a2529;
-    --critical-soft: #d5626942;
-    --warning: #ffcc8f;
-    --warning-soft: #b67a2b42;
-    --info: #acc6f6;
-    --info-soft: #5987de42;
-    --violet: #c4b8fe;
-    --violet-soft: #8676d642;
-    --prio-1: #ff7a70;
-    --prio-2: #ffa23a;
-    --prio-3: #6aa6ff;
-    --banner-info: #1d2636;
-    --banner-warning: #2c2418;
-    --underlay: #00000080;
-    --series-1: #5b8ff0;
-    --series-2: #d66f26;
     --shadow-raised: 0 2px 4px -2px rgba(0, 0, 0, 0.16), 0 0 2px 0 rgba(0, 0, 0, 0.12);
     --shadow-pop: 0 12px 20px -2px rgba(0, 0, 0, 0.32), 0 0 12px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px #ffffff14;
     --shadow-modal: 0 32px 64px -4px rgba(0, 0, 0, 0.4), 0 0 32px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px #ffffff14;
-    color-scheme: dark;
   }
 }
 
+/* The choice in Settings, when there is one: it decides which side of every
+   light-dark() pair applies. */
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
 :root[data-theme="dark"] {
-  --bg: #151719;
-  --sunken: #0e0f10;
-  --surface: #1c1e20;
-  --popover: #232527;
-  --elevated: #313335;
-  --hover: #ffffff0f;
-  --active: #ffffff1f;
-  --field: #ffffff08;
-  --fg: #ffffff;
-  --fg-muted: #ffffff9e;
-  --fg-faint: #ffffff80;
-  --fg-disabled: #ffffff61;
-  --border: #ffffff17;
-  --border-soft: #ffffff12;
-  --border-field: #ffffff26;
-  --border-field-hover: #ffffff80;
-  --focus: #6698f5b5;
-  --brand: #5ad38e;
-  --brand-hover: #83e7af;
-  --brand-on: #14231d;
-  --brand-text: #83e7af;
-  --brand-soft: #0fbd5924;
-  --brand-border: #45b374;
-  --brand-dark: #142e22;
-  --critical: #fea9af;
-  --critical-on: #2a1417;
-  --critical-surface: #3a2529;
-  --critical-soft: #d5626942;
-  --warning: #ffcc8f;
-  --warning-soft: #b67a2b42;
-  --info: #acc6f6;
-  --info-soft: #5987de42;
-  --violet: #c4b8fe;
-  --violet-soft: #8676d642;
-  --prio-1: #ff7a70;
-  --prio-2: #ffa23a;
-  --prio-3: #6aa6ff;
-  --banner-info: #1d2636;
-  --banner-warning: #2c2418;
-  --underlay: #00000080;
-  --series-1: #5b8ff0;
-  --series-2: #d66f26;
+  color-scheme: dark;
   --shadow-raised: 0 2px 4px -2px rgba(0, 0, 0, 0.16), 0 0 2px 0 rgba(0, 0, 0, 0.12);
   --shadow-pop: 0 12px 20px -2px rgba(0, 0, 0, 0.32), 0 0 12px 0 rgba(0, 0, 0, 0.2), 0 0 0 1px #ffffff14;
   --shadow-modal: 0 32px 64px -4px rgba(0, 0, 0, 0.4), 0 0 32px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px #ffffff14;
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -188,20 +116,29 @@
   --color-info-soft: var(--info-soft);
   --color-violet: var(--violet);
   --color-violet-soft: var(--violet-soft);
+  --color-closed: var(--closed);
+  /* Task priorities (Deska-only): a priority's colour as a class. */
+  --color-prio-1: var(--prio-1);
+  --color-prio-2: var(--prio-2);
+  --color-prio-3: var(--prio-3);
   --color-banner-info: var(--banner-info);
   --color-banner-warning: var(--banner-warning);
   --color-underlay: var(--underlay);
   --color-series-1: var(--series-1);
   --color-series-2: var(--series-2);
+  /* One shape per kind of surface (elementRadius*). */
+  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-dialog: 16px;
   --shadow-raised: var(--shadow-raised);
   --shadow-pop: var(--shadow-pop);
   --shadow-modal: var(--shadow-modal);
   --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   /*
-   * Deska type scale (docs/UI-PASS.md §2). Inert: nothing consumes these yet.
-   * The sweep that rewires components lands separately; each step carries its
-   * own line-height so a size can never reflow a list on its own.
+   * Deska type scale (docs/UI-PASS.md §2): five steps, used everywhere instead
+   * of arbitrary pixel sizes. Each carries its own line-height so a size can
+   * never reflow a list on its own.
    */
   --text-d2xs: 11px;
   --text-d2xs--line-height: 16px;

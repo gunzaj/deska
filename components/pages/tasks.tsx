@@ -344,7 +344,7 @@ export function TaskInboxPage() {
     },
     [router],
   );
-  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-[12.5px] text-muted outline-none";
+  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none";
   // Stable between renders (v5 3.10): a new `def` each render made TaskList's memo recompute on every drag-over.
   const def = useMemo<ViewDef>(() => ({
     title: "Inbox",
@@ -468,7 +468,7 @@ export function TaskProjectPage({ id }: { id: string }) {
           prefill: () => ({ projectId: id }),
           empty: { title: "No tasks here yet", hint: "Add one, or move tasks here from the task panel. Drag to reorder.", icon: "list" },
           banner: project.archived ? (
-            <div className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-[12.5px] text-warning">
+            <div className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-dsm text-warning">
               <Icon name="box" size={13} />
               <span className="flex-1">Archived: its tasks are hidden from Inbox, Today and Upcoming.</span>
               <button type="button" onClick={() => void updateProject(id, { archived: false })} className={btn.outline}>
@@ -587,8 +587,8 @@ export function TaskSavedViewPage({ id }: { id: string }) {
       <TaskList def={def} />
       <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete view" width={420}>
         <div className="p-4">
-          <p className="text-[14px] font-semibold">Delete “{view.name}”?</p>
-          <p className="mt-1 text-[12.5px] text-muted">Its tasks stay where they are; only the saved view goes.</p>
+          <p className="text-dmd font-semibold">Delete “{view.name}”?</p>
+          <p className="mt-1 text-dsm text-muted">Its tasks stay where they are; only the saved view goes.</p>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => setDeleting(false)} className={btn.ghost}>
               Cancel

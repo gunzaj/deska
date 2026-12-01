@@ -224,9 +224,9 @@ export function PlanMyDay() {
         <div className="space-y-3 p-4" data-ai-plan-dialog>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold">Plan my day</p>
+              <p className="text-dmd font-semibold">Plan my day</p>
               {view && (
-                <p className="text-[12px] text-faint">
+                <p className="text-dxs text-faint">
                   {view.candidates.tasks} task{view.candidates.tasks === 1 ? "" : "s"} and {view.candidates.issues} issue{view.candidates.issues === 1 ? "" : "s"} to plan from
                 </p>
               )}
@@ -237,14 +237,14 @@ export function PlanMyDay() {
           </div>
 
           {phase === "loading" && (
-            <p role="status" className="text-[12.5px] text-muted">
+            <p role="status" className="text-dsm text-muted">
               Reading today&apos;s plan…
             </p>
           )}
 
           {phase === "ready" && loadError && (
             <div className="space-y-2">
-              <p role="alert" className="text-[12.5px] text-critical">
+              <p role="alert" className="text-dsm text-critical">
                 Could not read today&apos;s plan: {loadError}
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-plan-retry>
@@ -256,10 +256,10 @@ export function PlanMyDay() {
 
           {phase === "ready" && view && !view.ai.ready && (
             <div className="space-y-2">
-              <p role="alert" className="text-[12.5px] text-critical">
+              <p role="alert" className="text-dsm text-critical">
                 {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
               </p>
-              <p className="text-[12px] text-faint">Nothing is sent until AI is on and Test connection passed.</p>
+              <p className="text-dxs text-faint">Nothing is sent until AI is on and Test connection passed.</p>
               <button type="button" onClick={close} className={btn.outline}>
                 Close
               </button>
@@ -268,7 +268,7 @@ export function PlanMyDay() {
 
           {phase === "ready" && view && view.ai.ready && count === 0 && (
             <div className="space-y-2">
-              <p className="text-[12.5px] text-muted">Nothing to plan today.</p>
+              <p className="text-dsm text-muted">Nothing to plan today.</p>
               <button type="button" onClick={close} className={btn.outline}>
                 Close
               </button>
@@ -277,12 +277,12 @@ export function PlanMyDay() {
 
           {phase === "ready" && view && view.ai.ready && count > 0 && (
             <div className="space-y-2">
-              <p className="text-[12.5px] text-muted">
+              <p className="text-dsm text-muted">
                 One plan for today. Sends: {SENDS} Nothing changes until you accept an item.
               </p>
               {jobError ? (
                 <div className="space-y-2">
-                  <p role="alert" className="text-[12.5px] text-critical">
+                  <p role="alert" className="text-dsm text-critical">
                     Could not plan the day: {jobError}
                   </p>
                   <button type="button" onClick={() => void start()} className={btn.outline} data-ai-plan-retry>
@@ -302,7 +302,7 @@ export function PlanMyDay() {
                 </div>
               )}
               {message && (
-                <p role="status" className="text-[12px] text-faint">
+                <p role="status" className="text-dxs text-faint">
                   {message}
                 </p>
               )}
@@ -311,7 +311,7 @@ export function PlanMyDay() {
 
           {phase === "running" && (
             <div className="space-y-2">
-              <p role="status" className="flex items-center gap-2 text-[12.5px] text-muted" data-ai-plan-progress>
+              <p role="status" className="flex items-center gap-2 text-dsm text-muted" data-ai-plan-progress>
                 <Spinner label="Asking the model" />
                 Asking the model for today&apos;s plan…
                 <Elapsed since={job?.createdAt ?? null} />
@@ -327,7 +327,7 @@ export function PlanMyDay() {
             <div className="space-y-2">
               {!plan.fresh && (
                 <p className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11.5px] font-medium text-warning" data-ai-plan-outdated>
+                  <span className="text-dxs font-medium text-warning" data-ai-plan-outdated>
                     Outdated · Run again
                   </span>
                   <button type="button" onClick={() => void start()} className={btn.ghost} data-ai-plan-rerun>
@@ -336,7 +336,7 @@ export function PlanMyDay() {
                   </button>
                 </p>
               )}
-              <p className="text-[13.5px] leading-snug" data-ai-plan-summary>
+              <p className="text-dmd" data-ai-plan-summary>
                 {plan.result.summary}
               </p>
               {rows.length > 0 ? (
@@ -345,11 +345,11 @@ export function PlanMyDay() {
                     <li key={row.key} data-ai-plan-item={row.id} className="rounded-lg border border-line px-2.5 py-2">
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-[13px] font-medium" title={row.title}>
+                          <p className="truncate text-dsm font-medium" title={row.title}>
                             {row.kind === "issue" ? <span className="text-faint">#{row.number} </span> : null}
                             {row.title}
                           </p>
-                          <p className="mt-0.5 text-[12px] text-muted">{row.reason}</p>
+                          <p className="mt-0.5 text-dxs text-muted">{row.reason}</p>
                         </div>
                         <button type="button" onClick={() => dismissRow(row)} className={btn.ghost} data-ai-plan-dismiss>
                           <Icon name="x" size={13} />
@@ -359,7 +359,7 @@ export function PlanMyDay() {
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {row.kind === "task" && row.next && (
                           <>
-                            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface px-2 text-[12px] text-muted">
+                            <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface px-2 text-dxs text-muted">
                               <Icon name="calendar" size={12} className="text-faint" />
                               {dueLabel(row.next.dueDate, today).text}
                               {row.next.dueTime ? ` ${row.next.dueTime}` : ""}
@@ -388,7 +388,7 @@ export function PlanMyDay() {
                   ))}
                 </ul>
               ) : (
-                <p className="text-[12.5px] text-muted">Nothing left to show from this plan.</p>
+                <p className="text-dsm text-muted">Nothing left to show from this plan.</p>
               )}
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
                 {plan.id && (

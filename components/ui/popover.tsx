@@ -222,7 +222,7 @@ export function PickList({
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={capped[active] ? `${listId}-${capped[active]!.id}` : undefined}
-          className="h-9 min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-faint"
+          className="h-9 min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
           onKeyDown={(e) => {
             if (e.key === "ArrowDown") {
               e.preventDefault();
@@ -249,7 +249,7 @@ export function PickList({
           return (
             <div key={it.id} role="presentation">
               {it.section && it.section !== prev?.section && (
-                <p role="presentation" className="px-2 pb-1 pt-2 text-[11px] font-semibold text-faint">
+                <p role="presentation" className="px-2 pb-1 pt-2 text-dxs font-semibold text-faint">
                   {it.section}
                 </p>
               )}
@@ -263,7 +263,7 @@ export function PickList({
                 // Keep the caret in the search field, so the next pick can be typed straight away.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onPick(it.id)}
-                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-[13px] ${idx === active ? "bg-hover" : ""}`}
+                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm ${idx === active ? "bg-hover" : ""}`}
               >
                 {multi && (
                   <span
@@ -276,13 +276,13 @@ export function PickList({
                 )}
                 {it.icon && <span className="grid w-4 shrink-0 place-items-center">{it.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
-                {it.hint != null && <span className="shrink-0 text-[11.5px] tabular-nums text-faint">{it.hint}</span>}
+                {it.hint != null && <span className="shrink-0 text-dxs tabular-nums text-faint">{it.hint}</span>}
                 {!multi && it.checked && <Icon name="check" size={13} className="text-brand-text" />}
               </button>
             </div>
           );
         })}
-        {shown.length > capped.length && <p className="px-2 py-1.5 text-[11.5px] text-faint">Keep typing to narrow {shown.length - capped.length} more…</p>}
+        {shown.length > capped.length && <p className="px-2 py-1.5 text-dxs text-faint">Keep typing to narrow {shown.length - capped.length} more…</p>}
       </div>
       {footer && <div className="border-t border-line p-1">{footer}</div>}
     </div>

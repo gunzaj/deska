@@ -66,7 +66,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
 
   return (
     <section className="mt-5 border-t border-line pt-3" aria-label="Comments">
-      <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
+      <h3 className="mb-2 flex items-center gap-2 text-dsm font-semibold text-muted">
         Comments
         {list && list.length > 0 && <span className="font-normal text-faint">{list.length}</span>}
       </h3>
@@ -74,7 +74,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
         {(list ?? []).map((c) => (
           <li key={c.id} className="group">
             <div className="min-w-0 flex-1">
-              <p className="flex items-center gap-1.5 text-[12px] text-faint">
+              <p className="flex items-center gap-1.5 text-dxs text-faint">
                 <span title={c.createdAt}>{longAgo(c.createdAt)}</span>
                 {c.updatedAt !== c.createdAt && <span>· edited</span>}
                 <span className="flex-1" />
@@ -107,7 +107,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                         setEditing(null);
                       }
                     }}
-                    className="min-h-16 w-full resize-y rounded-lg border border-line bg-surface p-2 text-[13px] outline-none focus:border-[var(--focus)]"
+                    className="min-h-16 w-full resize-y rounded-lg border border-line bg-surface p-2 text-dsm outline-none focus:border-[var(--focus)]"
                   />
                   <div className="mt-1 flex gap-1.5">
                     <button type="button" disabled={busy} onClick={() =>
@@ -123,13 +123,13 @@ export function TaskComments({ taskId }: { taskId: string }) {
                   </div>
                 </div>
               ) : (
-                <div className="gh-markdown mt-0.5 text-[13.5px]" dangerouslySetInnerHTML={{ __html: c.bodyHtml }} />
+                <div className="gh-markdown mt-0.5 text-dmd" dangerouslySetInnerHTML={{ __html: c.bodyHtml }} />
               )}
             </div>
           </li>
         ))}
       </ol>
-      {list && list.length === 0 && <p className="text-[12.5px] text-faint">No comments yet. Notes stay on this Mac.</p>}
+      {list && list.length === 0 && <p className="text-dsm text-faint">No comments yet. Notes stay on this Mac.</p>}
       <div className="mt-3">
         <div className="min-w-0 flex-1">
           <textarea
@@ -144,9 +144,9 @@ export function TaskComments({ taskId }: { taskId: string }) {
             }}
             placeholder="Write a comment… (markdown, ⌘↵ to send)"
             rows={2}
-            className="w-full resize-y rounded-lg border border-line bg-surface p-2 text-[13px] outline-none placeholder:text-faint focus:border-[var(--focus)]"
+            className="w-full resize-y rounded-lg border border-line bg-surface p-2 text-dsm outline-none placeholder:text-faint focus:border-[var(--focus)]"
           />
-          {error && <p className="text-[12px] text-critical">{error}</p>}
+          {error && <p className="text-dxs text-critical">{error}</p>}
           <div className="mt-1 flex justify-end">
             <button type="button" disabled={!draft.trim() || busy} onClick={() => void post()} className={btn.primary}>
               <Icon name="message" size={13} /> Comment

@@ -24,20 +24,20 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
     <main className="min-h-dvh overflow-auto p-6">
       <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8 shadow-modal">
         <Logo size={36} />
-        <p className="mt-5 text-[12px] font-medium uppercase tracking-wide text-faint">Step 2 of 2 · Project and fields</p>
-        <h1 className="mt-1 text-[22px] font-medium tracking-tight">Choose your project</h1>
-        <p className="mt-1.5 text-[13.5px] text-muted">
+        <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">Step 2 of 2 · Project and fields</p>
+        <h1 className="mt-1 text-dlg font-medium tracking-tight">Choose your project</h1>
+        <p className="mt-1.5 text-dmd text-muted">
           The repository Deska reads issues from, and the project (owned by an organization or by a user) that plans them. Then tell Deska which project field is which: it keeps the
           mapping by field ID, so renaming a field on GitHub changes nothing here.
         </p>
         {error && (
-          <p role="alert" className="mt-6 text-[12.5px] font-medium text-critical">
+          <p role="alert" className="mt-6 text-dsm font-medium text-critical">
             {error}
           </p>
         )}
         {setup && !setup.canDiscover && (
           <div className="mt-6 space-y-3">
-            <p role="status" className="rounded-md border border-line bg-hover p-3 text-[12.5px]">
+            <p role="status" className="rounded-md border border-line bg-hover p-3 text-dsm">
               Choosing a project needs a connected token, in the Deska desktop app. This preview runs on sample data.
             </p>
             <button type="button" onClick={() => window.location.assign("/issues")} className={buttonClass("primary", "lg")}>
@@ -46,7 +46,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
           </div>
         )}
         {setup?.canDiscover && setup.target?.source === "settings" && setup.mapping && !changing ? (
-          <div className="mt-6 space-y-3 text-[12.5px]">
+          <div className="mt-6 space-y-3 text-dsm">
             <p>
               Reading <strong className="font-semibold">{setup.target.repo}</strong> and “{setup.target.projectTitle}” ({setup.target.org} #{setup.target.projectNumber}).
             </p>
@@ -64,7 +64,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
             <ProjectPicker initial={setup.target} saveLabel="Save and open Deska" onDone={() => window.location.assign("/issues")} />
           </div>
         ) : null}
-        <button type="button" onClick={onBack} className="mt-6 text-[12.5px] font-medium text-brand-text hover:underline">
+        <button type="button" onClick={onBack} className="mt-6 text-dsm font-medium text-brand-text hover:underline">
           Back to the token
         </button>
       </div>
@@ -108,12 +108,12 @@ export function Onboarding() {
     <main className="min-h-dvh overflow-auto p-6">
       <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8 shadow-modal">
         <Logo size={36} />
-        <p className="mt-5 text-[12px] font-medium uppercase tracking-wide text-faint">Step 1 of 2 · GitHub sign-in</p>
-        <h1 className="mt-1 text-[22px] font-medium tracking-tight">Connect GitHub</h1>
-        <p className="mt-1.5 text-[13.5px] text-muted">Deska reads one repository and one project (organization or personal) with your own GitHub login or token. No account, no server.</p>
+        <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">Step 1 of 2 · GitHub sign-in</p>
+        <h1 className="mt-1 text-dlg font-medium tracking-tight">Connect GitHub</h1>
+        <p className="mt-1.5 text-dmd text-muted">Deska reads one repository and one project (organization or personal) with your own GitHub login or token. No account, no server.</p>
 
         {desktop === false ? (
-          <p role="status" className="mt-6 rounded-md border border-line bg-hover p-3 text-[12.5px]">
+          <p role="status" className="mt-6 rounded-md border border-line bg-hover p-3 text-dsm">
             Token entry is only available in the Deska desktop app. This preview runs on sample data.
           </p>
         ) : null}
@@ -145,7 +145,7 @@ export function Onboarding() {
               >
                 Continue
               </button>
-              <button type="button" onClick={() => setReplacing(true)} className="text-[12.5px] font-medium text-brand-text hover:underline">
+              <button type="button" onClick={() => setReplacing(true)} className="text-dsm font-medium text-brand-text hover:underline">
                 {status?.source === "gh" ? "Paste a token instead" : "Use a different token"}
               </button>
             </div>
@@ -163,7 +163,7 @@ export function Onboarding() {
               />
             ) : null}
             <section aria-labelledby="paste-token" className="space-y-2">
-              <h2 id="paste-token" className="text-[13px] font-semibold">
+              <h2 id="paste-token" className="text-dsm font-semibold">
                 {cliProblem ? "Paste a token instead" : cli?.cli === "ok" ? "Or paste a token" : "Paste a token"}
               </h2>
               <TokenForm
@@ -174,7 +174,7 @@ export function Onboarding() {
               />
             </section>
             <section aria-labelledby="token-guide">
-              <h2 id="token-guide" className="mb-2 text-[13px] font-semibold">
+              <h2 id="token-guide" className="mb-2 text-dsm font-semibold">
                 How to create it
               </h2>
               <TokenGuide />
@@ -182,7 +182,7 @@ export function Onboarding() {
           </div>
         ) : desktop === false ? (
           <section aria-labelledby="token-guide" className="mt-6">
-            <h2 id="token-guide" className="mb-2 text-[13px] font-semibold">
+            <h2 id="token-guide" className="mb-2 text-dsm font-semibold">
               How to create it
             </h2>
             <TokenGuide />
@@ -212,12 +212,12 @@ function SkipGithub() {
   }
   return (
     <div className="mt-8 border-t border-line pt-5">
-      <p className="text-[12.5px] text-muted">Just want to manage tasks? You can connect GitHub later from the sidebar.</p>
+      <p className="text-dsm text-muted">Just want to manage tasks? You can connect GitHub later from the sidebar.</p>
       <button type="button" disabled={busy} onClick={() => void skip()} data-skip-github className={`mt-2 ${buttonClass("outline", "md")}`}>
         {busy ? "Opening…" : "Skip, use tasks only"}
       </button>
       {error && (
-        <p role="alert" className="mt-2 text-[12.5px] text-critical">
+        <p role="alert" className="mt-2 text-dsm text-critical">
           {error}
         </p>
       )}

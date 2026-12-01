@@ -33,12 +33,12 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
           openIssue(link.number);
         }}
         title={`#${link.number} ${title}${closed ? " (closed)" : ""}`}
-        className="inline-flex h-5 max-w-[16rem] items-center gap-1 rounded-full border border-line px-1.5 text-[11.5px] text-muted hover:bg-hover hover:text-fg"
+        className="inline-flex h-5 max-w-[16rem] items-center gap-1 rounded-full border border-line px-1.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg"
       >
         {issue ? cells.status(issue) : <Icon name="link" size={11} />}
         <span className="font-mono tabular-nums">#{link.number}</span>
         <span className="truncate">{issue?.title}</span>
-        {closed && <span className="shrink-0 rounded bg-violet-soft px-1 text-[10.5px] font-semibold text-violet">Closed</span>}
+        {closed && <span className="shrink-0 rounded bg-violet-soft px-1 text-d2xs font-semibold text-violet">Closed</span>}
       </button>
     );
   }
@@ -47,13 +47,13 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
     <div className="group flex min-h-9 items-center gap-2 rounded-lg border border-line px-2 py-1.5">
       {issue ? cells.status(issue) : <Icon name="link" size={14} className="text-faint" />}
       <button type="button" data-tab-issue={link.number} onClick={() => openIssue(link.number)} className="min-w-0 flex-1 text-left" title="Open in the side panel (⌘-click: new tab)">
-        <span className="font-mono text-[12px] tabular-nums text-faint">#{link.number}</span>{" "}
-        <span className={`text-[13px] ${issue ? "" : "text-faint"}`}>{title}</span>
+        <span className="font-mono text-dxs tabular-nums text-faint">#{link.number}</span>{" "}
+        <span className={`text-dsm ${issue ? "" : "text-faint"}`}>{title}</span>
       </button>
       {closed ? (
-        <span className="shrink-0 rounded bg-violet-soft px-1.5 py-0.5 text-[11px] font-semibold text-violet">Closed</span>
+        <span className="shrink-0 rounded bg-violet-soft px-1.5 py-0.5 text-dxs font-semibold text-violet">Closed</span>
       ) : issue?.statusName ? (
-        <span className="shrink-0 text-[11.5px] text-faint">{plainName(issue.statusName)}</span>
+        <span className="shrink-0 text-dxs text-faint">{plainName(issue.statusName)}</span>
       ) : null}
       {onRemove && (
         <button type="button" onClick={onRemove} className={`${btn.icon} size-6 opacity-60 group-hover:opacity-100`} aria-label={`Unlink #${link.number}`} title="Unlink">

@@ -59,7 +59,7 @@ function TaskLine({ task, where }: { task: Task; where?: SearchHit["in"] }) {
     <>
       <Icon name="circleCheck" size={15} className="text-faint" />
       <span className={`min-w-0 flex-1 truncate ${task.completedAt ? "text-muted line-through" : ""}`}>{task.title}</span>
-      {where && where !== "title" && <span className="shrink-0 text-[11.5px] text-faint">in {where === "comment" ? "a comment" : "description"}</span>}
+      {where && where !== "title" && <span className="shrink-0 text-dxs text-faint">in {where === "comment" ? "a comment" : "description"}</span>}
     </>
   );
 }
@@ -199,7 +199,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       label: `Release ${r.title}`,
       keywords: "release iteration sprint",
       icon: ico("calendar"),
-      hint: r.id === meta.currentReleaseId ? <span className="text-[11px] text-brand-text">current</span> : undefined,
+      hint: r.id === meta.currentReleaseId ? <span className="text-dxs text-brand-text">current</span> : undefined,
       run: go(`/releases/${r.id}`),
     }));
     const actions: Item[] = [
@@ -356,7 +356,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           aria-activedescendant={items[active] ? `${listboxId}-${active}` : undefined}
           placeholder="Search issues by title or #number, jump to a page, run a command…"
           aria-label="Search commands and issues"
-          className="h-12 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-faint"
+          className="h-12 min-w-0 flex-1 bg-transparent text-dmd outline-none placeholder:text-faint"
         />
         <Kbd>esc</Kbd>
       </div>
@@ -368,7 +368,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           return (
             <div key={it.id}>
               {showSection && (
-                <p role="presentation" className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold text-faint">
+                <p role="presentation" className="px-2.5 pb-1 pt-2.5 text-dxs font-semibold text-faint">
                   {it.section}
                 </p>
               )}
@@ -385,7 +385,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
                   e.preventDefault();
                   run(it, { meta: true, shift: e.shiftKey });
                 }}
-                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13.5px] ${on ? "bg-hover" : ""}`}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-dmd ${on ? "bg-hover" : ""}`}
               >
                 {it.issue ? (
                   <IssueLine issue={it.issue} />
@@ -403,7 +403,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           );
         })}
       </div>
-      <div className="flex items-center gap-3 border-t border-line px-3 py-2 text-[11.5px] text-faint">
+      <div className="flex items-center gap-3 border-t border-line px-3 py-2 text-dxs text-faint">
         <span className="flex items-center gap-1">
           <Kbd>↑</Kbd>
           <Kbd>↓</Kbd> navigate

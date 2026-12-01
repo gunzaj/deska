@@ -4,8 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { dueLabel, isCompleteDate, type DueTone } from "@/lib/tasks/dates";
 import { PRIORITIES, type Priority } from "@/lib/tasks/model";
 import { Icon } from "../icons";
+import { EmptyHint } from "../props";
 import { fieldClass } from "../ui/button";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
+import { SkeletonRows } from "../ui/skeleton";
 import { useTasks } from "./store";
 
 // Small visual atoms and pickers for tasks.
@@ -98,7 +100,7 @@ export function DueChip({ date, time, today, now, done, repeat }: { date: string
   const { text, tone } = dueLabel(date, today);
   const late = tone === "today" && time != null && now != null && time < now;
   return (
-    <span className={`inline-flex items-center gap-1 text-[12px] ${done ? "text-faint" : TONE[late ? "overdue" : tone]}`} title={time ? `${date} ${time}` : date}>
+    <span className={`inline-flex items-center gap-1 text-dxs ${done ? "text-faint" : TONE[late ? "overdue" : tone]}`} title={time ? `${date} ${time}` : date}>
       <Icon name="calendar" size={12} />
       {text}
       {time && <span className="tabular-nums">{time}</span>}
@@ -213,7 +215,7 @@ export function TaskErrorBanner() {
   const { error, clearError } = useTasks();
   if (!error) return null;
   return (
-    <div role="alert" className="flex items-center gap-2 border-b border-line bg-critical-soft px-4 py-2 text-[12.5px] text-critical">
+    <div role="alert" className="flex items-center gap-2 border-b border-line bg-critical-soft px-4 py-2 text-dsm text-critical">
       <span className="flex-1">{error}</span>
       <button type="button" onClick={clearError} className={btn.icon} aria-label="Dismiss error">
         <Icon name="x" size={13} />
@@ -224,35 +226,42 @@ export function TaskErrorBanner() {
 
 /**
  * The task lists' loading and load-error states (SPEC §4.2: loading, empty and
- * error are distinct). Before the first load: a status marked busy. If that
- * load failed: the reason and Retry, never "Loading" forever.
+ * error are distinct). Before the first load: skeleton rows. If that load
+ * failed: the reason and Retry, never "Loading" forever.
  */
 export function TaskListState({ loadingText = "Loading tasks…" }: { loadingText?: string }) {
   const { loadError, reload } = useTasks();
   const [retrying, setRetrying] = useState(false);
   if (loadError) {
     return (
-      <div data-list-state="error" role="alert" className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-        <Icon name="alert" size={18} />
-        <p className="font-medium">Couldn&apos;t load tasks</p>
-        <p className="text-[12.5px] text-muted">{loadError}</p>
-        <button
-          type="button"
-          disabled={retrying}
-          onClick={() => {
-            setRetrying(true);
-            void reload().finally(() => setRetrying(false));
-          }}
-          className={btn.outline}
-        >
-          {retrying ? "Retrying…" : "Retry"}
-        </button>
+      <div data-list-state="error" role="alert">
+        <EmptyHint
+          size="sm"
+          icon="alert"
+          tone="error"
+          title="Couldn't load tasks"
+          hint={loadError}
+          action={
+            <button
+              type="button"
+              disabled={retrying}
+              onClick={() => {
+                setRetrying(true);
+                void reload().finally(() => setRetrying(false));
+              }}
+              className={btn.outline}
+            >
+              {retrying ? "Retrying…" : "Retry"}
+            </button>
+          }
+        />
       </div>
     );
   }
   return (
-    <p data-list-state="loading" role="status" aria-busy="true" aria-label="Loading" className="p-6 text-muted">
-      {loadingText}
-    </p>
+    <div data-list-state="loading" role="status" aria-busy="true">
+      <span className="sr-only">{loadingText}</span>
+      <SkeletonRows count={5} />
+    </div>
   );
 }

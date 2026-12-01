@@ -55,26 +55,26 @@ function Group({ id, title, hint, issues, href }: { id: string; title: string; h
   return (
     <section aria-label={title} data-risk={id} className="min-w-0">
       <div className="flex items-baseline gap-2">
-        <h3 className="text-[12.5px] font-semibold">
+        <h3 className="text-dsm font-semibold">
           {title} <span className="tabular-nums text-faint" data-risk-count>{issues.length}</span>
         </h3>
         {issues.length > 0 && href && (
-          <Link href={href} className="text-[11.5px] text-brand-text hover:underline">
+          <Link href={href} className="text-dxs text-brand-text hover:underline">
             View in explorer
           </Link>
         )}
       </div>
-      <p className="text-[11.5px] text-faint">{hint}</p>
+      <p className="text-dxs text-faint">{hint}</p>
       {issues.length > 0 && (
         <ul className="mt-1 space-y-0.5">
           {issues.slice(0, 6).map((i) => (
-            <li key={i.nodeId} className="truncate text-[12.5px]">
+            <li key={i.nodeId} className="truncate text-dsm">
               <button type="button" data-tab-issue={i.number} onClick={() => open(i.number)} className="text-left hover:underline">
                 <span className="text-faint">#{i.number}</span> {i.title}
               </button>
             </li>
           ))}
-          {issues.length > 6 && <li className="text-[11.5px] text-faint">and {issues.length - 6} more</li>}
+          {issues.length > 6 && <li className="text-dxs text-faint">and {issues.length - 6} more</li>}
         </ul>
       )}
     </section>
@@ -100,7 +100,7 @@ export function ReleaseRisk({ release, issues, filters = [] }: { release: Client
 
   return (
     <details open={count > 0} className="shrink-0 border-b border-line px-4 py-2" data-release-risk>
-      <summary className="flex cursor-pointer select-none items-center gap-2 text-[12.5px] font-semibold">
+      <summary className="flex cursor-pointer select-none items-center gap-2 text-dsm font-semibold">
         <Icon name="flag" size={13} className={count ? "text-warning" : "text-faint"} />
         Risk
         <span className="font-normal text-faint">

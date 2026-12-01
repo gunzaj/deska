@@ -24,7 +24,7 @@ export function StatusBanners() {
     return (
       <div className="fixed inset-0 z-[60] grid place-items-center bg-underlay p-6">
         <div role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" className="max-w-sm rounded-xl border border-line bg-surface p-5 text-center shadow-modal">
-          <p id="session-expired-title" className="text-[14px] font-semibold">
+          <p id="session-expired-title" className="text-dmd font-semibold">
             GitHub is disconnected
           </p>
           <p id="session-expired-desc" className="mt-1 text-muted">
@@ -42,19 +42,19 @@ export function StatusBanners() {
     <>
       {missing.length > 0 && (
         // A mapped field was deleted on GitHub (§4.1): say so instead of showing blank values.
-        <div role="status" data-missing-banner className="flex shrink-0 items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-[12.5px]">
+        <div role="status" data-missing-banner className="flex shrink-0 items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-dsm">
           <span className="min-w-0 flex-1">
             {MISSING_FIELD}: {missing.map((m) => `“${m.name}”`).join(", ")} {missing.length === 1 ? "is" : "are"} no longer in the project.
           </span>
-          <Link href="/settings#mapping" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover">
+          <Link href="/settings#mapping" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Field mapping
           </Link>
         </div>
       )}
       {staleSince !== null && (
-        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-[12.5px]">
+        <div role="status" className="flex shrink-0 items-center gap-2 border-b border-line bg-warning-soft px-4 py-1.5 text-dsm">
           <span className="min-w-0 flex-1">Couldn&apos;t refresh, showing data from {time(staleSince)}.</span>
-          <button type="button" onClick={() => void refresh()} className="rounded-md px-2 py-0.5 font-medium hover:bg-hover">
+          <button type="button" onClick={() => void refresh()} className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Retry
           </button>
         </div>

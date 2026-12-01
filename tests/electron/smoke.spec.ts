@@ -51,9 +51,10 @@ test.describe("desktop shell", () => {
       await expect(win.locator("body")).not.toBeEmpty({ timeout: 60_000 });
       const status = await win.evaluate(() => (performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming & { responseStatus?: number }).responseStatus);
       expect(status).toBe(200);
-      // Boot creates its one window before the page can draw the shell: once
-      // the shell is there, a second window would already exist.
-      await expect(win.locator("[data-new-issue]")).toBeVisible({ timeout: 60_000 });
+      // Boot's window decision is made before the page draws anything: once
+      // the page has rendered (onboarding here, since no token was pasted),
+      // a second window from the early `activate` would already exist.
+      await expect(win.locator("main")).toBeVisible({ timeout: 60_000 });
       const windows = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.webContents.getURL().includes("/quick-add")).length);
       expect(windows).toBe(1);
     } finally {

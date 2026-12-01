@@ -56,17 +56,17 @@ export function WritesSettings() {
   const canTurnOn = !!gate && gate.buildAllows && gate.tokenAccess === "yes";
   return (
     <section id="writes" aria-labelledby="writes-settings" className="space-y-4 border-t border-line pt-6">
-      <h2 id="writes-settings" className="text-[15px] font-semibold">
+      <h2 id="writes-settings" className="text-dmd font-semibold">
         GitHub writes
       </h2>
-      <p className="text-[12.5px] text-muted">
+      <p className="text-dsm text-muted">
         Off by default. When on, changes you make in Deska are written to GitHub as you: Status, Priority, Sprint and the other mapped fields,
         assignees, labels, type, milestone, close/reopen and new issues. Deska writes only after your action, checks that nothing changed on GitHub
         since it read the issue, and never deletes anything.
       </p>
 
       {error && (
-        <p role="alert" className="text-[12.5px] font-medium text-critical">
+        <p role="alert" className="text-dsm font-medium text-critical">
           {error}
         </p>
       )}
@@ -74,7 +74,7 @@ export function WritesSettings() {
 
       {gate && (
         <>
-          <label className="flex items-center gap-2.5 text-[13px]">
+          <label className="flex items-center gap-2.5 text-dsm">
             <input
               type="checkbox"
               role="switch"
@@ -87,7 +87,7 @@ export function WritesSettings() {
             />
             <span className="font-medium">{saving ? "Saving…" : "Write changes to GitHub"}</span>
           </label>
-          <p id="writes-state" className="text-[12.5px]" data-writes-state={gate.allowed ? "on" : "off"}>
+          <p id="writes-state" className="text-dsm" data-writes-state={gate.allowed ? "on" : "off"}>
             {gate.buildAllows ? (
               gate.tokenAccess === "yes" ? (
                 <span className="text-muted">
@@ -110,7 +110,7 @@ export function WritesSettings() {
             )}
           </p>
           {gate.settingOn && gate.allowed && (
-            <p className="text-[12px] text-faint" data-writes-on>
+            <p className="text-dxs text-faint" data-writes-on>
               Writes are on. They turn off again when the token or sign-in source changes.
             </p>
           )}

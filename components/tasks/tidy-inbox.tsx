@@ -331,9 +331,9 @@ export function TidyInbox() {
         <div className="space-y-3 p-4" data-ai-tidy-dialog>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[14px] font-semibold">Tidy Inbox</p>
+              <p className="text-dmd font-semibold">Tidy Inbox</p>
               {view && (
-                <p className="text-[12px] text-faint" data-ai-tidy-count>
+                <p className="text-dxs text-faint" data-ai-tidy-count>
                   {view.total > view.tasks.length ? `the first ${view.tasks.length} of ${view.total} Inbox tasks` : `${view.total} Inbox task${view.total === 1 ? "" : "s"}`}
                 </p>
               )}
@@ -344,14 +344,14 @@ export function TidyInbox() {
           </div>
 
           {phase === "loading" && (
-            <p role="status" className="text-[12.5px] text-muted">
+            <p role="status" className="text-dsm text-muted">
               Checking the Inbox…
             </p>
           )}
 
           {phase === "ready" && loadError && (
             <div className="space-y-2">
-              <p role="alert" className="text-[12.5px] text-critical">
+              <p role="alert" className="text-dsm text-critical">
                 Could not load the Inbox: {loadError}
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-tidy-retry>
@@ -363,10 +363,10 @@ export function TidyInbox() {
 
           {phase === "ready" && view && !view.ai.ready && (
             <div className="space-y-2">
-              <p role="alert" className="text-[12.5px] text-critical">
+              <p role="alert" className="text-dsm text-critical">
                 {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
               </p>
-              <p className="text-[12px] text-faint">Nothing is sent until AI is on and Test connection passed.</p>
+              <p className="text-dxs text-faint">Nothing is sent until AI is on and Test connection passed.</p>
               <button type="button" onClick={close} className={btn.outline}>
                 Close
               </button>
@@ -375,7 +375,7 @@ export function TidyInbox() {
 
           {phase === "ready" && view && view.ai.ready && view.total === 0 && (
             <div className="space-y-2">
-              <p className="text-[12.5px] text-muted">Your Inbox is empty: nothing to tidy.</p>
+              <p className="text-dsm text-muted">Your Inbox is empty: nothing to tidy.</p>
               <button type="button" onClick={close} className={btn.outline}>
                 Close
               </button>
@@ -384,11 +384,11 @@ export function TidyInbox() {
 
           {phase === "ready" && view && view.ai.ready && view.total > 0 && (
             <div className="space-y-2">
-              <p className="text-[12.5px] text-muted">
+              <p className="text-dsm text-muted">
                 One suggestion per Inbox task, one at a time. Each task&apos;s title and description go to the model you chose; nothing changes until you accept.
               </p>
               {count > TIDY_CONFIRM_ABOVE && (
-                <p className="rounded-lg bg-banner-warning px-3 py-2 text-[12.5px] text-warning" data-ai-tidy-big>
+                <p className="rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning" data-ai-tidy-big>
                   That is a big batch: {count} Inbox tasks, so it can take a while. Deska asks each one in turn.
                 </p>
               )}
@@ -406,7 +406,7 @@ export function TidyInbox() {
 
           {phase === "running" && (
             <div className="space-y-2">
-              <p role="status" className="text-[12.5px] text-muted" data-ai-tidy-progress>
+              <p role="status" className="text-dsm text-muted" data-ai-tidy-progress>
                 {batchList.filter(ended).length} of {batchList.length} done · one at a time
                 {batchList[0] ? <> · <Elapsed since={batchList[0].createdAt} /></> : null}
               </p>
@@ -418,7 +418,7 @@ export function TidyInbox() {
           )}
 
           {phase === "finished" && (
-            <p role="status" className="text-[12.5px] text-muted" data-ai-tidy-done>
+            <p role="status" className="text-dsm text-muted" data-ai-tidy-done>
               {message ??
                 (batchList.some((j) => j.state === "error")
                   ? `${withSuggestion.length} suggestions ready, ${batchList.filter((j) => j.state === "error").length} failed.`
@@ -431,17 +431,17 @@ export function TidyInbox() {
               {proposals.map((proposal) => (
                 <li key={proposal.taskId} data-ai-tidy-task={proposal.taskId} className="rounded-lg border border-line px-2.5 py-2">
                   <div className="flex items-start gap-2">
-                    <p className="min-w-0 flex-1 truncate text-[13px] font-medium" title={proposal.task?.title ?? proposal.title}>
+                    <p className="min-w-0 flex-1 truncate text-dsm font-medium" title={proposal.task?.title ?? proposal.title}>
                       {proposal.task?.title ?? proposal.title}
                     </p>
                     {proposal.job && (proposal.job.state === "queued" || proposal.job.state === "running") && (
-                      <span role="status" className="flex shrink-0 items-center gap-1.5 text-[11.5px] text-muted">
+                      <span role="status" className="flex shrink-0 items-center gap-1.5 text-dxs text-muted">
                         <Spinner label="Asking the model" />
                         Asking the model…
                       </span>
                     )}
                     {proposal.suggestion && !proposal.suggestion.fresh && (
-                      <span className="shrink-0 text-[11.5px] font-medium text-warning" data-ai-tidy-outdated>
+                      <span className="shrink-0 text-dxs font-medium text-warning" data-ai-tidy-outdated>
                         Outdated · Run again
                       </span>
                     )}
@@ -451,7 +451,7 @@ export function TidyInbox() {
                       <div className="mt-1.5">
                         <TaskAssistChips suggestion={proposal.suggestion.result} choices={chipsChoices} label={`Suggestion for ${proposal.title}`} />
                       </div>
-                      <p className="mt-1 text-[12px] text-muted">{proposal.suggestion.result.reason}</p>
+                      <p className="mt-1 text-dxs text-muted">{proposal.suggestion.result.reason}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
@@ -481,11 +481,11 @@ export function TidyInbox() {
                       </div>
                     </>
                   ) : proposal.job?.state === "error" ? (
-                    <p role="alert" className="mt-1 text-[12px] text-critical">
+                    <p role="alert" className="mt-1 text-dxs text-critical">
                       Could not suggest: {proposal.job.error?.message ?? "the model call failed."}
                     </p>
                   ) : (
-                    <p className="mt-1 text-[11.5px] text-faint">No suggestion yet.</p>
+                    <p className="mt-1 text-dxs text-faint">No suggestion yet.</p>
                   )}
                 </li>
               ))}

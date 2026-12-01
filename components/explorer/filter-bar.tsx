@@ -117,7 +117,7 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   if (filter.field === "any") {
     const parts = filter.filters.map((f) => `${fieldLabel(f.field, data.meta)} ${"op" in f && f.op === "empty" ? "empty" : "op" in f && f.op === "not_empty" ? "set" : "…"}`);
     return (
-      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-[12.5px] shadow-raised">
+      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
         <span className="px-2 text-muted">Any of</span>
         <span className="border-l border-line px-2 font-medium">{parts.join(" or ")}</span>
         <button type="button" aria-label="Remove filter" onClick={remove} className="grid h-full w-7 place-items-center border-l border-line text-faint hover:text-fg">
@@ -128,12 +128,12 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   }
   if (isDateFilter(filter)) {
     return (
-      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-[12.5px] shadow-raised">
+      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
         <span className="flex items-center gap-1.5 px-2 font-medium">
           <Icon name="clock" size={13} className="text-faint" />
           {dateFilterLabel(filter)}
         </span>
-        <button type="button" aria-label="Remove date filter" onClick={remove} className="grid h-full w-7 place-items-center rounded-r-md border-l border-line text-faint hover:bg-hover hover:text-fg">
+        <button type="button" aria-label="Remove date filter" onClick={remove} className="grid h-full w-7 place-items-center rounded-r-md border-l border-line text-faint hover:bg-hover active:bg-active hover:text-fg">
           <Icon name="x" size={12} />
         </button>
       </span>
@@ -155,20 +155,20 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   };
 
   return (
-    <span className="inline-flex h-7 max-w-full items-center rounded-md border border-line bg-surface text-[12.5px] shadow-raised">
+    <span className="inline-flex h-7 max-w-full items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
       <span className="flex items-center gap-1.5 pl-2 pr-1.5 text-muted">
         <Icon name={(meta?.icon ?? "filter") as IconName} size={13} className="text-faint" />
         {fieldLabel(field, data.meta)}
       </span>
       {opsFor(field).length > 1 ? (
-        <button ref={opRef} type="button" onClick={() => setMenu("op")} className="h-full border-l border-line px-2 text-muted hover:bg-hover hover:text-fg">
+        <button ref={opRef} type="button" onClick={() => setMenu("op")} className="h-full border-l border-line px-2 text-muted hover:bg-hover active:bg-active hover:text-fg">
           {opLabel}
         </button>
       ) : (
         <span className="border-l border-line px-2 text-muted">{opLabel}</span>
       )}
       {needsValues && (
-        <button ref={valRef} type="button" onClick={() => setMenu("values")} className="flex h-full min-w-0 items-center gap-1.5 border-l border-line px-2 font-medium hover:bg-hover">
+        <button ref={valRef} type="button" onClick={() => setMenu("values")} className="flex h-full min-w-0 items-center gap-1.5 border-l border-line px-2 font-medium hover:bg-hover active:bg-active">
           {values.length > 0 && values.length <= 3 && (
             <span className="flex -space-x-0.5">
               {values.slice(0, 3).map((v) => (
@@ -181,7 +181,7 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
           <span className="truncate">{summary}</span>
         </button>
       )}
-      <button type="button" aria-label={`Remove ${fieldLabel(field, data.meta)} filter`} onClick={remove} className="grid h-full w-7 shrink-0 place-items-center rounded-r-md border-l border-line text-faint hover:bg-hover hover:text-fg">
+      <button type="button" aria-label={`Remove ${fieldLabel(field, data.meta)} filter`} onClick={remove} className="grid h-full w-7 shrink-0 place-items-center rounded-r-md border-l border-line text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="x" size={12} />
       </button>
 

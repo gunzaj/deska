@@ -84,7 +84,7 @@ export function IssuePeek() {
       role="complementary"
       data-side-panel
       aria-label={`Issue #${n}`}
-      className="anim-slide fixed inset-0 z-30 bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(46rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal"
+      className="anim-slide fixed inset-0 z-30 bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(46rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']"
       style={!narrow && width ? { width, maxWidth: "calc(100vw - 260px)" } : undefined}
     >
       <div

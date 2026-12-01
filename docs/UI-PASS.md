@@ -30,7 +30,7 @@ Two of these are bugs, not taste: the avatar size rule (§6.1) and the narrow la
 
 Recorded here so the spec and the ADR cannot drift:
 
-1. **One token owner file**: `app/styles/tokens.css`, `@import`ed at the top of `app/globals.css`, carrying the `:root`, `@media (prefers-color-scheme: dark)`, `[data-theme="dark"]` and `@theme inline` blocks with their Suite provenance comments. Components hold zero raw px/hex for type, radius, spacing, duration or colour. **Shipped in PR #8** (`fd529bd`): same 171 properties, same `@theme inline`, five inert `--text-d*` steps added.
+1. **One token owner file**: `app/styles/tokens.css`, `@import`ed at the top of `app/globals.css`, carrying the `:root`, `@media (prefers-color-scheme: dark)`, `[data-theme="dark"]` and `@theme inline` blocks with their Suite provenance comments. Components hold zero raw px/hex for type, radius, spacing, duration or colour. **Shipped in PR #8** (`fd529bd`): same 171 properties, same `@theme inline`, five `--text-d*` steps added (live since the cleanup sweep, which also added a gate in `tests/client/type-scale.test.ts`).
 2. **Density is a context, not a prop**: `data-density="compact|comfortable"` on `<html>`, beside `data-theme`, read by CSS only.
 3. **Both cosmetic preferences live in `app_settings`, read server-side in the root layout.** Not localStorage, not a cookie — see §3, which is where the pivot changes the answer the predecessor gave.
 4. **Three PRs, in this order**: (a) scale additions, null visual diff — **shipped as #8**; (b) density and theme from `app_settings` (theme shipped; density remains); (c) raw px/hex sweep. This document is written against all three.
@@ -49,7 +49,7 @@ Five steps. Every piece of text in the app is one of them. No exceptions, includ
 | `text-dmd` | 15 / 22 | 600 | Panel and page section titles, the issue title in the side panel | 13.5, 14, 15 |
 | `text-dlg` | 20 / 28 | 600 | Page title (`h1`), the big number on Insights | 18, 20, 22, 24, 28 |
 
-**The `d` prefix is not decoration.** Tailwind's built-ins (`text-xs` 12, `text-sm` 14, `text-lg` 18) are still live in this app because zero components use them — every size is a raw `text-[Npx]`. Redefining `--text-sm: 13px` in `@theme` would silently retune every 14 px site on the way to a “null diff” PR. The `d` namespace never collides, PR #8 shipped the five steps **inert** (theme entries exist, nothing consumes them), and the sweep is what makes them live.
+**The `d` prefix is not decoration.** Tailwind's built-ins (`text-xs` 12, `text-sm` 14, `text-lg` 18) are still live in this app because zero components use them — every size is a raw `text-[Npx]`. Redefining `--text-sm: 13px` in `@theme` would silently retune every 14 px site on the way to a “null diff” PR. The `d` namespace never collides, PR #8 shipped the five steps inert (theme entries existed, nothing consumed them); the sweep that made them live is done, and `tests/client/type-scale.test.ts` keeps a raw `text-[Npx]` or a stray `leading-*` out.
 
 Rules:
 - **Nothing below 11 px.** A value that "needs" 9 px needs a shorter label or a wider slot instead.
@@ -60,7 +60,7 @@ Rules:
 
 Migration map for the sweep (mechanical, one commit): `8 / 9 / 9.24 / 10 / 10.5 → text-d2xs`, `11 / 11.5 / 12 → text-dxs`, `12.5 / 13 → text-dsm`, `13.5 / 14 / 15 → text-dmd`, `18 / 20 / 22 / 24 / 28 → text-dlg`. Where a value's *job* differs from its size (a 15 px card title, a 14 px panel title), pick the step by job, not by arithmetic.
 
-**Line-height belongs to the step.** Ten `leading-*` utilities survive in components, so 11 / 12.5 / 13 px each render at more than one line-height. The sweep removes `leading-*` from components and lets the step carry it; a size change without its line-height reflows every list silently. **There is no `type-scale.spec.ts` on this tree** — it lived in `deska-old` and did not come across, so PR3's gate has to be written with the sweep, not inherited.
+**Line-height belongs to the step.** Ten `leading-*` utilities had survived in components, so 11 / 12.5 / 13 px each rendered at more than one line-height. The sweep removed them and let the step carry it; a size change without its line-height reflows every list silently. **The gate lives at `tests/client/type-scale.test.ts`** (the old tree's `type-scale.spec.ts` did not come across): no arbitrary pixel size, no `leading-*` in components.
 
 ---
 

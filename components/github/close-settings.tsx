@@ -51,24 +51,24 @@ export function CloseSettings() {
 
   return (
     <section id="close" aria-labelledby="close-settings" className="space-y-4 border-t border-line pt-6">
-      <h2 id="close-settings" className="text-[15px] font-semibold">
+      <h2 id="close-settings" className="text-dmd font-semibold">
         Closing issues
       </h2>
-      <p className="text-[12.5px] text-muted">
+      <p className="text-dsm text-muted">
         Closing an issue in Deska closes it on GitHub and moves its Status to the option below, so the board agrees with the issue state.
         Reopening leaves Status alone.
       </p>
       {error && (
-        <p role="alert" className="text-[12.5px] font-medium text-critical">
+        <p role="alert" className="text-dsm font-medium text-critical">
           {error}
         </p>
       )}
       {!state && !error && <p className="text-muted">Loading…</p>}
       {state && state.statusFieldMissing && (
-        <p className="text-[12.5px] font-medium text-warning">Missing field — remap Status in Project and fields above.</p>
+        <p className="text-dsm font-medium text-warning">Missing field — remap Status in Project and fields above.</p>
       )}
       {state && !state.statusFieldMissing && (
-        <label className="flex flex-wrap items-center gap-2 text-[13px]">
+        <label className="flex flex-wrap items-center gap-2 text-dsm">
           <span className="font-medium">Done Status for closing</span>
           <select
             aria-label="Done Status for closing"
@@ -84,8 +84,8 @@ export function CloseSettings() {
               </option>
             ))}
           </select>
-          {state.missing && <span className="text-[12px] font-medium text-warning">The chosen option is no longer a Status option — choose again.</span>}
-          {state.doneId === null && <span className="text-[12px] text-faint">Close is disabled until one is chosen.</span>}
+          {state.missing && <span className="text-dxs font-medium text-warning">The chosen option is no longer a Status option — choose again.</span>}
+          {state.doneId === null && <span className="text-dxs text-faint">Close is disabled until one is chosen.</span>}
         </label>
       )}
     </section>

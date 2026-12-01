@@ -18,7 +18,7 @@ export default function SettingsPage() {
   return (
     <Page
       title="Settings"
-      actions={<span className="text-[12px] tabular-nums text-faint">Deska {pkg.version}</span>}
+      actions={<span className="text-dxs tabular-nums text-faint">Deska {pkg.version}</span>}
     >
       <div className="mx-auto max-w-2xl space-y-8 px-6 py-6">
         <GeneralSettings />

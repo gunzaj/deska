@@ -27,16 +27,16 @@ import { useCells } from "../explorer/cells";
 
 function Bars({ rows, href, title }: { rows: LoadRow[]; href: (r: LoadRow) => string; title: string }) {
   const max = Math.max(1, ...rows.map((r) => r.open + r.closed));
-  if (!rows.length) return <p className="text-[12.5px] text-faint">Nothing planned.</p>;
+  if (!rows.length) return <p className="text-dsm text-faint">Nothing planned.</p>;
   return (
     <ul aria-label={title} className="space-y-1.5">
       {rows.map((r) => (
         <li key={r.key}>
-          <Link href={href(r)} className="group flex items-center gap-2 text-[12.5px]">
+          <Link href={href(r)} className="group flex items-center gap-2 text-dsm">
             <span className="w-32 shrink-0 truncate text-muted group-hover:text-fg">{plainName(r.label) || r.label}</span>
             <span className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-active" aria-hidden>
               <span className="h-full bg-brand-border" style={{ width: `${(r.open / max) * 100}%` }} />
-              <span className="h-full" style={{ width: `${(r.closed / max) * 100}%`, background: "#8c6fe6" }} />
+              <span className="h-full" style={{ width: `${(r.closed / max) * 100}%`, background: "var(--closed)" }} />
             </span>
             <span className="w-16 shrink-0 text-right tabular-nums text-faint">
               {r.open} open{r.closed ? ` · ${r.closed}` : ""}
@@ -56,26 +56,26 @@ function LoadColumn({ load, label }: { load: ReleaseLoad; label: string }) {
   const dim = primaryDimension(useAppData().data.meta);
   return (
     <section aria-label={`${label}: Release ${r.title}`} data-plan-release={r.id} className="min-w-0 rounded-xl border border-line bg-surface p-4 shadow-raised">
-      <p className="text-[11.5px] font-semibold uppercase tracking-wide text-faint">{label}</p>
-      <h2 className="mt-0.5 flex items-center gap-2 text-[15px] font-semibold">
+      <p className="text-dxs font-semibold uppercase tracking-wide text-faint">{label}</p>
+      <h2 className="mt-0.5 flex items-center gap-2 text-dmd font-semibold">
         <Link href={`/releases/${r.id}`} className="hover:underline">
           Release {r.title}
         </Link>
       </h2>
-      <p className="mt-0.5 text-[12px] text-faint">
+      <p className="mt-0.5 text-dxs text-faint">
         {formatDate(r.startDate)} – {formatDate(lastDay(r.endDate))}
       </p>
-      <p className="mt-3 text-[13px] text-muted" data-plan-counts>
-        <span className="text-[20px] font-medium tabular-nums text-fg">{load.total}</span> issues · {load.open} open · {load.closed} closed
+      <p className="mt-3 text-dsm text-muted" data-plan-counts>
+        <span className="text-dlg font-medium tabular-nums text-fg">{load.total}</span> issues · {load.open} open · {load.closed} closed
         {load.unassigned > 0 && <span className="text-warning"> · {load.unassigned} open unassigned</span>}
       </p>
       {dim && (
         <>
-          <h3 className="mb-1.5 mt-4 text-[12px] font-semibold text-muted">By {dim.name}</h3>
+          <h3 className="mb-1.5 mt-4 text-dxs font-semibold text-muted">By {dim.name}</h3>
           <Bars rows={load.byDim} title={`Release ${r.title} by ${dim.name}`} href={(row) => exploreUrl(r.id, row.key === "__none" ? null : { field: dim.key, values: [row.key] })} />
         </>
       )}
-      <h3 className="mb-1.5 mt-4 text-[12px] font-semibold text-muted">By assignee</h3>
+      <h3 className="mb-1.5 mt-4 text-dxs font-semibold text-muted">By assignee</h3>
       <Bars rows={load.byAssignee} title={`Release ${r.title} by assignee`} href={(row) => exploreUrl(r.id, { field: "assignee", values: [row.label] })} />
     </section>
   );
@@ -148,8 +148,8 @@ export function ReleasePlanPage() {
 
         <section aria-label="Carry-over">
           <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <h2 className="text-[12.5px] font-semibold text-muted">Carry-over</h2>
-            <span className="text-[12px] text-faint" data-carry-count>
+            <h2 className="text-dsm font-semibold text-muted">Carry-over</h2>
+            <span className="text-dxs text-faint" data-carry-count>
               {left.length} open issue{left.length === 1 ? "" : "s"} in Releases that have ended
             </span>
             <span className="flex-1" />
@@ -179,7 +179,7 @@ export function ReleasePlanPage() {
           ) : (
             <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line bg-surface">
               {left.map((i) => (
-                <li key={i.nodeId} data-carry-row={i.number} className="flex min-h-10 items-center gap-3 px-3 py-1.5 text-[13px]">
+                <li key={i.nodeId} data-carry-row={i.number} className="flex min-h-10 items-center gap-3 px-3 py-1.5 text-dsm">
                   {canWrite && <input type="checkbox" aria-label={`Select #${i.number}`} checked={picked.has(i.nodeId)} onChange={() => toggle(i.nodeId)} className="size-3.5 accent-brand" />}
                   {c.status(i)}
                   <span className="w-14 shrink-0">{c.id(i)}</span>
@@ -200,12 +200,12 @@ export function ReleasePlanPage() {
               ))}
             </ul>
           )}
-          {left.length > 0 && !canWrite && <p className="mt-2 text-[12px] text-faint" data-plan-off-reason>{planOffReason}. Move these on GitHub, or use the search above to find them there.</p>}
+          {left.length > 0 && !canWrite && <p className="mt-2 text-dxs text-faint" data-plan-off-reason>{planOffReason}. Move these on GitHub, or use the search above to find them there.</p>}
         </section>
       </div>
       <Dialog open={confirm !== null} onClose={() => setConfirm(null)} label="Confirm move" width={420}>
         <div className="p-4">
-          <p className="text-[14px] font-semibold">{confirm?.text}</p>
+          <p className="text-dmd font-semibold">{confirm?.text}</p>
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className={btn.ghost} onClick={() => setConfirm(null)}>
               Cancel

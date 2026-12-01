@@ -159,7 +159,7 @@ export function BulkBar({
   return (
     <>
       <div role="toolbar" aria-label="Bulk edit" className="anim-fade absolute inset-x-3 bottom-3 z-20 mx-auto flex max-w-max flex-wrap items-center gap-1 rounded-xl border border-line bg-popover px-2 py-1.5 shadow-modal">
-        <span className="px-1.5 text-[12.5px] font-semibold tabular-nums">{progress ? `${progress.done} / ${progress.total}` : `${selected.length} selected`}</span>
+        <span className="px-1.5 text-dsm font-semibold tabular-nums">{progress ? `${progress.done} / ${progress.total}` : `${selected.length} selected`}</span>
         {progress ? (
           <Spinner label="Applying" className="mx-1" />
         ) : (
@@ -189,7 +189,7 @@ export function BulkBar({
       <Dialog open={confirm != null} onClose={() => setConfirm(null)} label="Confirm bulk edit" width={420}>
         {confirm && (
           <div className="p-4">
-            <p className="text-[14px] font-semibold">{confirm.text}</p>
+            <p className="text-dmd font-semibold">{confirm.text}</p>
             <p className="mt-1 text-muted">Each issue is written to GitHub separately, one after another.</p>
             <div className="mt-4 flex justify-end gap-1.5">
               <button type="button" onClick={() => setConfirm(null)} className={btn.outline}>

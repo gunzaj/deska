@@ -36,8 +36,8 @@ function SnoozeDialog({ open, onClose, today, onPick }: { open: boolean; onClose
   return (
     <Dialog open={open} onClose={onClose} label="Snooze until" width={380}>
       <div className="p-4">
-        <p className="text-[14px] font-semibold">Snooze until…</p>
-        <p className="mt-0.5 text-[12px] text-faint">It leaves your triage queues until then. Only you see this; nothing changes on GitHub.</p>
+        <p className="text-dmd font-semibold">Snooze until…</p>
+        <p className="mt-0.5 text-dxs text-faint">It leaves your triage queues until then. Only you see this; nothing changes on GitHub.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {snoozePresets(today).map((p) => (
             <button key={p.until} type="button" className={btn.outline} onClick={() => onPick(p.until)}>
@@ -53,10 +53,10 @@ function SnoozeDialog({ open, onClose, today, onPick }: { open: boolean; onClose
             if (custom > today) onPick(custom);
           }}
         >
-          <label className="text-[12.5px] text-muted" htmlFor="snooze-date">
+          <label className="text-dsm text-muted" htmlFor="snooze-date">
             Pick a date
           </label>
-          <input id="snooze-date" type="date" min={addDaysIso(today, 1)} value={custom} onChange={(e) => setCustom(e.target.value)} className="h-8 rounded-md border border-line bg-field px-2 text-[13px]" />
+          <input id="snooze-date" type="date" min={addDaysIso(today, 1)} value={custom} onChange={(e) => setCustom(e.target.value)} className="h-8 rounded-md border border-line bg-field px-2 text-dsm" />
           <button type="submit" className={btn.primary} disabled={!(custom > today)}>
             Snooze
           </button>
@@ -203,7 +203,7 @@ function TriageWalk() {
           <div className="min-h-0 flex-1 overflow-y-auto" data-triage-issue={issue?.number}>
             {issue ? <IssueDetailView key={issue.number} number={issue.number} mode="page" /> : <EmptyHint icon="search" title="This issue is no longer in the cache" hint="Skip to the next one." />}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-[12px] text-faint" aria-label="Triage keys">
+          <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-dxs text-faint" aria-label="Triage keys">
             {snoozedNow && <span className="text-warning">Snoozed</span>}
             <span><Kbd>1</Kbd>–<Kbd>{Math.max(1, Math.min(4, priorities.length))}</Kbd> priority</span>
             {dim && (

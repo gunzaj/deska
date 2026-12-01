@@ -25,14 +25,14 @@ export function LinkedTasks({ nodeId, number }: { nodeId: string; number: number
   const linked = tasks.filter((t) => t.links.some((l) => l.nodeId === nodeId)).sort((a, b) => Number(Boolean(a.completedAt)) - Number(Boolean(b.completedAt)) || compareTasks(a, b));
   return (
     <section aria-label="Tasks">
-      <h3 className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
+      <h3 className="mb-2 flex items-center gap-2 text-dsm font-semibold text-muted">
         Tasks
         {linked.length > 0 && <span className="font-normal text-faint">{linked.length}</span>}
         <span className="flex-1" />
         <AddToTasksButton number={number} />
       </h3>
       {linked.length === 0 ? (
-        <p className="text-[12.5px] text-faint">No tasks for this yet. Add one to come back to it later.</p>
+        <p className="text-dsm text-faint">No tasks for this yet. Add one to come back to it later.</p>
       ) : (
         <ul className="divide-y divide-line-soft rounded-xl border border-line">
           {linked.map((t) => {
@@ -40,7 +40,7 @@ export function LinkedTasks({ nodeId, number }: { nodeId: string; number: number
             return (
               <li key={t.id} className="flex items-center gap-2.5 px-3 py-2">
                 <TaskCheck done={done} priority={t.priority} title={t.title} onToggle={() => toggleComplete(t)} />
-                <button type="button" onClick={() => openTask(t.id)} className={`min-w-0 flex-1 truncate text-left text-[13px] ${done ? "text-faint line-through" : ""}`}>
+                <button type="button" onClick={() => openTask(t.id)} className={`min-w-0 flex-1 truncate text-left text-dsm ${done ? "text-faint line-through" : ""}`}>
                   {t.title}
                 </button>
                 {t.dueDate && <DueChip date={t.dueDate} time={t.dueTime} repeat={Boolean(t.recurrence)} today={today} now={now} done={done} />}

@@ -4,7 +4,7 @@ export default function AppError({ error, reset }: { error: Error; reset: () => 
   return (
     <main className="grid min-h-dvh place-items-center p-6 text-center">
       <div className="max-w-md">
-        <h1 className="text-[18px] font-semibold tracking-tight">Something went wrong</h1>
+        <h1 className="text-dlg font-semibold tracking-tight">Something went wrong</h1>
         <p className="mt-2 break-words text-muted">{error.message}</p>
         <button
           type="button"

@@ -27,7 +27,7 @@ export function useCells() {
         <PriorityIcon option={option("priority", i.priorityId)} total={nPriority} />
       </span>
     ),
-    id: (i: ClientIssue) => <span className="font-mono text-[11.5px] tabular-nums text-faint">#{i.number}</span>,
+    id: (i: ClientIssue) => <span className="font-mono text-dxs tabular-nums text-faint">#{i.number}</span>,
     /** A mapped dimension's value (`dim:<fieldId>`), as a chip titled with the field's name. */
     dim: (key: DimKey, i: ClientIssue) => {
       const v = i.dims[dimFieldId(key)];
@@ -45,7 +45,7 @@ export function useCells() {
       i.releaseName ? (
         <span
           title={`Release ${i.releaseName}`}
-          className={`inline-flex h-5 items-center gap-1 rounded-full border px-2 text-[11.5px] font-medium ${
+          className={`inline-flex h-5 items-center gap-1 rounded-full border px-2 text-dxs font-medium ${
             i.releaseId === meta.currentReleaseId ? "border-brand-border/50 bg-brand-soft text-brand-text" : "border-line text-muted"
           }`}
         >
@@ -63,7 +63,7 @@ export function useCells() {
             </Chip>
           ))}
           {i.labelIds.length > max && (
-            <span className="text-[11px] text-faint" title={i.labelNames.slice(max).join(", ")}>
+            <span className="text-dxs text-faint" title={i.labelNames.slice(max).join(", ")}>
               +{i.labelIds.length - max}
             </span>
           )}
@@ -71,7 +71,7 @@ export function useCells() {
       ) : null,
     parent: (i: ClientIssue) =>
       i.parentNumber ? (
-        <span title={`Epic #${i.parentNumber} ${i.parentTitle ?? ""}`} className="inline-flex h-5 max-w-[11rem] items-center gap-1 rounded-full border border-line px-2 text-[11.5px] text-muted">
+        <span title={`Epic #${i.parentNumber} ${i.parentTitle ?? ""}`} className="inline-flex h-5 max-w-[11rem] items-center gap-1 rounded-full border border-line px-2 text-dxs text-muted">
           <Icon name="epic" size={11} className="shrink-0 text-violet" />
           <span className="truncate">{(i.parentTitle ?? `#${i.parentNumber}`).replace(/^Epic:\s*/i, "")}</span>
         </span>
@@ -79,9 +79,9 @@ export function useCells() {
     subissues: (i: ClientIssue) => {
       const p = subProgress(i);
       if (p.kind === "none") return null;
-      if (p.kind === "unloaded") return <span className="text-[11.5px] text-faint" data-sub-progress="unloaded">{progressText(p)}</span>;
+      if (p.kind === "unloaded") return <span className="text-dxs text-faint" data-sub-progress="unloaded">{progressText(p)}</span>;
       return (
-        <span className="inline-flex items-center gap-1 text-[11.5px] tabular-nums text-muted" title={`${PROGRESS_TOOLTIP}: ${p.done} of ${p.total} sub-issues completed`} data-sub-progress="counted">
+        <span className="inline-flex items-center gap-1 text-dxs tabular-nums text-muted" title={`${PROGRESS_TOOLTIP}: ${p.done} of ${p.total} sub-issues completed`} data-sub-progress="counted">
           <ProgressRing done={p.done} total={p.total} />
           {progressText(p)}
         </span>
@@ -89,7 +89,7 @@ export function useCells() {
     },
     milestone: (i: ClientIssue) =>
       i.milestoneName ? (
-        <span className="inline-flex items-center gap-1 text-[11.5px] text-muted">
+        <span className="inline-flex items-center gap-1 text-dxs text-muted">
           <Icon name="milestone" size={11} />
           {i.milestoneName}
         </span>
@@ -105,12 +105,12 @@ export function useCells() {
         </span>
       ),
     created: (i: ClientIssue) => (
-      <span className="text-[11.5px] tabular-nums text-faint" title={`Created ${formatDate(i.createdAt)}`}>
+      <span className="text-dxs tabular-nums text-faint" title={`Created ${formatDate(i.createdAt)}`}>
         {shortAgo(i.createdAt)}
       </span>
     ),
     updated: (i: ClientIssue) => (
-      <span className="w-12 text-right text-[11.5px] tabular-nums text-faint" title={`Updated ${new Date(i.updatedAt).toLocaleString()}`}>
+      <span className="w-12 text-right text-dxs tabular-nums text-faint" title={`Updated ${new Date(i.updatedAt).toLocaleString()}`}>
         {shortAgo(i.updatedAt)}
       </span>
     ),

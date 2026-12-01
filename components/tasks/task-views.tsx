@@ -79,14 +79,14 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
             if (!busy && name.trim()) void save();
           }}
         >
-          <p className="text-[14px] font-semibold">Save view</p>
-          <p className="text-[12px] text-faint">Keep the task filters you use most in the Tasks section of the sidebar.</p>
+          <p className="text-dmd font-semibold">Save view</p>
+          <p className="text-dxs text-faint">Keep the task filters you use most in the Tasks section of the sidebar.</p>
           {error && (
-            <p role="alert" className="text-[12.5px] font-medium text-critical">
+            <p role="alert" className="text-dsm font-medium text-critical">
               {error}
             </p>
           )}
-          <label className="block text-[12.5px] font-medium">
+          <label className="block text-dsm font-medium">
             View name
             <input
               autoFocus
@@ -101,7 +101,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
             />
           </label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-[12.5px] font-medium">
+            <label className="block text-dsm font-medium">
               Project
               <select aria-label="Project" value={project} onChange={(e) => setProject(e.target.value)} className={`mt-1 ${field}`}>
                 <option value="">Any project</option>
@@ -115,7 +115,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
                   ))}
               </select>
             </label>
-            <label className="block text-[12.5px] font-medium">
+            <label className="block text-dsm font-medium">
               Label
               <select aria-label="Label" value={label} onChange={(e) => setLabel(e.target.value)} className={`mt-1 ${field}`}>
                 <option value="">Any label</option>
@@ -126,7 +126,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
                 ))}
               </select>
             </label>
-            <label className="block text-[12.5px] font-medium">
+            <label className="block text-dsm font-medium">
               Priority
               <select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value)} className={`mt-1 ${field}`}>
                 <option value="">Any priority</option>
@@ -137,7 +137,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
                 ))}
               </select>
             </label>
-            <label className="block text-[12.5px] font-medium">
+            <label className="block text-dsm font-medium">
               Due
               <select aria-label="Due" value={due} onChange={(e) => setDue(e.target.value as TaskDueWindow)} className={`mt-1 ${field}`}>
                 {TASK_DUE_WINDOWS.map((d) => (

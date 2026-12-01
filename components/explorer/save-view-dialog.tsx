@@ -36,14 +36,14 @@ export function SaveViewDialog({
         }}
       >
         <div className="p-4">
-          <p className="text-[14px] font-semibold">{title}</p>
+          <p className="text-dmd font-semibold">{title}</p>
           <input
             autoFocus
             aria-label="View name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="View name"
-            className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-[14px] outline-none focus:border-focus"
+            className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
           />
         </div>
         <div className="flex justify-end gap-2 border-t border-line bg-bg/50 px-4 py-3">

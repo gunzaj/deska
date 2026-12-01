@@ -11,7 +11,7 @@ import type { CalendarEventView } from "@/lib/calendar/types";
 const MAX_PX_PER_MIN = 0.8;
 const TARGET_HEIGHT = 460;
 
-const EVENT_CLASS = "absolute min-w-0 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-[11.5px] leading-tight hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
+const EVENT_CLASS = "absolute min-w-0 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-dxs hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
 
 function blockStyle(event: CalendarEventView): React.CSSProperties {
   const color = /^#[0-9a-f]{6}$/i.test(event.calendarColor) ? event.calendarColor : "#7a7a7a";
@@ -40,7 +40,7 @@ function EventBlock({ item, px, windowStart, onOpen }: { item: GridEvent; px: nu
     >
       <span className="block truncate font-medium">{event.title}</span>
       {height >= 30 && (
-        <span className="block truncate text-[10.5px] text-muted">
+        <span className="block truncate text-d2xs text-muted">
           {minutesToHhmm(startMin)}–{minutesToHhmm(endMin)}
         </span>
       )}
@@ -91,11 +91,11 @@ export function CalendarDayGrid({
                 type="button"
                 onClick={(e) => onOpen(event, e.currentTarget)}
                 data-calendar-event={event.id}
-                className="flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-[11.5px] hover:bg-hover"
+                className="flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-dxs hover:bg-hover active:bg-active"
               >
                 <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: blockStyle(event).borderLeftColor }} />
                 <span className="truncate">{event.title}</span>
-                <span className="ml-auto shrink-0 text-[10.5px] text-faint">All day</span>
+                <span className="ml-auto shrink-0 text-d2xs text-faint">All day</span>
               </button>
             </li>
           ))}
@@ -105,7 +105,7 @@ export function CalendarDayGrid({
         <div className="relative min-w-0 flex-1" style={{ height }}>
           {hours.map((h) => (
             <div key={h} aria-hidden className="absolute inset-x-0 border-t border-line-soft" style={{ top: (h - layout.windowStart) * px }}>
-              <span className="absolute -left-10 -top-1.5 w-9 text-right text-[10px] tabular-nums text-faint">{minutesToHhmm(h)}</span>
+              <span className="absolute -left-10 -top-1.5 w-9 text-right text-d2xs tabular-nums text-faint">{minutesToHhmm(h)}</span>
             </div>
           ))}
           {layout.timed.map((item) => (
@@ -117,7 +117,7 @@ export function CalendarDayGrid({
             </div>
           )}
           {layout.timed.length === 0 && emptyNote && (
-            <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-2 text-center text-[11.5px] text-faint" data-calendar-empty>
+            <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-2 text-center text-dxs text-faint" data-calendar-empty>
               {emptyNote}
             </p>
           )}

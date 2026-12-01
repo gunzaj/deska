@@ -38,7 +38,7 @@ export function SectionDialog({ open, onClose, projectId, section }: { open: boo
           void save();
         }}
       >
-        <p className="text-[14px] font-semibold">{section ? "Rename section" : "New section"}</p>
+        <p className="text-dmd font-semibold">{section ? "Rename section" : "New section"}</p>
         <input
           autoFocus
           aria-label="Section name"
@@ -46,7 +46,7 @@ export function SectionDialog({ open, onClose, projectId, section }: { open: boo
           maxLength={60}
           onChange={(e) => setName(e.target.value)}
           placeholder="e.g. Waiting on review"
-          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-[14px] outline-none focus:border-focus"
+          className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
         />
         <DialogError error={submit.error} />
         <div className="mt-4 flex justify-end gap-1.5">
@@ -72,7 +72,7 @@ export function DeleteSectionDialog({ section, onClose }: { section: TaskSection
   return (
     <Dialog open={section != null} onClose={onClose} label="Delete section" width={420}>
       <div className="p-4">
-        <p className="text-[14px] font-semibold">Delete “{s?.name}”?</p>
+        <p className="text-dmd font-semibold">Delete “{s?.name}”?</p>
         <p className="mt-1 text-muted">
           {n > 0 ? `Its ${n} open task${n === 1 ? "" : "s"} stay in the project, without a section.` : "No open tasks are in it."} Tasks are never deleted with a section.
         </p>

@@ -102,14 +102,14 @@ export function ImportProgress() {
     <main className="min-h-dvh overflow-auto p-6">
       <div className="mx-auto w-full max-w-xl rounded-xl border border-line bg-surface p-8 shadow-modal">
         <Logo size={36} />
-        <p className="mt-5 text-[12px] font-medium uppercase tracking-wide text-faint">First import</p>
-        <h1 className="mt-1 text-[22px] font-medium tracking-tight">Importing from GitHub</h1>
-        <p className="mt-1.5 text-[13.5px] text-muted">
+        <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">First import</p>
+        <h1 className="mt-1 text-dlg font-medium tracking-tight">Importing from GitHub</h1>
+        <p className="mt-1.5 text-dmd text-muted">
           Deska copies the repository&apos;s issues and the project&apos;s items to this Mac once. After that it only fetches what changed. You can quit at any
           time: the import continues where it stopped.
         </p>
 
-        <ol className="mt-6 space-y-2 text-[13px]" data-import-steps>
+        <ol className="mt-6 space-y-2 text-dsm" data-import-steps>
           {IMPORT_STEPS.map((phase, i) => {
             const step = view?.steps[i] ?? "todo";
             return (
@@ -125,7 +125,7 @@ export function ImportProgress() {
         {/* The sentence travels in `line`: this renders `copy` and maps no kind to a
             string, so swapping two branches here is a test failure, not a silent ship
             (QA's finding, D5). Only `count` is markup around three numbers. */}
-        <p role="status" aria-live="polite" className="mt-5 text-[13px]" data-import-progress>
+        <p role="status" aria-live="polite" className="mt-5 text-dsm" data-import-progress>
           {!view ? (
             // Before the first status arrives.
             IMPORT_COPY.starting
@@ -207,7 +207,7 @@ function ImportProblem({
             ? "Fix it on GitHub, then try again. The import continues where it stopped."
             : status.lastError;
   return (
-    <div role="alert" data-import-failure={failure} className="mt-5 rounded-md border border-line bg-warning-soft p-3 text-[12.5px]">
+    <div role="alert" data-import-failure={failure} className="mt-5 rounded-md border border-line bg-warning-soft p-3 text-dsm">
       <p className="font-semibold">{message}</p>
       {hint ? <p className="mt-0.5 text-muted">{hint}</p> : null}
       <div className="mt-2 flex gap-2">
