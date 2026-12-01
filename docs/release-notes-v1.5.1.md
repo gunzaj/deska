@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.5.1
 
-Back and Forward you can see and reach, and two small fixes. No database migration.
+Back and Forward you can see and reach, and three fixes. No database migration.
 
 ### Back and Forward
 
@@ -19,6 +19,7 @@ Back and Forward you can see and reach, and two small fixes. No database migrati
 
 - **Quick add's `#` suggestions.** Typing `#` in quick add lists matching issues. A five-digit number such as #15040 was drawn over the issue's title; the number now has its own column.
 - **Links in issues and comments.** Any `https://` link now opens in your default browser, including a link to an external document in an issue's description or a comment. Before, only GitHub and calendar meeting links did; anything else did nothing. Non-https links, and links carrying credentials, stay blocked.
+- **Bulk edits that GitHub saves later.** When GitHub is slow or rate-limited, Deska queues an edit and sends it later. Bulk edit and "move to the next Release" counted a queued edit as done, and one that then failed flipped back without a word. They now say how many edits are still saving, and report once more when those are through: how many were saved, or which issues failed and why.
 
 Everything from 1.5.0 is still included.
 
