@@ -1,6 +1,6 @@
 # Cleanup and polish plan
 
-Review of the whole codebase (server, UI, desktop shell, tests, CI) plus a visual pass of the app in light and dark mode, 30 November 2026. Nothing has been changed yet. Items marked *suspected* were not confirmed in the code.
+Review of the whole codebase (server, UI, desktop shell, tests, CI) plus a visual pass of the app in light and dark mode, 30 November 2026. All five phases are done on `cleanup/polish`; `docs/PROGRESS.md` logs the pass and the decisions worth a second look. Items marked *suspected* were not confirmed in the code.
 
 **Branch note:** `number-search-home-packing` still carries two commits that were already squash-merged as #66 and #67. Rebase onto `origin/main` (dropping them) before opening a PR.
 
