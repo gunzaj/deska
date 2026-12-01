@@ -5,6 +5,7 @@
 // a sync changes something. A failed read keeps the last result and marks it
 // stale; an error is never drawn as an empty day (§3.3).
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePoll } from "@/lib/client/poll";
 import type { CalendarEventsResponse, CalendarReadStatus } from "@/lib/calendar/types";
 import { defaultCalendarIds, type CalendarPrefs } from "@/lib/calendar/settings";
 import type { CalendarInfo } from "@/lib/calendar/types";
@@ -56,21 +57,14 @@ export function useCalendar(today: string, tz: string): CalendarFeed {
     }
   }, [today, tz]);
 
+  // The shared poll: one read on mount, every five minutes while the window is
+  // visible, and a catch-up when it comes back (it used to tick in a hidden
+  // window and read twice on focus).
+  usePoll(load, { every: CALENDAR_REFRESH_MS, minGap: CALENDAR_REFRESH_MS });
   useEffect(() => {
-    setLoading(data == null);
-    void load();
-    const timer = setInterval(() => void load(), CALENDAR_REFRESH_MS);
-    const onFocus = () => void load();
-    window.addEventListener("focus", onFocus);
     // No data crosses the bridge: this only says "read again" (§3.3).
     const off = window.deska?.calendar?.onChanged(() => void load());
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", onFocus);
-      off?.();
-    };
-    // `data` only decides the first-load placeholder.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => off?.();
   }, [load]);
 
   return { data, loading, error, refresh: () => void load() };

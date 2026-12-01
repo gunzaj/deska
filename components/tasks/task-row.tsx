@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useRef, type ReactNode } from "react";
+import { memo, useRef, type ReactNode } from "react";
 import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { DueChip, PriorityFlag, TaskCheck } from "./bits";
@@ -41,7 +41,7 @@ export type Drag = {
 const rowUnder = (e: { clientX: number; clientY: number }) =>
   document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-task-row]")?.dataset.taskRow ?? null;
 
-export function TaskRow({
+function TaskRowView({
   task,
   today,
   now,
@@ -62,9 +62,9 @@ export function TaskRow({
   drag?: Drag;
   /** Roving focus (U2): the one row in the list that Tab reaches. */
   tabbable?: boolean;
-  onFocusRow?: () => void;
+  onFocusRow?: (id: string) => void;
   /** Alt+↑ / Alt+↓ on the row (U2): move it one place, like a drag. */
-  onMove?: (dir: -1 | 1) => void;
+  onMove?: (id: string, dir: -1 | 1) => void;
 }) {
   const handleDown = useRef(false);
   const { toggleComplete, projects, labels } = useTasks();
@@ -109,14 +109,14 @@ export function TaskRow({
       tabIndex={tabbable ? 0 : -1}
       aria-current={active ? "true" : undefined}
       onFocus={(e) => {
-        if (e.target === e.currentTarget) onFocusRow?.();
+        if (e.target === e.currentTarget) onFocusRow?.(task.id);
       }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
           if (!onMove) return;
           e.preventDefault();
-          onMove(e.key === "ArrowUp" ? -1 : 1);
+          onMove(task.id, e.key === "ArrowUp" ? -1 : 1);
           return;
         }
         if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -213,6 +213,26 @@ export function TaskRow({
     </li>
   );
 }
+
+/**
+ * A row re-renders when its own data changes. The one exception is a list with
+ * drag handlers: those close over the drag in progress, so those rows compare
+ * unequal on purpose.
+ */
+export const TaskRow = memo(TaskRowView, (a, b) => {
+  if (a.drag || b.drag) return false;
+  return (
+    a.task === b.task &&
+    a.today === b.today &&
+    a.now === b.now &&
+    a.hideProject === b.hideProject &&
+    a.parentTitle === b.parentTitle &&
+    a.subs === b.subs &&
+    a.tabbable === b.tabbable &&
+    a.onFocusRow === b.onFocusRow &&
+    a.onMove === b.onMove
+  );
+});
 
 /** A task dragged onto a group's header lands at the end of that group (sections, D13). */
 export type HeaderDrop = { onDrop: () => void; over: boolean; setOver: (v: boolean) => void };

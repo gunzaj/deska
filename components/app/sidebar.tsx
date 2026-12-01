@@ -216,15 +216,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const tasksOnly = useTasksOnly();
   const { data, viewer } = useAppData();
   const { views, taskViews } = useAppViews();
-  const { sync, syncNow } = useAppSync();
   const { meta, issues } = data;
   const { scope } = useDefaultScope();
   const sprints = sprintOn(meta);
   const dim = primaryDimension(meta);
-  const syncWarn = meta.demo || sync.needsInitialImport ? null : syncWarning(sync);
-  // Offline or a refused token: the rows are the cached ones, as of the last sync (§3.3).
-  const connectionState = useConnection().status?.state;
-  const stale = !meta.demo && (connectionState === "offline" || connectionState === "invalid");
 
   const counts = useMemo(() => {
     const me = viewer.toLowerCase();
@@ -484,51 +479,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <span className="min-w-0 flex-1 truncate">Connect GitHub</span>
           </Link>
         ) : (
-        <button
-          type="button"
-          onClick={() => void syncNow()}
-          disabled={sync.busy}
-          title={
-            sync.error ??
-            sync.notice ??
-            (sync.needsInitialImport && !meta.demo
-              ? "The first import from GitHub hasn't finished"
-              : stale
-                ? `Showing cached data from ${sync.lastSync ? new Date(sync.lastSync).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "the last sync"}`
-                : syncWarn
-                ? syncWarningTitle(sync)
-                : "Sync now")
-          }
-          data-sync-stale={stale ? "" : undefined}
-          className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-muted hover:bg-hover"
-        >
-          <span
-            aria-hidden
-            className={`size-1.5 shrink-0 rounded-full ${
-              sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || meta.demo ? "bg-brand-border" : "bg-faint"
-            }`}
-          />
-          <span className="min-w-0 flex-1 truncate">
-            {sync.busy
-              ? "Syncing…"
-              : sync.error
-                ? "Sync failed"
-                : sync.notice
-                  ? sync.notice
-                  : sync.rateLimited
-                    ? "Rate limited"
-                    : meta.demo
-                      ? "Demo data"
-                      : sync.needsInitialImport
-                        ? "Importing…"
-                        : stale
-                          ? `Stale · synced ${longAgo(sync.lastSync)}`
-                        : syncWarn === "failing"
-                          ? "Sync failing"
-                          : `Synced ${longAgo(sync.lastSync)}`}
-          </span>
-          <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />
-        </button>
+          <SyncChip demo={meta.demo} />
         )}
         <div className="flex gap-1">
           <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-[12px] text-muted hover:bg-hover hover:text-fg">
@@ -543,5 +494,64 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <UserMenu />
       </div>
     </div>
+  );
+}
+
+/**
+ * The sync chip in its own component: the poll ticks every 30 s, and only this
+ * line should re-render then, not the sections and their rows.
+ */
+function SyncChip({ demo }: { demo: boolean }) {
+  const { sync, syncNow } = useAppSync();
+  // Offline or a refused token: the rows are the cached ones, as of the last sync (§3.3).
+  const connectionState = useConnection().status?.state;
+  const stale = !demo && (connectionState === "offline" || connectionState === "invalid");
+  const syncWarn = demo || sync.needsInitialImport ? null : syncWarning(sync);
+  return (
+    <button
+      type="button"
+      onClick={() => void syncNow()}
+      disabled={sync.busy}
+      title={
+        sync.error ??
+        sync.notice ??
+        (sync.needsInitialImport && !demo
+          ? "The first import from GitHub hasn't finished"
+          : stale
+            ? `Showing cached data from ${sync.lastSync ? new Date(sync.lastSync).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "the last sync"}`
+            : syncWarn
+              ? syncWarningTitle(sync)
+              : "Sync now")
+      }
+      data-sync-stale={stale ? "" : undefined}
+      className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-[12px] text-muted hover:bg-hover"
+    >
+      <span
+        aria-hidden
+        className={`size-1.5 shrink-0 rounded-full ${
+          sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-brand-border" : "bg-faint"
+        }`}
+      />
+      <span className="min-w-0 flex-1 truncate">
+        {sync.busy
+          ? "Syncing…"
+          : sync.error
+            ? "Sync failed"
+            : sync.notice
+              ? sync.notice
+              : sync.rateLimited
+                ? "Rate limited"
+                : demo
+                  ? "Demo data"
+                  : sync.needsInitialImport
+                    ? "Importing…"
+                    : stale
+                      ? `Stale · synced ${longAgo(sync.lastSync)}`
+                      : syncWarn === "failing"
+                        ? "Sync failing"
+                        : `Synced ${longAgo(sync.lastSync)}`}
+      </span>
+      <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />
+    </button>
   );
 }
