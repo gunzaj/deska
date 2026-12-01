@@ -7,7 +7,7 @@ function row(p: Partial<StoredTask>): StoredTask {
   const now = new Date().toISOString();
   return {
     id: crypto.randomUUID(), creator: "sz", parentId: null, sectionId: null, title: "t", description: "", priority: 4,
-    dueDate: null, dueTime: null, dueTz: null, recurrence: null, reminders: [], completedAt: null, completedBy: null,
+    dueDate: null, dueTime: null, durationMin: null, dueTz: null, recurrence: null, reminders: [], completedAt: null, completedBy: null,
     links: [], createdAt: now, updatedAt: now, deletedAt: null, ...p,
   };
 }

@@ -16,7 +16,7 @@ const { LOCAL_OWNER } = await import("@/lib/local-owner");
 
 const json = (body: unknown) => new NextRequest("http://127.0.0.1:3000/api/tasks/batch", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const count = async () => Number((await getDb().execute(sql`SELECT count(*)::int AS n FROM tasks`)).rows[0]!.n);
-const input = (over: Record<string, unknown> = {}) => ({ title: "Task", description: "", priority: 4 as const, dueDate: null, dueTime: null, recurrence: null, reminders: [], links: [], parentId: null, projectId: null, sectionId: null, labels: [], ...over });
+const input = (over: Record<string, unknown> = {}) => ({ title: "Task", description: "", priority: 4 as const, dueDate: null, dueTime: null, durationMin: null, recurrence: null, reminders: [], links: [], parentId: null, projectId: null, sectionId: null, labels: [], ...over });
 
 beforeEach(async () => {
   __resetBatches();

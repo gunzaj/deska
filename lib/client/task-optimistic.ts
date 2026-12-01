@@ -20,7 +20,10 @@ export function optimisticFields(task: Task, patch: PatchTaskInput, labels: read
   if (patch.dueDate !== undefined) o.dueDate = patch.dueDate;
   if (patch.dueTime !== undefined) o.dueTime = patch.dueTime;
   // No date, no time or recurrence (the server does the same).
+  if (patch.durationMin !== undefined) o.durationMin = patch.durationMin;
   if (patch.dueDate === null) Object.assign(o, { dueTime: null, recurrence: null });
+  // No time, no length (the server does the same).
+  if (patch.dueDate === null || patch.dueTime === null) o.durationMin = null;
   if (patch.recurrence !== undefined) o.recurrence = patch.recurrence;
   if (patch.projectId !== undefined) o.projectId = patch.projectId;
   // Another project drops the old section, unless the patch names one (the server does the same).

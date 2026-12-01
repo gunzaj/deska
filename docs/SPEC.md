@@ -506,7 +506,7 @@ All selection logic is one pure module (`lib/client/home.ts`); the page only ren
 
 ## 4.11 Calendar
 
-**[Added after v1.4.3, at the maintainer's request]** The decision record is [`CALENDAR-SPEC.md`](CALENDAR-SPEC.md). C1 (read-only meetings on Home) is built; C2 (Planner and drag and drop), C3 (opt-in generic busy blocks) and C4 (AI meetings) are not.
+**[Added after v1.4.3, at the maintainer's request]** The decision record is [`CALENDAR-SPEC.md`](CALENDAR-SPEC.md). C1 (read-only meetings on Home) is built, and so is the Home half of C2 (planning on the Home panel, below); the rest of C2 (the `/planner` page, the week view, quick-add durations), C3 (opt-in generic busy blocks) and C4 (AI meetings) are not.
 
 **Where the meetings come from.** The calendars already in macOS Calendar, through EventKit: Google, iCloud, Exchange/Microsoft 365 and CalDAV accounts all arrive as Calendar.app already has them. There is **no OAuth flow, no client ID and no network call** of Deska's own (`§1.3` stays true). A small native helper, `deska-calendar` (a Swift package in `desktop/calendar/`), is built universal into `Deska.app/Contents/Resources/`; main spawns it once and talks one JSON object per line. The helper's whole interface is `status`, `requestAccess`, `calendars` and `events { from, to, calendarIds }` (window ≤ 42 days), plus a pushed `changed` when Calendar.app or a sync reports a change. It reads **no attendee names or emails** (a count only) and returns **no notes**: it searches an event's notes only for the first link on the meeting allowlist, which becomes Join when the URL and location have none; titles, times, location and URL are held in memory and never written to the database, a log, a backup, an export or an AI input (C-F). C3 will add the only two write commands, and only for Deska's own generic blocks.
 
@@ -514,7 +514,7 @@ All selection logic is one pure module (`lib/client/home.ts`); the page only ren
 
 **Settings → Calendar.** The calendars grouped by account, each with its colour and a checkbox; first connect turns on every calendar except subscribed holiday and birthday ones. "Hide declined events" (on), "Week starts on" (Monday) and "Working hours" (08:00–18:00). "Disconnect" stops reading and forgets the chosen calendars; it does not change macOS permissions. Stored as `calendar.prefs` in `app_settings` (never a migration); backups and exports carry it. Calendar IDs belong to one Mac, so IDs the current Mac does not know are dropped when prefs are read (and after an import). Tasks-only mode has the same Settings section.
 
-**Home panel.** A `calendar` panel in `HOME_PANELS`, so Customize Home can hide and move it; by default it is first in the narrow column. Header: "Today" (or "Tomorrow") and the date, with arrows that step to tomorrow and back. A line under it says "Next: \<title\> in N min" when a timed meeting starts within two hours, "Now: \<title\> · until HH:mm" while one runs, "Free until HH:mm" for a later one, or "No more meetings today". The body is today as a compact grid from the working-hours start (grown to fit anything earlier or later) to the end, with hour lines and a now-line; overlapping meetings sit side by side; all-day events sit in a band above the grid. Clicking an event opens a read-only popover: title, time (and the event's own zone when it differs), calendar, location, attendee count, **Join** when the event has an allowlisted meeting link, and **Open in Calendar**. Nothing is editable. Not connected: one line, "See your meetings here", and "Connect calendars". The header context line gains "N meetings today" while reading is on.
+**Home panel.** A `calendar` panel in `HOME_PANELS`, so Customize Home can hide and move it; by default it is first in the narrow column. Header: "Today", "Tomorrow" or the weekday, and the date, with arrows that step a day at a time from today to 14 days ahead (never into the past) and a "Today" button that jumps back; one read covers the whole range. A line under it says "Next: \<title\> in N min" when a timed meeting starts within two hours, "Now: \<title\> · until HH:mm" while one runs, "Free until HH:mm" for a later one, or "No more meetings today". The body is today as a compact grid from the working-hours start (grown to fit anything earlier or later) to the end, with hour lines and a now-line; overlapping meetings sit side by side; all-day events sit in a band above the grid. Clicking an event opens a read-only popover: title, time (and the event's own zone when it differs), calendar, location, attendee count, **Join** when the event has an allowlisted meeting link, and **Open in Calendar**. Nothing is editable. Not connected: one line, "See your meetings here", and "Connect calendars". The header context line gains "N meetings today" while reading is on.
 
 **Join allowlist.** Join opens only `https` links, matched exactly in main: `meet.google.com`, `teams.microsoft.com`, `teams.live.com`, and `zoom.us` / `webex.com` including their subdomains (no credentials, no other port). The link is the event's own URL when it is on the list, else the first allowlisted link in its location. Any other URL stays plain text. Main's copy and the page's copy are kept equal by a test.
 
@@ -522,7 +522,19 @@ All selection logic is one pure module (`lib/client/home.ts`); the page only ren
 
 **Server routes.** `GET /api/calendar/events?from&to` (ISO instants, ≤ 42 days) returns `{ status, connected, calendars, events, readAt, prefs }`, with the calendar's title and colour on each event and the checked `joinUrl`. `GET /api/calendar` returns the permission, the calendars and the saved prefs; `PATCH /api/calendar` saves a validated patch. Main answers the server's reads over the existing IPC channel; **no event data crosses the preload bridge**. Tests and dev never run the helper: `DESKA_CALENDAR_FIXTURE=<file>` answers with fictional JSON in an unpackaged build only (e2e answers the route in the browser instead). The release build puts the helper in `extraResources` and declares `NSCalendarsFullAccessUsageDescription`; the entitlements file has `com.apple.security.personal-information.calendars`.
 
-**C1 does not** add a Planner link (there is no `/planner` until C2), timed tasks on the grid (C2), any calendar write (C3, maintainer's go) or any AI input (C4).
+**Planning on the Home panel (C2, Home half).** **[Added after v1.5.1, at the maintainer's request]** A task can be dragged onto the panel's grid from any task list (My work on Home, Today, Upcoming, a project). Nothing is written to a calendar (C-C): the drop is one ordinary task edit, with the Undo toast, and reminders, counts and the Dock badge follow as for any edit.
+
+| Gesture | Result |
+|---|---|
+| Drop a task on the grid | `due_date` = the shown day, `due_time` = the quarter hour under the pointer, `due_tz` = the viewer's zone; the length is kept. So a Today task dropped on Thursday leaves Today |
+| Drag a task block to another slot | Moves it, keeps its length |
+| Drag a block's bottom edge | Changes `duration_min` in 15-minute steps (15 minutes to 12 hours, never past midnight) |
+| Drop on the band above the grid | Sets the date and clears the time (and with it the length) |
+| Drop over a meeting | Allowed; the task sits beside the meeting |
+
+Tasks have a nullable **`duration_min`** (5–720, migration 0011): a timed task without one is drawn as 30 minutes and keeps `null` until it is resized; a task with no time has no length (the service clears it). Timed tasks are drawn as tasks (checkbox, priority colour), completed ones dimmed; a click opens the task. On a later day the tasks due that day with no time are listed in the band, to be dragged onto the grid. A focused block moves with ⌥↑/⌥↓ (15 minutes) and ⌥←/⌥→ (a day, within the range; the panel follows it), and ⌥⇧↓/⌥⇧↑ change its length; the toast announces each move. A due date and time are drawn as written, as every task list shows them. The grid only shows the working hours (grown to fit what is on it), so a slot outside them is reached with the keyboard or the task's own time field. `lib/calendar/drop.ts` holds the slot, resize and keyboard rules and `lib/calendar/layout.ts` places tasks in the same columns as meetings; both are pure.
+
+**Still not built:** a Planner link (there is no `/planner` yet), the week view, quick-add durations and a Duration picker in the task panel (rest of C2), any calendar write (C3, maintainer's go) or any AI input (C4).
 
 ---
 
@@ -699,8 +711,12 @@ All write tests use mocks. Real-GitHub verification goes in "Maintainer to-do" (
 - The Swift helper in `desktop/calendar/` and its build step; `desktop/calendar.ts` (spawn, JSON lines, fixture mode); the permission, Join and `changed` parts of `desktop/bridge.ts`, `desktop/main.ts` and `desktop/navigation.ts`; the two `/api/calendar` routes; `lib/calendar/` (types, prefs, layout, join, provider); Settings → Calendar; the `calendar` Home panel; `docs/security.md`.
 - **Acceptance (mocks):** the Settings section lists calendars and saves every change; Home shows today's meetings in order with the all-day band, the Next line and "N meetings today"; the popover shows time/calendar/location/people with Join and Open in Calendar; not-connected, denied and unavailable states; the arrows step to tomorrow and back; tasks-only mode shows the panel; a failed read keeps the old result marked stale; axe passes in both themes; no sideways scroll at 390 px.
 
-### C2 — Planner (next)
-- `duration_min` and quick add durations; `/planner`; drag and drop on the Planner and Home; keyboard moves; tasks on the grid. See CALENDAR-SPEC §4.
+### C2a — Planning on the Home panel
+- `duration_min` (migration 0011); the panel steps 14 days ahead; tasks on the grid; drop, move, resize and keyboard moves on Home (§4.11). `lib/calendar/drop.ts`, `components/calendar/use-planning.ts`.
+- **Acceptance (mocks):** the arrows reach day 14 and stop, "Today" jumps back; a task dragged from My work onto a slot gets that time and sits beside a meeting there; ⌥ arrows move it and change its length; the bottom edge resizes; a move to tomorrow leaves Today and Undo restores it; a drop on the band clears the time; axe passes with a task block in both themes.
+
+### C2b — Planner (next)
+- Quick add durations and the task panel's Duration picker; `/planner` with the week view and the side list. See CALENDAR-SPEC §4.
 
 ---
 
@@ -717,4 +733,4 @@ All write tests use mocks. Real-GitHub verification goes in "Maintainer to-do" (
 - No mutating GitHub call in a `DESKA_WRITES=off` build (request-log assertion across E2E).
 - Leak guard passes on every commit and in CI.
 - Home: every tile equals its page's count; tabs, sprint panel and the H2 lists with their caps; the sidebar groups; the start page.
-- Calendar: helper fixtures (status, calendars, window, fields dropped), prefs and unknown IDs, overlap columns, all-day band, declined filter, window growth, DST, midnight, next-meeting line, Join allowlist parity with main, both routes, Settings → Calendar, Home panel states, tomorrow arrows, tasks-only mode, axe in both themes, 390 px.
+- Calendar: helper fixtures (status, calendars, window, fields dropped), prefs and unknown IDs, overlap columns, all-day band, declined filter, window growth, DST, midnight, next-meeting line, Join allowlist parity with main, both routes, Settings → Calendar, Home panel states, the arrows from today to day 14, planning on the Home panel (slot and snap, resize limits, keyboard moves, Undo patches, tasks beside meetings, `duration_min` in the service and the database, drag from My work in e2e), tasks-only mode, axe in both themes, 390 px.

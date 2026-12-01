@@ -101,7 +101,7 @@ const TASK: CreateTaskInput = {
   description: "",
   priority: 4,
   dueDate: null,
-  dueTime: null,
+  dueTime: null, durationMin: null,
   recurrence: null,
   reminders: [],
   links: [],

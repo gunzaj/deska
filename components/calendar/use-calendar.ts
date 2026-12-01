@@ -9,6 +9,7 @@ import { usePoll } from "@/lib/client/poll";
 import type { CalendarEventsResponse, CalendarReadStatus } from "@/lib/calendar/types";
 import { defaultCalendarIds, type CalendarPrefs } from "@/lib/calendar/settings";
 import type { CalendarInfo } from "@/lib/calendar/types";
+import { PLAN_DAYS_AHEAD } from "@/lib/calendar/drop";
 import { addDays, zonedToUtc } from "@/lib/tasks/dates";
 
 /** How often an open page re-reads the calendar. */
@@ -31,8 +32,9 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 /**
- * Today and tomorrow, in the viewer's zone. The Home panel only steps between
- * the two (§3.2), so one read covers both and a change of day is instant.
+ * Today and the two weeks after it, in the viewer's zone. The Home panel steps
+ * through those days (§3.2), so one read covers them all and a change of day is
+ * instant; the route allows 42 days.
  */
 export function useCalendar(today: string, tz: string): CalendarFeed {
   const [data, setData] = useState<CalendarEventsResponse | null>(null);
@@ -43,7 +45,7 @@ export function useCalendar(today: string, tz: string): CalendarFeed {
   const load = useCallback(async () => {
     const mine = ++generation.current;
     const from = zonedToUtc(today, "00:00", tz).toISOString();
-    const to = zonedToUtc(addDays(today, 2), "00:00", tz).toISOString();
+    const to = zonedToUtc(addDays(today, PLAN_DAYS_AHEAD + 1), "00:00", tz).toISOString();
     try {
       const next = await api<CalendarEventsResponse>(`/api/calendar/events?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
       if (mine !== generation.current) return;

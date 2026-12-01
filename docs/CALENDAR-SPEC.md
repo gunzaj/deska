@@ -114,6 +114,8 @@ If added, it is a second provider behind the same `events` shape: `https` only, 
 
 ## 4. C2 — Planner: drag tasks into the day and week
 
+**Built so far (2026-12-01, the Home half):** `duration_min` (§4.1, without the quick-add words and the Duration picker), the drop, move, resize and keyboard rules of §4.3 on the Home panel, and §4.4 except the time and length on My work rows. The Home panel also steps 14 days ahead instead of only to tomorrow. `SPEC.md` §4.11 describes it as built. The Planner page (§4.2) is not built.
+
 ### 4.1 Task model
 - Tasks already have `due_date`, `due_time` and `due_tz`. C2 adds **`duration_min`** (smallint, nullable, 5–720) with a Drizzle migration. A task with a time and no duration counts as 30 minutes on the grid **[Default C-D]** but keeps `null` until resized.
 - Quick add learns durations: `for 45m`, `for 1h30` (parser in `lib/tasks/quick-add.ts`, chip shows "45 min"). The task panel gets a Duration picker next to the time.

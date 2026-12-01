@@ -138,6 +138,7 @@ async function prepareTask(repo: TaskRepo, me: string, input: CreateTaskInput, r
       dueDate: input.dueDate,
       dueTime: input.dueDate ? input.dueTime : null,
       dueTz,
+      durationMin: input.dueDate && input.dueTime ? input.durationMin : null,
       recurrence: input.recurrence && input.dueDate ? pinMonthDay(input.recurrence, input.dueDate) : null,
       reminders: withIds(input.reminders),
       completedAt: null,
@@ -254,6 +255,7 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
   if (patch.dueDate !== undefined) next.dueDate = patch.dueDate;
   if (patch.dueTime !== undefined) next.dueTime = patch.dueTime;
   if (patch.tz !== undefined) next.dueTz = patch.tz;
+  if (patch.durationMin !== undefined) next.durationMin = patch.durationMin;
   if (patch.recurrence !== undefined) next.recurrence = patch.recurrence;
   if (patch.reminders !== undefined) next.reminders = withIds(patch.reminders, prev.reminders);
   // Every refusal comes before the first write (v5 1.7): a request refused
@@ -308,6 +310,9 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
       if (r !== prev.recurrence) next.recurrence = r;
     }
   }
+  // No time, no length: a duration only means something on the time grid.
+  const dueTime = next.dueTime !== undefined ? next.dueTime : prev.dueTime;
+  if (!dueTime && (prev.durationMin != null || next.durationMin != null)) next.durationMin = null;
   const now = new Date().toISOString();
   const recurrence = next.recurrence !== undefined ? next.recurrence : prev.recurrence;
   let completedOccurrence = false;

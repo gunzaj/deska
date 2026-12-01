@@ -13,7 +13,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   description: "",
   priority: 4,
   dueDate: "2026-11-30",
-  dueTime: null,
+  dueTime: null, durationMin: null,
   dueTz: null,
   recurrence: { rule: "FREQ=MONTHLY;BYMONTHDAY=30", text: "every month", fromCompletion: false },
   reminders: [],

@@ -1,11 +1,17 @@
 "use client";
 
-// A day's meetings on a time grid (CALENDAR-SPEC §3.2). All the placement is in
-// `lib/calendar/layout.ts`; this file only draws it. The Planner (C2) will draw
-// the same grid for a week, so it takes the day explicitly.
-import { useMemo } from "react";
-import { layoutDay, minutesToHhmm, type GridEvent } from "@/lib/calendar/layout";
+// A day's meetings and timed tasks on a time grid (CALENDAR-SPEC §3.2, §4.3).
+// All the placement is in `lib/calendar/layout.ts` and what a drop means in
+// `lib/calendar/drop.ts`; this file only draws it and reads the pointer. The
+// Planner (C2) will draw the same grid for a week, so it takes the day explicitly.
+import { useMemo, useRef, useState, type DragEvent } from "react";
+import { clampDuration, durationLabel, pointerMinute, slotStart, SLOT_MIN, type PlanKey } from "@/lib/calendar/drop";
+import { DAY_MINUTES, layoutDay, minutesToHhmm, type GridEvent, type GridTask } from "@/lib/calendar/layout";
 import type { CalendarEventView } from "@/lib/calendar/types";
+import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
+import { DEFAULT_DURATION_MIN, type Priority, type Task } from "@/lib/tasks/model";
+import { TaskCheck } from "../tasks/bits";
+import type { Planning } from "./use-planning";
 
 /** The most a minute may take on screen, and the height the window aims for. */
 const MAX_PX_PER_MIN = 0.8;
@@ -13,10 +19,14 @@ const TARGET_HEIGHT = 460;
 
 const EVENT_CLASS = "absolute min-w-0 overflow-hidden rounded-md border-l-2 px-1.5 py-0.5 text-left text-dxs hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus";
 
+const PRIORITY_VAR: Record<Priority, string> = { 1: "var(--prio-1)", 2: "var(--prio-2)", 3: "var(--prio-3)", 4: "var(--fg-faint)" };
+
 function blockStyle(event: CalendarEventView): React.CSSProperties {
   const color = /^#[0-9a-f]{6}$/i.test(event.calendarColor) ? event.calendarColor : "#7a7a7a";
   return { backgroundColor: `${color}1f`, borderLeftColor: color };
 }
+
+const isTaskDrag = (e: DragEvent) => e.dataTransfer.types.includes(TASK_DRAG_TYPE);
 
 function EventBlock({ item, px, windowStart, onOpen }: { item: GridEvent; px: number; windowStart: number; onOpen: (event: CalendarEventView, el: HTMLElement) => void }) {
   const { event, startMin, endMin, column, columns } = item;
@@ -48,6 +58,106 @@ function EventBlock({ item, px, windowStart, onOpen }: { item: GridEvent; px: nu
   );
 }
 
+const KEYS: Record<string, { plain: PlanKey; shift?: PlanKey }> = {
+  ArrowUp: { plain: "earlier", shift: "shorter" },
+  ArrowDown: { plain: "later", shift: "longer" },
+  ArrowLeft: { plain: "prevDay" },
+  ArrowRight: { plain: "nextDay" },
+};
+
+/**
+ * A timed task: drawn as a task (checkbox, priority colour), not as a meeting.
+ * It can be dragged to another slot, resized by its bottom edge and moved with
+ * ⌥ and the arrow keys; `length` is the length shown while it is being resized.
+ */
+function TaskBlock({
+  item,
+  px,
+  windowStart,
+  planning,
+  length,
+  onResizeStart,
+}: {
+  item: GridTask;
+  px: number;
+  windowStart: number;
+  planning: Planning;
+  length: number | null;
+  onResizeStart: (task: Task, e: React.PointerEvent<HTMLElement>) => void;
+}) {
+  const { task, startMin, column, columns } = item;
+  const endMin = length == null ? item.endMin : Math.min(DAY_MINUTES, startMin + length);
+  const done = Boolean(task.completedAt);
+  const top = (startMin - windowStart) * px;
+  const height = Math.max(18, (endMin - startMin) * px - 1);
+  const range = `${minutesToHhmm(startMin)}–${minutesToHhmm(endMin)}`;
+  return (
+    <div
+      role="group"
+      tabIndex={0}
+      draggable={!done}
+      data-calendar-task={task.id}
+      data-calendar-task-time={range}
+      aria-label={`Task: ${task.title}, ${range}`}
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight Alt+Shift+ArrowUp Alt+Shift+ArrowDown"
+      title={`${task.title} · ${range} · ${durationLabel(endMin - startMin)}`}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
+        e.dataTransfer.effectAllowed = "move";
+        // Where it was picked up, so the block does not jump to the pointer.
+        planning.grab((e.clientY - e.currentTarget.getBoundingClientRect().top) / px);
+      }}
+      onClick={() => planning.open(task)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" && !e.altKey && !e.metaKey && !e.ctrlKey) {
+          e.preventDefault();
+          planning.open(task);
+          return;
+        }
+        const move = KEYS[e.key];
+        if (!move || !e.altKey || e.metaKey || e.ctrlKey || done) return;
+        const key = e.shiftKey ? move.shift : move.plain;
+        if (!key) return;
+        e.preventDefault();
+        planning.key(task, key);
+      }}
+      className={`absolute flex min-w-0 cursor-pointer items-start gap-1 overflow-hidden rounded-md border border-line border-l-2 bg-surface px-1 text-left text-dxs shadow-sm hover:bg-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus ${done ? "opacity-60" : ""}`}
+      style={{
+        borderLeftColor: PRIORITY_VAR[task.priority],
+        top,
+        height,
+        left: `${(column / columns) * 100}%`,
+        width: `calc(${100 / columns}% - 2px)`,
+      }}
+    >
+      <span className="origin-top-left scale-[0.8] pt-px">
+        <TaskCheck done={done} priority={task.priority} title={task.title} onToggle={() => planning.toggle(task)} />
+      </span>
+      <span className="-ml-1 min-w-0 flex-1 pt-px">
+        <span className={`block truncate font-medium ${done ? "text-faint line-through" : ""}`}>{task.title}</span>
+        {height >= 30 && <span className="block truncate text-d2xs tabular-nums text-muted">{range}</span>}
+      </span>
+      {!done && (
+        <span
+          aria-hidden
+          data-calendar-resize
+          title="Drag to change the length"
+          // No drag of the block from its bottom edge: that edge resizes.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={(e) => e.stopPropagation()}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            onResizeStart(task, e);
+          }}
+          className="absolute inset-x-0 bottom-0 h-1.5 cursor-ns-resize touch-none"
+        />
+      )}
+    </div>
+  );
+}
+
 export function CalendarDayGrid({
   events,
   day,
@@ -58,6 +168,9 @@ export function CalendarDayGrid({
   now,
   onOpen,
   emptyNote,
+  tasks,
+  untimed = [],
+  planning,
 }: {
   events: readonly CalendarEventView[];
   day: string;
@@ -68,12 +181,18 @@ export function CalendarDayGrid({
   now: Date;
   onOpen: (event: CalendarEventView, el: HTMLElement) => void;
   emptyNote?: string;
+  /** Tasks to draw on the grid; the ones timed on this day are shown. */
+  tasks?: readonly Task[];
+  /** Tasks due this day with no time, listed in the band above the grid. */
+  untimed?: readonly Task[];
+  /** Given: tasks can be dropped, moved and resized. Without it the grid is read-only. */
+  planning?: Planning;
 }) {
   const layout = useMemo(
-    () => layoutDay(events, day, { tz, workStart, workEnd, hideDeclined, now }),
+    () => layoutDay(events, day, { tz, workStart, workEnd, hideDeclined, now, tasks }),
     // The clock moves once a minute; the layout only needs the minute.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [events, day, tz, workStart, workEnd, hideDeclined, Math.floor(now.getTime() / 60_000)],
+    [events, day, tz, workStart, workEnd, hideDeclined, tasks, Math.floor(now.getTime() / 60_000)],
   );
   const span = Math.max(1, layout.windowEnd - layout.windowStart);
   const px = Math.max(0.35, Math.min(MAX_PX_PER_MIN, TARGET_HEIGHT / span));
@@ -81,10 +200,84 @@ export function CalendarDayGrid({
   const hours: number[] = [];
   for (let h = Math.ceil(layout.windowStart / 60); h <= Math.floor(layout.windowEnd / 60); h++) hours.push(h * 60);
 
+  const column = useRef<HTMLDivElement | null>(null);
+  // The slot a dragged task would land in, and whether it is over the band.
+  const [slot, setSlot] = useState<number | null>(null);
+  const [overBand, setOverBand] = useState(false);
+  const [resizing, setResizing] = useState<{ task: Task; startMin: number; length: number } | null>(null);
+
+  const slotUnder = (e: DragEvent<HTMLElement>): number => {
+    const top = e.currentTarget.getBoundingClientRect().top;
+    const grabMin = planning?.dragged()?.grabMin ?? 0;
+    return slotStart(pointerMinute(e.clientY - top, px, layout.windowStart) - grabMin, grabMin > 0);
+  };
+  const gridDrop = planning && {
+    onDragOver(e: DragEvent<HTMLElement>) {
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      const next = slotUnder(e);
+      setSlot((s) => (s === next ? s : next));
+    },
+    onDragLeave(e: DragEvent<HTMLElement>) {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSlot(null);
+    },
+    onDrop(e: DragEvent<HTMLElement>) {
+      setSlot(null);
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      planning.plan(e.dataTransfer.getData(TASK_DRAG_TYPE), slotUnder(e));
+    },
+  };
+  const bandDrop = planning && {
+    onDragOver(e: DragEvent<HTMLElement>) {
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "move";
+      setOverBand(true);
+    },
+    onDragLeave(e: DragEvent<HTMLElement>) {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOverBand(false);
+    },
+    onDrop(e: DragEvent<HTMLElement>) {
+      setOverBand(false);
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      planning.allDay(e.dataTransfer.getData(TASK_DRAG_TYPE));
+    },
+  };
+
+  const lengthAt = (startMin: number, clientY: number): number => {
+    const top = column.current?.getBoundingClientRect().top ?? 0;
+    return clampDuration(pointerMinute(clientY - top, px, layout.windowStart) - startMin, startMin);
+  };
+  const resize = planning && {
+    onPointerMove(e: React.PointerEvent<HTMLElement>) {
+      if (!resizing) return;
+      const length = lengthAt(resizing.startMin, e.clientY);
+      if (length !== resizing.length) setResizing({ ...resizing, length });
+    },
+    onPointerUp() {
+      if (!resizing) return;
+      planning.resize(resizing.task, resizing.length);
+      setResizing(null);
+    },
+    onPointerCancel: () => setResizing(null),
+  };
+
+  const dragged = planning?.dragging ?? null;
+  const ghostLength = dragged ? (dragged.task.durationMin ?? DEFAULT_DURATION_MIN) : DEFAULT_DURATION_MIN;
+  const hasBand = layout.allDay.length > 0 || untimed.length > 0;
+
   return (
-    <div data-calendar-grid={day}>
-      {layout.allDay.length > 0 && (
-        <ul className="mb-2 space-y-1 border-b border-line-soft pb-2" aria-label="All-day events" data-calendar-all-day>
+    <div data-calendar-grid={day} className="relative">
+      {hasBand && (
+        <ul
+          className={`mb-2 space-y-1 border-b border-line-soft pb-2 ${overBand ? "rounded bg-hover outline outline-1 outline-[var(--brand-border)]" : ""}`}
+          aria-label="All-day events and tasks with no time"
+          data-calendar-all-day
+          {...bandDrop}
+        >
           {layout.allDay.map((event) => (
             <li key={`${event.id}:${day}`}>
               <button
@@ -99,10 +292,42 @@ export function CalendarDayGrid({
               </button>
             </li>
           ))}
+          {planning &&
+            untimed.map((task) => (
+              <li
+                key={task.id}
+                draggable
+                data-calendar-untimed={task.id}
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
+                  e.dataTransfer.effectAllowed = "move";
+                }}
+                className="flex min-w-0 items-center gap-1 rounded px-1 text-dxs hover:bg-hover"
+              >
+                <span className="origin-left scale-[0.8]">
+                  <TaskCheck done={false} priority={task.priority} title={task.title} onToggle={() => planning.toggle(task)} />
+                </span>
+                <button type="button" onClick={() => planning.open(task)} className="-ml-1 min-w-0 flex-1 truncate py-0.5 text-left">
+                  {task.title}
+                </button>
+                <span className="ml-auto shrink-0 text-d2xs text-faint">No time</span>
+              </li>
+            ))}
         </ul>
       )}
+      {planning && dragged && !hasBand && (
+        // No band to drop on: one appears over the line above the grid while a task is dragged.
+        <div
+          data-calendar-all-day
+          data-calendar-drop-all-day
+          className={`absolute inset-x-0 -top-7 z-20 grid h-6 place-items-center rounded border border-dashed text-d2xs ${overBand ? "border-[var(--brand-border)] bg-hover text-fg" : "border-line bg-surface text-faint"}`}
+          {...bandDrop}
+        >
+          Drop here for no set time
+        </div>
+      )}
       <div className="relative flex pl-10">
-        <div className="relative min-w-0 flex-1" style={{ height }}>
+        <div ref={column} className="relative min-w-0 flex-1" style={{ height }} data-calendar-column {...gridDrop} {...resize}>
           {hours.map((h) => (
             <div key={h} aria-hidden className="absolute inset-x-0 border-t border-line-soft" style={{ top: (h - layout.windowStart) * px }}>
               <span className="absolute -left-10 -top-1.5 w-9 text-right text-d2xs tabular-nums text-faint">{minutesToHhmm(h)}</span>
@@ -111,19 +336,43 @@ export function CalendarDayGrid({
           {layout.timed.map((item) => (
             <EventBlock key={`${item.event.id}:${item.startMin}`} item={item} px={px} windowStart={layout.windowStart} onOpen={onOpen} />
           ))}
+          {planning &&
+            layout.tasks.map((item) => (
+              <TaskBlock
+                key={item.task.id}
+                item={item}
+                px={px}
+                windowStart={layout.windowStart}
+                planning={planning}
+                length={resizing?.task.id === item.task.id ? resizing.length : null}
+                onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, length: lengthAt(item.startMin, e.clientY) })}
+              />
+            ))}
+          {slot != null && (
+            <div
+              aria-hidden
+              data-calendar-drop-preview={minutesToHhmm(slot)}
+              className="pointer-events-none absolute inset-x-0 z-20 overflow-hidden rounded-md border border-dashed border-[var(--brand-border)] bg-hover px-1.5 text-d2xs tabular-nums text-fg"
+              style={{ top: (slot - layout.windowStart) * px, height: Math.max(18, Math.min(ghostLength, DAY_MINUTES - slot) * px - 1) }}
+            >
+              {minutesToHhmm(slot)}–{minutesToHhmm(Math.min(DAY_MINUTES, slot + ghostLength))}
+            </div>
+          )}
           {layout.nowMin != null && layout.nowMin >= layout.windowStart && layout.nowMin <= layout.windowEnd && (
             <div aria-hidden data-calendar-now className="pointer-events-none absolute inset-x-0 z-10 border-t border-critical" style={{ top: (layout.nowMin - layout.windowStart) * px }}>
               <span className="absolute -left-1 -top-[3px] size-1.5 rounded-full bg-critical" />
             </div>
           )}
-          {layout.timed.length === 0 && emptyNote && (
-            <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 px-2 text-center text-dxs text-faint" data-calendar-empty>
+          {layout.timed.length === 0 && layout.tasks.length === 0 && slot == null && emptyNote && (
+            <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-2 text-center text-dxs text-faint" data-calendar-empty>
               {emptyNote}
             </p>
           )}
         </div>
       </div>
-      <span className="sr-only">Meetings on {day}</span>
+      <span className="sr-only">
+        Meetings and planned tasks on {day}. {planning ? `Drop a task on the grid to plan it; a planned task moves with Alt and the arrow keys, ${SLOT_MIN} minutes at a time.` : ""}
+      </span>
     </div>
   );
 }

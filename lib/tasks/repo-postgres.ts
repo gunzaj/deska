@@ -46,6 +46,7 @@ function fromRow(r: Row, links: TaskLink[] = [], reminders: Reminder[] = []): St
     dueDate: r.dueDate,
     dueTime: r.dueTime,
     dueTz: r.dueTz,
+    durationMin: r.durationMin,
     recurrence: r.recurrenceRule ? { rule: r.recurrenceRule, text: r.recurrenceText ?? "", fromCompletion: r.recurrenceFromCompletion } : null,
     reminders,
     completedAt: iso(r.completedAt),
@@ -68,6 +69,7 @@ function toRow(p: Partial<StoredTask>): Partial<Row> {
   if (p.dueDate !== undefined) out.dueDate = p.dueDate;
   if (p.dueTime !== undefined) out.dueTime = p.dueTime;
   if (p.dueTz !== undefined) out.dueTz = p.dueTz;
+  if (p.durationMin !== undefined) out.durationMin = p.durationMin;
   if (p.recurrence !== undefined) {
     out.recurrenceRule = p.recurrence?.rule ?? null;
     out.recurrenceText = p.recurrence?.text ?? null;

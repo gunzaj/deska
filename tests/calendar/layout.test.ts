@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { allDayDates, DAY_MINUTES, eventTimeLabel, layoutDay, meetingsOn, nextMeeting } from "@/lib/calendar/layout";
+import { allDayDates, DAY_MINUTES, eventTimeLabel, layoutDay, meetingsOn, nextMeeting, taskSpan } from "@/lib/calendar/layout";
+import type { Task } from "@/lib/tasks/model";
 import type { CalendarEventView } from "@/lib/calendar/types";
 
 let n = 0;
@@ -119,5 +120,36 @@ describe("labels", () => {
     expect(eventTimeLabel(timed, "UTC")).toBe("14:00–15:30");
     expect(eventTimeLabel(timed, "Europe/Berlin")).toBe("15:00–16:30");
     expect(eventTimeLabel(event({ start: "2026-11-27T00:00:00Z", end: "2026-11-28T00:00:00Z", allDay: true }), "UTC")).toBe("All day");
+  });
+});
+
+describe("timed tasks on the grid (§4.3)", () => {
+  const task = (over: Partial<Task>): Task =>
+    ({ id: `t${++n}`, title: "Task", priority: 4, dueDate: "2026-11-27", dueTime: null, dueTz: "UTC", durationMin: null, completedAt: null, ...over }) as Task;
+
+  it("draws a task with no length as 30 minutes and one with a length as that long", () => {
+    expect(taskSpan(task({ dueTime: "10:00" }), "2026-11-27")).toEqual({ startMin: 600, endMin: 630 });
+    expect(taskSpan(task({ dueTime: "10:00", durationMin: 90 }), "2026-11-27")).toEqual({ startMin: 600, endMin: 690 });
+  });
+
+  it("leaves out a task with no time or on another day, and stops a late one at midnight", () => {
+    expect(taskSpan(task({}), "2026-11-27")).toBeNull();
+    expect(taskSpan(task({ dueTime: "10:00" }), "2026-11-28")).toBeNull();
+    expect(taskSpan(task({ dueTime: "23:30", durationMin: 120 }), "2026-11-27")).toEqual({ startMin: 1410, endMin: DAY_MINUTES });
+  });
+
+  it("puts a task beside the meeting it overlaps: the meeting keeps the left column", () => {
+    const meeting = event({ start: "2026-11-27T10:00:00Z", end: "2026-11-27T11:00:00Z" });
+    const day = layoutDay([meeting], "2026-11-27", { ...opts, tasks: [task({ dueTime: "10:00" }), task({ dueTime: "13:00" })] });
+    expect(day.timed.map((t) => [t.column, t.columns])).toEqual([[0, 2]]);
+    expect(day.tasks.map((t) => [t.startMin, t.column, t.columns])).toEqual([
+      [600, 1, 2],
+      [780, 0, 1],
+    ]);
+  });
+
+  it("grows the window to fit a task outside working hours", () => {
+    const day = layoutDay([], "2026-11-27", { ...opts, tasks: [task({ dueTime: "06:30" }), task({ dueTime: "19:00", durationMin: 60 })] });
+    expect([day.windowStart, day.windowEnd]).toEqual([390, 1200]);
   });
 });

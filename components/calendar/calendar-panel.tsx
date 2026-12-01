@@ -1,9 +1,12 @@
 "use client";
 
-// Home → Calendar (CALENDAR-SPEC §3.2): today's meetings on a compact grid,
-// the next meeting, and a read-only popover with Join and Open in Calendar.
-// Nothing here edits a calendar; the panel only reads the server route.
-import { useEffect, useRef, useState } from "react";
+// Home → Calendar (CALENDAR-SPEC §3.2, §4.4): a day's meetings on a compact
+// grid, the next meeting, and a read-only popover with Join and Open in
+// Calendar. The arrows step through today and the two weeks after it. A task
+// dropped on the grid gets that day and time in Deska; nothing here edits a
+// calendar, the panel only reads the server route.
+import { useEffect, useMemo, useRef, useState } from "react";
+import { PLAN_DAYS_AHEAD } from "@/lib/calendar/drop";
 import { countMeetings, eventTimeLabel, eventZoneNote, nextMeeting } from "@/lib/calendar/layout";
 import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
@@ -11,19 +14,28 @@ import { Icon } from "../icons";
 import { Popover, btn } from "../ui/popover";
 import { connectCalendars, type CalendarFeed } from "./use-calendar";
 import { CalendarDayGrid } from "./day-grid";
+import { usePlanning } from "./use-planning";
+import { useTasks } from "../tasks/store";
+
+function weekdayName(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+}
 
 function dayLabel(day: string, today: string): string {
   if (day === today) return "Today";
-  return "Tomorrow";
+  if (day === addDays(today, 1)) return "Tomorrow";
+  return weekdayName(day);
 }
 
-function tomorrowLine(n: number): string {
-  return n === 0 ? "No meetings tomorrow" : `${n} meeting${n === 1 ? "" : "s"} tomorrow`;
+/** "2 meetings tomorrow", "No meetings on Thursday": the line under the header on a later day. */
+function laterLine(n: number, day: string, today: string): string {
+  const when = day === addDays(today, 1) ? "tomorrow" : `on ${weekdayName(day)}`;
+  return n === 0 ? `No meetings ${when}` : `${n} meeting${n === 1 ? "" : "s"} ${when}`;
 }
 
-function shortDate(day: string): string {
+function shortDate(day: string, weekday: boolean): string {
   // A calendar date, never shifted: format it in UTC like `longDate`.
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { ...(weekday ? { weekday: "short" as const } : {}), day: "numeric", month: "short", timeZone: "UTC" });
 }
 
 function NextLine({ events, tz }: { events: readonly CalendarEventView[]; tz: string }) {
@@ -112,7 +124,12 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
   const denied = status === "denied" || status === "restricted";
   const unavailable = status === "unavailable";
   const events = data?.events ?? [];
-  const tomorrow = addDays(today, 1);
+  const last = addDays(today, PLAN_DAYS_AHEAD);
+  const { tasks } = useTasks();
+  const planning = usePlanning({ day, tz, today, onDay: setDay });
+  // Tasks due on a later day with no time are listed above the grid, to be
+  // dragged onto it. Today's are in My work, next to this panel.
+  const untimed = useMemo(() => (day === today ? [] : tasks.filter((t) => t.dueDate === day && !t.dueTime && !t.completedAt && !t.parentId)), [tasks, day, today]);
   const meetingsToday = countMeetings(events, today, tz);
 
   async function connect() {
@@ -138,14 +155,20 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
       <header className="flex min-h-10 items-center gap-2 border-b border-line px-4 py-1.5">
         <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
         <span className="min-w-0 truncate text-dxs text-faint" data-calendar-date>
-          {shortDate(day)}
+          {/* A later day is titled by its weekday already. */}
+          {shortDate(day, day <= addDays(today, 1))}
         </span>
         {!denied && !unavailable && (
           <span className="ml-auto flex shrink-0 items-center gap-0.5">
-            <button type="button" onClick={() => setDay(today)} disabled={day === today} aria-label="Previous day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
+            {day !== today && (
+              <button type="button" onClick={() => setDay(today)} data-calendar-today className="rounded px-1.5 py-0.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
+                Today
+              </button>
+            )}
+            <button type="button" onClick={() => setDay((d) => (d > today ? addDays(d, -1) : d))} disabled={day <= today} aria-label="Previous day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
               <Icon name="chevronLeft" size={13} />
             </button>
-            <button type="button" onClick={() => setDay(tomorrow)} disabled={day === tomorrow} aria-label="Next day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
+            <button type="button" onClick={() => setDay((d) => (d < last ? addDays(d, 1) : d))} disabled={day >= last} aria-label="Next day" className="grid size-6 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent">
               <Icon name="chevronRight" size={13} />
             </button>
           </span>
@@ -192,7 +215,7 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
         <p className="px-4 py-6 text-center text-dsm text-faint">Reading your calendar…</p>
       ) : (
         <div className="px-4 py-2.5">
-          {day === today ? <NextLine events={events} tz={tz} /> : <p className="text-dxs text-muted">{tomorrowLine(countMeetings(events, day, tz))}</p>}
+          {day === today ? <NextLine events={events} tz={tz} /> : <p className="text-dxs text-muted">{laterLine(countMeetings(events, day, tz), day, today)}</p>}
           {feed.error && (
             <p className="mt-1 text-dxs text-critical" data-calendar-stale>
               Couldn’t refresh · showing the last read
@@ -207,7 +230,10 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
               workEnd={data?.prefs.workEnd ?? "18:00"}
               hideDeclined={false}
               now={new Date()}
-              emptyNote={day === today ? "No meetings today" : "Nothing tomorrow"}
+              emptyNote={day === today ? "No meetings today" : day === addDays(today, 1) ? "Nothing tomorrow" : `Nothing on ${weekdayName(day)}`}
+              tasks={tasks}
+              untimed={untimed}
+              planning={planning}
               onOpen={(event, el) => {
                 anchor.current = el;
                 setOpen({ event, anchor: el });

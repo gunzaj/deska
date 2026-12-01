@@ -19,7 +19,7 @@ function task(p: Partial<StoredTask> = {}): StoredTask {
     description: "",
     priority: 4,
     dueDate: "2026-10-16",
-    dueTime: null,
+    dueTime: null, durationMin: null,
     dueTz: "UTC",
     recurrence: { rule: "FREQ=WEEKLY", text: "every week", fromCompletion: false },
     reminders: [],
