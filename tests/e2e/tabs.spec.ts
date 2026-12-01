@@ -132,20 +132,49 @@ test("⌘W closes the active tab, ⌘⇧T reopens it, ⌘[ and ⌘] walk the tab
   await context.close();
 });
 
-test("the panel shows the parent trail, and ← Back after moving from issue to issue inside it", async ({ browser }) => {
+test("Back and Forward walk the issues the panel showed: buttons, keys and the mouse's buttons", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/backlog?issue=100");
-  await expect(page.locator("[data-panel-back]")).toHaveCount(0);
+  await page.goto("/issues");
+  await expect(page.locator("[data-issue='100']")).toBeVisible();
+  const back = page.getByRole("button", { name: "Back", exact: true });
+  const forward = page.getByRole("button", { name: "Forward", exact: true });
+  // One tab: the buttons show without the tab strip, with nowhere to go yet.
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
+  await expect(tabs(page)).toHaveCount(0);
+
+  await page.locator("[data-issue='100'] [data-peek-title]").click();
+  await expect(panel(page, 100)).toBeVisible();
   await page.locator("[data-sub-issue='101'] [data-tab-issue]").click();
   await expect(panel(page, 101)).toBeVisible();
   await expect(page.getByRole("navigation", { name: "Parent issues" })).toContainText("dashboard overhaul");
-  await page.getByRole("button", { name: "Back to #100" }).click();
-  await expect(panel(page, 100)).toBeVisible();
+  // The panel has no Back of its own: the tab's history covers it.
   await expect(page.locator("[data-panel-back]")).toHaveCount(0);
 
-  // Opening from the list is not a step inside the panel: no ← Back.
-  await page.goto("/issues?issue=101");
+  await back.click();
+  await expect(panel(page, 100)).toBeVisible();
+  await back.click();
+  await expect(page.getByRole("complementary", { name: /^Issue #/ })).toHaveCount(0);
+  await expect(back).toBeDisabled();
+  await forward.click();
+  await expect(panel(page, 100)).toBeVisible();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowRight" : "Alt+ArrowRight");
   await expect(panel(page, 101)).toBeVisible();
-  await expect(page.locator("[data-panel-back]")).toHaveCount(0);
+  await expect(forward).toBeDisabled();
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Alt+ArrowLeft");
+  await expect(panel(page, 100)).toBeVisible();
+
+  // The mouse's Back (button 3) and Forward (button 4) buttons; Playwright's mouse has only three.
+  const press = (button: number) => page.evaluate((b) => void document.body.dispatchEvent(new MouseEvent("mouseup", { button: b, bubbles: true, cancelable: true })), button);
+  await press(4);
+  await expect(panel(page, 101)).toBeVisible();
+  await press(3);
+  await expect(panel(page, 100)).toBeVisible();
+
+  // Closing the panel drops the issues it showed: Back does not reopen it.
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("complementary", { name: /^Issue #/ })).toHaveCount(0);
+  await expect(back).toBeDisabled();
+  await expect(forward).toBeDisabled();
   await context.close();
 });

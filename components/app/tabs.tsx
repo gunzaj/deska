@@ -2,7 +2,8 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
+import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
+import { keyboardBusy } from "@/lib/client/keyboard";
 import { createStore, type Store } from "./tab-store";
 import { Icon } from "../icons";
 import { useToast } from "../ui/toast";
@@ -67,8 +68,26 @@ function TabInput({ store }: { store: Store }) {
   useEffect(() => store.setNotify((message) => toast({ message })), [store, toast]);
   useEffect(() => {
     const modal = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+    // One press can arrive twice: a mouse's Back button as a button and as a
+    // swipe, a key as a key and as the menu's shortcut. The second one is dropped.
+    let last = { at: 0, dir: 0, from: "" };
+    const stepFrom = (from: string, dir: 1 | -1) => {
+      const now = Date.now();
+      if (last.dir === dir && last.from !== from && now - last.at < 250) return;
+      last = { at: now, dir, from };
+      store.step(dir);
+    };
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
+      // ⌘← / ⌘→ (Alt+← / Alt+→ off macOS), as in a browser; in a text field they move the caret.
+      if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && (mac ? e.metaKey && !e.altKey && !e.ctrlKey : e.altKey && !e.metaKey && !e.ctrlKey)) {
+        if (keyboardBusy(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        stepFrom("key", e.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Tab") {
         if (store.get().tabs.length < 2 || modal()) return;
         e.preventDefault();
@@ -93,7 +112,7 @@ function TabInput({ store }: { store: Store }) {
         e.preventDefault();
         const dir = code === "BracketLeft" ? -1 : 1;
         if (e.shiftKey) store.cycle(dir);
-        else store.step(dir);
+        else stepFrom("key", dir);
       }
     };
     // Nothing else sees it: not the row (no panel, no selection) and not the
@@ -127,8 +146,14 @@ function TabInput({ store }: { store: Store }) {
     const onUp = (e: MouseEvent) => {
       if (e.button !== 3 && e.button !== 4) return;
       e.preventDefault();
-      store.step(e.button === 3 ? -1 : 1);
+      stepFrom("button", e.button === 3 ? -1 : 1);
     };
+    // The desktop app: the Go menu, and a mouse whose Back/Forward buttons
+    // arrive as a swipe (macOS) or an app command (Windows, Linux).
+    const off = window.deska?.onHistoryStep?.((dir, from) => {
+      if (from === "menu" && modal()) return;
+      stepFrom(from, dir);
+    });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("click", onClick, true);
     window.addEventListener("auxclick", onAux, true);
@@ -137,6 +162,7 @@ function TabInput({ store }: { store: Store }) {
     // Closing the window: what changed in the last moment is still saved.
     window.addEventListener("pagehide", store.flush);
     return () => {
+      off?.();
       window.removeEventListener("pagehide", store.flush);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("click", onClick, true);
@@ -221,7 +247,28 @@ function useTabLabel(store: Store, titles: number) {
   );
 }
 
-/** The strip above the content. Shown only with two or more tabs. */
+/** ← → for the active tab's own history; greyed out with nowhere to go. */
+function HistoryButtons({ store, s }: { store: Store; s: TabsState }) {
+  const t = activeTab(s);
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+  const cls = "grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none disabled:text-faint disabled:opacity-50";
+  return (
+    <div className="flex shrink-0 items-center" data-history-buttons>
+      <button type="button" aria-label="Back" title={`Back (${mac ? "⌘[" : "Ctrl+["})`} disabled={t.index <= 0} onClick={() => store.step(-1)} className={cls}>
+        <Icon name="chevronLeft" size={16} />
+      </button>
+      <button type="button" aria-label="Forward" title={`Forward (${mac ? "⌘]" : "Ctrl+]"})`} disabled={t.index >= t.entries.length - 1} onClick={() => store.step(1)} className={cls}>
+        <Icon name="chevronRight" size={16} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The strip above the content: Back and Forward, then the tabs once there are
+ * two or more. With one tab only the buttons show, and only on a wide window
+ * (a narrow one keeps the room for the page).
+ */
 export function TabStrip() {
   const store = useTabs();
   if (!store) return null;
@@ -249,17 +296,16 @@ function Strip({ store }: { store: Store }) {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [s.active]);
   const labels = useMemo(() => new Map(s.tabs.map((t) => [t.id, label(t)])), [s.tabs, label]);
-  const shown = s.tabs.length >= 2;
-  // The side panels start below the strip, so they never cover it.
+  const many = s.tabs.length >= 2;
+  // The side panels start below the strip, so they never cover it (they only
+  // sit beside the page on a wide window, where the strip always shows).
   useEffect(() => {
-    if (!shown) return;
     const root = document.documentElement;
     root.style.setProperty("--tab-strip-h", "2.25rem");
     return () => {
       root.style.removeProperty("--tab-strip-h");
     };
-  }, [shown]);
-  if (!shown) return null;
+  }, []);
 
   const focusTab = (i: number) => {
     const t = s.tabs[(i + s.tabs.length) % s.tabs.length]!;
@@ -268,7 +314,9 @@ function Strip({ store }: { store: Store }) {
   };
 
   return (
-    <div className="flex h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0" data-tab-strip>
+    <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip>
+      <HistoryButtons store={store} s={s} />
+      {many && (
       <div
         ref={list}
         role="tablist"
@@ -338,6 +386,8 @@ function Strip({ store }: { store: Store }) {
           );
         })}
       </div>
+      )}
+      {many && (
       <button
         type="button"
         aria-label="New tab"
@@ -347,6 +397,7 @@ function Strip({ store }: { store: Store }) {
       >
         <Icon name="plus" size={14} />
       </button>
+      )}
     </div>
   );
 }

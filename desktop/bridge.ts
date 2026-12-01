@@ -138,6 +138,11 @@ export interface DeskaBridge {
   };
   /** A native notification asked to open this task. Returns an unsubscribe. */
   onOpenTask(listener: (taskId: string) => void): () => void;
+  /**
+   * Back (-1) or Forward (1) asked for outside the page: the Go menu, or a
+   * mouse whose buttons arrive as a gesture. Returns an unsubscribe.
+   */
+  onHistoryStep(listener: (dir: 1 | -1, from: HistoryStepSource) => void): () => void;
   token: {
     /**
      * Encrypts the GitHub token with the OS keychain and hands it to the local
@@ -231,7 +236,11 @@ export const CHANNELS = {
   /** main → renderer */
   openTask: "deska:open-task",
   calendarChanged: "deska:calendar-changed",
+  historyStep: "deska:history-step",
 } as const;
+
+/** What asked for a Back/Forward step from the main process. */
+export type HistoryStepSource = "menu" | "gesture";
 
 /** Where a token message's token came from. */
 export type TokenAuth = { source: "token" } | { source: "gh"; cli: GithubCliState };

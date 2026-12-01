@@ -27,7 +27,7 @@ export type TabsState = {
 export const MAX_TABS = 30;
 const MAX_ENTRIES = 50;
 const MAX_CLOSED = 10;
-/** Query params of the side panels: moving between issues in a panel is not a history step. */
+/** Query params of the side panels: each issue or task a panel shows is a history step. */
 const PANEL_PARAMS = ["issue", "task"] as const;
 
 let seq = 0;
@@ -79,37 +79,65 @@ function split(url: string): { path: string; params: URLSearchParams } {
   return q < 0 ? { path: url, params: new URLSearchParams() } : { path: url.slice(0, q), params: new URLSearchParams(url.slice(q + 1)) };
 }
 
+/** The side panel a URL shows (`issue=100`, `task=abc`), if any. */
+function panelOf(params: URLSearchParams): string | null {
+  for (const p of PANEL_PARAMS) {
+    const v = params.get(p);
+    if (v != null) return `${p}=${v}`;
+  }
+  return null;
+}
+
 /**
  * Whether moving from `prev` to `next` is a new history step ("push") or
- * changes the current one ("replace"). A new page is a step, and so is opening
- * a side panel (Back closes it, as before tabs). Anything else on the same
- * page (filters, the panel moving to another issue, closing it) replaces.
+ * changes the current one ("replace"). A new page is a step, and so is every
+ * issue or task a side panel shows: opening it, and moving on to another one
+ * (Back returns to the one before). Anything else on the same page (filters,
+ * closing the panel) replaces.
  */
 export function classifyNav(prev: string, next: string): "push" | "replace" {
   const a = split(prev);
   const b = split(next);
   if (a.path !== b.path) return "push";
-  const opened = PANEL_PARAMS.some((p) => !a.params.has(p) && b.params.has(p)) && !PANEL_PARAMS.some((p) => a.params.has(p));
-  return opened ? "push" : "replace";
+  const to = panelOf(b.params);
+  return to != null && to !== panelOf(a.params) ? "push" : "replace";
 }
 
 function mapActive(s: TabsState, f: (t: Tab) => Tab): TabsState {
   return { ...s, tabs: s.tabs.map((t) => (t.id === s.active ? f(t) : t)) };
 }
 
-/** The active tab's page changed to `url` by in-app navigation. */
-export function recordNavigation(s: TabsState, url: string): TabsState {
+/**
+ * The active tab's page changed to `url` by in-app navigation. `keep` holds
+ * the current step even when the panel moved to another issue (walking a list
+ * with J/K is one step, not one per row).
+ */
+export function recordNavigation(s: TabsState, url: string, keep = false): TabsState {
   return mapActive(s, (t) => {
     const cur = currentUrl(t);
     if (cur === url) return t;
-    if (classifyNav(cur, url) === "push") {
+    const a = split(cur);
+    const b = split(url);
+    if (classifyNav(cur, url) === "push" && !(keep && a.path === b.path)) {
       const entries = [...t.entries.slice(0, t.index + 1), url].slice(-MAX_ENTRIES);
       return { ...t, entries, index: entries.length - 1 };
     }
-    // Closing a panel lands back on the step before it opened: one entry, not two.
-    if (t.index > 0 && t.entries[t.index - 1] === url) {
-      const entries = [...t.entries.slice(0, t.index), ...t.entries.slice(t.index + 1)];
-      return { ...t, entries, index: t.index - 1 };
+    // Closing a panel lands back on the step before it opened: every issue it
+    // showed on this page goes, so Back never reopens a panel that was closed.
+    if (panelOf(a.params) != null && panelOf(b.params) == null) {
+      const shown = (e: string | undefined) => {
+        if (e == null) return false;
+        const x = split(e);
+        return x.path === b.path && panelOf(x.params) != null;
+      };
+      let from = t.index;
+      while (shown(t.entries[from - 1])) from -= 1;
+      let to = t.index;
+      while (shown(t.entries[to + 1])) to += 1;
+      const before = t.entries[from - 1];
+      const opened = before != null && split(before).path === b.path;
+      const at = opened ? from - 1 : from;
+      return { ...t, entries: [...t.entries.slice(0, at), url, ...t.entries.slice(to + 1)], index: at };
     }
     const entries = [...t.entries];
     entries[t.index] = url;

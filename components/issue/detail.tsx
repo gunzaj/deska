@@ -9,7 +9,7 @@ import { formatDate, longAgo, plainName } from "@/lib/client/format";
 import type { ClientIssue, IssueComment, IssueDetail } from "@/lib/client/types";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData } from "../app/provider";
-import { panelBack, useOpenIssue, usePanelBack } from "../app/open-issue";
+import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
 import { Icon } from "../icons";
 import { Avatar, OptionDot } from "../props";
@@ -268,7 +268,6 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   // Comments posted from here, shown until the re-read thread has them.
   const [posted, setPosted] = useState<{ number: number; comments: IssueComment[] }>({ number, comments: [] });
   const [copied, setCopied] = useState(false);
-  const back = usePanelBack(number);
   // A video whose signed URL expired gets a new one; the next visit starts from that rendering.
   const media = useMediaRefresh<HTMLDivElement>(number, (fresh) => detailCache.set(number, { at: Date.now(), detail: fresh }));
 
@@ -296,11 +295,6 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3">
-        {mode === "peek" && back != null ? (
-          <button type="button" onClick={panelBack} aria-label={`Back to #${back}`} title={`Back to #${back}${byNumber.get(back) ? ` ${byNumber.get(back)!.title}` : ""}`} className={`${btn.icon} shrink-0`} data-panel-back>
-            <Icon name="chevronLeft" size={16} />
-          </button>
-        ) : null}
         {ancestors.length ? (
           <nav aria-label="Parent issues" className="flex min-w-0 items-center" data-ancestry>
             {ancestors.map((a, i) => (

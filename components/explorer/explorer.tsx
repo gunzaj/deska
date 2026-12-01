@@ -258,10 +258,10 @@ export function Explorer({
     focusedKey,
     setFocusedKey,
     searchRef,
-    // With the side panel open, j/k walk through issues in it.
+    // With the side panel open, j/k walk through issues in it: one history step, not one per row.
     onMoved: (next) => {
       revealRow(next.key);
-      if (peekedIssue() != null) openIssue(next.issue.number);
+      if (peekedIssue() != null) openIssue(next.issue.number, { step: false });
     },
     // ⌘A / Ctrl+A selects the visible rows (W4), outside text fields.
     onChord: (e) => {

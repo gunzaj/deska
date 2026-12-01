@@ -3,7 +3,7 @@
 // default browser; everything else is blocked. The window loads nothing from
 // the network but the app and GitHub images.
 import { describe, expect, it } from "vitest";
-import { classifyUrl, meetingUrl, opensExternally, requestAllowed } from "@/desktop/navigation";
+import { classifyUrl, historyStepOf, meetingUrl, opensExternally, requestAllowed } from "@/desktop/navigation";
 
 const APP = "http://127.0.0.1:43123";
 
@@ -85,5 +85,16 @@ describe("requestAllowed", () => {
     expect(requestAllowed("https://evil.example/clip.mp4", "media", APP)).toBe(false);
     expect(requestAllowed("https://evil.example/pixel.png", "image", APP)).toBe(false);
     expect(requestAllowed("https://fonts.example/font.woff2", "font", APP)).toBe(false);
+  });
+});
+
+describe("historyStepOf", () => {
+  it("maps a mouse's Back and Forward, however they arrive, to a step", () => {
+    expect(historyStepOf("swipe", "left")).toBe(-1);
+    expect(historyStepOf("swipe", "right")).toBe(1);
+    expect(historyStepOf("swipe", "up")).toBeNull();
+    expect(historyStepOf("app-command", "browser-backward")).toBe(-1);
+    expect(historyStepOf("app-command", "browser-forward")).toBe(1);
+    expect(historyStepOf("app-command", "media-play")).toBeNull();
   });
 });
