@@ -6,7 +6,7 @@ import { as } from "./helpers";
 // remapping, renames and deleted fields run in tests/electron and tests/sync).
 test("Settings shows the project and the suggested mapping by field ID, with dimensions and the Priority order", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/project");
   await expect(page.getByRole("heading", { name: "Project and fields" })).toBeVisible({ timeout: 20_000 });
   await expect(page.locator("[data-project-target]")).toContainText("acme/widgets");
   await expect(page.locator("#map-status")).toHaveValue("PVTSSF_acme_status");

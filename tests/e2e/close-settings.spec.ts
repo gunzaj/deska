@@ -21,7 +21,7 @@ test("the Done Status for closing is chosen from the mapped Status options and s
       await route.fulfill({ json: { doneId: null, missing: false, options: OPTIONS, statusFieldMissing: false } });
     }
   });
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   const section = page.locator("#close");
   await expect(section.getByRole("heading", { name: "Closing issues" })).toBeVisible();
   const select = section.getByRole("combobox", { name: "Done Status for closing" });
@@ -37,7 +37,7 @@ test("a Status field that is missing says to remap it", async ({ browser }) => {
   await page.route("**/api/settings/close", (route) =>
     route.fulfill({ json: { doneId: null, missing: false, options: [], statusFieldMissing: true } }),
   );
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   await expect(page.locator("#close")).toContainText("Missing field — remap Status");
   await context.close();
 });

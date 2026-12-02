@@ -9,7 +9,7 @@ test.afterEach(({ request }) => resetSharedSettings(request));
 // value across a reload, and is no longer under the bell.
 test("the time zone lives in Settings and survives a reload", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/general");
   const zone = page.getByLabel("Time zone");
   await expect(zone).toBeVisible();
   const saved = page.waitForResponse((r) => r.url().includes("/api/me/prefs") && r.request().method() === "PATCH" && r.ok());

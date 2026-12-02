@@ -144,12 +144,12 @@ export function ConnectionBanner() {
       ) : status.source === "gh" ? (
         // The GitHub CLI's token isn't replaced here: the way out is another source.
         status.state === "gh-not-found" || status.state === "gh-logged-out" || status.state === "invalid" || status.state === "awaiting-approval" ? (
-          <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+          <Link href="/settings/github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Paste a token instead
           </Link>
         ) : null
       ) : status.state === "invalid" || status.expiryWarning ? (
-        <Link href="/settings#token" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+        <Link href="/settings/github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
           Replace token
         </Link>
       ) : null}

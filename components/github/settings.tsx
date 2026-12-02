@@ -33,31 +33,33 @@ export function GithubSettings() {
   }
 
   return (
-    <section aria-labelledby="github-settings" className="space-y-5">
+    <section id="token" aria-labelledby="github-settings" className="space-y-5">
       <div className="flex items-center gap-2">
         <h2 id="github-settings" className="flex-1 text-dmd font-semibold">
           GitHub
         </h2>
         {status && status.state !== "preview" && (
-          <button type="button" disabled={checking} onClick={() => void recheck()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
+          <button type="button" disabled={checking} onClick={() => void recheck()} data-setting="github-check" className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
             {checking ? "Checking…" : "Check again"}
           </button>
         )}
       </div>
 
-      {!status ? (
-        <p className="text-muted">Loading…</p>
-      ) : status.state === "preview" ? (
-        <p role="status" className="rounded-md border border-line bg-hover p-3 text-dsm">
-          This preview runs on sample data as @{viewer}. Connecting a GitHub token works only in the Deska desktop app.
-        </p>
-      ) : (
-        <TokenSummary status={status} />
-      )}
+      <div data-setting="github-signin">
+        {!status ? (
+          <p className="text-muted">Loading…</p>
+        ) : status.state === "preview" ? (
+          <p role="status" className="rounded-md border border-line bg-hover p-3 text-dsm">
+            This preview runs on sample data as @{viewer}. Connecting a GitHub token works only in the Deska desktop app.
+          </p>
+        ) : (
+          <TokenSummary status={status} />
+        )}
+      </div>
 
       {desktop && cli && !viaCli && (
-        <div className="space-y-2 border-t border-line pt-5">
+        <div data-setting="github-cli" className="space-y-2 border-t border-line pt-5">
           <h3 className="text-dsm font-semibold">Use GitHub CLI login</h3>
           <p className="text-dsm text-muted">
             Sign in with the GitHub CLI (<code>gh</code>) you already use instead of a pasted token. The stored token is deleted; Deska reads the CLI&apos;s token when it starts and never stores it.
@@ -68,7 +70,7 @@ export function GithubSettings() {
       )}
 
       {desktop && (
-        <div className="space-y-2 border-t border-line pt-5">
+        <div data-setting="github-token" className="space-y-2 border-t border-line pt-5">
           <h3 className="text-dsm font-semibold">{viaCli ? "Paste a token instead" : "Replace token"}</h3>
           <p className="text-dsm text-muted">
             {viaCli
@@ -84,7 +86,7 @@ export function GithubSettings() {
       )}
 
       {desktop && status?.state !== "missing" && (
-        <div className="space-y-2 border-t border-line pt-5">
+        <div data-setting="github-disconnect" className="space-y-2 border-t border-line pt-5">
           <h3 className="text-dsm font-semibold">Disconnect GitHub</h3>
           <p className="text-dsm text-muted">
             {viaCli ? "Stops using the GitHub CLI login. The GitHub CLI itself stays logged in." : "Deletes the token from this Mac."} The cached GitHub data and your tasks stay.

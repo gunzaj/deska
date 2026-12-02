@@ -196,7 +196,7 @@ export function AiSettingsSection() {
   const options = Array.from(new Set([...listed, ...(savedModel && !listed.includes(savedModel) ? [savedModel] : [])]));
   const custom = customModel || !draft.model || !options.includes(draft.model);
   return (
-    <section id="ai" aria-labelledby="ai-settings" className="space-y-5 border-t border-line pt-6">
+    <section id="ai" aria-labelledby="ai-settings" className="space-y-5">
       <h2 id="ai-settings" className="text-dmd font-semibold">
         AI assist
       </h2>
@@ -210,7 +210,7 @@ export function AiSettingsSection() {
         </p>
       )}
 
-      <div className="space-y-1.5">
+      <div data-setting="ai-provider" className="space-y-1.5">
         <label htmlFor="ai-provider" className="block text-dsm font-medium">
           Provider
         </label>
@@ -228,7 +228,7 @@ export function AiSettingsSection() {
       {provider !== "off" && (
         <>
           {provider === "openai" && (
-            <div className="space-y-1.5">
+            <div data-setting="ai-base-url" className="space-y-1.5">
               <label htmlFor="ai-base-url" className="block text-dsm font-medium">
                 Base URL
               </label>
@@ -237,7 +237,7 @@ export function AiSettingsSection() {
             </div>
           )}
 
-          <div className="space-y-1.5">
+          <div data-setting="ai-model" className="space-y-1.5">
             <label htmlFor="ai-model" className="block text-dsm font-medium">
               Model
             </label>
@@ -291,7 +291,7 @@ export function AiSettingsSection() {
             view && !view.claude.found ? (
               <p className="text-dxs text-faint">Claude Code is not installed, so there is no effort to choose. Install it, then test the connection.</p>
             ) : view?.claude.effort ? (
-              <div className="space-y-1.5">
+              <div data-setting="ai-effort" className="space-y-1.5">
                 <label htmlFor="ai-effort" className="block text-dsm font-medium">
                   Effort
                 </label>
@@ -312,7 +312,7 @@ export function AiSettingsSection() {
           )}
 
           {provider === "openai" && (
-            <div className="space-y-1.5" data-ai-key>
+            <div data-setting="ai-key" className="space-y-1.5" data-ai-key>
               <label htmlFor="ai-key" className="block text-dsm font-medium">
                 API key (optional)
               </label>
@@ -337,14 +337,14 @@ export function AiSettingsSection() {
             </div>
           )}
 
-          <div className="space-y-1.5">
+          <div data-setting="ai-timeout" className="space-y-1.5">
             <label htmlFor="ai-timeout" className="block text-dsm font-medium">
               Timeout (seconds)
             </label>
             <input id="ai-timeout" type="number" min={MIN_TIMEOUT_SEC} max={MAX_TIMEOUT_SEC} value={draft.timeoutSec} onChange={(e) => setDraft({ ...draft, timeoutSec: Number(e.target.value) })} className={`${field} w-28`} />
           </div>
 
-          <div className="space-y-1.5">
+          <div data-setting="ai-extra" className="space-y-1.5">
             <label htmlFor="ai-extra" className="block text-dsm font-medium">
               Extra instructions
             </label>
@@ -363,7 +363,7 @@ export function AiSettingsSection() {
         </>
       )}
 
-      <div className="space-y-3 border-t border-line-soft pt-4" data-ai-transcription>
+      <div data-setting="ai-transcription" className="space-y-3 border-t border-line-soft pt-4" data-ai-transcription>
         <h3 className="text-dsm font-semibold">Transcription (Ramble)</h3>
         <p className="text-dsm text-muted">
           A voice note is turned into text here, then the provider above turns the text into tasks.
@@ -481,7 +481,7 @@ export function AiSettingsSection() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div data-setting="ai-test" className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy || !dirty} onClick={() => void run(async () => (await save(), provider === "off" ? "Saved. AI assist is off." : "Saved. Run Test connection."))} className={button}>
           Save
         </button>
@@ -498,7 +498,7 @@ export function AiSettingsSection() {
       </div>
 
       {view && (
-        <div className="space-y-2" data-ai-sends>
+        <div data-setting="ai-sends" className="space-y-2" data-ai-sends>
           <h3 className="text-dsm font-semibold">What is sent, per feature</h3>
           <ul className="space-y-1.5 text-dsm text-muted">
             {view.features.map((f) => (

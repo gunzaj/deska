@@ -492,7 +492,7 @@ export function Explorer({
               title={connection!.message ?? "Can't load issues from GitHub"}
               hint={problemHint(connection!) ?? undefined}
               action={
-                <Link href="/settings" className={buttonClass("outline", "md")}>
+                <Link href="/settings/github" className={buttonClass("outline", "md")}>
                   Open Settings
                 </Link>
               }

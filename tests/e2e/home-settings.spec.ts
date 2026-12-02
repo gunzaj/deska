@@ -10,7 +10,7 @@ const saved = (page: import("@playwright/test").Page) => page.waitForResponse((r
 
 test("Start page: My issues makes Deska open on My issues; Today on Today; Home again by default", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/general");
   const start = page.getByLabel("Start page");
   await expect(start).toHaveValue("home");
   let done = saved(page);
@@ -20,7 +20,7 @@ test("Start page: My issues makes Deska open on My issues; Today on Today; Home 
   await expect(page).toHaveURL(/\/my$/);
   await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
 
-  await page.goto("/settings");
+  await page.goto("/settings/general");
   await expect(page.getByLabel("Start page")).toHaveValue("my");
   done = saved(page);
   await page.getByLabel("Start page").selectOption("today");
@@ -28,7 +28,7 @@ test("Start page: My issues makes Deska open on My issues; Today on Today; Home 
   await page.goto("/");
   await expect(page).toHaveURL(/\/tasks\/today$/);
 
-  await page.goto("/settings");
+  await page.goto("/settings/general");
   done = saved(page);
   await page.getByLabel("Start page").selectOption("home");
   await done;

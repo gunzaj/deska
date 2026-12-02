@@ -353,7 +353,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
           <p role="alert" className="text-dsm text-critical">
             {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
           </p>
-          <Link href="/settings#ai" className="text-dsm font-medium text-brand hover:underline">
+          <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
             Settings → AI
           </Link>
         </div>

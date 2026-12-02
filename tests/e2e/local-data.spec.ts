@@ -7,7 +7,7 @@ import { as } from "./helpers";
 
 test("Reset everything asks twice, and Cancel changes nothing", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   await expect(page.getByRole("heading", { name: "Local data" })).toBeVisible();
 
   await page.getByRole("button", { name: "Reset everything…" }).click();
@@ -24,7 +24,7 @@ test("Reset everything asks twice, and Cancel changes nothing", async ({ browser
 
 test("Export downloads a JSON file and Import merges it without adding duplicates", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/data");
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Export" }).click();
   const file = await download;

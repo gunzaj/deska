@@ -46,7 +46,7 @@ export function StatusBanners() {
           <span className="min-w-0 flex-1">
             {MISSING_FIELD}: {missing.map((m) => `“${m.name}”`).join(", ")} {missing.length === 1 ? "is" : "are"} no longer in the project.
           </span>
-          <Link href="/settings#mapping" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+          <Link href="/settings/project" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Field mapping
           </Link>
         </div>

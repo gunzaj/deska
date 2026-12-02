@@ -55,7 +55,7 @@ export function WritesSettings() {
 
   const canTurnOn = !!gate && gate.buildAllows && gate.tokenAccess === "yes";
   return (
-    <section id="writes" aria-labelledby="writes-settings" className="space-y-4 border-t border-line pt-6">
+    <section id="writes" aria-labelledby="writes-settings" className="space-y-4">
       <h2 id="writes-settings" className="text-dmd font-semibold">
         GitHub writes
       </h2>
@@ -74,7 +74,7 @@ export function WritesSettings() {
 
       {gate && (
         <>
-          <label className="flex items-center gap-2.5 text-dsm">
+          <label data-setting="github-writes" className="flex items-center gap-2.5 text-dsm">
             <input
               type="checkbox"
               role="switch"

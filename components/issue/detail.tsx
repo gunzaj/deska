@@ -86,7 +86,7 @@ function Skeleton() {
 /** In place of a deleted field's values (§4.1): say so and link to the mapping. */
 function MissingField() {
   return (
-    <Link href="/settings#mapping" data-missing-field className="text-dsm font-medium text-warning hover:underline">
+    <Link href="/settings/project" data-missing-field className="text-dsm font-medium text-warning hover:underline">
       {MISSING_FIELD}
     </Link>
   );
