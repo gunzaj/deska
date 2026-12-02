@@ -118,6 +118,8 @@ jobs:
           - { project: mocks, shard: 1, of: 3 }
           - { project: mocks, shard: 2, of: 3 }
           - { project: mocks, shard: 3, of: 3 }
+          # Temporary, for one run: the unsharded project, to measure against.
+          - { project: mocks }
           - { project: e2e-db }
           - { project: mocks-settings }
     steps:
@@ -166,7 +168,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=12288
         run: |
           # The dev server's resident memory every 20 s, for the next step.
-          (while sleep 20; do ps -eo rss=,args= | awk '$2 == "next-server" { print $1 }'; done > "$RUNNER_TEMP/server-rss.txt" 2> /dev/null) &
+          (while sleep 20; do ps -eo rss=,args= | awk -v t="$(date -u +%H:%M)" '$2 == "next-server" { print t, int($1 / 1024) }'; done > "$RUNNER_TEMP/server-rss.txt" 2> /dev/null) &
           trap "kill $!" EXIT
           pnpm test:e2e $SHARD 2>&1 | tee "$RUNNER_TEMP/e2e.log"
       # The run's own evidence that the server stayed inside its memory: the
@@ -177,9 +179,10 @@ jobs:
         if: always()
         shell: bash
         run: |
-          peak=$(sort -n "$RUNNER_TEMP/server-rss.txt" 2>/dev/null | tail -1)
-          peak_mb=$(( ${peak:-0} / 1024 ))
+          touch "$RUNNER_TEMP/server-rss.txt"
+          peak_mb=$(awk '$2 > m { m = $2 } END { print m + 0 }' "$RUNNER_TEMP/server-rss.txt")
           echo "Dev server peak resident memory: $peak_mb MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "By minute (UTC), MB: $(awk '$1 != t { printf "%s %d  ", $1, $2; t = $1 }' "$RUNNER_TEMP/server-rss.txt")"
           if [ "$peak_mb" -gt 8192 ]; then
             echo "::warning::The dev server reached $peak_mb MB; it restarts itself near 9.8 GB. Add a shard to the e2e matrix in checks.yml."
           fi
