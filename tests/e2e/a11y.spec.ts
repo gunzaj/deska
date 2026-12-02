@@ -82,10 +82,15 @@ for (const scheme of ["light", "dark"] as const) {
     const { context, page } = await as(browser, "alice", { colorScheme: scheme });
     await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
     await page.route("**/api/calendar/events**", (route) => route.fulfill({ json: calendarFixture() }));
+    // A planned task on the grid too (CALENDAR-SPEC §4.4), next to the meetings.
+    const planned = await page.request.post("/api/tasks", { data: { title: `a11y planned ${Date.now()}`, dueDate: new Date().toLocaleDateString("en-CA"), dueTime: "10:30", durationMin: 45, priority: 1 } });
+    const { task } = (await planned.json()) as { task: { id: string } };
     await page.goto("/home");
     await expect(page.locator('[data-home-panel="calendar"]')).toHaveAttribute("data-calendar-state", "connected");
     await expect(page.locator("[data-calendar-timed]")).toHaveCount(2);
+    await expect(page.locator(`[data-calendar-task="${task.id}"]`)).toBeVisible();
     expect(await audit(page)).toEqual([]);
+    await page.request.delete(`/api/tasks/${task.id}`);
     await context.close();
   });
 }

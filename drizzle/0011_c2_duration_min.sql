@@ -1,0 +1,2 @@
+ALTER TABLE "tasks" ADD COLUMN "duration_min" smallint;--> statement-breakpoint
+ALTER TABLE "tasks" ADD CONSTRAINT "tasks_duration_check" CHECK ("tasks"."duration_min" is null or "tasks"."duration_min" between 5 and 720);

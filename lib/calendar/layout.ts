@@ -6,6 +6,7 @@
 // calendar draws them: on a spring-forward day the 02:00 row is skipped, on a
 // fall-back day the 02:00 row is drawn once.
 import { addDays, localToday, localTime, zonedToUtc } from "../tasks/dates";
+import { DEFAULT_DURATION_MIN, type Task } from "../tasks/model";
 import type { CalendarEventView } from "./types";
 
 /** 24:00, the end of a day for layout purposes. */
@@ -24,11 +25,16 @@ export type GridEvent = {
   continuesAfter: boolean;
 };
 
+/** A timed task on the grid (CALENDAR-SPEC §4): placed in the same columns as the meetings. */
+export type GridTask = { task: Task; startMin: number; endMin: number; column: number; columns: number };
+
 export type CalendarDay = {
   /** YYYY-MM-DD in the viewer's zone. */
   day: string;
   allDay: CalendarEventView[];
   timed: GridEvent[];
+  /** The day's timed tasks, beside any meeting they overlap. */
+  tasks: GridTask[];
   /** The grid's window in minutes: working hours, grown to fit earlier or later events. */
   windowStart: number;
   windowEnd: number;
@@ -44,7 +50,20 @@ export type DayLayoutOptions = {
   hideDeclined: boolean;
   /** The page clock; defaults to the current instant. */
   now?: Date;
+  /** Tasks to place on the grid; those not timed on this day are left out. */
+  tasks?: readonly Task[];
 };
+
+/**
+ * Where a timed task sits on `day`, or null when it is not timed on that day.
+ * The due date and time are read as written, as every task list does. A task
+ * with no length is drawn as 30 minutes (C-D); the block stops at midnight.
+ */
+export function taskSpan(task: Pick<Task, "dueDate" | "dueTime" | "durationMin">, day: string): { startMin: number; endMin: number } | null {
+  if (task.dueDate !== day || !task.dueTime) return null;
+  const startMin = hhmmToMinutes(task.dueTime);
+  return { startMin, endMin: Math.min(DAY_MINUTES, startMin + (task.durationMin ?? DEFAULT_DURATION_MIN)) };
+}
 
 /** "14:30" → 870. */
 export function hhmmToMinutes(hhmm: string): number {
@@ -178,13 +197,19 @@ export function layoutDay(events: readonly CalendarEventView[], day: string, opt
     const endMin = Math.max(rawEnd, Math.min(startMin + 1, DAY_MINUTES));
     timed.push({ event, startMin, endMin, column: 0, columns: 1, continuesBefore: s < startMs, continuesAfter: e > endMs });
   }
-  const columns = assignColumns(timed);
+  const spans = (opts.tasks ?? []).flatMap((task) => {
+    const span = taskSpan(task, day);
+    return span ? [{ task, ...span }] : [];
+  });
+  // Meetings first, so on a tie a meeting keeps the left column and the task sits beside it.
+  const columns = assignColumns([...timed, ...spans]);
   const placed = timed.map((t, i) => ({ ...t, column: columns[i]!.column, columns: columns[i]!.columns }));
+  const tasks: GridTask[] = spans.map((t, i) => ({ ...t, column: columns[timed.length + i]!.column, columns: columns[timed.length + i]!.columns }));
 
   const workStart = Math.max(0, Math.min(hhmmToMinutes(opts.workStart), DAY_MINUTES));
   const workEnd = Math.max(0, Math.min(hhmmToMinutes(opts.workEnd), DAY_MINUTES));
-  let windowStart = Math.min(workStart, ...placed.map((p) => p.startMin));
-  let windowEnd = Math.max(workEnd, ...placed.map((p) => p.endMin));
+  let windowStart = Math.min(workStart, ...placed.map((p) => p.startMin), ...tasks.map((t) => t.startMin));
+  let windowEnd = Math.max(workEnd, ...placed.map((p) => p.endMin), ...tasks.map((t) => t.endMin));
   if (!(windowEnd > windowStart)) {
     windowStart = workStart;
     windowEnd = workEnd > workStart ? workEnd : DAY_MINUTES;
@@ -196,6 +221,7 @@ export function layoutDay(events: readonly CalendarEventView[], day: string, opt
     day,
     allDay,
     timed: placed,
+    tasks,
     windowStart,
     windowEnd,
     nowMin: today === day ? minuteOfDay(now, tz) : null,

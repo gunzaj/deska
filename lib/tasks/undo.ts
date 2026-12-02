@@ -12,6 +12,7 @@ export function undoPatchOf(task: Task, patch: PatchTaskInput, labels: TaskLabel
     // The server follows a moved date with a pinned day of the month.
     if (patch.recurrence === undefined) undo.recurrence = task.recurrence;
   }
+  if (patch.durationMin !== undefined || (patch.dueTime !== undefined && task.durationMin !== null)) undo.durationMin = task.durationMin;
   if (patch.recurrence !== undefined) undo.recurrence = task.recurrence;
   if (patch.priority !== undefined) undo.priority = task.priority;
   if (patch.projectId !== undefined) {

@@ -43,6 +43,8 @@ export type TaskCore = {
   dueDate: string | null; // YYYY-MM-DD
   dueTime: string | null; // HH:mm; null = all-day
   dueTz: string | null; // IANA zone the due time is in
+  /** Planned length on the calendar grid, in minutes (CALENDAR-SPEC §4.1); null = not set (drawn as 30). Only with a due time. */
+  durationMin: number | null;
   recurrence: Recurrence | null;
   reminders: Reminder[];
   completedAt: string | null;
@@ -90,6 +92,10 @@ export const LINKS_MAX = 20;
 export const LABELS_MAX = 20;
 export const NAME_MAX = 60;
 export const DESCRIPTION_MAX = 20_000;
+/** A planned length on the calendar grid, in minutes (CALENDAR-SPEC §4.1, C-D). */
+export const DURATION_MIN = 5;
+export const DURATION_MAX = 720;
+export const DEFAULT_DURATION_MIN = 30;
 
 export function normLogin(login: string): string {
   return login.trim().toLowerCase();
@@ -125,6 +131,7 @@ export function compareCompleted(a: Task, b: Task): number {
 
 const isoDate = z.string().refine(isIsoDate, "expected a calendar date as YYYY-MM-DD");
 
+const durationMin = z.number().int().min(DURATION_MIN).max(DURATION_MAX);
 const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "expected HH:mm");
 const tz = z.string().max(64).refine(isTimeZone, "unknown time zone");
 const recurrence = z.object({
@@ -156,6 +163,7 @@ export const createTaskSchema = z
     priority: priority.default(4),
     dueDate: isoDate.nullable().default(null),
     dueTime: hhmm.nullable().default(null),
+    durationMin: durationMin.nullable().default(null),
     /** The creator's time zone, for a due time. */
     tz: tz.optional(),
     recurrence: recurrence.nullable().default(null),
@@ -181,6 +189,8 @@ export const patchTaskSchema = z
     priority,
     dueDate: isoDate.nullable(),
     dueTime: hhmm.nullable(),
+    /** Planned length in minutes; cleared with the due time. */
+    durationMin: durationMin.nullable(),
     tz,
     recurrence: recurrence.nullable(),
     /** The full new set of extra reminders. */

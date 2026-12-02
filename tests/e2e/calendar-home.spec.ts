@@ -175,7 +175,7 @@ test("connecting from the panel turns reading on with the default calendars", as
   await context.close();
 });
 
-test("denied access explains where to allow it; the arrows step to tomorrow", async ({ browser }) => {
+test("denied access explains where to allow it; the arrows step through today and the next two weeks", async ({ browser }) => {
   const { context, page } = await as(browser);
   await mockFeed(page, () => feed([], { connected: false, status: "denied", calendars: [] }));
   await page.goto("/home");
@@ -196,6 +196,116 @@ test("denied access explains where to allow it; the arrows step to tomorrow", as
   await expect(panel.locator("[data-calendar-timed]")).toContainText("Retro");
   await panel.getByRole("button", { name: "Previous day" }).click();
   await expect(panel.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Previous day" })).toBeDisabled();
+
+  // Fourteen days ahead and no further; each later day is named by its weekday.
+  const next = panel.getByRole("button", { name: "Next day" });
+  const dayAhead = (days: number) => {
+    const d = todayAt(0);
+    d.setDate(d.getDate() + days);
+    return d;
+  };
+  for (let n = 1; n <= 14; n++) {
+    await next.click();
+    if (n === 7) {
+      await expect(panel.getByRole("heading", { name: dayAhead(7).toLocaleDateString("en-GB", { weekday: "long" }) })).toBeVisible();
+      await expect(panel.locator("[data-calendar-date]")).toHaveText(dayAhead(7).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+      await expect(panel).toContainText("No meetings on");
+    }
+  }
+  await expect(next).toBeDisabled();
+  await expect(panel.locator("[data-calendar-date]")).toHaveText(dayAhead(14).toLocaleDateString("en-GB", { day: "numeric", month: "short" }));
+  await panel.locator("[data-calendar-today]").click();
+  await expect(panel.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(panel.locator("[data-calendar-today]")).toHaveCount(0);
+  await context.close();
+});
+
+// CALENDAR-SPEC §4.3, §4.4: a task dragged from My work onto the panel gets
+// that day and time in Deska (nothing is written to a calendar), then moves,
+// changes length and loses its time again, each with Undo.
+test("a task dragged from My work onto the grid is planned there; it moves, resizes and can lose its time again", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 1280, height: 1100 } });
+  const at = (h: number, m = 0) => todayAt(h, m).toISOString();
+  await mockFeed(page, () => feed([{ id: "review", title: "Design review", start: at(14), end: at(15) }]));
+  const title = `Plan me ${Date.now()}`;
+  const created = await page.request.post("/api/tasks", { data: { title, dueDate: new Date().toLocaleDateString("en-CA") } });
+  expect(created.status()).toBe(201);
+  const { task } = (await created.json()) as { task: { id: string } };
+  const stored = async () => ((await (await page.request.get("/api/tasks")).json()) as { tasks: { id: string; dueDate: string | null; dueTime: string | null; durationMin: number | null }[] }).tasks.find((t) => t.id === task.id);
+
+  // Off macOS, Alt+← / Alt+→ are also Back and Forward: a focused block must keep them.
+  await page.addInitScript(() => Object.defineProperty(navigator, "platform", { get: () => "Linux x86_64" }));
+  await page.goto("/home");
+  const panel = page.locator('[data-home-panel="calendar"]');
+  await expect(panel).toHaveAttribute("data-calendar-state", "connected");
+  const row = page.locator(`[data-home-panel="work"] [data-task-row="${task.id}"]`);
+  await expect(row).toBeVisible();
+  const column = panel.locator("[data-calendar-column]");
+  const block = panel.locator(`[data-calendar-task="${task.id}"]`);
+  // The grid shows 08:00–18:00: `y` pixels down the column is that minute of the day.
+  const yOf = async (minute: number) => ((await column.boundingBox())!.height * (minute - 8 * 60)) / (10 * 60);
+
+  // Drop on 14:05: the 14:00 slot, beside the meeting that is already there.
+  await row.dragTo(column, { targetPosition: { x: 40, y: (await yOf(14 * 60 + 5)) } });
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:00–14:30");
+  await expect(page.locator("[data-toast]").filter({ hasText: "Planned for Today 14:00" })).toBeVisible();
+  await expect(row).toContainText("14:00");
+  const [meeting, planned] = [await panel.locator('[data-calendar-event="review"]').boundingBox(), await block.boundingBox()];
+  expect(planned!.x).toBeGreaterThan(meeting!.x + meeting!.width - 4);
+  expect(await stored()).toMatchObject({ dueTime: "14:00", durationMin: null });
+
+  // Keyboard: a quarter hour later, then a quarter hour longer.
+  await block.focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–14:45");
+  await page.keyboard.press("Alt+Shift+ArrowDown");
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–15:00");
+  await expect.poll(async () => (await stored())?.durationMin).toBe(45);
+
+  // The bottom edge resizes: down to 16:00.
+  const handle = block.locator("[data-calendar-resize]");
+  const edge = (await handle.boundingBox())!;
+  const top = (await column.boundingBox())!.y;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, top + (await yOf(16 * 60)) + 1, { steps: 5 });
+  await page.mouse.up();
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–16:00");
+  await expect.poll(async () => (await stored())?.durationMin).toBe(105);
+
+  // Dragged to 09:00 by its top edge, it keeps its length.
+  await block.dragTo(column, { sourcePosition: { x: 60, y: 2 }, targetPosition: { x: 40, y: (await yOf(9 * 60)) + 2 } });
+  await expect(block).toHaveAttribute("data-calendar-task-time", "09:00–10:45");
+
+  // A day later: the panel follows the task, and it leaves Today in My work.
+  await block.focus();
+  await page.keyboard.press("Alt+ArrowRight");
+  await expect(panel.getByRole("heading", { name: "Tomorrow" })).toBeVisible();
+  await expect(block).toBeVisible();
+  await expect(block).toBeFocused();
+  await expect(row).toHaveCount(0);
+  // Undo brings it back to today.
+  await page.locator("[data-toast]").filter({ hasText: "Planned for Tomorrow 09:00" }).getByRole("button", { name: "Undo" }).click();
+  await expect(block).toHaveCount(0);
+  await panel.locator("[data-calendar-today]").click();
+  await expect(block).toHaveAttribute("data-calendar-task-time", "09:00–10:45");
+  await expect(row).toBeVisible();
+
+  // Dropped above the grid it keeps the day and loses its time and length.
+  const from = (await block.boundingBox())!;
+  await page.mouse.move(from.x + 60, from.y + 3);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 20, { steps: 4 });
+  const band = panel.locator("[data-calendar-drop-all-day]");
+  await expect(band).toBeVisible();
+  const to = (await band.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(block).toHaveCount(0);
+  await expect.poll(stored).toMatchObject({ dueDate: new Date().toLocaleDateString("en-CA"), dueTime: null, durationMin: null });
+
+  expect((await page.request.delete(`/api/tasks/${task.id}`)).ok()).toBe(true);
   await context.close();
 });
 

@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
-import { keyboardBusy } from "@/lib/client/keyboard";
+import { claimsAltArrow, keyboardBusy } from "@/lib/client/keyboard";
 import { createStore, type Store } from "./tab-store";
 import { Icon, type IconName } from "../icons";
 import { Popover } from "../ui/popover";
@@ -83,7 +83,7 @@ function TabInput({ store }: { store: Store }) {
       if (e.defaultPrevented) return;
       // ⌘← / ⌘→ (Alt+← / Alt+→ off macOS), as in a browser; in a text field they move the caret.
       if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && (mac ? e.metaKey && !e.altKey && !e.ctrlKey : e.altKey && !e.metaKey && !e.ctrlKey)) {
-        if (keyboardBusy(e)) return;
+        if (keyboardBusy(e) || (!mac && claimsAltArrow(e))) return;
         e.preventDefault();
         e.stopPropagation();
         stepFrom("key", e.key === "ArrowLeft" ? -1 : 1);

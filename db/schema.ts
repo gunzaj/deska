@@ -321,6 +321,8 @@ export const tasks = pgTable(
     dueDate: date("due_date", { mode: "string" }),
     dueTime: text("due_time"), // HH:mm in due_tz; null = all-day
     dueTz: text("due_tz"),
+    // Planned length on the calendar grid (CALENDAR-SPEC §4.1); null = not set.
+    durationMin: smallint("duration_min"),
     recurrenceRule: text("recurrence_rule"),
     recurrenceText: text("recurrence_text"),
     recurrenceFromCompletion: boolean("recurrence_from_completion").notNull().default(false),
@@ -341,6 +343,7 @@ export const tasks = pgTable(
     index("tasks_deleted_idx").on(t.deletedAt),
     // Priority is 1-4 (P1 Urgent … P4 Low, SPEC §12.1).
     check("tasks_priority_check", sql`${t.priority} between 1 and 4`),
+    check("tasks_duration_check", sql`${t.durationMin} is null or ${t.durationMin} between 5 and 720`),
   ],
 );
 
