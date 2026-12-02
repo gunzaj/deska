@@ -91,7 +91,7 @@ export function CalendarSettings() {
             )}
           </div>
         ) : !prefs?.enabled || !granted ? (
-          <div className="space-y-2">
+          <div data-setting="calendar-connect" className="space-y-2">
             <p className="font-medium">Meetings next to your tasks</p>
             <p className="text-dxs text-muted">
               {lostAccess
@@ -120,7 +120,7 @@ export function CalendarSettings() {
           </div>
         ) : (
           <>
-            <div className="space-y-1.5">
+            <div data-setting="calendar-show" className="space-y-1.5">
               <p className="font-medium">Calendars to show</p>
               {grouped.length === 0 ? (
                 <p className="text-dxs text-muted">Calendar.app has no calendars Deska can read.</p>
@@ -150,21 +150,21 @@ export function CalendarSettings() {
             </div>
 
             <div className="space-y-2 border-t border-line pt-2">
-              <label className="flex items-center gap-3">
+              <label data-setting="calendar-hide-declined" className="flex items-center gap-3">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Hide declined events</span>
                   <span className="block text-dxs text-muted">Leave out meetings you said no to.</span>
                 </span>
                 <input type="checkbox" checked={prefs.hideDeclined} onChange={(e) => void save({ hideDeclined: e.target.checked })} aria-label="Hide declined events" />
               </label>
-              <label className="flex items-center gap-3 border-t border-line-soft pt-2">
+              <label data-setting="calendar-week-start" className="flex items-center gap-3 border-t border-line-soft pt-2">
                 <span className="min-w-0 flex-1 font-medium">Week starts on</span>
                 <select value={prefs.weekStart} onChange={(e) => void save({ weekStart: e.target.value === "sunday" ? "sunday" : "monday" })} aria-label="Week starts on" className={field}>
                   <option value="monday">Monday</option>
                   <option value="sunday">Sunday</option>
                 </select>
               </label>
-              <div className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-2">
+              <div data-setting="calendar-working-hours" className="flex flex-wrap items-center gap-3 border-t border-line-soft pt-2">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">Working hours</span>
                   <span className="block text-dxs text-muted">The grid opens on this range and grows for earlier or later meetings.</span>
@@ -177,7 +177,7 @@ export function CalendarSettings() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
+            <div data-setting="calendar-disconnect" className="flex items-center justify-between gap-3 border-t border-line pt-2">
               <p className="text-dxs text-faint">Calendar choices belong to this Mac; a backup from another Mac drops unknown ones.</p>
               <button type="button" disabled={busy} onClick={() => void save({ enabled: false, calendarIds: [] })} className="shrink-0 rounded px-1.5 py-0.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
                 Disconnect

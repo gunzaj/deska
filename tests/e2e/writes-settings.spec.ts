@@ -26,7 +26,7 @@ const gate = (over: Partial<Gate> = {}): Gate => ({
 test("the build's write switch off says so and disables the switch", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.route("**/api/settings/writes", (route) => route.fulfill({ json: { writes: gate({ buildAllows: false, reason: "Editing is off for this deployment" }) } }));
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   const section = page.locator("#writes");
   await expect(section.getByRole("heading", { name: "GitHub writes" })).toBeVisible();
   await expect(section.getByRole("switch", { name: "GitHub writes" })).toBeDisabled();
@@ -45,7 +45,7 @@ test("turning GitHub writes on asks the server and reflects the gate", async ({ 
       await route.fulfill({ json: { writes: gate() } });
     }
   });
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   const toggle = page.locator("#writes").getByRole("switch", { name: "GitHub writes" });
   await expect(toggle).toBeEnabled();
   await toggle.click();
@@ -60,7 +60,7 @@ test("a token that can't write keeps the switch off and names why", async ({ bro
   await page.route("**/api/settings/writes", (route) =>
     route.fulfill({ json: { writes: gate({ tokenAccess: "no", tokenMessage: "This token can't write: missing Organization → Projects: Read and write" }) } }),
   );
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   const section = page.locator("#writes");
   await expect(section.getByRole("switch", { name: "GitHub writes" })).toBeDisabled();
   await expect(section).toContainText("This token can't write");

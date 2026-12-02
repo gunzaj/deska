@@ -112,10 +112,18 @@ function mapActive(s: TabsState, f: (t: Tab) => Tab): TabsState {
  * the current step even when the panel moved to another issue (walking a list
  * with J/K is one step, not one per row).
  */
-export function recordNavigation(s: TabsState, url: string, keep = false): TabsState {
+export function recordNavigation(s: TabsState, url: string, keep = false, replace = false): TabsState {
   return mapActive(s, (t) => {
     const cur = currentUrl(t);
     if (cur === url) return t;
+    // A redirect (say /settings to /settings/general) takes the place of the
+    // step it came from, so Back leaves the page instead of bouncing through
+    // the redirect again.
+    if (replace) {
+      const entries = [...t.entries];
+      entries[t.index] = url;
+      return { ...t, entries };
+    }
     const a = split(cur);
     const b = split(url);
     if (classifyNav(cur, url) === "push" && !(keep && a.path === b.path)) {

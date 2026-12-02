@@ -334,7 +334,7 @@ function AiOff({ reason }: { reason: string | null }) {
       <p role="alert" className="text-dsm text-critical">
         {reason ?? "AI assist is off. Choose a provider in Settings → AI."}
       </p>
-      <Link href="/settings#ai" className="text-dsm font-medium text-brand hover:underline">
+      <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
         Settings → AI
       </Link>
     </div>

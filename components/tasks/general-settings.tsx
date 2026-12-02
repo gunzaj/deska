@@ -19,7 +19,7 @@ export function GeneralSettings() {
         General
       </h2>
       <div className="space-y-2 rounded-lg border border-line p-4 text-dsm">
-        <label className="flex items-center gap-3">
+        <label data-setting="time-zone" className="flex items-center gap-3">
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Time zone</span>
             <span className="block text-dxs text-muted">Dates, reminders and relative dates use this zone.</span>
@@ -37,7 +37,7 @@ export function GeneralSettings() {
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-3 border-t border-line pt-2">
+        <label data-setting="start-page" className="flex items-center gap-3 border-t border-line pt-2">
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Start page</span>
             <span className="block text-dxs text-muted">The page Deska opens on.</span>

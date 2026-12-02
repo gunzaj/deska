@@ -13,7 +13,7 @@ test("AI assist is off by default and lists what each feature sends", async ({ b
   const { context, page } = await as(browser);
   const modelCalls: string[] = [];
   page.on("request", (r) => /\/api\/ai\/(test|jobs)/.test(r.url()) && modelCalls.push(r.url()));
-  await page.goto("/settings");
+  await page.goto("/settings/ai");
   await expect(page.getByRole("heading", { name: "AI assist" })).toBeVisible();
   // The form fills from the saved settings once (the GET asks the local Claude
   // Code CLI what it supports, which can be slow): wait for it, as the others do.
@@ -29,7 +29,7 @@ test("AI assist is off by default and lists what each feature sends", async ({ b
 
 test("choosing an endpoint shows its fields, refuses plain http to a public address, and says nothing is sent before the test", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/ai");
   await page.getByLabel("Provider").selectOption("openai");
   await expect(page.getByLabel("Base URL", { exact: true })).toBeVisible();
   await expect(page.getByText("Not tested. Nothing is sent until the test passes.")).toBeVisible();
@@ -48,7 +48,7 @@ test("choosing an endpoint shows its fields, refuses plain http to a public addr
 
 test("Ramble's transcription endpoint is saved independently of the provider", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/ai");
   await expect(page.getByRole("heading", { name: "Transcription (Ramble)" })).toBeVisible();
   // The form fills from the saved settings once; wait for it before typing.
   await expect(page.getByLabel("Provider")).toBeEnabled();
@@ -69,7 +69,7 @@ test("Ramble's transcription endpoint is saved independently of the provider", a
 
 test("a local dictation app has its own URL and hides the model and key", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
+  await page.goto("/settings/ai");
   await expect(page.getByLabel("Provider")).toBeEnabled();
   await page.getByLabel("Transcription source").selectOption("local");
   await expect(page.getByLabel("Local transcription server URL")).toBeVisible();

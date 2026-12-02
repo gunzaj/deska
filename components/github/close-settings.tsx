@@ -50,7 +50,7 @@ export function CloseSettings() {
   }
 
   return (
-    <section id="close" aria-labelledby="close-settings" className="space-y-4 border-t border-line pt-6">
+    <section id="close" aria-labelledby="close-settings" className="space-y-4">
       <h2 id="close-settings" className="text-dmd font-semibold">
         Closing issues
       </h2>
@@ -65,10 +65,10 @@ export function CloseSettings() {
       )}
       {!state && !error && <p className="text-muted">Loading…</p>}
       {state && state.statusFieldMissing && (
-        <p className="text-dsm font-medium text-warning">Missing field — remap Status in Project and fields above.</p>
+        <p className="text-dsm font-medium text-warning">Missing field — remap Status in Project and fields.</p>
       )}
       {state && !state.statusFieldMissing && (
-        <label className="flex flex-wrap items-center gap-2 text-dsm">
+        <label data-setting="github-close-status" className="flex flex-wrap items-center gap-2 text-dsm">
           <span className="font-medium">Done Status for closing</span>
           <select
             aria-label="Done Status for closing"

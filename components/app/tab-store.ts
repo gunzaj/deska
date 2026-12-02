@@ -62,6 +62,12 @@ export function keepStep() {
   keepAt = Date.now();
 }
 
+/** The next URL change replaces the current step even at another path: a redirect, not a page. */
+let replaceAt = 0;
+export function replaceStep() {
+  replaceAt = Date.now();
+}
+
 /** How long a tab's own navigation may take before a URL change counts as the user's again. */
 const PENDING_MS = 4000;
 
@@ -212,7 +218,9 @@ export function createStore(saved: unknown, persist: boolean): Store {
       }
       const keep = Date.now() - keepAt < 1000;
       keepAt = 0;
-      set(recordNavigation(ensure(), url, keep));
+      const replace = Date.now() - replaceAt < 1000;
+      replaceAt = 0;
+      set(recordNavigation(ensure(), url, keep, replace));
     },
     setNavigate: (f) => {
       navigate = f;

@@ -3,7 +3,9 @@
 // The user menu at the bottom of the sidebar: theme, the default Team that
 // every list and Insights filter by, and Settings (the GitHub connection).
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { SETTINGS_LAST_PAGE_KEY, settingsHomePath } from "@/lib/client/settings-nav";
 import { plainName } from "@/lib/client/format";
 import { Icon, type IconName } from "../icons";
 import { Avatar } from "../props";
@@ -21,6 +23,7 @@ const THEMES: { id: Theme; icon: IconName; label: string }[] = [
 export function UserMenu() {
   const { data, viewer, avatarOf } = useAppData();
   const { theme, setTheme } = useAppTheme();
+  const router = useRouter();
   const { setPrefs } = usePrefs();
   const { defaultScope } = useDefaultScope();
   const teamName = defaultScope?.name ?? null;
@@ -95,7 +98,23 @@ export function UserMenu() {
           </div>
 
           <div className="border-t border-line pt-2.5">
-            <Link href="/settings" onClick={() => setOpen(false)} className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-muted hover:bg-hover active:bg-active hover:text-fg">
+            <Link
+              href="/settings"
+              onClick={(e) => {
+                setOpen(false);
+                // A modified click opens /settings in a new tab, which redirects there itself.
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                let stored: string | null = null;
+                try {
+                  stored = window.localStorage.getItem(SETTINGS_LAST_PAGE_KEY);
+                } catch {
+                  stored = null;
+                }
+                e.preventDefault();
+                router.push(settingsHomePath(stored));
+              }}
+              className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-muted hover:bg-hover active:bg-active hover:text-fg"
+            >
               <Icon name="sliders" size={14} />
               Settings
             </Link>

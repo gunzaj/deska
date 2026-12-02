@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createStore } from "@/components/app/tab-store";
+import { createStore, replaceStep } from "@/components/app/tab-store";
 import { currentUrl } from "@/lib/client/tabs";
 
 const saved = { tabs: [{ entries: ["/my"], index: 0 }, { entries: ["/backlog", "/issues/100"], index: 1 }], active: 1 };
@@ -89,5 +89,19 @@ describe("tab store", () => {
     store.open("/", true);
     store.observe("/my");
     expect(store.get().tabs[1]!.entries).toEqual(["/my"]);
+  });
+
+  it("a page that redirects on arrival takes the place of its own step, so Back leaves it", () => {
+    const store = createStore(null, false);
+    store.setNavigate(() => {});
+    store.observe("/home");
+    // Plain Settings is its own URL first, then the page sends it on.
+    store.observe("/settings");
+    replaceStep();
+    store.observe("/settings/general");
+    expect(store.get().tabs[0]!.entries).toEqual(["/home", "/settings/general"]);
+    // Without the marker the next page is a step all the same.
+    store.observe("/settings/github");
+    expect(store.get().tabs[0]!.entries).toEqual(["/home", "/settings/general", "/settings/github"]);
   });
 });

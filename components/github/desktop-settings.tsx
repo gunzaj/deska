@@ -10,13 +10,28 @@ import { acceleratorFromKey, prettyAccelerator } from "@/lib/client/accelerator"
 import { buttonClass } from "../ui/button";
 
 export function DesktopSettings() {
+  // null until we know: the preload bridge exists only in the desktop app, and
+  // branching on `window` during render would not match the server's HTML.
+  const [present, setPresent] = useState<boolean | null>(null);
   const [state, setState] = useState<DesktopState | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    void window.deska?.desktop?.get().then(setState, () => setState(null));
+    const bridge = window.deska?.desktop;
+    setPresent(!!bridge);
+    if (bridge) void bridge.get().then(setState, () => setState(null));
   }, []);
+  if (present === false) {
+    return (
+      <section aria-labelledby="desktop-h" className="space-y-3">
+        <h2 id="desktop-h" className="text-dmd font-semibold">
+          Desktop
+        </h2>
+        <p className="text-dsm text-muted">Shortcuts, notifications, the Dock badge and launching at login are set in the Deska desktop app.</p>
+      </section>
+    );
+  }
   if (!state) return null;
 
   const change = async (patch: Partial<DesktopPrefs>) => {
@@ -37,7 +52,7 @@ export function DesktopSettings() {
         Desktop
       </h2>
       <div className="space-y-3 rounded-lg border border-line p-4 text-dsm">
-        <div className="flex items-center gap-3">
+        <div data-setting="desktop-shortcut" className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-medium">Quick add shortcut</p>
             <p className="text-dxs text-muted">Opens a small window from any app. Enter saves, Esc closes.</p>
@@ -69,21 +84,23 @@ export function DesktopSettings() {
         </div>
         {prefs.shortcut && !state.shortcutActive && <p className="text-dxs text-critical">This shortcut could not be registered; another app may be using it.</p>}
         <Toggle
+          setting="desktop-notifications"
           label="Reminder notifications"
           hint={state.notificationsSupported ? "Reminders appear as macOS notifications with Complete, Snooze 1 h and Tomorrow. If macOS blocks them, the bell in the sidebar still shows every reminder." : "Notifications are not available here. The bell in the sidebar still shows every reminder."}
           checked={prefs.notifications}
           disabled={!state.notificationsSupported}
           onChange={(v) => void change({ notifications: v })}
         />
-        <Toggle label="Dock badge" hint="Shows the number of tasks overdue or due today." checked={prefs.dockBadge} onChange={(v) => void change({ dockBadge: v })} />
+        <Toggle setting="desktop-dock-badge" label="Dock badge" hint="Shows the number of tasks overdue or due today." checked={prefs.dockBadge} onChange={(v) => void change({ dockBadge: v })} />
         <Toggle
+          setting="desktop-login"
           label="Open Deska when I log in"
           hint={state.canLaunchAtLogin ? "Starts in the background so sync and reminders keep running." : "Only available in the installed app."}
           checked={prefs.launchAtLogin}
           disabled={!state.canLaunchAtLogin}
           onChange={(v) => void change({ launchAtLogin: v })}
         />
-        <div role="group" aria-labelledby="app-icon-h" className="space-y-2 border-t border-line pt-3">
+        <div role="group" aria-labelledby="app-icon-h" data-setting="desktop-icon" className="space-y-2 border-t border-line pt-3">
           <div>
             <p id="app-icon-h" className="font-medium">App icon</p>
             <p className="text-dxs text-muted">Shown in the Dock and the app switcher while Deska runs. Finder keeps Coral, the default.</p>
@@ -120,9 +137,9 @@ export function DesktopSettings() {
   );
 }
 
-function Toggle({ label, hint, checked, disabled, onChange }: { label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+function Toggle({ setting, label, hint, checked, disabled, onChange }: { setting: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
   return (
-    <label className="flex items-start gap-3">
+    <label data-setting={setting} className="flex items-start gap-3">
       <input type="checkbox" className="mt-0.5" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
       <span className="min-w-0 flex-1">
         <span className="block font-medium">{label}</span>

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeState, primaryDimension, sprintOn } from "@/lib/client/explorer";
+import { SETTINGS_PAGES } from "@/lib/client/settings-nav";
 import { plainName } from "@/lib/client/format";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PRESETS } from "@/lib/client/presets";
@@ -235,10 +236,19 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
         run: () => window.open(`https://github.com/${meta.repo}/issues`, "_blank", "noopener"),
       },
     ];
+    // Settings pages, so ⌘K → "calendar" or "backup" reaches them from anywhere.
+    const settings: Item[] = SETTINGS_PAGES.map((p) => ({
+      id: `settings:${p.id}`,
+      section: "Settings",
+      label: p.label,
+      keywords: `settings preferences ${p.keywords}`,
+      icon: ico(p.icon),
+      run: go(p.path),
+    }));
     // Sprint features show only with a mapped Sprint field (§4.1).
     const sprints = sprintOn(meta);
     const sprintNav = new Set(["nav:backlog", "nav:cur", "nav:next", "nav:plan", "nav:releases"]);
-    return [...nav.filter((n) => sprints || !sprintNav.has(n.id)), ...viewItems, ...actions, ...teams, ...(sprints ? releases : [])];
+    return [...nav.filter((n) => sprints || !sprintNav.has(n.id)), ...viewItems, ...actions, ...teams, ...(sprints ? releases : []), ...settings];
   }, [data, views, theme, openCompose, go, setTheme, syncNow, router]);
 
   const targetActions = useMemo<Item[]>(() => {
