@@ -197,7 +197,7 @@ export function SettingsShell({ version, children }: { version: string; children
 
         <div className="min-w-0 flex-1 md:max-w-2xl">
           {searching ? (
-            <SearchResults query={query} groups={groups} active={active} onHover={setActive} />
+            <SearchResults query={query} groups={groups} active={active} onHover={setActive} onPick={() => setQuery("")} />
           ) : (
             children
           )}
@@ -212,11 +212,14 @@ function SearchResults({
   groups,
   active,
   onHover,
+  onPick,
 }: {
   query: string;
   groups: SettingsMatch[];
   active: number;
   onHover: (i: number) => void;
+  /** A result was clicked: the search ends, so the page (and the row) can show. */
+  onPick: () => void;
 }) {
   const total = groups.reduce((n, g) => n + g.entries.length, 0);
   let index = -1;
@@ -240,13 +243,21 @@ function SearchResults({
               <div className="space-y-0.5">
                 {entries.map((entry) => {
                   index += 1;
-                  const on = index === active;
+                  // This row's own place: `index` goes on counting after it.
+                  const i = index;
+                  const on = i === active;
                   return (
                     <Link
                       key={entry.id}
                       id={`setting-result-${entry.id}`}
                       href={settingsEntryHref(entry)}
-                      onMouseEnter={() => onHover(index)}
+                      onMouseEnter={() => onHover(i)}
+                      onClick={(e) => {
+                        // A result on the page already open changes no path, so
+                        // nothing else would end the search. A modified click
+                        // opens a tab and leaves this one as it is.
+                        if (!(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) onPick();
+                      }}
                       className={`block rounded-md px-2 py-1.5 ${on ? "bg-hover" : ""}`}
                     >
                       <span className="text-dsm font-medium">{entry.label}</span>

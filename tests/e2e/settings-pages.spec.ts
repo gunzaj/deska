@@ -62,6 +62,17 @@ test("search finds an individual setting and points at its row", async ({ browse
   await context.close();
 });
 
+test("a result on the page already open ends the search and points at its row", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/settings/general");
+  await page.getByPlaceholder("Search settings").fill("time zone");
+  await page.locator("#settings-results").getByRole("link", { name: /Time zone/ }).click();
+  await expect(page.locator("#settings-results")).toHaveCount(0);
+  await expect(page.locator('[data-setting="time-zone"]')).toBeInViewport();
+  await expect(page).toHaveURL(/\/settings\/general$/);
+  await context.close();
+});
+
 test("search says so when nothing matches", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/settings/general");
