@@ -107,10 +107,12 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
   await context.close();
 });
 
-test("Settings has no Desktop section in a browser", async ({ browser }) => {
+test("Settings' Desktop page explains itself in a browser", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.goto("/settings");
-  await expect(page.locator("main").getByRole("heading", { name: "GitHub", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Desktop" })).toHaveCount(0);
+  await page.goto("/settings/desktop");
+  await expect(page.getByRole("heading", { name: "Desktop" })).toBeVisible();
+  await expect(page.getByText("set in the Deska desktop app")).toBeVisible();
+  // None of the desktop controls exist outside the app.
+  await expect(page.locator("[data-testid=shortcut-capture]")).toHaveCount(0);
   await context.close();
 });

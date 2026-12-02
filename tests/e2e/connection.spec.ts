@@ -192,7 +192,7 @@ test("Settings shows the owner, permissions, expiry and read-only status; discon
   const { context, page } = await as(browser);
   const calls = await fakeBridge(page);
   await connection(page, () => status({ name: "Alice" }, { issueTypes: "unavailable" }));
-  await page.goto("/settings");
+  await page.goto("/settings/github");
   await expect(page.getByText("Connected as")).toContainText("@alice");
   await expect(page.getByText("2027-03-01")).toBeVisible();
   await expect(page.getByText("Read-only token")).toBeVisible();

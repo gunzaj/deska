@@ -89,7 +89,7 @@ export function LocalDataSettings() {
   const health = backups?.health;
   const stale = !!newest && Date.now() - new Date(newest.createdAt).getTime() > STALE_MS;
   return (
-    <section id="local-data" aria-labelledby="local-data-settings" className="space-y-5 border-t border-line pt-6">
+    <section id="local-data" aria-labelledby="local-data-settings" className="space-y-5">
       <h2 id="local-data-settings" className="text-dmd font-semibold">
         Local data
       </h2>
@@ -101,7 +101,7 @@ export function LocalDataSettings() {
         </p>
       )}
 
-      <div className="space-y-2">
+      <div data-setting="data-backups" className="space-y-2">
         <h3 className="text-dsm font-semibold">Backups</h3>
         {!backups ? (
           <p className="text-muted">Loading…</p>
@@ -122,7 +122,7 @@ export function LocalDataSettings() {
               Back up now
             </button>
 
-            <div className="space-y-2 pt-3" data-mirror>
+            <div data-setting="data-mirror" className="space-y-2 pt-3" data-mirror>
               <h4 className="text-dsm font-semibold">Second folder</h4>
               <p className="text-dsm text-muted">
                 Every backup is also copied here, so losing this Mac&apos;s disk does not lose the backups too. Pick a folder that iCloud Drive, a Nextcloud or Dropbox client or an external drive keeps safe.
@@ -165,7 +165,7 @@ export function LocalDataSettings() {
         )}
       </div>
 
-      <div className="space-y-2 border-t border-line pt-5">
+      <div data-setting="data-export" className="space-y-2 border-t border-line pt-5">
         <h3 className="text-dsm font-semibold">Export and import</h3>
         <p className="text-dsm text-muted">Import merges by ID: rows that already exist stay as they are, and the GitHub cache is never touched.</p>
         <div className="flex flex-wrap items-center gap-2">
@@ -173,7 +173,7 @@ export function LocalDataSettings() {
             <Icon name="save" size={13} />
             Export
           </a>
-          <label className={`${button} cursor-pointer`}>
+          <label className={`${button} cursor-pointer`} data-setting="data-import">
             <Icon name="plus" size={13} />
             Import…
             <input
@@ -191,7 +191,7 @@ export function LocalDataSettings() {
         </div>
       </div>
 
-      <div className="space-y-2 border-t border-line pt-5">
+      <div data-setting="data-reset-cache" className="space-y-2 border-t border-line pt-5">
         <h3 className="text-dsm font-semibold">Reset GitHub cache</h3>
         <p className="text-dsm text-muted">Deletes the issues and project data copied from GitHub and imports them again. Your tasks, views and settings stay.</p>
         {step === "cache" ? (
@@ -212,7 +212,7 @@ export function LocalDataSettings() {
         )}
       </div>
 
-      <div className="space-y-2 border-t border-line pt-5">
+      <div data-setting="data-reset-all" className="space-y-2 border-t border-line pt-5">
         <h3 className="text-dsm font-semibold">Reset everything</h3>
         <p className="text-dsm text-muted">Deletes all local data and the cache and starts onboarding again. A backup is taken first. The GitHub token stays until you disconnect it.</p>
         {step === "all-1" ? (

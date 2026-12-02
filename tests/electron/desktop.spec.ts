@@ -126,7 +126,7 @@ test.describe("desktop app", () => {
     const first = await launch(userData, github);
     try {
       await connect(first.win, first.origin);
-      await first.win.goto(`${first.origin}/settings`);
+      await first.win.goto(`${first.origin}/settings/desktop`);
       await expect(first.win.getByRole("heading", { name: "Desktop" })).toBeVisible({ timeout: 60_000 });
       await expect(first.win.getByTestId("shortcut-capture")).toHaveText("⌃⌥Space");
       // Capture a new one with the keyboard.

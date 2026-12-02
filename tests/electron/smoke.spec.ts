@@ -436,7 +436,7 @@ test.describe("desktop shell", () => {
     const second = await launch(userData, github, { ghDir });
     try {
       const { win, origin } = second;
-      await win.goto(`${origin}/settings`);
+      await win.goto(`${origin}/settings/github`);
       await expect(win.locator('[data-connection-summary="ok"]')).toContainText("@alice", { timeout: 60_000 });
       await expect(win.locator('[data-auth-source="gh"]')).toBeVisible();
       const again = win.getByRole("button", { name: "Check again" }).first();
@@ -474,7 +474,7 @@ test.describe("desktop shell", () => {
       await expect(win.locator("[data-connection-state]")).toHaveCount(0, { timeout: 30_000 });
 
       // "Paste a token instead": the source switches, and now a token file exists (encrypted).
-      await win.goto(`${origin}/settings`);
+      await win.goto(`${origin}/settings/github`);
       await win.getByLabel("Personal access token").fill(TOKEN);
       await win.getByRole("button", { name: "Use this token" }).click();
       await expect(win.locator('[data-auth-source="token"]')).toBeVisible({ timeout: 30_000 });
@@ -541,7 +541,7 @@ test.describe("desktop shell", () => {
       await expect(second.win.locator("html")).toHaveAttribute("data-theme", "dark");
 
       // Disconnect: the token file goes, the app is back at onboarding, and the API has no user.
-      await second.win.goto(`${second.origin}/settings`);
+      await second.win.goto(`${second.origin}/settings/github`);
       await second.win.getByRole("button", { name: "Disconnect GitHub…" }).click();
       await second.win.getByRole("button", { name: "Disconnect", exact: true }).click();
       await second.win.waitForURL(`${second.origin}/onboarding`);
@@ -602,10 +602,12 @@ test.describe("desktop shell", () => {
       await expect(win.locator("[data-row-id]").first()).toHaveAttribute("data-issue", "100");
 
       // Settings: the stored project is checked now, and the mapping can change.
-      await win.goto(`${origin}/settings`);
+      // The token's permissions are on the GitHub page, the project and its fields on their own.
+      await win.goto(`${origin}/settings/github`);
+      await expect(win.locator('[data-permission="projects"]')).toContainText("Granted", { timeout: 60_000 });
+      await win.goto(`${origin}/settings/project`);
       await expect(win.locator("[data-project-target]")).toContainText("Ops Board · acme #3", { timeout: 60_000 });
       await expect(win.locator("[data-project-target]")).toContainText("PVT_acme_ops_board");
-      await expect(win.locator('[data-permission="projects"]')).toContainText("Granted", { timeout: 30_000 });
       await win.locator("#map-sprint").selectOption("PVTIF_acme_cycle");
       await win.getByRole("radio", { name: "Last option is the highest priority" }).check();
       await expect(win.locator("[data-priority-preview]")).toContainText("P2 › P1 › P0");

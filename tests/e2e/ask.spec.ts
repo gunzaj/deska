@@ -224,7 +224,7 @@ test("with AI off the list dialog says why and sends no question", async ({ brow
     await page.locator("[data-ask-list]").click();
     const dialog = page.getByRole("dialog", { name: "Ask about this list" });
     await expect(dialog.getByRole("alert")).toContainText(reason);
-    await expect(dialog.getByRole("link", { name: "Settings → AI" })).toHaveAttribute("href", "/settings#ai");
+    await expect(dialog.getByRole("link", { name: "Settings → AI" })).toHaveAttribute("href", "/settings/ai");
     await expect(dialog.locator("[data-ask-run]")).toHaveCount(0);
     expect(posts).toEqual([]);
   } finally {

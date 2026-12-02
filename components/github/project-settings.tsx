@@ -47,13 +47,13 @@ export function ProjectSettings() {
 
   const t = state?.target;
   return (
-    <section id="mapping" aria-labelledby="mapping-settings" className="space-y-5 border-t border-line pt-6">
+    <section id="mapping" aria-labelledby="mapping-settings" className="space-y-5">
       <div className="flex items-center gap-2">
         <h2 id="mapping-settings" className="flex-1 text-dmd font-semibold">
           Project and fields
         </h2>
         {state?.canDiscover && t?.source === "settings" && (
-          <button type="button" disabled={reloading} onClick={() => void reload()} className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
+          <button type="button" disabled={reloading} onClick={() => void reload()} data-setting="project-reload" className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
             {reloading ? "Reloading…" : "Reload fields"}
           </button>
@@ -69,7 +69,7 @@ export function ProjectSettings() {
 
       {state && (
         <>
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-dsm" data-project-target>
+          <dl data-setting="project-target" className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-dsm" data-project-target>
             <dt className="text-faint">Repository</dt>
             <dd>{t?.repo ?? "Not chosen yet"}</dd>
             <dt className="text-faint">Project</dt>
@@ -88,7 +88,7 @@ export function ProjectSettings() {
           )}
 
           {state.canDiscover && (
-            <div className="space-y-3">
+            <div data-setting="project-change" className="space-y-3">
               {changing ? (
                 <ProjectPicker
                   initial={t ?? null}
@@ -107,7 +107,7 @@ export function ProjectSettings() {
           )}
 
           {!changing && (
-            <div className="space-y-2">
+            <div data-setting="project-fields" className="space-y-2">
               <h3 className="text-dsm font-semibold">Field mapping</h3>
               {state.fields.length === 0 ? (
                 <p className="text-dsm text-faint">No project fields are known yet.</p>

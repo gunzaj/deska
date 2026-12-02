@@ -333,7 +333,7 @@ test("Settings → Calendar lists the calendars and saves each change", async ({
     await route.fulfill({ json: { prefs } });
   });
 
-  await page.goto("/settings");
+  await page.goto("/settings/calendar");
   const section = page.locator("[data-calendar-settings]");
   await expect(section.getByRole("checkbox", { name: "Show Work" })).toBeChecked();
   await expect(section.getByRole("checkbox", { name: "Show Holidays" })).not.toBeChecked();
@@ -381,7 +381,7 @@ test("Settings → Calendar offers to connect again when macOS forgot the permis
   await page.route("**/api/calendar", (route) =>
     route.fulfill({ json: { status: "notDetermined", calendars: [], prefs: { enabled: true, calendarIds: ["work"], hideDeclined: true, weekStart: "monday", workStart: "08:00", workEnd: "18:00" } } }),
   );
-  await page.goto("/settings");
+  await page.goto("/settings/calendar");
   const section = page.locator("[data-calendar-settings]");
   await expect(section.getByRole("button", { name: "Connect calendars" })).toBeVisible();
   await expect(section).toContainText("after an update");
