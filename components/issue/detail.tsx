@@ -4,15 +4,15 @@ import { SubIssues } from "./sub-issues";
 import { Spinner } from "../ui/spinner";
 import Link from "next/link";
 import { EDITING_OFF } from "@/lib/client/edit";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
 import { formatDate, longAgo, plainName } from "@/lib/client/format";
-import type { ClientIssue, IssueComment, IssueDetail } from "@/lib/client/types";
+import type { ClientIssue, IssueComment, IssueDetail, IssueEvent, IssueEventKind } from "@/lib/client/types";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData } from "../app/provider";
 import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
-import { Icon } from "../icons";
-import { Avatar, OptionDot } from "../props";
+import { Icon, type IconName } from "../icons";
+import { Avatar, Chip, OptionDot } from "../props";
 import { LinkedTasks } from "../tasks/issue-tasks";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
@@ -244,6 +244,69 @@ function Comment({ author, avatarUrl, createdAt, html, text, url }: { author: st
   );
 }
 
+const EVENT_ICON: Record<IssueEventKind, IconName> = {
+  label: "tag",
+  assignee: "user",
+  milestone: "milestone",
+  title: "list",
+  closed: "circleCheck",
+  reopened: "circleDot",
+  reference: "link",
+  commit: "git",
+  project: "table",
+  type: "box",
+  relation: "layers",
+  lock: "lock",
+  pin: "pin",
+  other: "external",
+};
+
+/** One change in the issue's history, as a line between the comments: "alice added [bug] · 2 days ago". */
+function EventRow({ event, avatarUrl, external }: { event: IssueEvent; avatarUrl: string | null; external: boolean }) {
+  const { byNumber } = useAppData();
+  const openIssue = useOpenIssue();
+  const linkClass = "font-medium text-fg underline decoration-line underline-offset-2 hover:decoration-current";
+  return (
+    <li data-issue-event={event.kind} className="flex items-start gap-3 text-dsm text-muted">
+      <span aria-hidden className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-full bg-active text-faint">
+        <Icon name={EVENT_ICON[event.kind] ?? "circleDot"} size={13} />
+      </span>
+      {/* Inline text, so a long title wraps like a sentence instead of dropping to its own line. */}
+      <p className="min-w-0 flex-1 pt-[3px] [overflow-wrap:anywhere]">
+        <span className="mr-1.5 inline-block align-middle">
+          <Avatar login={event.actor} url={avatarUrl} size={16} />
+        </span>
+        <span className="font-semibold text-fg">{event.actor}</span>
+        {event.parts.map((p, i) => (
+          <Fragment key={i}>
+            {" "}
+            {p.t === "text" ? (
+              p.v
+            ) : p.t === "strong" ? (
+              <span className="font-medium text-fg">{p.v}</span>
+            ) : p.t === "label" ? (
+              <span className="inline-block align-middle">
+                <Chip color={p.color}>{p.v}</Chip>
+              </span>
+            ) : p.issue != null && byNumber.has(p.issue) ? (
+              <button type="button" data-tab-issue={p.issue} onClick={() => openIssue(p.issue!)} title="Open in Deska (⌘-click: new tab)" className={`inline text-left ${linkClass}`}>
+                {p.v}
+              </button>
+            ) : external ? (
+              <a href={p.url} target="_blank" rel="noreferrer noopener" className={linkClass}>
+                {p.v}
+              </a>
+            ) : (
+              <span className="font-medium text-fg">{p.v}</span>
+            )}
+          </Fragment>
+        ))}{" "}
+        <span className="whitespace-nowrap text-faint" title={new Date(event.createdAt).toLocaleString()}>{longAgo(event.createdAt)}</span>
+      </p>
+    </li>
+  );
+}
+
 /** The issue's parents in the cache, outermost first (a loop or a missing parent ends it). */
 function ancestry(issue: ClientIssue, byNodeId: Map<string, ClientIssue>): ClientIssue[] {
   const out: ClientIssue[] = [];
@@ -279,6 +342,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
     ...(detail?.comments ?? []),
     ...(posted.number === number ? posted.comments.filter((p) => !detail?.comments.some((c) => c.id === p.id)) : []),
   ];
+  // Comments and changes in one list, in the order they happened.
+  const events = detail?.events ?? [];
+  const activity = [...comments.map((comment) => ({ at: comment.createdAt, comment, event: null })), ...events.map((event) => ({ at: event.createdAt, comment: null, event }))].sort(
+    (a, b) => Date.parse(a.at) - Date.parse(b.at),
+  );
   const onPosted = (made: PostedComment | null) => {
     if (made) {
       const mine: IssueComment = { id: made.id, author: data.meta.viewer, avatarUrl: null, createdAt: new Date().toISOString(), bodyHtml: null, body: made.body, url: made.url };
@@ -414,18 +482,30 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
           <section>
             <h3 className="mb-3 flex items-center gap-2 text-dsm font-semibold text-muted">
               Activity
-              {detail && <span className="font-normal text-faint">{comments.length} comment{comments.length === 1 ? "" : "s"}</span>}
+              {detail && (
+                <span className="font-normal text-faint">
+                  {comments.length} comment{comments.length === 1 ? "" : "s"}
+                  {events.length ? ` · ${events.length} change${events.length === 1 ? "" : "s"}` : ""}
+                </span>
+              )}
             </h3>
             {detail?.commentsError && (
               <p className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.commentsError}</p>
+            )}
+            {detail?.eventsError && (
+              <p data-events-error className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.eventsError}</p>
             )}
             {loading && !detail ? (
               <Skeleton />
             ) : (
               <ol className="space-y-3">
-                {comments.map((cm) => (
-                  <Comment key={cm.id} author={cm.author} avatarUrl={cm.avatarUrl ?? avatarOf(cm.author)} createdAt={cm.createdAt} html={cm.bodyHtml} text={cm.body} url={demo || !cm.url ? null : cm.url} />
-                ))}
+                {activity.map(({ comment: cm, event: ev }) =>
+                  cm ? (
+                    <Comment key={`c-${cm.id}`} author={cm.author} avatarUrl={cm.avatarUrl ?? avatarOf(cm.author)} createdAt={cm.createdAt} html={cm.bodyHtml} text={cm.body} url={demo || !cm.url ? null : cm.url} />
+                  ) : (
+                    <EventRow key={`e-${ev.id}`} event={ev} avatarUrl={ev.avatarUrl ?? avatarOf(ev.actor)} external={!demo} />
+                  ),
+                )}
               </ol>
             )}
             <CommentBox key={issue.number} issue={issue} onPosted={onPosted} />
