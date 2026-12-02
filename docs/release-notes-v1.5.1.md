@@ -6,7 +6,31 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.5.1
 
-Back and Forward you can see and reach, and three fixes. No database migration.
+Plan tasks on the Home calendar, pin tabs, Settings as pages you can search, Back and Forward you can see and reach, and three fixes. One database migration: tasks get a planned length.
+
+### Plan tasks on the Home calendar
+
+- **Step through the days.** The Calendar panel's arrows move a day at a time, from today to 14 days ahead, and **Today** jumps back. Later days are titled by their weekday.
+- **Drop a task on the grid.** Drag a task from any task list onto the grid and it gets that day and time. It lands on the quarter hour under the pointer, drawn 30 minutes long, beside any meeting in that slot.
+- **Move, resize, clear.** Drag a task's block to another time, drag its bottom edge to change its length, or drop it above the grid to clear its time. Each change has Undo.
+- **Keyboard.** On a focused block, ⌥↑ / ⌥↓ move it 15 minutes, ⌥← / ⌥→ move it a day (the panel follows, the time stays), and ⌥⇧↑ / ⌥⇧↓ change its length.
+- **Tasks with no time.** Tasks due on a later day with no time are listed above that day's grid, ready to drag in.
+- **Nothing is written to your calendar.** A drop sets the task's own due date and time in Deska, so a Today task dropped on Thursday leaves Today.
+
+### Pinned tabs
+
+- **Pin a tab** with the pin button that appears on hover, or with right-click → Pin tab. Pinned tabs sit at the left of the strip, in the order you pinned them.
+- **A pinned tab doesn't close.** It has no ×, and ⌘W, a middle click and Delete only say how to unpin it. It never enters the ⌘⇧T reopen list.
+- **Small until you need it.** A pinned page tab collapses to its page's icon and shows its name and an unpin button on hover. A pinned issue tab keeps its number and title.
+- **Drag tabs anywhere.** Any tab can be dragged to any place in the strip. Dropping one among the pinned tabs pins it; dragging a pinned tab past the first unpinned one unpins it.
+- Pinned tabs take their places in ⌘1–⌘9, count toward the 30-tab limit, and come back pinned the next time you open Deska.
+
+### Settings in pages
+
+- **One page per section.** General, GitHub, Project and fields, Calendar, AI, Desktop and Data each have their own page, so Back and Forward work between them. Settings opens on the page you last had open.
+- **Search the settings.** The search box above the pages finds individual settings, grouped by page. Choosing one opens its page and flashes the row.
+- **⌘K** lists the settings pages too: type "backup" to reach Data.
+- The settings themselves are unchanged: the same controls, applied as you change them.
 
 ### Back and Forward
 
@@ -49,7 +73,8 @@ You only do this the first time after each update. Because the signature is ad h
 - One repository and one project at a time. macOS only.
 - No editing of issue titles or bodies. Comments can be posted, not edited or deleted.
 - Deska reads only calendars Calendar.app already has, so a calendar account it can't see there doesn't appear here either.
-- The Calendar panel shows one day. There is no week view, no task drag and drop, and no link to a Planner page yet.
+- The Calendar panel shows one day at a time, up to 14 days ahead. There is no week view and no Planner page yet.
+- A task's length is set by resizing its block or with ⌥⇧↑ / ⌥⇧↓; the task panel has no length field yet. The mouse can't drop a task outside the hours the grid shows; the keyboard and the task's time field can.
 - Relationships: only issues Deska has synced can be linked (none from other repositories), a new issue can't be created as a sub-issue, and sub-issues can't be reordered.
 - At most 30 tabs. A tab that is not shown does not keep unsaved text.
 - The quick-add window can't link issues (`#1234` stays text); the in-app quick add can.
