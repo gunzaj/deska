@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import type { FullConfig } from "@playwright/test";
 
 // Playwright global setup.
@@ -12,8 +13,25 @@ import type { FullConfig } from "@playwright/test";
 const PAGES = ["/issues", "/board", "/epics", "/views", "/views/new", "/watching", "/releases", "/tasks/today", "/tasks/upcoming", "/tasks/completed", "/tasks/p/warm", "/tasks/l/warm", "/tasks/views/warm", "/teams/warm", "/quick-add", "/importing", "/releases/e0000022"];
 const ROUTES = [...PAGES, "/", "/home", "/my", "/api/ai/status", "/tasks", "/issues/102", "/views/seed-untriaged", "/backlog", "/api/data", "/api/views", "/api/tasks", "/api/tasks/00000000-0000-0000-0000-000000000000", "/api/tasks/00000000-0000-0000-0000-000000000000/restore", "/api/notifications", "/api/me/prefs", "/triage", "/triage/run", "/releases/plan", "/releases/e0000023", "/insights", "/watching", "/api/triage/snoozes", "/api/watches", "/api/releases/e0000023/scope-added?since=2026-10-01", "/settings", "/api/connection", "/api/tasks/completed", "/api/tasks/search?q=warm", "/api/task-projects", "/api/task-labels", "/api/task-sections", "/api/ai/settings", "/api/settings/close", "/api/settings/theme", "/api/settings/writes", "/api/settings/mode", "/api/outbox", "/api/sync-status"];
 
+// When one project runs alone (E2E_PROJECT, as in CI) its server keeps every
+// page compiled (next.config.ts), so the warmup compiles every route there is:
+// each page and API route under app/, a dynamic segment filled with any id, and
+// the not-found page. A GET compiles a route even when it only answers POST.
+// A route left cold would compile inside a spec and hold up every request in
+// flight while it does.
+function everyRoute(): string[] {
+  const files = readdirSync("app", { recursive: true, encoding: "utf8" }).filter((f) => /(^|[\\/])(page\.tsx|route\.ts)$/.test(f));
+  const routes = files.map((f) => {
+    const segments = f.split(/[\\/]/).slice(0, -1);
+    const path = segments.filter((s) => !/^\(.*\)$/.test(s)).map((s) => (s === "[number]" ? "102" : /^\[.*\]$/.test(s) ? "warm" : s));
+    return `/${path.join("/")}`;
+  });
+  return [...routes.sort(), "/no-such-page"];
+}
+const ALL = process.env.E2E_PROJECT ? [...new Set([...ROUTES, ...everyRoute()])] : ROUTES;
+
 async function warm(base: string) {
-  for (const r of ROUTES) {
+  for (const r of ALL) {
     try {
       await fetch(`${base}${r}`, { headers: { "x-e2e-login": "alice" }, signal: AbortSignal.timeout(180_000) });
     } catch {

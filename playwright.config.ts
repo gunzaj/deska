@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const e2eEnv = {
+const e2eEnv: Record<string, string> = {
   DEMO_DATASET: "fixtures",
   GITHUB_REPO: "acme/widgets",
   GITHUB_ORG: "acme",
@@ -41,6 +41,10 @@ const PROJECTS = ["mocks", "mocks-settings", "e2e-db"];
 const ONLY = process.env.E2E_PROJECT;
 if (ONLY && !PROJECTS.includes(ONLY)) throw new Error(`E2E_PROJECT=${ONLY}: expected one of ${PROJECTS.join(", ")}`);
 const wanted = (x: { name?: string }) => !ONLY || x.name === ONLY;
+// A project that runs alone keeps every page compiled (next.config.ts) and
+// warms every route first (tests/e2e/warmup.ts), so nothing compiles while the
+// specs run. Three servers doing that at once would hold too much memory.
+if (ONLY) e2eEnv.E2E_KEEP_PAGES = "1";
 
 export default defineConfig({
   testDir: "tests/e2e",
