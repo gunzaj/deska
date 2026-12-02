@@ -10,6 +10,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 export type ToastInput = {
   message: string;
   action?: { label: string; run: () => void | Promise<void> };
+  /**
+   * What the toast is about, opened by clicking its message ("Created #12."
+   * opens the issue). `issue` lets a ⌘-click open it in a tab instead.
+   */
+  open?: { title: string; run: () => void; issue?: number };
   kind?: "info" | "error";
   /** Milliseconds before it goes by itself (default 6 s, errors 10 s). */
   duration?: number;
@@ -175,7 +180,25 @@ function ToastItem({
       }`}
     >
       <div className="flex items-center gap-3 px-3 py-2">
-        <span className="min-w-0 flex-1">{t.message}</span>
+        {t.open ? (
+          // The button reaches the toast's left, top and bottom edges: the whole
+          // message side is the target, not only the words.
+          <button
+            type="button"
+            data-toast-open
+            data-tab-issue={t.open.issue}
+            title={t.open.title}
+            onClick={() => {
+              dismiss(t.id);
+              t.open!.run();
+            }}
+            className="-my-2 -ml-3 min-w-0 flex-1 py-2 pl-3 text-left hover:underline"
+          >
+            {t.message}
+          </button>
+        ) : (
+          <span className="min-w-0 flex-1">{t.message}</span>
+        )}
         {t.action && (
           <button
             type="button"

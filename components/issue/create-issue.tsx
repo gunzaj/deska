@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { rankChoices, refreshFrequentSoon } from "@/lib/client/frequent";
 import { plainName } from "@/lib/client/format";
+import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Icon, type IconName } from "../icons";
 import { Dialog } from "../ui/dialog";
@@ -39,6 +40,8 @@ export function CreateIssue() {
   const { data, refresh } = useAppData();
   const meta = data.meta;
   const { toast } = useToast();
+  const openIssue = useOpenIssue();
+  const opens = (n: number) => ({ title: `Open #${n} (⌘-click: new tab)`, run: () => openIssue(n), issue: n });
   const frequent = useFrequentChoices();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(empty);
@@ -92,7 +95,7 @@ export function CreateIssue() {
         if (made) {
           setOpen(false);
           await refresh();
-          toast({ message: createdWithProblem(made, out?.entry?.error) });
+          toast({ message: createdWithProblem(made, out?.entry?.error), open: opens(made) });
           return;
         }
         throw new Error(out?.error ?? out?.entry?.error ?? `Request failed (${res.status})`);
@@ -109,6 +112,8 @@ export function CreateIssue() {
               ? `Created #${number}.`
               : "Created."
             : "Queued: GitHub has not confirmed it yet, so it shows as pending.",
+        // Clicking the toast opens the new issue in the side panel.
+        open: res.status === 201 && number ? opens(number) : undefined,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
