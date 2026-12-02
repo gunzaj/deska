@@ -22,13 +22,6 @@ const nextConfig: NextConfig = {
   // with a long task history is larger. Keep in step with MAX_IMPORT_BYTES
   // (lib/backup/local-data.ts), which answers a larger file with a clear error.
   experimental: { middlewareClientMaxBodySize: "100mb" },
-  // e2e only (playwright.config.ts sets the variable when one project runs
-  // alone, as in CI): `next dev` drops a compiled page it has not served for a
-  // minute and compiles it again on its next request, and every compile holds
-  // up all the requests in flight for seconds. The specs then time out on a
-  // page that some other spec made the server compile. With this the pages the
-  // warmup compiled (tests/e2e/warmup.ts) stay compiled for the whole run.
-  ...(process.env.E2E_KEEP_PAGES === "1" ? { onDemandEntries: { maxInactiveAge: 60 * 60 * 1000 } } : {}),
   // The floating dev badge sits on top of the sidebar footer.
   devIndicators: false,
   // Deska edits GitHub on the user's behalf once WRITE_MODE=on, so no other

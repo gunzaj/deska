@@ -1,6 +1,6 @@
 import { defineConfig } from "@playwright/test";
 
-const e2eEnv: Record<string, string> = {
+const e2eEnv = {
   DEMO_DATASET: "fixtures",
   GITHUB_REPO: "acme/widgets",
   GITHUB_ORG: "acme",
@@ -41,10 +41,6 @@ const PROJECTS = ["mocks", "mocks-settings", "e2e-db"];
 const ONLY = process.env.E2E_PROJECT;
 if (ONLY && !PROJECTS.includes(ONLY)) throw new Error(`E2E_PROJECT=${ONLY}: expected one of ${PROJECTS.join(", ")}`);
 const wanted = (x: { name?: string }) => !ONLY || x.name === ONLY;
-// A project that runs alone keeps every page compiled (next.config.ts) and
-// warms every route first (tests/e2e/warmup.ts), so nothing compiles while the
-// specs run. Three servers doing that at once would hold too much memory.
-if (ONLY) e2eEnv.E2E_KEEP_PAGES = "1";
 
 export default defineConfig({
   testDir: "tests/e2e",
@@ -57,7 +53,8 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   // Retries hide a flaky test behind a green run, so there are none by default.
   // The reporters still mark a test that passed only on a second try as flaky;
-  // a run may ask for retries with E2E_RETRIES.
+  // a run may ask for retries with E2E_RETRIES. CI asks for two (checks.yml says
+  // why) and warns about every test that needed one.
   retries: Number(process.env.E2E_RETRIES ?? 0),
   forbidOnly: !!process.env.CI,
   // CI keeps the list too, so its log names each spec with its time. Each
@@ -107,8 +104,5 @@ export default defineConfig({
       reuseExistingServer: !!process.env.E2E_REUSE,
       env: { ...e2eEnv, PORT: String(SETTINGS_PORT), DESKA_DB_DIR: "", NEXT_DIST_DIR: ".next-e2e-settings" },
     },
-  ]
-    .filter(wanted)
-    // Temporary: the servers' request and compile lines, for a diagnosis.
-    .map((s) => ({ ...s, stdout: process.env.E2E_SERVER_STDOUT ? ("pipe" as const) : ("ignore" as const) })),
+  ].filter(wanted),
 });
