@@ -5,9 +5,10 @@ import { restClient } from "@/lib/github/client";
 import { displayRepo } from "@/lib/config";
 import { linkRepo } from "@/lib/settings";
 import { parseGitHubItemUrl } from "@/lib/github/url";
-import type { IssueComment, IssueDetail } from "@/lib/client/types";
+import type { IssueComment, IssueDetail, IssueEvent } from "@/lib/client/types";
 import type { ReadModel } from "@/lib/sync/read-model";
 import { cachedBody, removedItem, removedNote } from "./bodies";
+import { fetchIssueEvents } from "./issue-events";
 
 const TTL_MS = 60_000;
 const cache = new Map<string, { at: number; detail: IssueDetail }>();
@@ -207,7 +208,8 @@ export async function fetchIssueDetail(number: number, token: string, repoFull: 
   const rest = restClient(token);
   const issue = await rest.issues.get({ owner, repo, issue_number: number, mediaType: { format: "full" } });
   // The thread is cached apart from the body: a suggestion needs only the comments.
-  const thread = await fetchIssueComments(number, token, repoFull, fresh);
+  // The history (labels, status, references …) is read alongside it; neither fails the panel.
+  const [thread, history] = await Promise.all([fetchIssueComments(number, token, repoFull, fresh), fetchIssueEvents(number, token, repoFull)]);
   const data = issue.data as { body?: string | null; body_html?: string | null };
   const detail: IssueDetail = {
     number,
@@ -215,6 +217,8 @@ export async function fetchIssueDetail(number: number, token: string, repoFull: 
     bodyHtml: data.body_html ? sanitizeHtml(data.body_html) : null,
     comments: thread.comments,
     commentsError: thread.error,
+    events: history.events,
+    eventsError: history.error,
     source: "github",
   };
   pruneCache(Date.now());
@@ -240,6 +244,8 @@ async function removedDetail(number: number, reason: string | null): Promise<Iss
     bodyHtml: row.body ? sanitizeHtml(renderMarkdownLite(row.body, await linkRepo())) : null,
     comments: [],
     commentsError: removedNote(row.reason) ?? reason,
+    events: [],
+    eventsError: null,
     source: "cache",
   };
 }
@@ -255,6 +261,8 @@ export async function cachedDetail(store: ReadModel, number: number, reason: str
     bodyHtml: body ? sanitizeHtml(renderMarkdownLite(body, repoOf(issue.url))) : null,
     comments: [],
     commentsError: reason,
+    events: [],
+    eventsError: null,
     source: "cache",
   };
 }
@@ -289,5 +297,12 @@ export async function demoDetail(store: ReadModel, number: number): Promise<Issu
       url: `${issue.url}#issuecomment-${k}`,
     };
   });
-  return { ...base, comments, source: "demo" };
+  // A short made-up history, so the sample data shows changes between the comments.
+  const author = issue.authorLogin;
+  const change = (k: string, kind: IssueEvent["kind"], at: number, parts: IssueEvent["parts"]): IssueEvent => ({ id: `${number}-${k}`, kind, actor: author, avatarUrl: null, createdAt: new Date(at).toISOString(), parts });
+  const events: IssueEvent[] = [change("project", "project", start + Math.min(60_000, span / 2), [{ t: "text", v: "added this to the project" }])];
+  if (issue.closedAt) {
+    events.push(change("closed", "closed", Date.parse(issue.closedAt), [{ t: "text", v: issue.stateReason === "not_planned" ? "closed this as not planned" : "closed this as completed" }]));
+  }
+  return { ...base, comments, events, source: "demo" };
 }

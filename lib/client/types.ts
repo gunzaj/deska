@@ -123,11 +123,35 @@ export type IssueComment = {
   url: string;
 };
 
+/** One piece of a change's sentence, after the actor's name. */
+export type IssueEventPart =
+  | { t: "text"; v: string }
+  /** A value: a status, a title, a login. */
+  | { t: "strong"; v: string }
+  | { t: "label"; v: string; color: string | null }
+  /** `issue` is set when the link is an issue of this repository: it opens in Deska when cached. */
+  | { t: "link"; v: string; url: string; issue?: number };
+
+export type IssueEventKind = "label" | "assignee" | "milestone" | "title" | "closed" | "reopened" | "reference" | "commit" | "project" | "type" | "relation" | "lock" | "pin" | "other";
+
+/** A change in the issue's history (GitHub's timeline, without the comments): "alice added [bug]". */
+export type IssueEvent = {
+  id: string;
+  kind: IssueEventKind;
+  actor: string;
+  avatarUrl: string | null;
+  createdAt: string;
+  parts: IssueEventPart[];
+};
+
 export type IssueDetail = {
   number: number;
   bodyHtml: string | null;
   body: string;
   comments: IssueComment[];
   commentsError: string | null;
+  /** The issue's changes, oldest first. Empty from the cache (only GitHub has the history). */
+  events: IssueEvent[];
+  eventsError: string | null;
   source: "github" | "cache" | "demo";
 };
