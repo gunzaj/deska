@@ -104,4 +104,40 @@ describe("tab store", () => {
     store.observe("/settings/github");
     expect(store.get().tabs[0]!.entries).toEqual(["/home", "/settings/general", "/settings/github"]);
   });
+
+  it("pin and unpin reorder without navigating; moving follows the drop; a pinned tab refuses to close with a toast", () => {
+    const store = createStore(null, false);
+    const went: string[] = [];
+    const said: string[] = [];
+    store.setNavigate((u) => went.push(u));
+    store.setNotify((m) => said.push(m));
+    store.observe("/my");
+    store.openIssue(101, false);
+    store.openIssue(102, false);
+    const [, one, two] = store.get().tabs;
+
+    store.pin(two!.id);
+    expect(urls(store.get())).toEqual(["/issues/102", "/my", "/issues/101"]);
+    expect(went).toEqual([]);
+
+    // The pinned tab cannot be closed, and nothing changes but the message.
+    const before = store.get();
+    store.close(two!.id);
+    expect(store.get()).toBe(before);
+    expect(said.pop()).toMatch(/pinned/i);
+
+    store.unpin(two!.id);
+    expect(urls(store.get())).toEqual(["/issues/102", "/my", "/issues/101"]);
+
+    // With a pinned block to drop into, a normal tab dragged to its left is pinned.
+    store.pin(two!.id);
+    store.move(one!.id, 0);
+    expect(urls(store.get())).toEqual(["/issues/101", "/issues/102", "/my"]);
+    expect(store.get().tabs.map((t) => t.pinned === true)).toEqual([true, true, false]);
+    // And a pinned tab dragged past the block is unpinned where it lands.
+    store.move(two!.id, 2);
+    expect(urls(store.get())).toEqual(["/issues/101", "/my", "/issues/102"]);
+    expect(store.get().tabs.map((t) => t.pinned === true)).toEqual([true, false, false]);
+    expect(went).toEqual([]);
+  });
 });
