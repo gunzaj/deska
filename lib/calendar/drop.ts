@@ -120,7 +120,9 @@ export function planKey(task: Planned, key: PlanKey, tz: string, today: string):
     case "nextDay": {
       const day = addDays(task.dueDate, key === "nextDay" ? 1 : -1);
       if (day < today || day > addDays(today, PLAN_DAYS_AHEAD)) return null;
-      return planAt(task, day, start, tz, today);
+      // Only the day changes: a time off the quarter hour (09:10) stays as written.
+      const patch: PlanPatch = { dueDate: day, dueTime: task.dueTime };
+      return { patch, undo: before(task, patch), message: `Planned for ${planDayLabel(day, today)} ${task.dueTime}` };
     }
     case "shorter":
     case "longer":

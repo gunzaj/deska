@@ -115,6 +115,8 @@ describe("keyboard moves", () => {
   it("moves a day, from today to the last day the panel shows", () => {
     expect(planKey(timed, "nextDay", TZ, TODAY)?.patch).toMatchObject({ dueDate: "2026-12-02", dueTime: "10:00" });
     expect(planKey(timed, "prevDay", TZ, TODAY)).toBeNull();
+    // A time off the quarter hour is not rounded by a day move.
+    expect(planKey(task({ dueDate: TODAY, dueTime: "09:10" }), "nextDay", TZ, TODAY)?.patch).toMatchObject({ dueTime: "09:10" });
     const last = addDays(TODAY, PLAN_DAYS_AHEAD);
     expect(planKey(task({ dueDate: last, dueTime: "10:00" }), "nextDay", TZ, TODAY)).toBeNull();
   });
