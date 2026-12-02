@@ -41,6 +41,7 @@
 | C2a | in review | — | Planning on the Home Calendar panel ([CALENDAR-SPEC](CALENDAR-SPEC.md) §4, SPEC §4.11): the panel steps 14 days ahead; tasks drop on the grid, move, resize and take ⌥-arrow moves; migration 0011 (`tasks.duration_min`); branch `feat/home-calendar-planning` |
 
 ## Decisions to review
+- **CI e2e in shards** (2026-12-02). The mocked project's dev server reached `next dev`'s own memory limit near the end of its 258 tests (80 % of the 12 GB heap) and restarted itself mid-run, which failed whichever specs were running. CI now runs the mocked project as three shards, each a job with its own server (`--shard`, `checks.yml`); the job prints the server's peak memory, warns past 8 GB and fails with the cause if the server restarts. Not done: the mocked specs against a production build (the test identity is compiled out of it on purpose, `lib/e2e-bypass.ts`), and finding why `next dev` holds about 20 MB more per test. A local `pnpm test:e2e` is unchanged.
 - **Planning on the Home panel** (C2a, the maintainer's request in chat, 2026-12-01). Choices made while building:
   - **A drop moves the task's own due date and time** (decided by the maintainer): a Today task dropped on Thursday 14:00 is due Thursday 14:00 and leaves Today. There is no separate "planned at" time.
   - **14 days ahead**, not 7: the request was "at least 7", and one read of 15 days is well inside the route's 42. No past days.
