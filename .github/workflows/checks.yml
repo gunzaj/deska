@@ -99,14 +99,31 @@ jobs:
   # One project per job: each job has its own runner, so the three dev servers
   # never compete for one machine's memory (they did, and the 16 GB runner died
   # without a message).
+  #
+  # The mocked project is also split into shards, each a job with its own dev
+  # server, because `next dev` holds more memory with every spec it serves.
+  # Measured here as resident memory: 6 GB once the routes are warm, then 10 to
+  # 40 MB more per test (23 on average). One server living through all 256
+  # mocked tests ended at 11.4 to 11.9 GB and on many runs reached the limit
+  # below near the end. With three shards the heaviest one (the last:
+  # the task specs) peaked at 9.0 GB; four leave it room to grow. When the
+  # "Dev server memory" step warns, add a shard: one more line here, and the
+  # same total in `of` on every mocks line.
   e2e:
+    name: e2e (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.of) || '' }})
     needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        project: [mocks, e2e-db, mocks-settings]
+        include:
+          - { project: mocks, shard: 1, of: 4 }
+          - { project: mocks, shard: 2, of: 4 }
+          - { project: mocks, shard: 3, of: 4 }
+          - { project: mocks, shard: 4, of: 4 }
+          - { project: e2e-db }
+          - { project: mocks-settings }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -138,19 +155,69 @@ jobs:
           key: next-e2e-${{ matrix.project }}-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: next-e2e-${{ matrix.project }}-${{ runner.os }}-
       - name: pnpm test:e2e (${{ matrix.project }})
+        shell: bash
         env:
           E2E_PROJECT: ${{ matrix.project }}
-          # `next dev` restarts itself at 80 % of its heap limit, which it sets
-          # to half the RAM (so at 6.4 GB here), and a restart mid-run drops
-          # the mocked data and the warmed routes. The mocked server ends the
-          # run at 7.9 GB resident; alone on the runner it can have 12 GB.
+          SHARD: ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }}
+          # `next dev` restarts itself when its heap is 80 % full, and a restart
+          # mid-run drops connections, the mocked data and the warmed routes:
+          # the specs running at that moment fail with `socket hang up`,
+          # `ECONNRESET` or a timeout. The default limit is half the RAM (a
+          # restart at 6.4 GB of heap here, which even a warmed server is
+          # close to); alone on the runner the server can have 12 GB, so it
+          # restarts at 9.8 GB of heap. Raising this further is not the way
+          # out on a 16 GB runner: the shards above keep the server away from
+          # the limit.
           NODE_OPTIONS: --max-old-space-size=12288
-        run: pnpm test:e2e
+          # With the restart gone, a shard still lost a spec or two on most
+          # runs, a different one each time: `next dev` compiles a page on
+          # demand and holds every in-flight request while it does (bursts of
+          # 3 to 5 s), and now and then drops a connection. That is the dev
+          # server under a loaded runner, not the spec, so a failed test gets
+          # two more tries here. A test that needed one is reported as flaky
+          # (the "Flaky tests" step below warns), never silently passed; a
+          # local run has no retries unless it asks (playwright.config.ts).
+          E2E_RETRIES: 2
+        run: |
+          # The dev server's resident memory every 20 s, for the next step.
+          (while sleep 20; do ps -eo rss=,args= | awk '$2 == "next-server" { print $1 }'; done > "$RUNNER_TEMP/server-rss.txt" 2> /dev/null) &
+          trap "kill $!" EXIT
+          pnpm test:e2e $SHARD 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+      # The run's own evidence that the server stayed inside its memory: the
+      # peak, a warning when it has grown past 10 GB resident (runs without a
+      # restart have ended as high as 11.9 GB), and a failure that names the
+      # cause when the server did restart (the specs may even have passed
+      # around it; the next run's would not).
+      - name: Flaky tests
+        if: always()
+        shell: bash
+        run: |
+          # Playwright's summary line: "  3 flaky", then the tests' names. No such
+          # line is the usual case, and must not fail the step (`|| true`).
+          flaky=$(sed -E 's/\x1b\[[0-9;]*m//g' "$RUNNER_TEMP/e2e.log" 2>/dev/null | grep -E '^ +[0-9]+ flaky$' | tail -1 | tr -dc '0-9' || true)
+          if [ -n "$flaky" ]; then
+            echo "::warning::$flaky e2e test(s) passed only on a retry (see the end of the test step's log for their names)."
+            echo "Flaky e2e tests (passed on a retry): $flaky" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Dev server memory
+        if: always()
+        shell: bash
+        run: |
+          peak=$(sort -n "$RUNNER_TEMP/server-rss.txt" 2>/dev/null | tail -1)
+          peak_mb=$(( ${peak:-0} / 1024 ))
+          echo "Dev server peak resident memory: $peak_mb MB" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$peak_mb" -gt 10240 ]; then
+            echo "::warning::The dev server reached $peak_mb MB resident; it restarts itself at 9.8 GB of heap. Add a shard to the e2e matrix in checks.yml."
+          fi
+          if grep -q "approaching the used memory threshold" "$RUNNER_TEMP/e2e.log" 2>/dev/null; then
+            echo "::error::next dev restarted itself for memory during the run, which drops connections and the mocked data. Add a shard to the e2e matrix in checks.yml."
+            exit 1
+          fi
       - name: Upload the Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.project }}
+          name: playwright-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
           path: |
             playwright-report/
             test-results/
