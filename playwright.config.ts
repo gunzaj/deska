@@ -31,10 +31,12 @@ const SHARED_SETTINGS = /(ai-settings|user-menu|filters|release-team|settings-ti
 
 // `E2E_PROJECT=mocks pnpm test:e2e` runs one project and starts only its
 // server (each server below carries its project's name). A warmed `next dev`
-// holds about 4 GB and the mocked one grows to 7 GB while the specs run: the
-// three together filled a 16 GB CI runner, which then died without a message.
-// CI runs the projects one after another (checks.yml); a local run without the
-// variable runs everything together, as before.
+// holds about 6 GB and the mocked one grows past 11 GB while all its specs run:
+// the three together filled a 16 GB CI runner, which then died without a message.
+// CI runs each project in its own job, and the mocked one in shards
+// (`--shard`, checks.yml), so no dev server lives through every mocked test: it
+// restarts itself when its heap fills. A local run without the variable runs
+// everything together, as before.
 const PROJECTS = ["mocks", "mocks-settings", "e2e-db"];
 const ONLY = process.env.E2E_PROJECT;
 if (ONLY && !PROJECTS.includes(ONLY)) throw new Error(`E2E_PROJECT=${ONLY}: expected one of ${PROJECTS.join(", ")}`);
@@ -51,7 +53,8 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   // Retries hide a flaky test behind a green run, so there are none by default.
   // The reporters still mark a test that passed only on a second try as flaky;
-  // a run may ask for retries with E2E_RETRIES.
+  // a run may ask for retries with E2E_RETRIES. CI asks for two (checks.yml says
+  // why) and warns about every test that needed one.
   retries: Number(process.env.E2E_RETRIES ?? 0),
   forbidOnly: !!process.env.CI,
   // CI keeps the list too, so its log names each spec with its time. Each
