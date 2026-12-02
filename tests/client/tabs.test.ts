@@ -285,6 +285,25 @@ describe("pinned tabs", () => {
     expect(moveTab(s, "nope", 0)).toBe(s);
   });
 
+  it("a drop on the edge of the pinned block keeps the tab as it was", () => {
+    let s = three();
+    s = pinTab(s, idOf(s, "/my"));
+    s = pinTab(s, idOf(s, "/issues/100"));
+    expect(urls(s)).toEqual(["/my", "/issues/100", "/backlog"]);
+    // A pinned tab dragged to the end of the block stays pinned: the block is reordered.
+    s = moveTab(s, idOf(s, "/my"), 1);
+    expect(urls(s)).toEqual(["/issues/100", "/my", "/backlog"]);
+    expect(isPinned(s, idOf(s, "/my"))).toBe(true);
+    // Past the first normal tab it is unpinned.
+    s = moveTab(s, idOf(s, "/my"), 2);
+    expect(urls(s)).toEqual(["/issues/100", "/backlog", "/my"]);
+    expect(isPinned(s, idOf(s, "/my"))).toBe(false);
+    // A normal tab dropped on the edge stays normal.
+    s = moveTab(s, idOf(s, "/my"), 1);
+    expect(urls(s)).toEqual(["/issues/100", "/my", "/backlog"]);
+    expect(isPinned(s, idOf(s, "/my"))).toBe(false);
+  });
+
   it("a reopened tab never lands inside the pinned block", () => {
     let s = three();
     s = pinTab(s, idOf(s, "/my"));

@@ -255,7 +255,11 @@ export function moveTab(s: TabsState, id: string, to: number): TabsState {
   const rest = s.tabs.filter((t) => t.id !== id);
   const at = Math.max(0, Math.min(Math.round(to), rest.length));
   if (at === from) return s;
-  const pinned = at < pinnedCount(rest);
+  // On the edge of the pinned block a tab stays what it was: a pinned tab
+  // dropped there becomes the last pinned one (the block is reordered), a
+  // normal tab the first normal one.
+  const cut = pinnedCount(rest);
+  const pinned = at < cut || (at === cut && s.tabs[from]!.pinned === true);
   const tab: Tab = { ...s.tabs[from]!, pinned: pinned ? true : undefined };
   return { ...s, tabs: [...rest.slice(0, at), tab, ...rest.slice(at)] };
 }
