@@ -110,7 +110,7 @@ jobs:
   # "Dev server memory" step warns, add a shard: one more line here, and the
   # same total in `of` on every mocks line.
   e2e:
-    name: e2e (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.of) || '' }})
+    name: e2e (${{ matrix.project }}${{ matrix.shard && format(' {0}/{1}', matrix.shard, matrix.of) || '' }}${{ matrix.copy && format(' {0}', matrix.copy) || '' }})
     needs: versions
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -118,12 +118,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { project: mocks, shard: 1, of: 4 }
-          - { project: mocks, shard: 2, of: 4 }
-          - { project: mocks, shard: 3, of: 4 }
-          - { project: mocks, shard: 4, of: 4 }
-          - { project: e2e-db }
-          - { project: mocks-settings }
+          # Temporary: five copies of the last shard, with the server's output kept.
+          - { project: mocks, shard: 4, of: 4, copy: a }
+          - { project: mocks, shard: 4, of: 4, copy: b }
+          - { project: mocks, shard: 4, of: 4, copy: c }
+          - { project: mocks, shard: 4, of: 4, copy: d }
+          - { project: mocks, shard: 4, of: 4, copy: e }
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -159,6 +159,7 @@ jobs:
         env:
           E2E_PROJECT: ${{ matrix.project }}
           SHARD: ${{ matrix.shard && format('--shard={0}/{1}', matrix.shard, matrix.of) || '' }}
+          E2E_SERVER_STDOUT: 1
           # `next dev` restarts itself when its heap is 80 % full, and a restart
           # mid-run drops connections, the mocked data and the warmed routes:
           # the specs running at that moment fail with `socket hang up`,
@@ -173,7 +174,7 @@ jobs:
           # The dev server's resident memory every 20 s, for the next step.
           (while sleep 20; do ps -eo rss=,args= | awk '$2 == "next-server" { print $1 }'; done > "$RUNNER_TEMP/server-rss.txt" 2> /dev/null) &
           trap "kill $!" EXIT
-          pnpm test:e2e $SHARD 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          pnpm test:e2e $SHARD 2>&1 | while IFS= read -r line; do printf '%s %s\n' "$(date -u +%T.%N | cut -c1-12)" "$line"; done | tee "$RUNNER_TEMP/e2e.log" | grep -v -E '\[[a-z0-9-]+\] +(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS) '
       # The run's own evidence that the server stayed inside its memory: the
       # peak, a warning when it has grown past 10 GB resident (runs without a
       # restart have ended as high as 11.9 GB), and a failure that names the
@@ -193,11 +194,18 @@ jobs:
             echo "::error::next dev restarted itself for memory during the run, which drops connections and the mocked data. Add a shard to the e2e matrix in checks.yml."
             exit 1
           fi
+      - name: Upload the server log (temporary)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-log-${{ matrix.project }}-${{ matrix.shard }}-${{ matrix.copy }}
+          path: ${{ runner.temp }}/e2e.log
+          retention-days: 3
       - name: Upload the Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}
+          name: playwright-report-${{ matrix.project }}${{ matrix.shard && format('-{0}', matrix.shard) || '' }}${{ matrix.copy && format('-{0}', matrix.copy) || '' }}
           path: |
             playwright-report/
             test-results/

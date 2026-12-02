@@ -103,5 +103,8 @@ export default defineConfig({
       reuseExistingServer: !!process.env.E2E_REUSE,
       env: { ...e2eEnv, PORT: String(SETTINGS_PORT), DESKA_DB_DIR: "", NEXT_DIST_DIR: ".next-e2e-settings" },
     },
-  ].filter(wanted),
+  ]
+    .filter(wanted)
+    // Temporary: the servers' request and compile lines, for a diagnosis.
+    .map((s) => ({ ...s, stdout: process.env.E2E_SERVER_STDOUT ? ("pipe" as const) : ("ignore" as const) })),
 });
