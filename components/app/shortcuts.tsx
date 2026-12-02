@@ -180,8 +180,8 @@ export function GlobalShortcuts() {
             <h3 className="mb-1.5 text-dxs font-semibold text-faint">{g.title}</h3>
             <ul className={g.title === "Issue lists" || g.title === "Task lists" || g.title === "Triage mode" ? "grid gap-x-8 sm:grid-cols-2" : ""}>
               {g.keys.map(([keys, label]) => (
-                <li key={label} className="flex h-8 items-center justify-between gap-3">
-                  <span className="text-muted">{label}</span>
+                <li key={label} className="flex min-h-8 items-center justify-between gap-3 py-1">
+                  <span className="min-w-0 text-muted">{label}</span>
                   <span className="flex shrink-0 gap-1">
                     {keys.map((k, i) => (
                       <Kbd key={i}>{k}</Kbd>
