@@ -35,10 +35,11 @@
 | C1 Join | done | [#64](https://github.com/gunzaj/deska/pull/64) | Join from the meeting link in an event's notes; 1.5.0 |
 | Lists | done | [#65](https://github.com/gunzaj/deska/pull/65) | Built-in lists keep their own defaults (`ui.lists`); Customize Home edits in place; no migration; 1.5.0 |
 | Search | done | [#66](https://github.com/gunzaj/deska/pull/66) | Number-prefix search, look up uncached issues, Home panels pack by height; no migration; 1.5.0 |
-| 1.5.1 | merged, not tagged | [#67](https://github.com/gunzaj/deska/pull/67) | Quick add `#` suggestions fix; no `v1.5.1` tag or release yet |
-| Links | done | [#68](https://github.com/gunzaj/deska/pull/68) | Open any https link from an issue body in the default browser; in 1.5.1 (not tagged yet) |
+| 1.5.1 | released | [#67](https://github.com/gunzaj/deska/pull/67) | Quick add `#` suggestions fix; tagged `v1.5.1` and published 2026-12-02 |
+| Links | done | [#68](https://github.com/gunzaj/deska/pull/68) | Open any https link from an issue body in the default browser; in 1.5.1 |
 | Cleanup | done | [#69](https://github.com/gunzaj/deska/pull/69) | [CLEANUP-PLAN](CLEANUP-PLAN.md), five phases; rebased onto #68 |
 | C2a | in review | — | Planning on the Home Calendar panel ([CALENDAR-SPEC](CALENDAR-SPEC.md) §4, SPEC §4.11): the panel steps 14 days ahead; tasks drop on the grid, move, resize and take ⌥-arrow moves; migration 0011 (`tasks.duration_min`); branch `feat/home-calendar-planning` |
+| 1.5.2 | in review | — | Patch release: issue history in the panel ([#78](https://github.com/gunzaj/deska/pull/78)), due time field and reschedule from the row ([#76](https://github.com/gunzaj/deska/pull/76)), the Created toast opens the issue ([#80](https://github.com/gunzaj/deska/pull/80)), shortcuts dialog fix ([#77](https://github.com/gunzaj/deska/pull/77)); no migration; not tagged yet |
 
 ## Decisions to review
 - **CI e2e in shards** (2026-12-02). The mocked project's dev server reached `next dev`'s own memory limit near the end of its 256 tests (80 % of the 12 GB heap) and restarted itself mid-run, which failed whichever specs were running. CI now runs the mocked project as four shards, each a job with its own server (`--shard`, `checks.yml`); the job prints the server's peak resident memory, warns past 10 GB and fails with the cause if the server restarts. A local `pnpm test:e2e` is unchanged.
@@ -308,7 +309,8 @@
 - [ ] Try AI0 by hand on the built app (Settings → AI): with Claude Code installed and signed in, choose "Claude Code", Test connection should say it is installed and signed in; sign out (`claude` → /logout) and it should say not signed in. With a model server on your network (or any OpenAI-compatible endpoint), set the base URL, model and optional key, and check the test. AI1's issue triage is the first feature that uses it.
 - [ ] Try the write milestones by hand on a build made with `DESKA_WRITES=on` (see the item at the end of this list).
 - [ ] Try D15 by hand on the built app: with `gh` logged in, onboarding step 1 offers "Use my GitHub CLI login (signed in as …)"; check it connects without pasting, and that `gh auth refresh -h github.com -s read:project` is what it tells you when the scope is missing (needs your real login and org).
-- [ ] Tag and release `v1.5.1` (#67 is merged to `main`; the latest release is 1.5.0).
+- [x] Tag and release `v1.5.1` (published 2026-12-02).
+- [ ] Tag `v1.5.2` on `main` once the 1.5.2 release PR and #80 are merged; the release workflow builds the dmg and creates a draft release with `docs/release-notes-v1.5.2.md` to review and publish.
 - [ ] Delete the leftover draft release `v1.0.0` on the Releases page: a published `v1.0.0` exists next to it.
 - [ ] Create a **read-only** fine-grained PAT: resource owner = the org, repository access = only the one repo; Repository → Metadata: Read, Repository → Issues: Read, Organization → Projects: Read, Organization → Issue types: Read (optional); nothing else. Then run the probe (report lands in `private/findings/`):
   ```bash
