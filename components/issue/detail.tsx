@@ -272,7 +272,7 @@ function EventRow({ event, avatarUrl, external }: { event: IssueEvent; avatarUrl
         <Icon name={EVENT_ICON[event.kind] ?? "circleDot"} size={13} />
       </span>
       {/* Inline text, so a long title wraps like a sentence instead of dropping to its own line. */}
-      <p className="min-w-0 flex-1 pt-[3px] leading-5 [overflow-wrap:anywhere]">
+      <p className="min-w-0 flex-1 pt-[3px] [overflow-wrap:anywhere]">
         <span className="mr-1.5 inline-block align-middle">
           <Avatar login={event.actor} url={avatarUrl} size={16} />
         </span>
