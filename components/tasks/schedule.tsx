@@ -302,7 +302,12 @@ const OFFSETS = [
   { min: 15, label: "15 min before" },
   { min: 30, label: "30 min before" },
   { min: 60, label: "1 hour before" },
+  { min: 2 * 60, label: "2 hours before" },
+  { min: 4 * 60, label: "4 hours before" },
+  { min: 6 * 60, label: "6 hours before" },
+  { min: 12 * 60, label: "12 hours before" },
   { min: 24 * 60, label: "1 day before" },
+  { min: 7 * 24 * 60, label: "1 week before" },
 ];
 
 function describe(r: Task["reminders"][number], task: Task, tz: string): string {

@@ -8,6 +8,7 @@ import { DueChip, PriorityFlag, TaskCheck } from "./bits";
 import { LinkChip } from "./links";
 import { openTask, TASK_PARAM } from "./open-task";
 import { ColorDot, LabelChip } from "./organize";
+import { RescheduleChip } from "./reschedule";
 import { useTasks } from "./store";
 import { TASK_LIST_KEYS } from "@/lib/client/shortcuts";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
@@ -156,7 +157,12 @@ function TaskRowView({
           {task.title}
         </button>
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
-          {task.dueDate && <DueChip date={task.dueDate} time={task.dueTime} repeat={Boolean(task.recurrence)} today={today} now={now} done={done} />}
+          {task.dueDate &&
+            (done ? (
+              <DueChip date={task.dueDate} time={task.dueTime} repeat={Boolean(task.recurrence)} today={today} now={now} done />
+            ) : (
+              <RescheduleChip task={task as Task & { dueDate: string }} today={today} now={now} />
+            ))}
           {subs && subs.total > 0 && (
             <span className="inline-flex items-center gap-1 text-dxs text-faint" title="Sub-tasks done">
               <Icon name="list" size={12} />

@@ -44,7 +44,7 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   await expect(row).toBeVisible();
 
   // Delete from the panel.
-  await row.getByRole("button", { name: title }).click();
+  await row.getByRole("button", { name: title, exact: true }).click();
   await panel.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("dialog", { name: "Delete task" }).getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
@@ -69,7 +69,7 @@ test("tasks belong to this install: another GitHub account sees them and can cha
   const row = m.page.getByRole("listitem").filter({ hasText: title });
   await expect(row).toBeVisible();
   await expect(row.getByText("from alice")).toHaveCount(0);
-  await row.getByRole("button", { name: title }).click();
+  await row.getByRole("button", { name: title, exact: true }).click();
   const panel = m.page.getByRole("complementary", { name: "Task" });
   await expect(panel.getByRole("button", { name: "Delete task" })).toBeVisible();
   await expect(panel.getByText("Assignee")).toHaveCount(0);
@@ -417,7 +417,7 @@ test("sections: add one, file tasks in it, collapse it (kept after reload), move
   // Move it to another section from the panel.
   await page.request.post("/api/task-sections", { data: { projectId: project.id, name: "Build" } });
   await page.reload();
-  await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: title }).click();
+  await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: title, exact: true }).click();
   await panel.getByRole("button", { name: "Section: Design" }).click();
   await page.getByRole("option", { name: "Build" }).click();
   const build = page.getByRole("region", { name: "Build" });
