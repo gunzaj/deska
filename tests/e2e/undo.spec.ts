@@ -15,7 +15,7 @@ test("delete a task, Undo: it is back with its links and labels", async ({ brows
 
   await page.goto("/tasks");
   const row = page.getByRole("listitem").filter({ hasText: title });
-  await row.getByRole("button", { name: title }).click();
+  await row.getByRole("button", { name: title, exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Task" });
   await panel.getByRole("button", { name: "Delete task" }).click();
   await page.getByRole("dialog", { name: "Delete task" }).getByRole("button", { name: "Delete" }).click();
