@@ -28,6 +28,21 @@ describe("stored tabs (ADR-001)", async () => {
     expect(await readTabs()).toEqual({ tabs: [{ entries: ["/my"], index: 0 }, { entries: ["/issues/101"], index: 0 }], active: 1 });
   });
 
+  it("keeps a pinned tab pinned, first in the strip", async () => {
+    const res = await post({
+      tabs: [
+        { entries: ["/my"], index: 0 },
+        { entries: ["/issues/101"], index: 0, pinned: true },
+      ],
+      active: 1,
+    });
+    expect(res.status).toBe(200);
+    resetSettingsCache();
+    expect(await readTabs()).toEqual({ tabs: [{ entries: ["/issues/101"], index: 0, pinned: true }, { entries: ["/my"], index: 0 }], active: 0 });
+    // Only `true` means pinned: anything else is a plain tab.
+    expect((await post({ tabs: [{ entries: ["/my"], index: 0, pinned: false }], active: 0 })).status).toBe(400);
+  });
+
   it("refuses a malformed body", async () => {
     expect((await post({ tabs: "nope", active: 0 })).status).toBe(400);
     expect((await post({ tabs: [], active: 0, extra: 1 })).status).toBe(400);

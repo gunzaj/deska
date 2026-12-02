@@ -8,17 +8,21 @@ import {
   currentUrl,
   cycle,
   initTabs,
+  isPinned,
   isTabUrl,
   MAX_TABS,
+  moveTab,
   normalizeUrl,
   openTab,
   parseSaved,
+  pinTab,
   recordNavigation,
   reopenClosed,
   restore,
   serialize,
   setScroll,
   step,
+  unpinTab,
   type TabsState,
 } from "@/lib/client/tabs";
 
@@ -38,6 +42,11 @@ export type Store = {
   switchTo: (id: string) => void;
   close: (id: string) => void;
   reopen: () => void;
+  /** Pin a tab to the left of the strip, or unpin it back into the normal tabs. */
+  pin: (id: string) => void;
+  unpin: (id: string) => void;
+  /** Drag a tab to a new place: dropping into the pinned block pins it, out of it unpins it. */
+  move: (id: string, to: number) => void;
   number: (n: number) => void;
   cycle: (dir: 1 | -1) => void;
   step: (dir: 1 | -1) => void;
@@ -60,6 +69,12 @@ export type Store = {
 let keepAt = 0;
 export function keepStep() {
   keepAt = Date.now();
+}
+
+/** The next URL change replaces the current step even at another path: a redirect, not a page. */
+let replaceAt = 0;
+export function replaceStep() {
+  replaceAt = Date.now();
 }
 
 /** How long a tab's own navigation may take before a URL change counts as the user's again. */
@@ -176,10 +191,17 @@ export function createStore(saved: unknown, persist: boolean): Store {
     close: (id) => {
       const s = ensure();
       if (s.tabs.length <= 1) return;
+      if (isPinned(s, id)) {
+        notify("This tab is pinned. Unpin it to close it.");
+        return;
+      }
       // A reopened tab comes back where it was scrolled.
       show(closeTab(id === s.active ? setScroll(s, id, mainScroller()?.scrollTop ?? 0) : s, id));
     },
     reopen: () => show(reopenClosed(ensure())),
+    pin: (id) => set(pinTab(ensure(), id)),
+    unpin: (id) => set(unpinTab(ensure(), id)),
+    move: (id, to) => set(moveTab(ensure(), id, to)),
     number: (n) => show(activateNumber(ensure(), n)),
     cycle: (dir) => show(cycle(ensure(), dir)),
     step: (dir) => show(step(ensure(), dir)),
@@ -212,7 +234,9 @@ export function createStore(saved: unknown, persist: boolean): Store {
       }
       const keep = Date.now() - keepAt < 1000;
       keepAt = 0;
-      set(recordNavigation(ensure(), url, keep));
+      const replace = Date.now() - replaceAt < 1000;
+      replaceAt = 0;
+      set(recordNavigation(ensure(), url, keep, replace));
     },
     setNavigate: (f) => {
       navigate = f;

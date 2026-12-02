@@ -1,11 +1,12 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
 import { claimsAltArrow, keyboardBusy } from "@/lib/client/keyboard";
 import { createStore, type Store } from "./tab-store";
-import { Icon } from "../icons";
+import { Icon, type IconName } from "../icons";
+import { Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { rememberIssue } from "./open-issue";
 import { useAppData } from "./provider";
@@ -228,19 +229,46 @@ const PAGE_TITLES: Record<string, string> = {
   "/tasks/completed": "Completed",
 };
 
+/**
+ * The icon a page's tab shows. Each page has its own, so a pinned page tab
+ * collapsed to just its icon still says which page it is.
+ */
+function pageIcon(path: string): IconName {
+  if (path === "/home" || path === "/") return "home";
+  if (path === "/my") return "user";
+  if (path === "/watching") return "star";
+  if (path === "/backlog") return "list";
+  if (path === "/board") return "board";
+  if (path === "/epics") return "epic";
+  if (path === "/insights") return "chart";
+  if (path.startsWith("/settings")) return "sliders";
+  if (path === "/tasks") return "inbox";
+  if (path === "/tasks/today") return "star";
+  if (path === "/tasks/upcoming") return "calendar";
+  if (path === "/tasks/completed") return "circleCheck";
+  if (path.startsWith("/triage")) return "inbox";
+  if (path.startsWith("/releases")) return "rocket";
+  if (path.startsWith("/views")) return "table";
+  if (path.startsWith("/tasks/views/")) return "sliders";
+  if (path.startsWith("/tasks/p/")) return "box";
+  if (path.startsWith("/tasks/l/")) return "tag";
+  if (path.startsWith("/teams/")) return "users";
+  return "layers";
+}
+
 /** `titles` is the store's title version: a new title gives a new function, so labels follow it. */
 function useTabLabel(store: Store, titles: number) {
   const { byNumber } = useAppData();
   return useCallback(
-    (t: Tab): { label: string; issue: boolean } => {
+    (t: Tab): { label: string; issue: boolean; icon: IconName } => {
       const url = currentUrl(t);
       const n = issueOfUrl(url);
       if (n != null) {
         const i = byNumber.get(n);
-        return { label: i ? `#${n} ${i.title}` : `#${n}`, issue: true };
+        return { label: i ? `#${n} ${i.title}` : `#${n}`, issue: true, icon: "circleDot" };
       }
       const path = url.split("?")[0]!;
-      return { label: store.title(url) ?? PAGE_TITLES[path] ?? "Deska", issue: false };
+      return { label: store.title(url) ?? PAGE_TITLES[path] ?? "Deska", issue: false, icon: pageIcon(path) };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `titles` stands for what store.title() returns
     [byNumber, store, titles],
@@ -264,10 +292,16 @@ function HistoryButtons({ store, s }: { store: Store; s: TabsState }) {
   );
 }
 
+/** The line a dragged tab would land on. */
+function DropLine() {
+  return <div aria-hidden className="h-5 w-0.5 shrink-0 rounded-full bg-brand" data-tab-drop />;
+}
+
 /**
  * The strip above the content: Back and Forward, then the tabs once there are
- * two or more. With one tab only the buttons show, and only on a wide window
- * (a narrow one keeps the room for the page).
+ * two or more (or one pinned: a pin is a deliberate choice, so it shows). With
+ * one tab only the buttons show, and only on a wide window (a narrow one keeps
+ * the room for the page).
  */
 export function TabStrip() {
   const store = useTabs();
@@ -285,6 +319,12 @@ function Strip({ store }: { store: Store }) {
   const home = startPath(usePrefs().prefs.startPage, useTasksOnly());
   const [lit, setLit] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
+  /** The tab being dragged, if any, and where it would land. */
+  const [drag, setDrag] = useState<{ id: string; over: number } | null>(null);
+  const dragging = useRef<string | null>(null);
+  /** The tab whose right-click menu is open, anchored to the tab it was opened on. */
+  const [menu, setMenu] = useState<string | null>(null);
+  const menuAnchor = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!flash || Date.now() - flash.at > 1000) return;
     setLit(flash.id);
@@ -296,7 +336,9 @@ function Strip({ store }: { store: Store }) {
     list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [s.active]);
   const labels = useMemo(() => new Map(s.tabs.map((t) => [t.id, label(t)])), [s.tabs, label]);
-  const many = s.tabs.length >= 2;
+  const pinnedCount = s.tabs.filter((t) => t.pinned).length;
+  const many = s.tabs.length >= 2 || pinnedCount > 0;
+  const menued = menu ? s.tabs.find((t) => t.id === menu) : undefined;
   // The side panels start below the strip, so they never cover it (they only
   // sit beside the page on a wide window, where the strip always shows).
   useEffect(() => {
@@ -311,6 +353,16 @@ function Strip({ store }: { store: Store }) {
     const t = s.tabs[(i + s.tabs.length) % s.tabs.length]!;
     store.switchTo(t.id);
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-tab-id="${CSS.escape(t.id)}"]`)?.focus());
+  };
+
+  /** Where a drop at `clientX` lands: an insertion place in the strip, counting the dragged tab. */
+  const dropAt = (clientX: number): number => {
+    const els = Array.from(list.current?.querySelectorAll<HTMLElement>("[data-tab-id]") ?? []);
+    for (let i = 0; i < els.length; i++) {
+      const r = els[i]!.getBoundingClientRect();
+      if (clientX < r.left + r.width / 2) return i;
+    }
+    return els.length;
   };
 
   return (
@@ -335,56 +387,141 @@ function Strip({ store }: { store: Store }) {
             store.close(s.active);
           }
         }}
+        onDragOver={(e) => {
+          const id = dragging.current;
+          if (!id) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          const over = dropAt(e.clientX);
+          setDrag((d) => (d && d.over === over ? d : { id, over }));
+        }}
+        onDrop={(e) => {
+          const id = dragging.current;
+          dragging.current = null;
+          setDrag(null);
+          if (!id) return;
+          e.preventDefault();
+          const from = s.tabs.findIndex((t) => t.id === id);
+          // The strip counts the dragged tab; the model counts the tabs without it.
+          const to = dropAt(e.clientX);
+          store.move(id, to > from ? to - 1 : to);
+        }}
       >
-        {s.tabs.map((t) => {
+        {s.tabs.map((t, i) => {
           const on = t.id === s.active;
-          const { label: text, issue } = labels.get(t.id)!;
+          const { label: text, issue, icon } = labels.get(t.id)!;
+          const isPinned = t.pinned === true;
+          // A pinned page tab is only its icon until hovered, like a browser's;
+          // the page icons differ, so it still says which page it is.
+          const compact = isPinned && !issue;
+          const cls = on
+            ? "border border-line bg-surface text-fg shadow-raised"
+            : isPinned
+              ? "border border-line-soft bg-surface text-muted hover:bg-hover active:bg-active hover:text-fg"
+              : "border border-transparent text-muted hover:bg-hover active:bg-active hover:text-fg";
           return (
-            <div
-              key={t.id}
-              role="tab"
-              aria-selected={on}
-              tabIndex={on ? 0 : -1}
-              title={text}
-              data-tab-id={t.id}
-              data-flash={lit === t.id ? "" : undefined}
-              onClick={() => store.switchTo(t.id)}
-              onAuxClick={(e) => {
-                if (e.button !== 1) return;
-                e.preventDefault();
-                store.close(t.id);
-              }}
-              onMouseDown={(e) => {
-                if (e.button === 1) e.preventDefault();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
+            <Fragment key={t.id}>
+              {drag && drag.over === i && <DropLine />}
+              <div
+                role="tab"
+                aria-selected={on}
+                aria-label={compact ? text : undefined}
+                tabIndex={on ? 0 : -1}
+                title={text}
+                draggable
+                data-tab-id={t.id}
+                data-pinned={isPinned ? "" : undefined}
+                data-flash={lit === t.id ? "" : undefined}
+                onClick={() => store.switchTo(t.id)}
+                onContextMenu={(e) => {
                   e.preventDefault();
-                  store.switchTo(t.id);
-                }
-              }}
-              className={`group flex h-7 min-w-[7rem] max-w-[14rem] flex-1 cursor-default items-center gap-1.5 rounded-lg pl-2.5 pr-1 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${
-                on ? "border border-line bg-surface text-fg shadow-raised" : "border border-transparent text-muted hover:bg-hover active:bg-active hover:text-fg"
-              } ${lit === t.id ? "ring-2 ring-brand-border" : ""}`}
-            >
-              <Icon name={issue ? "circleDot" : "layers"} size={12} className="shrink-0 text-faint" />
-              <span className="min-w-0 flex-1 truncate">{text}</span>
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label={`Close ${text}`}
-                title="Close tab (⌘W)"
-                onClick={(e) => {
-                  e.stopPropagation();
+                  menuAnchor.current = e.currentTarget;
+                  setMenu(t.id);
+                }}
+                onAuxClick={(e) => {
+                  if (e.button !== 1) return;
+                  e.preventDefault();
                   store.close(t.id);
                 }}
-                className={`grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-active hover:text-fg ${on ? "" : "opacity-0 group-hover:opacity-100"}`}
+                onMouseDown={(e) => {
+                  if (e.button === 1) e.preventDefault();
+                }}
+                onDragStart={(e) => {
+                  dragging.current = t.id;
+                  e.dataTransfer.effectAllowed = "move";
+                  // A type of its own: dropped elsewhere (a note, a text field) it must not paste an id.
+                  e.dataTransfer.setData("application/x-deska-tab", t.id);
+                  setDrag({ id: t.id, over: -1 });
+                }}
+                onDragEnd={() => {
+                  dragging.current = null;
+                  setDrag(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    store.switchTo(t.id);
+                  }
+                }}
+                className={`group flex h-7 cursor-default items-center rounded-lg text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${cls} ${
+                  compact ? "w-9 shrink-0 justify-center px-0 transition-[width] duration-150 hover:w-[8.5rem] hover:justify-start hover:gap-1.5 hover:px-2" : "min-w-[7rem] max-w-[14rem] flex-1 gap-1.5 pl-2.5 pr-1"
+                } ${drag?.id === t.id ? "opacity-40" : ""} ${lit === t.id ? "ring-2 ring-brand-border" : ""}`}
               >
-                <Icon name="x" size={12} />
-              </button>
-            </div>
+                <Icon name={isPinned && !compact ? "pin" : icon} size={12} className={`shrink-0 ${isPinned && !compact ? "text-brand-text" : "text-faint"}`} />
+                <span className={`min-w-0 flex-1 truncate ${compact ? "hidden group-hover:block" : ""}`}>{text}</span>
+                {isPinned ? (
+                  // A pinned tab has no close button: it has to be unpinned first.
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    aria-label={`Unpin ${text}`}
+                    title="Unpin tab"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      store.unpin(t.id);
+                    }}
+                    className={`size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100 ${compact ? "hidden group-hover:grid" : "grid"}`}
+                  >
+                    <Icon name="pinOff" size={12} />
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`Pin ${text}`}
+                      title="Pin tab"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        store.pin(t.id);
+                      }}
+                      className="grid size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
+                    >
+                      <Icon name="pin" size={12} />
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      aria-label={`Close ${text}`}
+                      title="Close tab (⌘W)"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        store.close(t.id);
+                      }}
+                      className={`grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-active hover:text-fg ${on ? "" : "opacity-0 group-hover:opacity-100"}`}
+                    >
+                      <Icon name="x" size={12} />
+                    </button>
+                  </>
+                )}
+              </div>
+              {pinnedCount > 0 && i === pinnedCount - 1 && pinnedCount < s.tabs.length && (
+                <div aria-hidden className="mx-0.5 h-4 w-px shrink-0 rounded-full bg-line" data-pinned-divider />
+              )}
+            </Fragment>
           );
         })}
+        {drag && drag.over === s.tabs.length && <DropLine />}
       </div>
       )}
       {many && (
@@ -398,6 +535,25 @@ function Strip({ store }: { store: Store }) {
         <Icon name="plus" size={14} />
       </button>
       )}
+      <Popover anchor={menuAnchor} open={menued != null} onClose={() => setMenu(null)} label="Tab actions" width={180}>
+        {menued && (
+          <div className="p-1">
+            <button
+              type="button"
+              onClick={() => {
+                const id = menued.id;
+                setMenu(null);
+                if (menued.pinned) store.unpin(id);
+                else store.pin(id);
+              }}
+              className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm hover:bg-hover"
+            >
+              <Icon name={menued.pinned ? "pinOff" : "pin"} size={13} className="text-faint" />
+              {menued.pinned ? "Unpin tab" : "Pin tab"}
+            </button>
+          </div>
+        )}
+      </Popover>
     </div>
   );
 }
