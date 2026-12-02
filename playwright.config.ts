@@ -7,7 +7,10 @@ const e2eEnv = {
   GITHUB_PROJECT_NUMBER: "7",
   E2E_AUTH_BYPASS: "1",
   E2E_BYPASS_ACK: "i-understand",
+  E2E_KEEP_PAGES: process.env.E2E_KEEP_PAGES ?? "1",
 };
+// Temporary: the servers' stdout (compile and request lines) for a measurement.
+const SERVER_STDOUT = process.env.E2E_SERVER_STDOUT ? ("pipe" as const) : ("ignore" as const);
 
 // The three servers take consecutive ports from E2E_PORT_BASE, so a second
 // checkout (a worktree, a second run) starts on its own base and never talks to
@@ -103,5 +106,7 @@ export default defineConfig({
       reuseExistingServer: !!process.env.E2E_REUSE,
       env: { ...e2eEnv, PORT: String(SETTINGS_PORT), DESKA_DB_DIR: "", NEXT_DIST_DIR: ".next-e2e-settings" },
     },
-  ].filter(wanted),
+  ]
+    .filter(wanted)
+    .map((s) => ({ ...s, stdout: SERVER_STDOUT })),
 });
