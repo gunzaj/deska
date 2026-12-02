@@ -178,3 +178,57 @@ test("Back and Forward walk the issues the panel showed: buttons, keys and the m
   await expect(forward).toBeDisabled();
   await context.close();
 });
+
+test("a tab can be pinned: it sits leftmost, has no close button, and refuses to close", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/issues");
+  await page.locator("[data-issue='102'] [data-peek-title]").click({ modifiers: ["ControlOrMeta"] });
+  await page.locator("[data-issue='101'] [data-peek-title]").click({ modifiers: ["ControlOrMeta"] });
+  await expect(tabs(page)).toHaveCount(3);
+  await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(0);
+
+  // Hovering a tab offers the pin; pinning moves it to the left end of the strip.
+  const pinned = tabs(page).filter({ hasText: "#101 Sub: dashboard widget" });
+  await pinned.hover();
+  await pinned.getByRole("button", { name: "Pin #101 Sub: dashboard widget" }).click();
+  await expect(tabs(page).nth(0)).toHaveAttribute("data-pinned", "");
+  await expect(tabs(page).nth(0)).toContainText("#101 Sub: dashboard widget");
+  await expect(pinned).toHaveCount(1);
+  // A pinned tab has no close button of its own.
+  await expect(pinned.getByRole("button", { name: /^Close / })).toHaveCount(0);
+  await expect(page.locator("[data-pinned-divider]")).toHaveCount(1);
+
+  // ⌘W on it changes nothing, and says why.
+  await pinned.click();
+  await expect(page).toHaveURL(/\/issues\/101$/);
+  await page.keyboard.press("ControlOrMeta+w");
+  await expect(tabs(page)).toHaveCount(3);
+  await expect(page.locator('[role="status"] [data-toast]').filter({ hasText: /pinned/i })).toBeVisible();
+
+  // The right-click menu unpins it, back among the normal tabs.
+  await pinned.click({ button: "right" });
+  await page.getByRole("dialog", { name: "Tab actions" }).getByRole("button", { name: "Unpin tab" }).click();
+  await expect(tabs(page).nth(0)).not.toHaveAttribute("data-pinned", "");
+  await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(0);
+  await expect(pinned.getByRole("button", { name: /^Close / })).toHaveCount(1);
+  await context.close();
+});
+
+test("a pinned page tab shows only its page icon; dragging into the pinned block pins", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/issues");
+  await page.getByRole("link", { name: "Home", exact: true }).first().click({ modifiers: ["ControlOrMeta"] });
+  await expect(tabs(page)).toHaveCount(2);
+  const home = tabs(page).nth(1);
+  await home.hover();
+  await home.getByRole("button", { name: "Pin Home" }).click();
+  await expect(tabs(page).nth(0)).toHaveAttribute("data-pinned", "");
+  await expect(tabs(page).nth(0)).toHaveAttribute("aria-label", "Home");
+
+  // Dragging another tab to the left of the pinned one pins it there.
+  const other = tabs(page).nth(1);
+  await other.dragTo(tabs(page).nth(0), { targetPosition: { x: 2, y: 12 } });
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(2);
+  await context.close();
+});

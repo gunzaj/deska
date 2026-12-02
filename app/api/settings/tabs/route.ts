@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const body = z
   .object({
-    tabs: z.array(z.object({ entries: z.array(z.string().max(2000)).max(50), index: z.number().int() }).strict()).max(30),
+    tabs: z.array(z.object({ entries: z.array(z.string().max(2000)).max(50), index: z.number().int(), pinned: z.literal(true).optional() }).strict()).max(30),
     active: z.number().int(),
   })
   .strict();
