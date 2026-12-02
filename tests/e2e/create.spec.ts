@@ -74,8 +74,13 @@ test("the form sends title, body, Type, labels, assignees, milestone and the map
       { field: "dim:PVTSSF_acme_team", next: "c0000002" },
     ]),
   });
-  await expect(page.locator("[data-toast]").filter({ hasText: "Created #999." })).toBeVisible();
+  const created = page.locator("[data-toast]").filter({ hasText: "Created #999." });
+  await expect(created).toBeVisible();
   await expect(page.getByRole("dialog", { name: "Create issue" })).toHaveCount(0);
+  // Clicking the toast opens the new issue in the side panel, and the toast goes.
+  await created.locator("[data-toast-open]").click();
+  await expect(page).toHaveURL(/[?&]issue=999\b/);
+  await expect(created).toHaveCount(0);
   await context.close();
 });
 
