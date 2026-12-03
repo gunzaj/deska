@@ -41,7 +41,7 @@
 | C2a | done | [#73](https://github.com/gunzaj/deska/pull/73) | Planning on the Home Calendar panel ([CALENDAR-SPEC](CALENDAR-SPEC.md) §4, SPEC §4.11): the panel steps 14 days ahead; tasks drop on the grid, move, resize and take ⌥-arrow moves; migration 0011 (`tasks.duration_min`) |
 | 1.5.2 | released | [#81](https://github.com/gunzaj/deska/pull/81) | Patch release: issue history in the panel ([#78](https://github.com/gunzaj/deska/pull/78)), due time field and reschedule from the row ([#76](https://github.com/gunzaj/deska/pull/76)), the Created toast opens the issue ([#80](https://github.com/gunzaj/deska/pull/80)), shortcuts dialog fix ([#77](https://github.com/gunzaj/deska/pull/77)); no migration; tagged `v1.5.2` and published 2026-12-02 |
 | C5 | done | [#82](https://github.com/gunzaj/deska/pull/82) | Tasks linked to calendar meetings ([CALENDAR-SPEC](CALENDAR-SPEC.md) §7a, SPEC §4.11): link from the task panel, compose, `@`, a meeting's popover or a drop on a meeting; the copies are refreshed on every calendar read; helper command `event`; migration 0012 (`task_meetings`); in 1.5.3. The by-hand checks on a real calendar are open (Maintainer to-do) |
-| 1.5.3 | in review | — | Patch release: tasks linked to calendar meetings ([#82](https://github.com/gunzaj/deska/pull/82)); migration 0012; not tagged yet |
+| 1.5.3 | in review | [#83](https://github.com/gunzaj/deska/pull/83) | Patch release: tasks linked to calendar meetings ([#82](https://github.com/gunzaj/deska/pull/82)); migration 0012; not tagged yet |
 
 ## Decisions to review
 - **Tasks for a meeting (C5, 2026-12-03, CALENDAR-SPEC §7a, SPEC §4.11).** Decisions C5-A to C5-K were asked and answered in chat before building. Where the build had to choose:
