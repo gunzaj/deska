@@ -547,11 +547,12 @@ async function boot() {
     if (m?.type === "calendar-request") {
       const id = m.id;
       const cmd = m.cmd;
-      const args = { from: m.from, to: m.to, calendarIds: m.calendarIds };
+      const args = { from: m.from, to: m.to, calendarIds: m.calendarIds, eventId: m.eventId };
       void (async () => {
         if (!calendar) throw new Error("calendar helper is not available");
         if (cmd === "status") return calendar.status();
         if (cmd === "calendars") return calendar.calendars();
+        if (cmd === "event") return calendar.event(typeof args.eventId === "string" ? args.eventId : "");
         const ids = Array.isArray(args.calendarIds) ? args.calendarIds.filter((x): x is string => typeof x === "string") : [];
         return calendar.events(args.from ?? "", args.to ?? "", ids);
       })().then(

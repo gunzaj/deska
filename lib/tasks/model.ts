@@ -5,6 +5,9 @@ import { z } from "zod";
 import { isIsoDate, isTimeZone } from "./dates";
 import { isValidRule } from "./recurrence";
 import { filterSchema, type Filter } from "../views/view";
+import { meetingRefsSchema, type TaskMeeting } from "../calendar/meeting-link";
+
+export type { MeetingRef, TaskMeeting } from "../calendar/meeting-link";
 
 /** Deska's own scale (§12.1): P1 Urgent … P4 Low. Independent of project Priority. */
 export type Priority = 1 | 2 | 3 | 4;
@@ -50,6 +53,8 @@ export type TaskCore = {
   completedAt: string | null;
   completedBy: string | null;
   links: TaskLink[];
+  /** Calendar meetings the task is for (one occurrence each), with the copy Deska keeps. */
+  meetings: TaskMeeting[];
   createdAt: string;
   updatedAt: string;
 };
@@ -169,6 +174,8 @@ export const createTaskSchema = z
     recurrence: recurrence.nullable().default(null),
     reminders: reminders.default([]),
     links: linkNumbers.default([]),
+    /** Meetings to link, with the copy the browser read from the calendar. */
+    meetings: meetingRefsSchema.default([]),
     parentId: uuid.nullable().default(null),
     /** The creator's project; null = Inbox. */
     projectId: uuid.nullable().default(null),
@@ -177,7 +184,7 @@ export const createTaskSchema = z
     /** Label names; unknown ones are created for the viewer (§12.4 `+label`). */
     labels: labelNames.default([]),
   })
-  .refine((t) => t.title.length > 0 || t.links.length > 0, { message: "title required", path: ["title"] })
+  .refine((t) => t.title.length > 0 || t.links.length > 0 || t.meetings.length > 0, { message: "title required", path: ["title"] })
   .refine((t) => !t.dueTime || t.dueDate, { message: "a due time needs a due date", path: ["dueTime"] })
   .refine((t) => !t.recurrence || t.dueDate, { message: "a recurring task needs a due date", path: ["recurrence"] });
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;
@@ -200,6 +207,8 @@ export const patchTaskSchema = z
     endRecurrence: z.boolean(),
     /** The full new set of linked numbers. */
     links: linkNumbers,
+    /** The full new set of linked meetings. One already linked keeps the copy Deska has. */
+    meetings: meetingRefsSchema,
     /** Viewer's own filing: project (null = Inbox) and manual order. */
     projectId: uuid.nullable(),
     position: z.number().finite(),

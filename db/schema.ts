@@ -365,6 +365,31 @@ export const taskLinks = pgTable(
   (t) => [primaryKey({ columns: [t.taskId, t.targetNodeId] }), index("task_links_target_idx").on(t.targetNodeId)],
 );
 
+// A task's links to calendar meetings (SPEC §4.11, CALENDAR-SPEC §7a). One row
+// per linked occurrence: `occurrence` is the original date of one occurrence of
+// a repeating meeting and '' for a single meeting (part of the key, so never
+// null). The title and times are Deska's copy of the meeting, refreshed when
+// the calendar is read (C-F amended); `removed_at` is set when a read covering
+// the meeting's time no longer found it.
+export const taskMeetings = pgTable(
+  "task_meetings",
+  {
+    taskId: uuid("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    eventId: text("event_id").notNull(),
+    occurrence: text("occurrence").notNull().default(""),
+    calendarId: text("calendar_id").notNull(),
+    title: text("title").notNull().default(""),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    removedAt: timestamp("removed_at", { withTimezone: true }),
+    position: integer("position").notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.eventId, t.occurrence] }), index("task_meetings_event_idx").on(t.eventId), index("task_meetings_starts_idx").on(t.startsAt)],
+);
+
 // Personal task projects (SPEC §12.3). Each user's Inbox is virtual: a task
 // with no placement for that user is in their Inbox.
 export const taskProjects = pgTable(

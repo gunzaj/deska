@@ -9,11 +9,15 @@ import { tokenKey, type Token } from "@/lib/tasks/quick-add";
  * transparent text so the caret, selection and IME still behave natively.
  *
  * Backspace right after a highlighted token turns it back into plain text
- * instead of deleting a character. Typing `@` (people), `#` (issues),
- * `+` (labels) or `=` (projects) opens suggestions.
+ * instead of deleting a character. Typing `#` (issues), `+` (labels),
+ * `=` (projects) or `@` (meetings) opens suggestions.
  */
-export type Suggestion = { id: string; label: string; insert: string; icon?: ReactNode; hint?: string };
-export type Trigger = "#" | "+" | "=";
+/**
+ * `insert` replaces the typed word. With `onPick`, the word is removed instead
+ * and the host attaches the choice itself (a meeting becomes a chip, SPEC §4.11).
+ */
+export type Suggestion = { id: string; label: string; insert: string; icon?: ReactNode; hint?: string; onPick?: () => void };
+export type Trigger = "#" | "+" | "=" | "@";
 export type SuggestFn = (trigger: Trigger, query: string) => Suggestion[];
 
 const TOKEN_STYLE: Record<Token["kind"], string> = {
@@ -65,7 +69,7 @@ export function QuickAddInput({
 
   // The word being typed, if it starts with a trigger character.
   const before = value.slice(0, caret);
-  const m = /(?:^|\s)([#+=])([^\s#+=]*)$/.exec(before);
+  const m = /(?:^|\s)([#+=@])([^\s#+=@]*)$/.exec(before);
   const trigger = m ? (m[1] as Trigger) : null;
   const query = m?.[2] ?? "";
   const wordStart = m ? caret - query.length - 1 : -1;
@@ -79,9 +83,12 @@ export function QuickAddInput({
   useEffect(() => onSuggestCount?.(items.length), [items.length, onSuggestCount]);
 
   const pick = (s: Suggestion) => {
-    const next = `${value.slice(0, wordStart)}${s.insert} ${value.slice(caret).replace(/^\S*/, "").trimStart()}`;
-    onChange(next);
-    const pos = wordStart + s.insert.length + 1;
+    const rest = value.slice(caret).replace(/^\S*/, "").trimStart();
+    // A choice the host attaches itself leaves no text behind.
+    const head = s.onPick ? value.slice(0, wordStart) : `${value.slice(0, wordStart)}${s.insert} `;
+    s.onPick?.();
+    onChange(head + rest);
+    const pos = head.length;
     // Set now so the next render doesn't read the old caret against the new text.
     setCaret(pos);
     requestAnimationFrame(() => input.current?.setSelectionRange(pos, pos));

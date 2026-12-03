@@ -79,7 +79,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   reminders: [],
   completedAt: null,
   completedBy: null,
-  links: [],
+  links: [], meetings: [],
   createdAt: "2026-10-01T00:00:00Z",
   updatedAt: "2026-10-01T00:00:00Z",
   projectId: null,

@@ -2,7 +2,9 @@
 // browser (CALENDAR-SPEC §2.2, §3). Framework-free and free of Node imports.
 //
 // Event data is read from macOS on demand and lives in memory only: it is never
-// written to the database, a log, a backup or an AI input (§2, C-F).
+// written to a log or a backup (§2, C-F). The one exception, decided by the
+// maintainer: a meeting a task links keeps a copy of its title and times with
+// the task (lib/calendar/meeting-link.ts, SPEC §4.11).
 
 /** What macOS says about the Calendars permission (CALENDAR-SPEC §2.2). */
 export const CALENDAR_STATUSES = ["notDetermined", "denied", "restricted", "fullAccess", "writeOnly"] as const;
@@ -77,6 +79,8 @@ export type CalendarEventsResponse = {
   readAt: string;
   /** The drawing rules the panel needs, so it does not ask twice (§3.2). */
   prefs: { hideDeclined: boolean; weekStart: "monday" | "sunday"; workStart: string; workEnd: string };
+  /** A meeting a task links was found changed or gone by this read: the browser reloads its tasks (SPEC §4.11). */
+  meetingsChanged?: boolean;
 };
 
 /** A JSON fixture for tests and dev (`DESKA_CALENDAR_FIXTURE`), never used by a packaged build. */

@@ -32,6 +32,8 @@ export type PlanTaskCandidate = {
   priority: Priority;
   /** The task's project name; null for an Inbox task. */
   project: string | null;
+  /** The meetings the task is for, as `meetingForAi` names them (SPEC §4.11). */
+  meetings?: string[];
   /** The task's `updated_at`: part of the input hash, never sent. */
   version: string;
 };
@@ -120,7 +122,8 @@ const trim = (text: string, max: number) => (text.length <= max ? text : `${text
 /** The task's line in the tasks block: its id, title, due date, priority and project. */
 function taskLine(t: PlanTaskCandidate): string {
   const due = t.dueDate ? `${t.dueDate}${t.dueTime ? ` ${t.dueTime}` : ""}` : "no date";
-  return `[${t.id}] ${t.title} — due ${due}, priority P${t.priority}, ${t.project ? `project ${t.project}` : "Inbox"}`;
+  const meetings = t.meetings?.length ? `, for meeting ${t.meetings.join(" and ")}` : "";
+  return `[${t.id}] ${t.title} — due ${due}, priority P${t.priority}, ${t.project ? `project ${t.project}` : "Inbox"}${meetings}`;
 }
 
 /** The issue's line in the issues block: its number, title, state, milestone due date and snooze. */
@@ -146,7 +149,7 @@ function data(input: PlanMyDayInput): { label: string; text: string }[] {
  * stored plan shows "Outdated · Run again" (SPEC §4.9).
  */
 export function planVersion(input: Pick<PlanMyDayInput, "today" | "tasks" | "issues">): string {
-  const tasks = input.tasks.map((t) => [t.id, t.version, t.title, t.dueDate, t.dueTime, t.priority, t.project]);
+  const tasks = input.tasks.map((t) => [t.id, t.version, t.title, t.dueDate, t.dueTime, t.priority, t.project, ...(t.meetings?.length ? [t.meetings] : [])]);
   const issues = input.issues.map((i) => [i.number, i.version, i.title, i.state, i.dueOn, i.snoozedUntil]);
   return `${input.today}#${JSON.stringify([tasks, issues])}`;
 }

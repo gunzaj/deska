@@ -17,6 +17,8 @@ import { aiCall, TaskAssistChips, useTaskAssist, type TaskAssistChoices } from "
 import { useComposeFields } from "./compose-fields";
 import { DueInput, priorityLabel, PriorityPicker } from "./bits";
 import { AddLinkButton, LinkChip } from "./links";
+import { AddMeetingButton, MeetingChip, meetingItems, useMeetingChoices } from "../calendar/meeting-links";
+import { eventKey, meetingKey, meetingRefOf, MEETINGS_MAX, type MeetingRef } from "@/lib/calendar/meeting-link";
 import { ColorDot, LabelPickerFor, ProjectPickerFor } from "./organize";
 import { openTask } from "./open-task";
 import { useToday } from "./notifications";
@@ -116,6 +118,8 @@ export function ComposeForm({
 }) {
   // Links attached outside the text: the item quick add was opened from, or picked by hand.
   const [attached, setAttached] = useState<number[]>([]);
+  // Meetings the task is for (§4.11): from the popover it was opened from, `@`, or the button.
+  const [meetings, setMeetings] = useState<MeetingRef[]>([]);
   const [text, setText] = useState("");
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [description, setDescription] = useState("");
@@ -127,6 +131,9 @@ export function ComposeForm({
   const assist = useTaskAssist();
   const { today, now, tz } = clock;
   const byNumber = issues?.byNumber;
+  // The calendar is read when `@` is typed, not on every open. Typing `@`
+  // again later reads again (at most once a minute), so a failed read is retried.
+  const meetingChoices = useMeetingChoices(text.includes("@"), today, tz);
 
   const activeProjects = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const projectNames = useMemo(() => activeProjects.map((p) => p.name), [activeProjects]);
@@ -169,13 +176,14 @@ export function ComposeForm({
     setShowDesc(false);
     resetFields();
     setAttached(prefill.links ?? []);
+    setMeetings(prefill.meetings ?? []);
     resetAssist();
   }, [prefill, resetAssist, resetFields]);
 
   const aiIssue = ai?.issueNumber != null ? Number(ai.issueNumber) : null;
   const links = [...new Set([...attached, ...parsed.links, ...(aiIssue != null ? [aiIssue] : [])])];
-  // An empty title takes the first linked item's title (§12.1).
-  const fallbackTitle = links[0] != null ? (byNumber?.get(links[0])?.title ?? "") : "";
+  // An empty title takes the first linked item's title (§12.1), else the meeting's.
+  const fallbackTitle = (links[0] != null ? (byNumber?.get(links[0])?.title ?? "") : "") || (meetings[0]?.title.trim() ?? "");
   const title = ai?.title ?? parsed.title;
   const canSubmit = Boolean(title || fallbackTitle);
 
@@ -205,6 +213,24 @@ export function ComposeForm({
       const fresh = q && /^\p{L}[\p{L}\p{N}_-]*$/u.test(q) && !labels.some((l) => l.name.toLowerCase() === needle) ? [{ id: `+new:${q}`, label: `Create label “${q}”`, insert: `+${q}`, icon: <Icon name="plus" size={12} className="text-faint" /> }] : [];
       return [...found, ...fresh];
     }
+    if (trigger === "@") {
+      // Only meetings that match: `@` stays ordinary text otherwise (an
+      // address, a name), and "Link meeting" says why the calendar is out of reach.
+      // A task with all the meetings it can link is offered no more ("Link meeting" says so).
+      if (meetingChoices.state !== "ready" || meetings.length >= MEETINGS_MAX) return [];
+      const events = meetingChoices.events;
+      return meetingItems(events, meetings, tz, new Date(), q).map((it) => ({
+        id: `@${it.id}`,
+        label: it.label,
+        insert: "",
+        hint: `${it.section} · ${String(it.hint)}`,
+        icon: <Icon name="calendar" size={12} className="text-faint" />,
+        onPick: () => {
+          const event = events.find((e) => eventKey(e) === it.id);
+          if (event) setMeetings((list) => [...list, meetingRefOf(event)]);
+        },
+      }));
+    }
     return [];
   };
 
@@ -221,7 +247,7 @@ export function ComposeForm({
     submitting.current = true;
     setBusy(true);
     const resultId = assist.resultId;
-    const t = await onCreate({ title, description, dueDate, dueTime, tz, recurrence, priority, links, projectId, labels: labelNames, parentId: prefill.parentId ?? null, sectionId });
+    const t = await onCreate({ title, description, dueDate, dueTime, tz, recurrence, priority, links, meetings, projectId, labels: labelNames, parentId: prefill.parentId ?? null, sectionId });
     submitting.current = false;
     setBusy(false);
     if (!t) return;
@@ -235,6 +261,7 @@ export function ComposeForm({
       setDescription("");
       fields.reset();
       setAttached([]);
+      setMeetings([]);
     } else {
       onCreated(t.id);
     }
@@ -264,7 +291,7 @@ export function ComposeForm({
           onRevert={revert}
           onSubmit={() => void submit(false)}
           suggest={suggest}
-          placeholder={fallbackTitle ? `What to do? Empty uses “${fallbackTitle}”` : "e.g. Finish the send flow spec tomorrow high @bob"}
+          placeholder={fallbackTitle ? `What to do? Empty uses “${fallbackTitle}”` : "e.g. Prepare the send flow spec tomorrow high @weekly"}
         />
         {parsed.tokens.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Recognised properties">
@@ -304,6 +331,18 @@ export function ComposeForm({
             ))}
           </div>
         )}
+        {meetings.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Meetings">
+            {meetings.map((m) => (
+              <span key={meetingKey(m)} className="inline-flex items-center">
+                <MeetingChip meeting={{ ...m, removed: false }} compact />
+                <button type="button" onClick={() => setMeetings((list) => list.filter((x) => meetingKey(x) !== meetingKey(m)))} aria-label={`Detach ${m.title || "meeting"}`} className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
+                  <Icon name="x" size={11} />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
         {showDesc ? (
           <textarea
             aria-label="Description"
@@ -326,6 +365,7 @@ export function ComposeForm({
         <ProjectPickerFor projects={projects} value={projectId} onChange={fields.pick.projectId} />
         <LabelPickerFor labels={labels} value={labelNames} onChange={fields.pick.labels} />
         {issues && canAddLinks && <AddLinkButton linked={links} onAdd={(n) => setAttached((a) => [...a, n])} />}
+        <AddMeetingButton linked={meetings} onAdd={(m) => setMeetings((list) => [...list, m])} />
       </div>
       {error && (
         <p role="alert" className="px-4 pb-2 text-dsm text-critical">
@@ -334,7 +374,7 @@ export function ComposeForm({
       )}
       <div className="flex items-center gap-1.5 border-t border-line px-3 py-2.5">
         <span className="min-w-0 flex-1 truncate text-dxs text-faint">
-          <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> — Backspace on a highlight keeps it as text
+          <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
         </span>
         <button
           type="button"

@@ -102,7 +102,8 @@ test("quick add parses properties, and Backspace keeps a highlight as text", asy
   const chips = dialog.getByLabel("Recognised properties");
   await expect(chips.getByText("Tomorrow")).toBeVisible();
   await expect(chips.getByText("P1 Urgent")).toBeVisible();
-  // There are no assignees (§4.6): @bob is plain title text, with no suggestions and no chip.
+  // There are no assignees (§4.6): @bob is plain title text, with no chip. `@`
+  // suggests meetings (§4.11), and with no calendar here none matches.
   await expect(chips.getByText("@bob")).toHaveCount(0);
   await expect(page.getByRole("listbox", { name: "Suggestions" })).toHaveCount(0);
 

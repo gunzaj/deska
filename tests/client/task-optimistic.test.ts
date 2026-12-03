@@ -21,7 +21,7 @@ const task = (over: Partial<Task> = {}): Task => ({
   reminders: [],
   completedAt: null,
   completedBy: null,
-  links: [],
+  links: [], meetings: [],
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-01T00:00:00.000Z",
   projectId: null,
@@ -69,6 +69,13 @@ describe("optimistic edits (T-4)", () => {
 });
 
 describe("a late answer (T-15)", () => {
+  it("linked meetings: a kept one keeps its copy and mark, a new one shows at once", () => {
+    const kept = { eventId: "EV-1", occurrence: null, calendarId: "work", title: "Weekly sync", start: "2026-12-04T09:00:00.000Z", end: "2026-12-04T09:30:00.000Z", allDay: false, removed: true };
+    const added = { eventId: "EV-2", occurrence: "2026-12-07T08:00:00.000Z", calendarId: "work", title: "Standup", start: "2026-12-07T08:00:00.000Z", end: "2026-12-07T08:15:00.000Z", allDay: false };
+    const o = optimisticFields(task({ meetings: [kept] }), { meetings: [{ ...kept, title: "Stale" }, added, added] }, []);
+    expect(o.meetings).toEqual([kept, { ...added, removed: false }]);
+  });
+
   it("does not bring back a task deleted meanwhile, but a create or restore adds it", () => {
     const answer = task({ updatedAt: "2026-10-02T00:00:00.000Z" });
     expect(mergeServerTask([], answer, false)).toEqual([]);

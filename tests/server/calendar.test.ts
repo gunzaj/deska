@@ -14,6 +14,9 @@ const state = vi.hoisted(() => ({
   saved: [] as unknown[],
   known: undefined as string[] | undefined,
   calendarsFail: false,
+  refreshed: [] as { ids: string[]; calendarIds: string[] }[],
+  meetingsChanged: false,
+  refreshFails: false,
 }));
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
@@ -35,6 +38,14 @@ vi.mock("@/lib/calendar/provider", () => ({
     return state.calendars;
   },
   calendarEvents: async () => state.events,
+  calendarEvent: async (id: string) => state.events.find((e) => e.id === id) ?? null,
+}));
+vi.mock("@/lib/tasks/meeting-refresh", () => ({
+  refreshLinkedMeetings: async (read: { events: { id: string }[]; calendarIds: string[] }) => {
+    state.refreshed.push({ ids: read.events.map((e) => e.id), calendarIds: read.calendarIds });
+    if (state.refreshFails) throw new Error("db down");
+    return state.meetingsChanged;
+  },
 }));
 
 const eventsRoute = await import("@/app/api/calendar/events/route");
@@ -72,6 +83,9 @@ beforeEach(() => {
   state.saved = [];
   state.known = undefined;
   state.calendarsFail = false;
+  state.refreshed = [];
+  state.meetingsChanged = false;
+  state.refreshFails = false;
 });
 
 describe("GET /api/calendar/events (§2.2, §3.2)", () => {
@@ -96,6 +110,26 @@ describe("GET /api/calendar/events (§2.2, §3.2)", () => {
     expect(body.events[0]!.calendarTitle).toBe("Work");
     expect(body.events[0]!.joinUrl).toBe("https://acme.zoom.us/j/1");
     expect(body.prefs.workStart).toBe("08:00");
+  });
+
+  it("passes every event read, declined ones too, to the linked-meeting refresh and says when a link changed (SPEC §4.11)", async () => {
+    state.events = [
+      ev({ id: "sync", calendarId: "work", start: "2026-11-27T10:00:00Z", end: "2026-11-27T11:00:00Z" }),
+      ev({ id: "declined", calendarId: "work", start: "2026-11-27T09:00:00Z", end: "2026-11-27T09:30:00Z", myStatus: "declined" }),
+    ];
+    state.meetingsChanged = true;
+    let body = (await (await eventsRoute.GET(get(`/api/calendar/events?${DAY}`))).json()) as { events: { id: string }[]; meetingsChanged: boolean };
+    // Hidden from the panel, but still there: a declined meeting is not "removed".
+    expect(body.events.map((e) => e.id)).toEqual(["sync"]);
+    expect(state.refreshed).toEqual([{ ids: ["sync", "declined"], calendarIds: ["work"] }]);
+    expect(body.meetingsChanged).toBe(true);
+
+    // A failed refresh never fails the read.
+    state.refreshFails = true;
+    const res = await eventsRoute.GET(get(`/api/calendar/events?${DAY}`));
+    expect(res.status).toBe(200);
+    body = (await res.json()) as typeof body;
+    expect(body).toMatchObject({ meetingsChanged: false, events: [{ id: "sync" }] });
   });
 
   it("offers Join from the link the helper found in the notes when URL and location have none", async () => {

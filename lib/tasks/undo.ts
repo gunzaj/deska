@@ -23,6 +23,7 @@ export function undoPatchOf(task: Task, patch: PatchTaskInput, labels: TaskLabel
   }
   if (patch.labels !== undefined) undo.labels = task.labels.flatMap((id) => labels.find((l) => l.id === id)?.name ?? []);
   if (patch.links !== undefined) undo.links = task.links.map((l) => l.number);
+  if (patch.meetings !== undefined) undo.meetings = task.meetings.map(({ removed: _r, ...m }) => m);
   return undo;
 }
 

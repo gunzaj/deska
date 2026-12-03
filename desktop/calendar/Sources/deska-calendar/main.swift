@@ -4,14 +4,17 @@
 //      {"id":2,"cmd":"requestAccess"}
 //      {"id":3,"cmd":"calendars"}
 //      {"id":4,"cmd":"events","from":"…","to":"…","calendarIds":["…"]}
+//      {"id":5,"cmd":"event","eventId":"…"}   (one event by ID, or null)
 // Out: {"id":1,"ok":true,"result":"fullAccess"}
 //      {"event":"changed"}                    (Calendar.app or a sync changed)
 //
 // Only the fields of §2.2 are read: never attendee names or emails (a count
 // only). An event's notes are searched here for one thing, a meeting link on
 // the allowlist below (Google Meet and Teams put theirs only there); the link
-// is all that leaves this process, never the notes' text. Anything that is not one of the four commands is
+// is all that leaves this process, never the notes' text. Anything that is not one of the five commands is
 // refused, so this tool cannot write to a calendar (C3 adds the only writes).
+// `event` finds one event a task links to (SPEC §4.11) when it was not in a
+// read: moved far away, or deleted. It returns the same fields as `events`.
 //
 // The app keeps this process running for as long as Deska runs and kills it on
 // quit; there is no state on disk.
@@ -159,7 +162,10 @@ func eventObject(_ event: EKEvent) -> [String: Any] {
         "allDay": event.isAllDay,
         "organizerIsMe": event.organizer?.isCurrentUser ?? false,
         "attendeeCount": event.attendees?.count ?? 0,
-        "isRecurring": event.hasRecurrenceRules,
+        // One occurrence that was moved or edited on its own is detached from
+        // its series and has no recurrence rules, but it is still an occurrence:
+        // a task's link to it is keyed by its original date (SPEC §4.11).
+        "isRecurring": event.hasRecurrenceRules || event.isDetached,
     ]
     if let me { object["myStatus"] = participantStatus(me.participantStatus) }
     if let zone = event.timeZone { object["timeZone"] = zone.identifier }
@@ -227,6 +233,17 @@ func handle(_ line: String) {
         }
         let predicate = store.predicateForEvents(withStart: from, end: to, calendars: chosen)
         reply(id, store.events(matching: predicate).map(eventObject))
+
+    case "event":
+        guard let eventId = raw["eventId"] as? String, !eventId.isEmpty, eventId.count <= 500 else {
+            fail(id, "invalid event id")
+            return
+        }
+        if let event = store.event(withIdentifier: eventId) {
+            reply(id, eventObject(event))
+        } else {
+            reply(id, NSNull())
+        }
 
     default:
         // The whole interface: anything else is refused (§2.2).

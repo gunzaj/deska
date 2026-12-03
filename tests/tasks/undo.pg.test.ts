@@ -26,6 +26,7 @@ function task(p: Partial<StoredTask> = {}): StoredTask {
     completedAt: null,
     completedBy: null,
     links: [{ kind: "issue", nodeId: "I_x", number: 101 }],
+    meetings: [],
     createdAt: now,
     updatedAt: now,
     deletedAt: null,
@@ -113,7 +114,7 @@ describe("undo (Postgres)", () => {
     const spy = vi.spyOn(PostgresTaskRepo.prototype, "insertLabel").mockRejectedValueOnce(new Error("label table down"));
     try {
       await expect(
-        createTask("alice", { title: "Ship it", labels: ["urgent"], links: [], reminders: [], priority: 4, projectId: null, parentId: null, description: "", dueDate: null, dueTime: null, recurrence: null } as never),
+        createTask("alice", { title: "Ship it", labels: ["urgent"], links: [], meetings: [], reminders: [], priority: 4, projectId: null, parentId: null, description: "", dueDate: null, dueTime: null, recurrence: null } as never),
       ).rejects.toThrow("label table down");
     } finally {
       spy.mockRestore();

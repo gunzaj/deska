@@ -145,13 +145,21 @@ export class CalendarHelper {
     return Array.isArray(list) ? list.filter(isEvent).map(pickEvent) : [];
   }
 
+  /** The event with this ID wherever it is now; null when the calendar has none (a linked meeting, SPEC §4.11). */
+  async event(eventId: string): Promise<CalendarEvent | null> {
+    if (typeof eventId !== "string" || !eventId || eventId.length > 500) throw new Error("invalid event id");
+    if (this.fixture) return this.fixture.status === "fullAccess" ? (this.fixture.events.find((e) => e.id === eventId) ?? null) : null;
+    const found = await this.request("event", { eventId });
+    return isEvent(found) ? pickEvent(found) : null;
+  }
+
   stop(): void {
     this.failAll(new Error("calendar helper stopped"));
     this.child?.kill();
     this.child = null;
   }
 
-  private request(cmd: "status" | "calendars" | "events" | "requestAccess", args: Record<string, unknown> = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<unknown> {
+  private request(cmd: "status" | "calendars" | "events" | "event" | "requestAccess", args: Record<string, unknown> = {}, timeoutMs = REQUEST_TIMEOUT_MS): Promise<unknown> {
     const child = this.ensureChild();
     const id = this.nextId++;
     return new Promise((resolve, reject) => {

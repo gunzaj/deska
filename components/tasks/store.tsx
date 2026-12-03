@@ -5,13 +5,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
 import { mergeServerTask, optimisticFields } from "@/lib/client/task-optimistic";
-import type { CreateTaskInput, PatchTaskInput, Task, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
+import type { CreateTaskInput, MeetingRef, PatchTaskInput, Task, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { Dialog } from "../ui/dialog";
 import { useToast } from "../ui/toast";
 import { btn } from "../ui/popover";
 
 /** What quick add opens with: the issue it came from, the view's project or date (§12.4). */
-export type ComposePrefill = { links?: number[]; projectId?: string | null; sectionId?: string | null; dueDate?: string | null; parentId?: string | null };
+export type ComposePrefill = { links?: number[]; meetings?: MeetingRef[]; projectId?: string | null; sectionId?: string | null; dueDate?: string | null; parentId?: string | null };
 
 export type CreateInput = Partial<CreateTaskInput> & { title: string };
 

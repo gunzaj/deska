@@ -3,15 +3,19 @@
 // Home → Calendar (CALENDAR-SPEC §3.2, §4.4): a day's meetings on a compact
 // grid, the next meeting, and a read-only popover with Join and Open in
 // Calendar. The arrows step through today and the two weeks after it. A task
-// dropped on the grid gets that day and time in Deska; nothing here edits a
-// calendar, the panel only reads the server route.
+// dropped on the grid gets that day and time in Deska; one dropped on a meeting
+// is linked to it, and the meeting's popover lists its tasks (SPEC §4.11).
+// Nothing here edits a calendar, the panel only reads the server route.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PLAN_DAYS_AHEAD } from "@/lib/calendar/drop";
-import { countMeetings, eventTimeLabel, eventZoneNote, nextMeeting } from "@/lib/calendar/layout";
+import { countMeetings, nextMeeting } from "@/lib/calendar/layout";
+import { eventKey, meetingRefOf } from "@/lib/calendar/meeting-link";
 import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { Icon } from "../icons";
-import { Popover, btn } from "../ui/popover";
+import { btn } from "../ui/popover";
+import { EventPopover } from "./event-popover";
+import { MeetingTasks, tasksByMeeting } from "./meeting-links";
 import { connectCalendars, type CalendarFeed } from "./use-calendar";
 import { CalendarDayGrid } from "./day-grid";
 import { usePlanning } from "./use-planning";
@@ -55,59 +59,6 @@ function NextLine({ events, tz }: { events: readonly CalendarEventView[]; tz: st
   );
 }
 
-function EventPopover({ event, anchor, onClose, tz }: { event: CalendarEventView; anchor: React.RefObject<HTMLElement | null>; onClose: () => void; tz: string }) {
-  const zone = eventZoneNote(event, tz);
-  const bridge = typeof window === "undefined" ? undefined : window.deska?.calendar;
-  return (
-    <Popover anchor={anchor} open onClose={onClose} width={300}>
-      <div className="space-y-2 p-3.5 text-dsm" data-calendar-popover>
-        <p className="pr-4 font-semibold">{event.title}</p>
-        <p className="text-muted">
-          <span data-calendar-popover-time>{eventTimeLabel(event, tz)}</span>
-          {zone && <span className="text-faint"> · {zone}</span>}
-        </p>
-        <p className="flex items-center gap-1.5 text-muted">
-          <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: event.calendarColor }} />
-          <span className="truncate" data-calendar-popover-calendar>
-            {event.calendarTitle}
-          </span>
-        </p>
-        {event.location && (
-          <p className="break-words text-muted" data-calendar-popover-location>
-            {event.location}
-          </p>
-        )}
-        {event.attendeeCount > 0 && (
-          <p className="flex items-center gap-1.5 text-muted" data-calendar-popover-attendees>
-            <Icon name="users" size={12} className="shrink-0 text-faint" />
-            {event.attendeeCount} {event.attendeeCount === 1 ? "person" : "people"}
-          </p>
-        )}
-        <div className="flex flex-wrap items-center gap-2 border-t border-line-soft pt-2.5">
-          {event.joinUrl && (
-            <a
-              href={event.joinUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={btn.primary}
-              data-calendar-join
-              onClick={onClose}
-            >
-              Join
-            </a>
-          )}
-          {bridge && (
-            <button type="button" className={btn.outline} data-calendar-open-app onClick={() => void bridge.openEvent(event.id).then(onClose, onClose)}>
-              <Icon name="external" size={12} />
-              Open in Calendar
-            </button>
-          )}
-        </div>
-      </div>
-    </Popover>
-  );
-}
-
 export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: string; tz: string }) {
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState(false);
@@ -125,7 +76,8 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
   const unavailable = status === "unavailable";
   const events = data?.events ?? [];
   const last = addDays(today, PLAN_DAYS_AHEAD);
-  const { tasks } = useTasks();
+  const { tasks, openCompose, toggleComplete } = useTasks();
+  const byMeeting = useMemo(() => tasksByMeeting(tasks), [tasks]);
   const planning = usePlanning({ day, tz, today, onDay: setDay });
   // Tasks due on a later day with no time are listed above the grid, to be
   // dragged onto it. Today's are in My work, next to this panel.
@@ -233,6 +185,7 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
               emptyNote={day === today ? "No meetings today" : day === addDays(today, 1) ? "Nothing tomorrow" : `Nothing on ${weekdayName(day)}`}
               tasks={tasks}
               untimed={untimed}
+              linked={byMeeting}
               planning={planning}
               onOpen={(event, el) => {
                 anchor.current = el;
@@ -252,7 +205,18 @@ export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: 
             setOpen(null);
             anchor.current = null;
           }}
-        />
+        >
+          <MeetingTasks
+            tasks={byMeeting.get(eventKey(open.event)) ?? []}
+            onToggle={toggleComplete}
+            onOpen={() => setOpen(null)}
+            onAdd={() => {
+              const meeting = meetingRefOf(open.event);
+              setOpen(null);
+              openCompose({ meetings: [meeting] });
+            }}
+          />
+        </EventPopover>
       )}
       {/* The count is also read by Home's context line; keep the calculation in one place. */}
       <span className="sr-only" data-calendar-count>
