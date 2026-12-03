@@ -15,7 +15,8 @@ import * as schema from "./schema";
 
 export type Db = PgliteDatabase<typeof schema>;
 
-type Instance = { dir: string; pg: PGlite; db: Db; migrated?: Promise<void> };
+/** `close` is `closeDb`: the desktop server entry is compiled apart from this module and stops through it. */
+type Instance = { dir: string; pg: PGlite; db: Db; migrated?: Promise<void>; close(): Promise<void> };
 type QueryListener = (sql: string) => void;
 const KEY = Symbol.for("deska.db");
 const LISTENERS = Symbol.for("deska.db.queryListeners");
@@ -63,7 +64,7 @@ function instance(): Instance {
     throw e;
   }
   const logger = { logQuery: (q: string) => listeners().forEach((l) => l(q)) };
-  const created: Instance = { dir, pg, db: drizzle(pg, { schema, logger }) };
+  const created: Instance = { dir, pg, db: drizzle(pg, { schema, logger }), close: closeDb };
   g[KEY] = created;
   return created;
 }
@@ -104,9 +105,13 @@ export function ensureMigrated(): Promise<void> {
   return inst.migrated;
 }
 
+/** Close the database and give its directory back (the pid lockfile), also when the close itself fails. */
 export async function closeDb(): Promise<void> {
   const cur = g[KEY];
   g[KEY] = undefined;
-  if (cur && !cur.pg.closed) await cur.pg.close();
-  if (cur && !cur.dir.startsWith("memory://")) releaseDbLock(cur.dir);
+  try {
+    if (cur && !cur.pg.closed) await cur.pg.close();
+  } finally {
+    if (cur && !cur.dir.startsWith("memory://")) releaseDbLock(cur.dir);
+  }
 }

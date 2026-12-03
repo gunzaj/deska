@@ -3,9 +3,11 @@
 // daily backup check and the reminder loop.
 import { sql } from "drizzle-orm";
 import { dbDir, getDb } from "@/db";
+import { isDatabaseInUse } from "@/db/lock";
 import { prepareDatabase } from "../db-bootstrap";
 import { backupDir, backupIfDue, syncMirror } from "../backup/files";
-import { setDbState } from "../backup/recover";
+import { LocalDataError } from "../backup/local-data";
+import { dbState, setDbState } from "../backup/recover";
 import { startOutboxWorker } from "../outbox/worker-loop";
 import { syncService } from "../sync/service";
 import { startReminderService } from "./reminders";
@@ -28,6 +30,14 @@ export async function openDatabase(): Promise<boolean> {
     setDbState(true);
     return true;
   } catch (e) {
+    // Another process holds the directory (db/lock.ts): nothing is wrong with
+    // the database, so recovery must not offer to replace it.
+    if (isDatabaseInUse(e)) {
+      const message = e instanceof Error ? e.message : String(e);
+      console.error(`deska: the database is in use: ${message}`);
+      setDbState(false, message, true);
+      return false;
+    }
     // Drizzle wraps the real reason ("PGlite failed to initialize...") as the cause.
     const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : null;
     const message = `Database ${step}: ${cause ?? (e instanceof Error ? e.message : String(e))}`;
@@ -35,6 +45,18 @@ export async function openDatabase(): Promise<boolean> {
     setDbState(false, message);
     return false;
   }
+}
+
+/**
+ * "Try again" in the desktop shell's dialog, after the database was found open
+ * in another process: open it now and, when that works, start the services
+ * the launch skipped.
+ */
+export async function retryOpenDatabase(): Promise<{ ok: boolean }> {
+  if (!dbState().inUse) throw new LocalDataError("The database is not waiting for another process; there is nothing to retry.", 409);
+  const ok = await openDatabase();
+  if (ok && process.env.DESKA_DESKTOP === "1") startDesktopServices();
+  return { ok };
 }
 
 /** A backup now if the newest is a day old, then again whenever the hour check finds it so; each check also copies what the second backup folder lacks. */
