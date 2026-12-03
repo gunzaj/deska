@@ -4,8 +4,14 @@
  * the browser is in, so light and dark can never drift apart. The user's theme
  * choice (html[data-theme]) decides which scheme that is; without one the OS
  * does (prefers-color-scheme).
+ *
+ * This block is also the "default" colour theme: themes.css re-tints the
+ * surfaces and the brand accent per html[data-color-theme], and the picker
+ * puts data-color-theme="default" on a swatch to show this palette inside a
+ * themed page.
  */
-:root {
+:root,
+[data-color-theme="default"] {
   color-scheme: light dark;
   --bg: light-dark(#f4f5f7, #151719); /* surfaceFillPage */
   --sunken: light-dark(#e6e8eb, #0e0f10); /* surfaceFillSunken */

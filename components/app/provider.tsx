@@ -12,10 +12,10 @@ import { ToastProvider } from "../ui/toast";
 import { Loading } from "./loading";
 import { useIssueData, withViewer } from "./use-issue-data";
 import { useSyncStatus, type SyncState } from "./use-sync-status";
-import { useTheme, type Theme } from "./use-theme";
+import { useTheme, type ColorTheme, type Theme } from "./use-theme";
 import { useViews } from "./use-views";
 
-export type { Theme } from "./use-theme";
+export type { ColorTheme, Theme } from "./use-theme";
 
 /** Issue rows and everything derived from them; changes only when the data does. */
 type DataCtx = {
@@ -66,7 +66,7 @@ type ViewsCtx = {
   clearListPref: (key?: string) => Promise<boolean>;
 };
 
-type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void };
+type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void; colorTheme: ColorTheme; setColorTheme: (t: ColorTheme) => void };
 
 /** Everything in one object. Prefer the narrow hooks: this one re-renders on every change. */
 type Ctx = DataCtx & SyncCtx & ViewsCtx & ThemeCtx;
@@ -167,7 +167,7 @@ function Loaded({
     initialTaskViews,
     initialListPrefs,
   );
-  const { theme, setTheme } = useTheme();
+  const { theme, setTheme, colorTheme, setColorTheme } = useTheme();
 
   const dataValue = useMemo<DataCtx>(() => {
     const { meta, issues } = data;
@@ -204,7 +204,7 @@ function Loaded({
     () => ({ views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref }),
     [views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref],
   );
-  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme }), [theme, setTheme]);
+  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme }), [theme, setTheme, colorTheme, setColorTheme]);
 
   return (
     <DataContext.Provider value={dataValue}>
