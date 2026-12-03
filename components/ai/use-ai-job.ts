@@ -6,6 +6,7 @@
 // job back on screen. Here one generation counter decides what may still apply.
 import { useCallback, useRef, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
+import { goneJob, readJobPoll, type JobPoll } from "@/lib/client/ai-poll";
 import { usePoll } from "@/lib/client/poll";
 
 export type AiJob = {
@@ -52,6 +53,8 @@ export function useAiJob(onEnd?: (job: Job) => void): AiJob {
   // restart the poll and fetch again at once.
   const idRef = useRef<string | null>(null);
   idRef.current = job?.id ?? null;
+  const jobRef = useRef<Job | null>(null);
+  jobRef.current = job;
 
   const settle = useCallback((next: Job) => {
     if (next.state === "cancelled") setJob(null);
@@ -88,20 +91,24 @@ export function useAiJob(onEnd?: (job: Job) => void): AiJob {
   );
 
   const poll = useCallback(async () => {
-    const id = idRef.current;
-    if (!id) return;
+    const current = jobRef.current;
+    if (!current) return;
     const my = gen.current;
-    let next: Job;
+    let answer: JobPoll;
     try {
-      next = ((await (await fetch(`/api/ai/jobs/${id}`, { cache: "no-store" })).json()) as { job: Job }).job;
+      const res = await fetch(`/api/ai/jobs/${current.id}`, { cache: "no-store" });
+      answer = readJobPoll(res.status, await res.json().catch(() => null));
     } catch {
       return; // a transient poll failure: try again next tick
     }
     // A cancel, a new run or a new subject happened while this answer was in flight.
     if (my !== gen.current) return;
-    if (next.state === "cancelled") return settle(next);
-    if (next.state === "done" || next.state === "error") return settle(next);
-    setJob(next);
+    if (answer.kind === "retry") return;
+    // The server lost the job (a restart, or it was pruned): it ends here as failed
+    // instead of being polled, and answered 404, forever.
+    const next = answer.kind === "gone" ? goneJob(current, new Date().toISOString()) : answer.job;
+    if (ACTIVE(next)) setJob(next);
+    else settle(next);
   }, [settle]);
   usePoll(poll, { every: 800, enabled: running });
 

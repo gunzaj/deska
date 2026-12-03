@@ -6,6 +6,7 @@ import { usePanelFocus } from "../app/panel-focus";
 import { useNarrow } from "../app/use-narrow";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { closePeek, PEEK_PARAM } from "../app/open-issue";
+import { ErrorBoundary, PanelError } from "../ui/error-boundary";
 import { IssueDetailView } from "./detail";
 
 /** Keep a dragged panel wide enough to read and narrow enough to leave the list. */
@@ -107,7 +108,10 @@ export function IssuePeek() {
       >
         <span aria-hidden className="h-10 w-px rounded-full bg-line-field transition-colors group-hover:bg-brand-border group-focus-visible:bg-brand-border" />
       </div>
-      <IssueDetailView key={n} number={n} mode="peek" onClose={closePeek} />
+      {/* A broken issue shows a message in the panel; the list behind it keeps working. */}
+      <ErrorBoundary key={n} fallback={(retry) => <PanelError onRetry={retry} onClose={closePeek} />}>
+        <IssueDetailView number={n} mode="peek" onClose={closePeek} />
+      </ErrorBoundary>
     </aside>
   );
 }
