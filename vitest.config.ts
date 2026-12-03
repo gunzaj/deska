@@ -32,6 +32,10 @@ export default defineConfig({
           include: ["tests/**/*.pg.test.ts"],
           setupFiles: ["tests/setup/network.ts", "tests/setup/db.ts"],
           pool: "forks",
+          // A PGlite migration takes about a second alone and several on a busy
+          // machine (the whole suite, other work): the defaults (5 s, 10 s) flake.
+          testTimeout: 20_000,
+          hookTimeout: 30_000,
         },
       },
     ],
