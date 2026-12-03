@@ -25,7 +25,7 @@ function row(p: Partial<StoredTask>): StoredTask {
     reminders: [],
     completedAt: null,
     completedBy: null,
-    links: [],
+    links: [], meetings: [],
     createdAt: now,
     updatedAt: now,
     deletedAt: null,

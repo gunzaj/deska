@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { addDays, daysBetween, localToday, shiftInstant, zonedToUtc } from "./dates";
 import { tasksChanged } from "../desktop/events";
-import type { CreateTaskInput, PatchTaskInput, Reminder, ReminderInput, Task, TaskLabel, TaskLink, TaskProject, TaskSection } from "./model";
+import { meetingKey, uniqueMeetings } from "../calendar/meeting-link";
+import type { CreateTaskInput, MeetingRef, PatchTaskInput, Reminder, ReminderInput, Task, TaskLabel, TaskLink, TaskMeeting, TaskProject, TaskSection } from "./model";
 import { DEFAULT_REMINDER_TIME } from "./notify";
+import { rollMeetings } from "./meeting-roll";
 import { nextOccurrence, pinMonthDay, repinMonthDay } from "./recurrence";
 import { taskRepo, type StoredTask, type TaskRepo } from "./repo";
 import { bad, noResolve, notFound, type Resolve, type Result } from "./result";
@@ -29,6 +31,16 @@ function resolveLinks(numbers: number[], resolve: Resolve, existing: TaskLink[] 
     else links.push({ kind: r.kind, nodeId: r.nodeId, number: r.number });
   }
   return { links, missing };
+}
+
+/**
+ * The meetings to keep (§4.11): one per occurrence, in the order asked. A
+ * meeting already linked keeps the copy Deska has (a later calendar read
+ * refreshes it); a new one takes the copy the browser read.
+ */
+function resolveMeetings(refs: MeetingRef[], existing: TaskMeeting[] = []): TaskMeeting[] {
+  const kept = new Map(existing.map((m) => [meetingKey(m), m]));
+  return uniqueMeetings(refs).map((r) => kept.get(meetingKey(r)) ?? { ...r, occurrence: r.occurrence ? new Date(r.occurrence).toISOString() : null, start: new Date(r.start).toISOString(), end: new Date(r.end).toISOString(), removed: false });
 }
 
 /**
@@ -119,8 +131,9 @@ async function prepareTask(repo: TaskRepo, me: string, input: CreateTaskInput, r
     const section = await ownSection(repo, me, input.sectionId);
     if (input.parentId || !section || section.projectId !== input.projectId) return bad("unknown section");
   }
-  // An empty title takes the first linked item's title (§12.1).
-  const title = input.title || (links[0] ? resolve(links[0].number)?.title : "") || "";
+  const meetings = resolveMeetings(input.meetings ?? []);
+  // An empty title takes the first linked item's title (§12.1), else the meeting's.
+  const title = input.title || (links[0] ? resolve(links[0].number)?.title : "") || meetings[0]?.title.trim() || "";
   if (!title) return bad("title required");
 
   const now = new Date().toISOString();
@@ -144,6 +157,7 @@ async function prepareTask(repo: TaskRepo, me: string, input: CreateTaskInput, r
       completedAt: null,
       completedBy: null,
       links,
+      meetings,
       createdAt: now,
       updatedAt: now,
       deletedAt: null,
@@ -274,6 +288,7 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
     if (missing.length) return bad(`unknown issue: #${missing.join(", #")}`);
     next.links = links;
   }
+  if (patch.meetings !== undefined) next.meetings = resolveMeetings(patch.meetings, prev.meetings);
   if (patch.projectId !== undefined && !(await ownProject(repo, me, patch.projectId))) return bad("unknown project");
   // Where it is filed now, and where it will be: a section only fits its own project.
   const filing = patch.projectId !== undefined || patch.sectionId !== undefined || patch.position !== undefined ? ((await repo.placements(me)).get(id) ?? { projectId: null, position: 0 }) : null;
@@ -293,6 +308,9 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
     if (await repo.removeCompletion(id, patch.undoOccurrence)) {
       next.dueDate = patch.undoOccurrence;
       next.reminders = shiftAbsolute(next.reminders ?? prev.reminders, daysBetween(prev.dueDate, patch.undoOccurrence), prev.dueTz || "UTC", false);
+      // The links that moved on with the completion move back with it (§4.11).
+      const rolled = patch.meetings === undefined ? await rollMeetings(prev.meetings ?? [], daysBetween(prev.dueDate, patch.undoOccurrence), prev.dueTz || "UTC") : null;
+      if (rolled) next.meetings = rolled;
     }
   }
   const dueDate = next.dueDate !== undefined ? next.dueDate : prev.dueDate;
@@ -331,6 +349,10 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
       await repo.addCompletion(id, me, dueDate);
       next.dueDate = following;
       next.reminders = shiftAbsolute(next.reminders ?? prev.reminders, daysBetween(dueDate, following), (next.dueTz ?? prev.dueTz) || "UTC", true);
+      // A link to one occurrence of a repeating meeting moves on with the task,
+      // when the series has an occurrence as many days later (§4.11).
+      const rolled = patch.meetings === undefined ? await rollMeetings(prev.meetings ?? [], daysBetween(dueDate, following), (next.dueTz ?? prev.dueTz) || "UTC") : null;
+      if (rolled) next.meetings = rolled;
       for (const c of await repo.children(id)) if (c.completedAt) await repo.update(c.id, { completedAt: null, completedBy: null, updatedAt: now });
     }
   }

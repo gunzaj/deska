@@ -88,7 +88,7 @@ const TASK: CreateTaskInput = {
   dueTime: null, durationMin: null,
   recurrence: null,
   reminders: [],
-  links: [],
+  links: [], meetings: [],
   parentId: null,
   projectId: null,
   sectionId: null,

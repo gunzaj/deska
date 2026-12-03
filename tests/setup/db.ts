@@ -41,6 +41,7 @@ const TASK_TABLES = [
   "task_label_links",
   "task_labels",
   "task_links",
+  "task_meetings",
   "task_placements",
   "task_projects",
   "task_reminders",

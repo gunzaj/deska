@@ -247,7 +247,17 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   const yOf = async (minute: number) => ((await column.boundingBox())!.height * (minute - 8 * 60)) / (10 * 60);
 
   // Drop on 14:05: the 14:00 slot, beside the meeting that is already there.
-  await row.dragTo(column, { targetPosition: { x: 40, y: (await yOf(14 * 60 + 5)) } });
+  // A drop on the meeting itself would link the task to it (SPEC §4.11); while
+  // a task is dragged the meeting leaves a strip on its right for planning.
+  const box = (await column.boundingBox())!;
+  await row.hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + 10, { steps: 4 });
+  const meetingBlock = panel.locator('[data-calendar-event="review"]');
+  await expect(meetingBlock).toHaveAttribute("data-calendar-narrow", "true");
+  await expect.poll(async () => (await meetingBlock.boundingBox())!.width).toBeLessThan(box.width * 0.75);
+  await page.mouse.move(box.x + box.width - 12, box.y + (await yOf(14 * 60 + 5)), { steps: 4 });
+  await page.mouse.up();
   await expect(block).toHaveAttribute("data-calendar-task-time", "14:00–14:30");
   await expect(page.locator("[data-toast]").filter({ hasText: "Planned for Today 14:00" })).toBeVisible();
   await expect(row).toContainText("14:00");

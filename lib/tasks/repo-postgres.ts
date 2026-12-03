@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // The Postgres task store: one row per task, with its links, reminders,
 // placements, labels, comments, completions, notifications and preferences in
 // their own tables. All of it belongs to this install (§4.6).
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   notifications as notificationsTable,
@@ -11,6 +11,7 @@ import {
   taskLabelLinks,
   taskLabels,
   taskLinks,
+  taskMeetings,
   taskPlacements,
   taskProjects,
   taskReminders,
@@ -18,8 +19,8 @@ import {
   tasks as tasksTable,
   userPrefs,
 } from "@/db/schema";
-import type { AppNotification, Prefs, Priority, Reminder, TaskComment, TaskLink } from "./model";
-import { COMPLETED_LIMIT, DEFAULT_PREFS, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import type { AppNotification, Prefs, Priority, Reminder, TaskComment, TaskLink, TaskMeeting } from "./model";
+import { COMPLETED_LIMIT, DEFAULT_PREFS, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 /**
  * The transaction `locked()` opened, if this call runs inside one (S9), else
@@ -34,7 +35,7 @@ function conn(): ReturnType<typeof getDb> {
 type Row = typeof tasksTable.$inferSelect;
 const iso = (d: Date | null) => (d ? d.toISOString() : null);
 
-function fromRow(r: Row, links: TaskLink[] = [], reminders: Reminder[] = []): StoredTask {
+function fromRow(r: Row, links: TaskLink[] = [], reminders: Reminder[] = [], meetings: TaskMeeting[] = []): StoredTask {
   return {
     id: r.id,
     creator: r.creatorLogin,
@@ -52,6 +53,7 @@ function fromRow(r: Row, links: TaskLink[] = [], reminders: Reminder[] = []): St
     completedAt: iso(r.completedAt),
     completedBy: r.completedBy,
     links,
+    meetings,
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     deletedAt: iso(r.deletedAt),
@@ -96,13 +98,60 @@ async function linksFor(ids: string[]): Promise<Map<string, TaskLink[]>> {
 }
 
 /** The client or an open transaction: a task row and its child rows are written together. */
-type Db = Pick<ReturnType<typeof getDb>, "insert" | "update" | "delete">;
+type Db = Pick<ReturnType<typeof getDb>, "select" | "insert" | "update" | "delete">;
 
 async function writeLinks(db: Db, taskId: string, links: TaskLink[]) {
   await db.delete(taskLinks).where(eq(taskLinks.taskId, taskId));
   if (links.length) {
     await db.insert(taskLinks).values(
       links.map((l, i) => ({ taskId, targetKind: l.kind, targetNodeId: l.nodeId, targetNumber: l.number, position: i })),
+    );
+  }
+}
+
+type MeetingRow = typeof taskMeetings.$inferSelect;
+
+function meetingFromRow(r: MeetingRow): TaskMeeting {
+  return {
+    eventId: r.eventId,
+    occurrence: r.occurrence || null,
+    calendarId: r.calendarId,
+    title: r.title,
+    start: r.startsAt.toISOString(),
+    end: r.endsAt.toISOString(),
+    allDay: r.allDay,
+    removed: r.removedAt != null,
+  };
+}
+
+function meetingCopy(m: TaskMeeting) {
+  return { calendarId: m.calendarId, title: m.title, startsAt: new Date(m.start), endsAt: new Date(m.end), allDay: m.allDay };
+}
+
+async function meetingsFor(ids: string[]): Promise<Map<string, TaskMeeting[]>> {
+  const out = new Map<string, TaskMeeting[]>();
+  if (!ids.length) return out;
+  const rows = await conn().select().from(taskMeetings).where(inArray(taskMeetings.taskId, ids)).orderBy(asc(taskMeetings.position));
+  for (const r of rows) out.set(r.taskId, [...(out.get(r.taskId) ?? []), meetingFromRow(r)]);
+  return out;
+}
+
+async function writeMeetings(db: Db, taskId: string, meetings: TaskMeeting[]) {
+  // A meeting kept from before keeps when it was found missing.
+  const before = new Map(
+    (await db.select({ eventId: taskMeetings.eventId, occurrence: taskMeetings.occurrence, removedAt: taskMeetings.removedAt }).from(taskMeetings).where(eq(taskMeetings.taskId, taskId))).map((r) => [
+      `${r.eventId}\u0000${r.occurrence}`,
+      r.removedAt,
+    ]),
+  );
+  await db.delete(taskMeetings).where(eq(taskMeetings.taskId, taskId));
+  if (meetings.length) {
+    await db.insert(taskMeetings).values(
+      meetings.map((m, i) => {
+        const occurrence = m.occurrence ?? "";
+        const removedAt = m.removed ? (before.get(`${m.eventId}\u0000${occurrence}`) ?? new Date()) : null;
+        return { taskId, eventId: m.eventId, occurrence, ...meetingCopy(m), removedAt, position: i };
+      }),
     );
   }
 }
@@ -168,8 +217,8 @@ const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 export class PostgresTaskRepo implements TaskRepo {
   private async withLinks(rows: Row[]) {
     const ids = rows.map((r) => r.id);
-    const [links, reminders] = await together([() => linksFor(ids), () => remindersFor(ids)]);
-    return rows.map((r) => fromRow(r, links.get(r.id), reminders.get(r.id)));
+    const [links, reminders, meetings] = await together([() => linksFor(ids), () => remindersFor(ids), () => meetingsFor(ids)]);
+    return rows.map((r) => fromRow(r, links.get(r.id), reminders.get(r.id), meetings.get(r.id)));
   }
   async dueCount(login: string, today: string) {
     const archived = (await this.projects(login)).filter((p) => p.archived).map((p) => p.id);
@@ -238,6 +287,7 @@ export class PostgresTaskRepo implements TaskRepo {
     await conn().transaction(async (tx) => {
       await tx.insert(tasksTable).values({ id: t.id, ...toRow(t) } as Row);
       await writeLinks(tx, t.id, t.links);
+      await writeMeetings(tx, t.id, t.meetings ?? []);
       await writeReminders(tx, t.id, t.reminders);
     });
   }
@@ -246,7 +296,40 @@ export class PostgresTaskRepo implements TaskRepo {
     await conn().transaction(async (tx) => {
       if (Object.keys(set).length) await tx.update(tasksTable).set(set).where(eq(tasksTable.id, id));
       if (patch.links) await writeLinks(tx, id, patch.links);
+      if (patch.meetings) await writeMeetings(tx, id, patch.meetings);
       if (patch.reminders) await writeReminders(tx, id, patch.reminders);
+    });
+  }
+  async meetingLinks(read?: MeetingWindow) {
+    const inWindow = read ? and(lt(taskMeetings.startsAt, read.to), gt(taskMeetings.endsAt, read.from)) : undefined;
+    const ids = [...new Set(read?.eventIds)];
+    const near = read ? (ids.length ? or(inArray(taskMeetings.eventId, ids), inWindow) : inWindow) : undefined;
+    const rows = await conn()
+      .select({ m: taskMeetings })
+      .from(taskMeetings)
+      .innerJoin(tasksTable, eq(tasksTable.id, taskMeetings.taskId))
+      .where(and(isNull(tasksTable.deletedAt), near));
+    return rows.map(({ m }) => ({ taskId: m.taskId, meeting: meetingFromRow(m) }));
+  }
+  async refreshMeeting(key: MeetingKey, meeting: TaskMeeting) {
+    const from = { eventId: key.eventId, occurrence: key.occurrence ?? "" };
+    const to = { eventId: meeting.eventId, occurrence: meeting.occurrence ?? "" };
+    const moved = from.eventId !== to.eventId || from.occurrence !== to.occurrence;
+    const old = and(eq(taskMeetings.eventId, from.eventId), eq(taskMeetings.occurrence, from.occurrence));
+    await conn().transaction(async (tx) => {
+      if (moved) {
+        // The link moves to another occurrence: a task that already links that
+        // one keeps a single link (the two would share a primary key).
+        const both = await tx
+          .select({ taskId: taskMeetings.taskId })
+          .from(taskMeetings)
+          .where(and(eq(taskMeetings.eventId, to.eventId), eq(taskMeetings.occurrence, to.occurrence)));
+        if (both.length) await tx.delete(taskMeetings).where(and(old, inArray(taskMeetings.taskId, both.map((r) => r.taskId))));
+      }
+      await tx
+        .update(taskMeetings)
+        .set({ ...(moved ? to : {}), ...meetingCopy(meeting), removedAt: meeting.removed ? sql`coalesce(${taskMeetings.removedAt}, now())` : null })
+        .where(old);
     });
   }
   async placements(login: string) {

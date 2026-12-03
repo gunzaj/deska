@@ -92,4 +92,14 @@ describe("CalendarHelper fixtures (§2.2)", () => {
     expect(await helper.status()).toBe("unavailable");
     await expect(helper.events("2026-11-27T00:00:00Z", "2026-11-28T00:00:00Z", ["work"])).rejects.toThrow("not available");
   });
+  it("finds one event by ID for a linked meeting (SPEC §4.11), with the same fields as a read", async () => {
+    const helper = new CalendarHelper(null, fixtureFile("event.json", { status: "fullAccess", calendars, events }));
+    const found = await helper.event("a");
+    expect(found).toMatchObject({ id: "a", title: "Design review" });
+    expect(found).not.toHaveProperty("notes");
+    expect(await helper.event("gone")).toBeNull();
+    await expect(helper.event("")).rejects.toThrow("invalid event id");
+    const denied = new CalendarHelper(null, fixtureFile("event-denied.json", { status: "denied", calendars, events }));
+    expect(await denied.event("a")).toBeNull();
+  });
 });

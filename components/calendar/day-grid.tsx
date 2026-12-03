@@ -7,9 +7,11 @@
 import { useMemo, useRef, useState, type DragEvent } from "react";
 import { clampDuration, durationLabel, pointerMinute, slotStart, SLOT_MIN, type PlanKey } from "@/lib/calendar/drop";
 import { DAY_MINUTES, layoutDay, minutesToHhmm, type GridEvent, type GridTask } from "@/lib/calendar/layout";
+import { eventKey } from "@/lib/calendar/meeting-link";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
 import { DEFAULT_DURATION_MIN, type Priority, type Task } from "@/lib/tasks/model";
+import { Icon } from "../icons";
 import { TaskCheck } from "../tasks/bits";
 import type { Planning } from "./use-planning";
 
@@ -28,8 +30,74 @@ function blockStyle(event: CalendarEventView): React.CSSProperties {
 
 const isTaskDrag = (e: DragEvent) => e.dataTransfer.types.includes(TASK_DRAG_TYPE);
 
-function EventBlock({ item, px, windowStart, onOpen }: { item: GridEvent; px: number; windowStart: number; onOpen: (event: CalendarEventView, el: HTMLElement) => void }) {
+/** A meeting's share of its column while a task is dragged; the rest is where a drop plans the task. */
+const MEETING_DRAG_SHARE = 0.7;
+
+/** The meeting's linked tasks as a marker: a dot and the open count, or a check and the total when all are done (SPEC §4.11). */
+function TaskMarker({ tasks }: { tasks: readonly Task[] | undefined }) {
+  if (!tasks?.length) return null;
+  const open = tasks.filter((t) => !t.completedAt).length;
+  const text = open ? `${open} open task${open === 1 ? "" : "s"}` : `${tasks.length} task${tasks.length === 1 ? "" : "s"} done`;
+  return (
+    <span className={`ml-auto inline-flex shrink-0 items-center gap-0.5 rounded-full bg-surface/80 px-1 text-d2xs tabular-nums ${open ? "text-fg" : "text-faint"}`} data-calendar-event-tasks={open ? `${open}` : `done:${tasks.length}`} title={text} aria-label={text}>
+      <Icon name={open ? "circleDot" : "check"} size={9} />
+      {open || tasks.length}
+    </span>
+  );
+}
+
+/**
+ * Dropping a task on a meeting links it to that meeting and leaves its date
+ * and time alone (§4.11). The drop stops here, so the grid under the meeting
+ * does not also plan the task.
+ */
+function linkDrop(event: CalendarEventView, planning: Planning | undefined, over: (on: boolean) => void) {
+  if (!planning) return {};
+  return {
+    onDragOver(e: DragEvent<HTMLElement>) {
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // The task rows allow "move" only; any other effect cancels the drop.
+      e.dataTransfer.dropEffect = "move";
+      over(true);
+    },
+    onDragLeave(e: DragEvent<HTMLElement>) {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) over(false);
+    },
+    onDrop(e: DragEvent<HTMLElement>) {
+      over(false);
+      if (!isTaskDrag(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      planning.link(e.dataTransfer.getData(TASK_DRAG_TYPE), event);
+    },
+  };
+}
+
+function EventBlock({
+  item,
+  px,
+  windowStart,
+  onOpen,
+  tasks,
+  planning,
+  onOver,
+  narrow = false,
+}: {
+  item: GridEvent;
+  px: number;
+  windowStart: number;
+  onOpen: (event: CalendarEventView, el: HTMLElement) => void;
+  tasks?: readonly Task[];
+  planning?: Planning;
+  /** A task is being dragged over this meeting: the grid hides its slot preview. */
+  onOver: (on: boolean) => void;
+  /** A task is being dragged anywhere: the block leaves room beside it to plan the task there. */
+  narrow?: boolean;
+}) {
   const { event, startMin, endMin, column, columns } = item;
+  const [over, setOver] = useState(false);
   const top = (startMin - windowStart) * px;
   const height = Math.max(18, (endMin - startMin) * px - 1);
   return (
@@ -38,22 +106,56 @@ function EventBlock({ item, px, windowStart, onOpen }: { item: GridEvent; px: nu
       onClick={(e) => onOpen(event, e.currentTarget)}
       data-calendar-event={event.id}
       data-calendar-timed
-      title={`${event.title} · ${minutesToHhmm(startMin)}–${minutesToHhmm(endMin)}`}
-      className={`${EVENT_CLASS} text-fg`}
+      data-calendar-link-target={over || undefined}
+      data-calendar-narrow={narrow || undefined}
+      title={`${event.title} · ${minutesToHhmm(startMin)}–${minutesToHhmm(endMin)}${planning ? " · drop a task here to link it" : ""}`}
+      className={`${EVENT_CLASS} text-fg ${over ? "z-30 outline outline-2 outline-[var(--brand-border)]" : ""}`}
       style={{
         ...blockStyle(event),
         top,
         height,
         left: `${(column / columns) * 100}%`,
-        width: `calc(${100 / columns}% - 2px)`,
+        // While a task is dragged, a drop on the meeting links it and a drop on
+        // the strip beside it plans it at that time (SPEC §4.11).
+        width: `calc(${(100 / columns) * (narrow ? MEETING_DRAG_SHARE : 1)}% - 2px)`,
       }}
+      {...linkDrop(event, planning, (on) => {
+        setOver(on);
+        onOver(on);
+      })}
     >
-      <span className="block truncate font-medium">{event.title}</span>
-      {height >= 30 && (
-        <span className="block truncate text-d2xs text-muted">
-          {minutesToHhmm(startMin)}–{minutesToHhmm(endMin)}
-        </span>
+      <span className="flex min-w-0 items-center gap-1">
+        <span className="truncate font-medium">{event.title}</span>
+        <TaskMarker tasks={tasks} />
+      </span>
+      {over ? (
+        <span className="block truncate text-d2xs font-medium text-fg">Link to this meeting</span>
+      ) : (
+        height >= 30 && (
+          <span className="block truncate text-d2xs text-muted">
+            {minutesToHhmm(startMin)}–{minutesToHhmm(endMin)}
+          </span>
+        )
       )}
+    </button>
+  );
+}
+
+function AllDayEvent({ event, tasks, planning, onOpen }: { event: CalendarEventView; tasks?: readonly Task[]; planning?: Planning; onOpen: (event: CalendarEventView, el: HTMLElement) => void }) {
+  const [over, setOver] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={(e) => onOpen(event, e.currentTarget)}
+      data-calendar-event={event.id}
+      data-calendar-link-target={over || undefined}
+      className={`flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-dxs hover:bg-hover active:bg-active ${over ? "bg-hover outline outline-1 outline-[var(--brand-border)]" : ""}`}
+      {...linkDrop(event, planning, setOver)}
+    >
+      <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: blockStyle(event).borderLeftColor }} />
+      <span className="truncate">{event.title}</span>
+      <TaskMarker tasks={tasks} />
+      <span className={`shrink-0 text-d2xs text-faint ${tasks?.length ? "" : "ml-auto"}`}>{over ? "Link" : "All day"}</span>
     </button>
   );
 }
@@ -170,6 +272,7 @@ export function CalendarDayGrid({
   emptyNote,
   tasks,
   untimed = [],
+  linked,
   planning,
 }: {
   events: readonly CalendarEventView[];
@@ -185,6 +288,8 @@ export function CalendarDayGrid({
   tasks?: readonly Task[];
   /** Tasks due this day with no time, listed in the band above the grid. */
   untimed?: readonly Task[];
+  /** Tasks by the meeting they link (`tasksByMeeting`), for each meeting's marker. */
+  linked?: ReadonlyMap<string, readonly Task[]>;
   /** Given: tasks can be dropped, moved and resized. Without it the grid is read-only. */
   planning?: Planning;
 }) {
@@ -204,6 +309,8 @@ export function CalendarDayGrid({
   // The slot a dragged task would land in, and whether it is over the band.
   const [slot, setSlot] = useState<number | null>(null);
   const [overBand, setOverBand] = useState(false);
+  // A dragged task is over a meeting: the drop links, so no slot is previewed.
+  const [overMeeting, setOverMeeting] = useState(false);
   const [resizing, setResizing] = useState<{ task: Task; startMin: number; length: number } | null>(null);
 
   const slotUnder = (e: DragEvent<HTMLElement>): number => {
@@ -280,16 +387,7 @@ export function CalendarDayGrid({
         >
           {layout.allDay.map((event) => (
             <li key={`${event.id}:${day}`}>
-              <button
-                type="button"
-                onClick={(e) => onOpen(event, e.currentTarget)}
-                data-calendar-event={event.id}
-                className="flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left text-dxs hover:bg-hover active:bg-active"
-              >
-                <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: blockStyle(event).borderLeftColor }} />
-                <span className="truncate">{event.title}</span>
-                <span className="ml-auto shrink-0 text-d2xs text-faint">All day</span>
-              </button>
+              <AllDayEvent event={event} tasks={linked?.get(eventKey(event))} planning={planning} onOpen={onOpen} />
             </li>
           ))}
           {planning &&
@@ -334,7 +432,20 @@ export function CalendarDayGrid({
             </div>
           ))}
           {layout.timed.map((item) => (
-            <EventBlock key={`${item.event.id}:${item.startMin}`} item={item} px={px} windowStart={layout.windowStart} onOpen={onOpen} />
+            <EventBlock
+              key={`${item.event.id}:${item.startMin}`}
+              item={item}
+              px={px}
+              windowStart={layout.windowStart}
+              onOpen={onOpen}
+              tasks={linked?.get(eventKey(item.event))}
+              planning={planning}
+              narrow={dragged != null}
+              onOver={(on) => {
+                setOverMeeting(on);
+                if (on) setSlot(null);
+              }}
+            />
           ))}
           {planning &&
             layout.tasks.map((item) => (
@@ -348,7 +459,7 @@ export function CalendarDayGrid({
                 onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, length: lengthAt(item.startMin, e.clientY) })}
               />
             ))}
-          {slot != null && (
+          {slot != null && !overMeeting && (
             <div
               aria-hidden
               data-calendar-drop-preview={minutesToHhmm(slot)}
@@ -371,7 +482,7 @@ export function CalendarDayGrid({
         </div>
       </div>
       <span className="sr-only">
-        Meetings and planned tasks on {day}. {planning ? `Drop a task on the grid to plan it; a planned task moves with Alt and the arrow keys, ${SLOT_MIN} minutes at a time.` : ""}
+        Meetings and planned tasks on {day}. {planning ? `Drop a task on the grid to plan it, or on a meeting to link it; a planned task moves with Alt and the arrow keys, ${SLOT_MIN} minutes at a time.` : ""}
       </span>
     </div>
   );

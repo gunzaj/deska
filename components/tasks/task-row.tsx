@@ -6,6 +6,8 @@ import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { DueChip, PriorityFlag, TaskCheck } from "./bits";
 import { LinkChip } from "./links";
+import { MeetingChip } from "../calendar/meeting-links";
+import { meetingKey } from "@/lib/calendar/meeting-link";
 import { openTask, TASK_PARAM } from "./open-task";
 import { ColorDot, LabelChip } from "./organize";
 import { RescheduleChip } from "./reschedule";
@@ -171,6 +173,9 @@ function TaskRowView({
           )}
           {task.links.map((l) => (
             <LinkChip key={l.nodeId} link={l} compact />
+          ))}
+          {task.meetings.map((m) => (
+            <MeetingChip key={meetingKey(m)} meeting={m} compact />
           ))}
           {myLabels.map((l) => (
             <LabelChip key={l.id} label={l} />

@@ -54,6 +54,7 @@ export const LOCAL_TABLES: readonly LocalTable[] = [
   },
   { name: "task_placements", where: `${taskExists("task_id")} AND (r.project_id IS NULL OR EXISTS (SELECT 1 FROM task_projects p WHERE p.id = r.project_id))` },
   { name: "task_links", where: taskExists("task_id") },
+  { name: "task_meetings", where: taskExists("task_id") },
   { name: "task_label_links", where: `${taskExists("task_id")} AND EXISTS (SELECT 1 FROM task_labels l WHERE l.id = r.label_id)` },
   { name: "task_completions", where: `r.task_id IS NULL OR ${taskExists("task_id")}` },
   { name: "task_reminders", where: taskExists("task_id") },

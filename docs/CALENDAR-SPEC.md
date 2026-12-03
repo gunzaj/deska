@@ -19,7 +19,7 @@ Marked **[Default C-x]** where it appears below. "Decided" means the maintainer 
 | C-C | Does dragging a task onto the calendar create a real calendar event? | **Only when the user turns it on** (decided). Off: the task gets a time and a length in Deska only (C2), nothing is added to any calendar. On: Deska adds a **generic busy block** that never shows the task's title or any other content (C3, §5). |
 | C-D | Default length of a task dropped on the calendar | **30 minutes**; resize in 15-minute steps. |
 | C-E | Which events show? | Every event on the chosen calendars, **except ones the user declined**. All-day events in a band above the grid. |
-| C-F | Are meeting details stored in Deska's database? | **No.** Events are read from macOS on demand and kept in memory. Not in backups, exports or AI input (unless C4 is turned on). |
+| C-F | Are meeting details stored in Deska's database? | **No, except for a meeting a task links** (amended by the maintainer, 2026-12-03, §7a). Events are read from macOS on demand and kept in memory. A linked meeting keeps its ID, title, start, end and calendar ID with the task, so it is in backups and exports, and the AI features that read the task see its title and time. Nothing else about any meeting is stored. |
 | C-G | Can a meeting link (video call) be opened from Deska? | **Yes, a "Join" button** (decided). It opens links on a short list of video-call sites in the default browser; any other link only shows as text. "Open in Calendar" always works. Widens the §2.2 navigation rule (§6). |
 | C-H | Version | C1 as **1.5.0** (decided: a new integration is the "something major" bar for a minor bump); C2–C4 as 1.5.x. |
 | C-I | Week start and working hours | Week starts **Monday**; the grid opens on **08:00–18:00** and scrolls to the full day. Both in Settings → Calendar. |
@@ -141,7 +141,7 @@ Uses the native drag already used by task rows (`components/tasks/task-row.tsx`,
 | Drag a block's bottom edge | Changes `duration_min` in 15-min steps (min 15, max 12 h) |
 | Drop a block on the side list | Clears `due_time` and `duration_min`, keeps the date |
 | Drop on the all-day band | Sets the date, clears the time |
-| Drop a task over a meeting | Allowed; the task sits beside the meeting. Overlap is shown, not refused |
+| Drop a task over a meeting | On the meeting: links it (C5, §7a). Beside it (meetings narrow to 70 % while a task is dragged): planned there, beside the meeting. Overlap is shown, not refused |
 | `Esc` while dragging | Cancels |
 
 - Every change is one normal task edit through the task service, with the Undo toast. Sidebar counts, Dock badge and reminders follow at once (a reminder relative to the due time moves with it).
@@ -213,8 +213,8 @@ Tests: unit for the pairing rules and the generic fields; e2e with the fixture h
 
 - **No new network access.** EventKit is local; macOS syncs the accounts. `SPEC.md` §2.2's "nothing is loaded from the network" stays true.
 - **Navigation (C-G).** §2.2 allows only `https://github.com/*` to open externally. "Join" widens it to a fixed allowlist of meeting hosts (`meet.google.com`, `*.zoom.us`, `teams.microsoft.com`, `teams.live.com`, `*.webex.com`), `https` only, matched exactly in main, with a test. Any other URL in an event shows as plain text. The link is taken from the event's URL field, or else the first allowlisted link in its location.
-- **Least data.** The helper never reads attendee names and emails, only a count, and never returns event notes: it searches them for an allowlisted meeting link and returns only that link. Titles and locations are held in memory, never written to the database, logs or backups **[Default C-F]**.
-- **AI.** Event data is not sent to any AI feature unless C4 is turned on; Settings → AI lists it per feature when it is.
+- **Least data.** The helper never reads attendee names and emails, only a count, and never returns event notes: it searches them for an allowlisted meeting link and returns only that link. Titles and locations are held in memory, never written to the database, logs or backups **[C-F]**, except the title and times of a meeting a task links (§7a).
+- **AI.** Event data is not sent to any AI feature unless C4 is turned on; Settings → AI lists it per feature when it is. The one exception is a task's linked meeting (§7a): its title and time go with the task.
 - **Preload bridge.** One addition: `calendar.connect()` (triggers the permission request) and `calendar.status()`. No event data passes through the bridge; the renderer reads it from the server route.
 - `docs/security.md` gets a Calendar section: the permission, what the helper reads, the write limits of C3 (only Deska's own generic blocks) and the navigation allowlist.
 
@@ -227,6 +227,29 @@ Tests: unit for the pairing rules and the generic fields; e2e with the fixture h
 
 ---
 
+## 7a. C5 — Tasks for a meeting (built 2026-12-03)
+
+**[Added at the maintainer's request]** A task can be linked to any meeting on the calendar, as it can to a GitHub issue: "Prepare for the review", "Research X for Thursday's sync". Decided with the maintainer before building:
+
+| # | Question | Decision |
+|---|---|---|
+| C5-A | What does a link store? | The event's ID, the occurrence (below) and a **copy** of its title, start, end, all-day flag and calendar ID, so the chip reads "Weekly sync · Thu 10:00" outside the read window or with access off. Amends C-F. |
+| C5-B | A repeating meeting | A link names **one occurrence** (the event ID plus EventKit's `occurrenceDate`, which stays when that occurrence is moved). The helper reports an occurrence moved on its own (detached from its series) as repeating too, so it keeps its key. A single meeting is its ID alone, so it is still found after a move. |
+| C5-C | Ways to link | Task panel "Link meeting"; the meeting's popover on Home ("Add task", and the meeting's tasks with checkboxes); compose ("Link meeting" and `@` in the typed line); dropping a task on a meeting in the Home panel. |
+| C5-D | Due date | **Untouched.** The link is only a reference, like an issue link. |
+| C5-E | Drop on a meeting | **Links only**; the task's date and time stay. A drop on free grid space still plans the task (C2). While a task is dragged, meetings narrow to 70 % of their column, so a slot a meeting fills still has a strip beside it to plan the task in. |
+| C5-F | Quick-add trigger | `@`, then the meeting's title; picking one makes it a chip and removes the word. |
+| C5-G | What the pickers offer | Today and the next 14 days, meetings not over yet, soonest first. A past meeting cannot be linked. |
+| C5-H | How many | Several meetings per task (at most 20). At 20, "Link meeting" is disabled and says why, `@` offers none, and a drop on a meeting says so in a toast. |
+| C5-I | Moved or deleted | Every calendar read (the Home panel, a picker) refreshes the copies of linked meetings it finds. A linked meeting whose time the read covered but which was not there is looked up by ID (the helper's `event` command): gone → the read is searched for the same meeting under a new ID (the one event with the copy's exact title and times, its own calendar first; EventKit gives an event a new ID when it moves to another calendar) and the link moves to it, else it is marked **Removed from calendar** (struck through; the link stays until unlinked, and comes back if that meeting is read again); a single meeting moved out of the window → followed; a single meeting made repeating → the link becomes that occurrence. An occurrence of a series that still exists leaves the link as it is. A helper that cannot tell or does not answer is asked once per read, and all lookups of a read share 4 seconds, so they never hold up the panel. A linked meeting found on a calendar the user left out of Deska has nothing copied but its calendar ID; later reads then leave it alone, like any meeting there. A read loads only the links it can say something about (those to an event it returned, or whose copy overlaps its window). |
+| C5-J | AI | The task's AI inputs (Plan my day, Tidy Inbox) name the meeting's **title and time**. |
+| C5-K | After the meeting | The chip greys out and reads "ended"; the task stays open. |
+| C5-L | A repeating task **[Default, added in review]** | Completing an occurrence of a repeating task moves each link to **one occurrence of a repeating meeting** on with it: to the series' occurrence whose original date is as many days later as the task's due date moved (12 hours of slack), read from that meeting's calendar at that moment. No occurrence in step (a daily task for a weekly meeting), a calendar Deska may not read, or no answer within 2 seconds: the link stays. A link to a single meeting never moves. Undoing the completion moves the links back the same way. |
+
+Data: table `task_meetings` (migration 0012), one row per task and occurrence, cascade-deleted with the task, in backups and exports. A refreshed copy does not change the task's `updated_at`, so no edit in flight is refused for it. The meeting's block on the Home grid shows how many of its tasks are open (or a check when all are done).
+
+---
+
 ## 8. Milestones
 
 | Milestone | Scope | Depends on |
@@ -235,6 +258,7 @@ Tests: unit for the pairing rules and the generic fields; e2e with the fixture h
 | **C2** | `duration_min`, quick-add durations, Planner page, drag and drop (Planner and Home), keyboard moves | C1 |
 | **C3** | Opt-in generic busy blocks for planned tasks on one calendar, pairing table | C2, maintainer's go (writes outside Deska) |
 | **C4** | Plan my day with meetings | C2, AI on |
+| **C5** | Tasks linked to meetings (§7a) | C1 |
 
 C3 writes to the user's real calendar, so like Phase C for GitHub it starts only when the maintainer says go.
 

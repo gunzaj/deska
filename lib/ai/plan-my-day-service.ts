@@ -4,6 +4,7 @@
 // user asks; a plan is text until the user accepts an item. Accepting a new date is
 // a normal local task edit with Undo, and "Add to tasks" creates a linked local
 // task, so no plan item is ever a GitHub write.
+import { meetingForAi } from "../calendar/meeting-link";
 import { LOCAL_OWNER } from "../local-owner";
 import { readAiSettings } from "../settings";
 import { getStore } from "../store";
@@ -79,6 +80,7 @@ export async function planMyDayInput(viewer: string, clock: TaskClock): Promise<
         dueTime: t.dueTime,
         priority: t.priority,
         project: t.projectId ? (projectNames.get(t.projectId) ?? null) : null,
+        ...(t.meetings.length ? { meetings: t.meetings.map((m) => meetingForAi(m, clock.tz)) } : {}),
         version: t.updatedAt,
       }),
     );

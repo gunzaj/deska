@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { isMeetingUrl } from "./join";
 import type { CalendarEvent, CalendarFixture, CalendarInfo, CalendarReadStatus } from "./types";
 
-export type CalendarCommand = "status" | "calendars" | "events";
+export type CalendarCommand = "status" | "calendars" | "events" | "event";
 
 type Request = (cmd: CalendarCommand, args?: Record<string, unknown>) => Promise<unknown>;
 const REQUEST = Symbol.for("deska.calendarRequest");
@@ -83,6 +83,10 @@ async function ask<T>(cmd: CalendarCommand, args?: Record<string, unknown>): Pro
       .map(normalizeEvent)
       .filter((e) => (!ids || ids.has(e.calendarId)) && Date.parse(e.start) < to && Date.parse(e.end) > from) as unknown as T;
   }
+  if (cmd === "event") {
+    const id = String(args?.eventId ?? "");
+    return (f.events.map(normalizeEvent).find((e) => e.id === id) ?? null) as unknown as T;
+  }
   return null;
 }
 
@@ -115,4 +119,16 @@ export async function calendarCalendars(): Promise<CalendarInfo[]> {
 export async function calendarEvents(from: Date, to: Date, calendarIds: readonly string[]): Promise<CalendarEvent[]> {
   const list = await ask<CalendarEvent[]>("events", { from: from.toISOString(), to: to.toISOString(), calendarIds: [...calendarIds] });
   return Array.isArray(list) ? list.filter(isEvent).map(normalizeEvent) : [];
+}
+
+/**
+ * The event with this ID wherever it is now (a linked meeting that was not in
+ * a read, SPEC §4.11); null when the calendar has none. Throws when the helper
+ * cannot answer, so "can't tell" is never read as "deleted".
+ */
+export async function calendarEvent(eventId: string): Promise<CalendarEvent | null> {
+  const request = mainRequest();
+  if (!request && !fixture()) throw new Error("calendar helper is not available");
+  const found = await ask<CalendarEvent | null>("event", { eventId });
+  return found && isEvent(found) ? normalizeEvent(found) : null;
 }

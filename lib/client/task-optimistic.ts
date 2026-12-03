@@ -1,6 +1,7 @@
 // What an edit looks like in the browser before the server answers. Pure, so the
 // rules are unit-tested; the store applies the result and rolls it back.
-import type { PatchTaskInput, Reminder, Task, TaskLabel, TaskLink } from "../tasks/model";
+import { meetingKey, uniqueMeetings } from "../calendar/meeting-link";
+import type { PatchTaskInput, Reminder, Task, TaskLabel, TaskLink, TaskMeeting } from "../tasks/model";
 
 const sameReminder = (a: Reminder, b: NonNullable<PatchTaskInput["reminders"]>[number]) =>
   a.kind === b.kind && (a.kind === "relative" ? a.offsetMin === (b as { offsetMin: number }).offsetMin : Date.parse(a.at) === Date.parse((b as { at: string }).at));
@@ -37,6 +38,11 @@ export function optimisticFields(task: Task, patch: PatchTaskInput, labels: read
   if (patch.links !== undefined) {
     const known = new Map(task.links.map((l) => [l.number, l]));
     o.links = patch.links.map((n): TaskLink => known.get(n) ?? { kind: "issue", nodeId: `pending:${n}`, number: n });
+  }
+  if (patch.meetings !== undefined) {
+    // A meeting already linked keeps its copy, as on the server.
+    const known = new Map(task.meetings.map((m) => [meetingKey(m), m]));
+    o.meetings = uniqueMeetings(patch.meetings).map((m): TaskMeeting => known.get(meetingKey(m)) ?? { ...m, removed: false });
   }
   if (patch.reminders !== undefined) {
     const spare = [...task.reminders];

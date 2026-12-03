@@ -1,7 +1,8 @@
 // The in-memory task store: demo fixtures, tests, and any run with no database
 // directory. It follows the same contract as the Postgres store (SPEC §12).
-import type { AppNotification, Prefs, TaskComment } from "./model";
-import { DEFAULT_PREFS, capCompleted, copy, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import { meetingKey } from "../calendar/meeting-link";
+import type { AppNotification, Prefs, TaskComment, TaskMeeting } from "./model";
+import { DEFAULT_PREFS, capCompleted, copy, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 export class MemoryTaskRepo implements TaskRepo {
   map = new Map<string, StoredTask>();
@@ -52,6 +53,24 @@ export class MemoryTaskRepo implements TaskRepo {
   async update(id: string, patch: Partial<StoredTask>) {
     const t = this.map.get(id);
     if (t) this.map.set(id, { ...t, ...patch });
+  }
+  async meetingLinks(read?: MeetingWindow) {
+    const ids = new Set(read?.eventIds);
+    const near = (m: TaskMeeting) => !read || ids.has(m.eventId) || (Date.parse(m.start) < read.to.getTime() && Date.parse(m.end) > read.from.getTime());
+    const out: { taskId: string; meeting: TaskMeeting }[] = [];
+    for (const t of this.map.values()) if (!t.deletedAt) for (const m of t.meetings ?? []) if (near(m)) out.push({ taskId: t.id, meeting: { ...m } });
+    return out;
+  }
+  async refreshMeeting(key: MeetingKey, meeting: TaskMeeting) {
+    const from = meetingKey(key);
+    const to = meetingKey(meeting);
+    for (const [id, t] of this.map) {
+      const list = t.meetings ?? [];
+      if (!list.some((m) => meetingKey(m) === from)) continue;
+      // The link moves to another occurrence the task already links: one link stays.
+      const twice = from !== to && list.some((m) => meetingKey(m) === to);
+      this.map.set(id, { ...t, meetings: twice ? list.filter((m) => meetingKey(m) !== from) : list.map((m) => (meetingKey(m) === from ? { ...meeting } : m)) });
+    }
   }
   async placements(login: string) {
     const out = new Map<string, Placement>();

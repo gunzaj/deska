@@ -40,6 +40,8 @@ export type TaskAssistCurrent = {
   recurrence: { rule: string; text: string; fromCompletion: boolean } | null;
   /** Linked issue numbers. */
   links: number[];
+  /** The meetings the task is for, as `meetingForAi` names them (SPEC §4.11). */
+  meetings?: string[];
 };
 
 /** Everything a task suggestion is built from. The server reads it from the task store. */
@@ -147,6 +149,7 @@ function currentText(input: TaskAssistInput): string {
     `Due: ${due}`,
     `Repeats: ${recurrence}`,
     `Linked issues: ${c.links.length ? c.links.map((n) => `#${n}`).join(", ") : "(none)"}`,
+    ...(c.meetings?.length ? [`For meetings: ${c.meetings.join("; ")}`] : []),
   ].join("\n");
 }
 

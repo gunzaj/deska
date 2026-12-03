@@ -1,9 +1,13 @@
 // The task store's contract: the types it moves, the interface the service
 // uses, and the few rules both stores share. Two implementations follow it, the
 // in-memory store and the Postgres one.
-import type { AppNotification, Prefs, TaskComment, TaskCore, TaskLabel, TaskProject, TaskSection } from "./model";
+import type { AppNotification, Prefs, TaskComment, TaskCore, TaskLabel, TaskMeeting, TaskProject, TaskSection } from "./model";
 
 export type StoredTask = TaskCore & { deletedAt: string | null };
+/** The occurrence a link names: the event and, for a repeating meeting, the occurrence's original date. */
+export type MeetingKey = { eventId: string; occurrence: string | null };
+/** What a calendar read covered: the IDs of the events it returned and its window. */
+export type MeetingWindow = { eventIds: readonly string[]; from: Date; to: Date };
 export type Placement = { projectId: string | null; position: number };
 export type StoredProject = TaskProject & { owner: string };
 export type StoredLabel = TaskLabel & { owner: string };
@@ -31,6 +35,23 @@ export interface TaskRepo {
   children(parentId: string): Promise<StoredTask[]>;
   insert(t: StoredTask): Promise<void>;
   update(id: string, patch: Partial<StoredTask>): Promise<void>;
+
+  /**
+   * The meetings live tasks link, with the task (§4.11): a calendar read
+   * refreshes their copies. With `read`, only the links that read can say
+   * something about: those to an event it returned, and those whose copy
+   * overlaps its window.
+   */
+  meetingLinks(read?: MeetingWindow): Promise<{ taskId: string; meeting: TaskMeeting }[]>;
+  /**
+   * Store a newer copy of a linked meeting on every task that links the
+   * occurrence `key` names. The copy may name another occurrence or event (a
+   * single meeting made repeating, a meeting whose ID changed): the link then
+   * moves to it, and a task that already links that one keeps a single link.
+   * Not a task edit: the task's `updatedAt` stays, so no edit in flight is
+   * refused for it.
+   */
+  refreshMeeting(key: MeetingKey, meeting: TaskMeeting): Promise<void>;
 
   placements(login: string): Promise<Map<string, Placement>>;
   setPlacement(taskId: string, login: string, p: Placement): Promise<void>;
@@ -131,4 +152,4 @@ export function capCompleted<T extends { completedAt: string | null }>(list: T[]
   return [...open, ...done];
 }
 
-export const copy = (t: StoredTask): StoredTask => ({ ...t, links: [...t.links], reminders: t.reminders.map((r) => ({ ...r })) });
+export const copy = (t: StoredTask): StoredTask => ({ ...t, links: [...t.links], meetings: (t.meetings ?? []).map((m) => ({ ...m })), reminders: t.reminders.map((r) => ({ ...r })) });

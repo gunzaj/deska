@@ -13,6 +13,8 @@ import { Skeleton } from "../ui/skeleton";
 import { DueChip, DueInput, PriorityPicker, TaskCheck, TaskErrorBanner } from "./bits";
 import { TaskComments } from "./comments";
 import { AddLinkButton, LinkChip } from "./links";
+import { AddMeetingButton, MeetingChip } from "../calendar/meeting-links";
+import { meetingKey, meetingRefs } from "@/lib/calendar/meeting-link";
 import { RemindersEditor, RepeatPicker } from "./schedule";
 import { useToday } from "./notifications";
 import { LabelPicker, ProjectPicker } from "./organize";
@@ -289,15 +291,21 @@ function TaskBody({
             )}
           </div>
 
-          <section className="mt-4 pl-[30px]" aria-label="Linked issues">
-            {task.links.length > 0 && (
+          <section className="mt-4 pl-[30px]" aria-label="Linked issues and meetings">
+            {(task.links.length > 0 || task.meetings.length > 0) && (
               <div className="mb-1.5 space-y-1.5">
                 {task.links.map((l) => (
                   <LinkChip key={l.nodeId} link={l} onRemove={() => void update(task.id, { links: task.links.filter((x) => x.nodeId !== l.nodeId).map((x) => x.number) })} />
                 ))}
+                {task.meetings.map((m) => (
+                  <MeetingChip key={meetingKey(m)} meeting={m} onRemove={() => void update(task.id, { meetings: meetingRefs(task.meetings.filter((x) => meetingKey(x) !== meetingKey(m))) })} />
+                ))}
               </div>
             )}
-            {!tasksOnly && <AddLinkButton linked={task.links.map((l) => l.number)} onAdd={(n) => void update(task.id, { links: [...task.links.map((l) => l.number), n] })} />}
+            <div className="flex flex-wrap items-center gap-1">
+              {!tasksOnly && <AddLinkButton linked={task.links.map((l) => l.number)} onAdd={(n) => void update(task.id, { links: [...task.links.map((l) => l.number), n] })} />}
+              <AddMeetingButton linked={task.meetings} onAdd={(m) => void update(task.id, { meetings: [...meetingRefs(task.meetings), m] })} />
+            </div>
           </section>
 
           {!task.parentId && <SubTasks parent={task} />}

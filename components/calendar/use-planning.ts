@@ -6,6 +6,8 @@
 // written to a calendar (C-C).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { planAllDay, planAt, planKey, resizeTo, type PlanKey, type PlanResult } from "@/lib/calendar/drop";
+import { eventKey, meetingKey, meetingRefOf, MEETINGS_MAX, type MeetingRef } from "@/lib/calendar/meeting-link";
+import type { CalendarEventView } from "@/lib/calendar/types";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
 import type { Task } from "@/lib/tasks/model";
 import { openTask } from "../tasks/open-task";
@@ -25,6 +27,8 @@ export type Planning = {
   allDay: (taskId: string) => void;
   resize: (task: Task, durationMin: number) => void;
   key: (task: Task, key: PlanKey) => void;
+  /** A task dropped on a meeting: linked to it, its date and time left as they are (SPEC §4.11). */
+  link: (taskId: string, event: CalendarEventView) => void;
   toggle: (task: Task) => void;
   open: (task: Task) => void;
 };
@@ -103,6 +107,23 @@ export function usePlanning({ day, tz, today, onDay }: { day: string; tz: string
         onDay(next);
         window.setTimeout(() => document.querySelector<HTMLElement>(`[data-calendar-task="${task.id}"]`)?.focus(), 60);
       }
+    },
+    link: (id, event) => {
+      const task = find(id);
+      if (!task) return;
+      const title = event.title || "the meeting";
+      if (task.meetings.some((m) => meetingKey(m) === eventKey(event))) {
+        toast({ message: `“${task.title}” is already linked to ${title}` });
+        return;
+      }
+      if (task.meetings.length >= MEETINGS_MAX) {
+        toast({ message: `“${task.title}” already links ${MEETINGS_MAX} meetings, the most a task can` });
+        return;
+      }
+      const before: MeetingRef[] = task.meetings.map(({ removed: _r, ...m }) => m);
+      void update(task.id, { meetings: [...before, meetingRefOf(event)] }).then((res) => {
+        if (res) toast({ message: `Linked “${task.title}” to ${title}`, action: { label: "Undo", run: () => void update(task.id, { meetings: before }) } });
+      });
     },
     toggle: (task) => void toggleComplete(task),
     open: (task) => openTask(task.id),

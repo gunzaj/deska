@@ -3,6 +3,7 @@
 // labels and the cached issues whose titles share words with the text. The model
 // is asked only here, when the user asks; a suggestion is text until the user
 // accepts it, and accepting a task change is a normal local edit with Undo.
+import { meetingForAi } from "../calendar/meeting-link";
 import { randomUUID } from "node:crypto";
 import { LOCAL_OWNER } from "../local-owner";
 import { readAiSettings } from "../settings";
@@ -122,6 +123,7 @@ function inboxInput(task: Task, c: Choices, clock: TaskClock): TaskAssistInput {
     dueTime: task.dueTime,
     recurrence: task.recurrence,
     links: task.links.map((l) => l.number),
+    ...(task.meetings.length ? { meetings: task.meetings.map((m) => meetingForAi(m, clock.tz)) } : {}),
   };
   return {
     mode: "inbox",

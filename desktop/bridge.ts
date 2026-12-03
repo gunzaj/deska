@@ -295,7 +295,7 @@ export type ServerReply =
    * (CALENDAR-SPEC §2.2). Main answers with `calendar-result`; the permission
    * request is never on this path, only the page's "Connect calendars" is.
    */
-  | { type: "calendar-request"; id: number; cmd: "status" | "calendars" | "events"; from?: string; to?: string; calendarIds?: string[] };
+  | { type: "calendar-request"; id: number; cmd: "status" | "calendars" | "events" | "event"; from?: string; to?: string; calendarIds?: string[]; eventId?: string };
 
 /** An API key for an AI endpoint: one printable token, no spaces, no quotes. */
 export const AI_KEY = /^[\x21\x23-\x7e]{8,512}$/;

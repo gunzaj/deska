@@ -36,11 +36,13 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
  * through those days (§3.2), so one read covers them all and a change of day is
  * instant; the route allows 42 days.
  */
-export function useCalendar(today: string, tz: string): CalendarFeed {
+export function useCalendar(today: string, tz: string, onMeetingsChanged?: () => void): CalendarFeed {
   const [data, setData] = useState<CalendarEventsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const generation = useRef(0);
+  const changed = useRef(onMeetingsChanged);
+  changed.current = onMeetingsChanged;
 
   const load = useCallback(async () => {
     const mine = ++generation.current;
@@ -51,6 +53,8 @@ export function useCalendar(today: string, tz: string): CalendarFeed {
       if (mine !== generation.current) return;
       setData(next);
       setError(false);
+      // A linked meeting moved, was renamed or removed: the task chips show the new copy (SPEC §4.11).
+      if (next.meetingsChanged) changed.current?.();
     } catch {
       if (mine !== generation.current) return;
       setError(true);

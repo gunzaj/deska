@@ -48,7 +48,7 @@ const MAIN = Symbol.for("deska.mainChannel");
 const CALENDAR = Symbol.for("deska.calendarRequest");
 let calendarNextId = 1;
 const calendarPending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }>();
-(globalThis as Record<symbol, unknown>)[CALENDAR] = (cmd: "status" | "calendars" | "events", args: Record<string, unknown> = {}) =>
+(globalThis as Record<symbol, unknown>)[CALENDAR] = (cmd: "status" | "calendars" | "events" | "event", args: Record<string, unknown> = {}) =>
   new Promise<unknown>((resolve, reject) => {
     const id = calendarNextId++;
     const timer = setTimeout(() => {

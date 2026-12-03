@@ -59,9 +59,9 @@ export function HomePage() {
   const tasksOnly = useTasksOnly();
   const { data } = useAppData();
   const { meta } = data;
-  const { tasks, projects, openCompose } = useTasks();
+  const { tasks, projects, openCompose, reload } = useTasks();
   const { today, now, tz } = useToday();
-  const feed = useCalendar(today, tz);
+  const feed = useCalendar(today, tz, () => void reload());
   const { scope } = useDefaultScope();
   const { snoozes } = useSnoozes();
   const { unseen, changes } = useWatchlist();
