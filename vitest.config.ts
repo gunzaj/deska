@@ -8,6 +8,8 @@ export default defineConfig({
     },
   },
   test: {
+    // No test leaves the machine: an unmocked request fails its test.
+    setupFiles: ["tests/setup/network.ts"],
     // Unit tests assert on the small fixture set, not the rich demo dataset.
     env: {
       DEMO_DATASET: "fixtures",
@@ -28,7 +30,7 @@ export default defineConfig({
         test: {
           name: "db",
           include: ["tests/**/*.pg.test.ts"],
-          setupFiles: ["tests/setup/db.ts"],
+          setupFiles: ["tests/setup/network.ts", "tests/setup/db.ts"],
           pool: "forks",
         },
       },
