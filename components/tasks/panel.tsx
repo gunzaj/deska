@@ -15,7 +15,7 @@ import { TaskComments } from "./comments";
 import { AddLinkButton, LinkChip } from "./links";
 import { AddMeetingButton, MeetingChip } from "../calendar/meeting-links";
 import { meetingKey, meetingRefs } from "@/lib/calendar/meeting-link";
-import { RemindersEditor, RepeatPicker } from "./schedule";
+import { RemindersEditor } from "./schedule";
 import { useToday } from "./notifications";
 import { LabelPicker, ProjectPicker } from "./organize";
 import { SectionPicker } from "./sections";
@@ -366,23 +366,20 @@ function TaskBody({
           <dl className="mt-5 space-y-0.5 border-t border-line pt-3">
             <Prop label="Due date">
               <DueInput
-                value={task.dueDate}
-                onChange={(d) => void update(task.id, { dueDate: d, ...(task.dueTz ? {} : { tz }) })}
-                time={task.dueTime}
-                onTimeChange={(t) => void update(task.id, { dueTime: t, tz })}
-                repeat={
-                  <RepeatPicker
-                    value={task.recurrence}
-                    dueDate={task.dueDate}
-                    today={today}
-                    // The due date moves to the rule's first day (Tue/Fri rule on a Monday → Tuesday).
-                    onChange={(r, firstDate) =>
-                      void update(task.id, { recurrence: r, ...(firstDate && firstDate !== task.dueDate ? { dueDate: firstDate, ...(task.dueTz ? {} : { tz }) } : {}) })
-                    }
-                  />
+                value={{ date: task.dueDate, time: task.dueTime, recurrence: task.recurrence }}
+                today={today}
+                now={now}
+                done={done}
+                onChange={(p) =>
+                  void update(task.id, {
+                    ...(p.date !== undefined ? { dueDate: p.date } : {}),
+                    ...(p.time !== undefined ? { dueTime: p.time } : {}),
+                    ...(p.recurrence !== undefined ? { recurrence: p.recurrence } : {}),
+                    // The viewer's zone goes with a time, and with a date on a task that has no zone yet.
+                    ...(p.time != null || (p.date != null && !task.dueTz) ? { tz } : {}),
+                  })
                 }
               />
-              {task.dueDate && <DueChip date={task.dueDate} time={task.dueTime} repeat={Boolean(task.recurrence)} today={today} now={now} done={done} />}
             </Prop>
             <Prop label="Reminders">
               <RemindersEditor task={task} tz={tz} onChange={(reminders) => void update(task.id, { reminders })} />

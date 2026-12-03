@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { as, typeDue } from "./helpers";
 
 // Tasks (SPEC §12, milestone T1) on the in-memory task store with mocked auth.
 // The store lives for the whole dev server, so every test uses unique titles.
@@ -14,7 +14,7 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   await page.getByRole("button", { name: "New task" }).first().click();
   const dialog = page.getByRole("dialog", { name: "New task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByLabel("Due date").fill("2030-01-15");
+  await typeDue(page, dialog, "2030-01-15");
   await dialog.getByRole("button", { name: /^Priority/ }).click();
   await page.getByRole("option", { name: /P2 · High/ }).click();
   await dialog.getByRole("button", { name: "Add task" }).click();
@@ -267,10 +267,12 @@ test("recurring task from quick add: completing moves it to the next weekday", a
   await dialog.getByRole("combobox", { name: "Task" }).press("Enter");
 
   const panel = page.getByRole("complementary", { name: "Task" });
-  await expect(panel.getByRole("button", { name: "Repeats every weekday" })).toBeVisible();
-  const before = await panel.getByLabel("Due date", { exact: true }).inputValue();
+  const due = panel.getByRole("button", { name: /^Due date:/ });
+  await expect(due).toHaveAccessibleName(/repeats every weekday$/);
+  const before = (await due.getAttribute("data-date"))!;
+  expect(before).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   await panel.getByRole("checkbox", { name: `Complete "${name}"` }).click();
-  await expect(panel.getByLabel("Due date", { exact: true })).not.toHaveValue(before);
+  await expect(due).not.toHaveAttribute("data-date", before);
   await expect(panel.getByRole("checkbox", { name: `Complete "${name}"` })).toHaveAttribute("aria-checked", "false");
   await panel.getByRole("button", { name: "Complete forever" }).click();
   await expect(panel.getByRole("checkbox", { name: `Mark "${name}" as not done` })).toBeVisible();
@@ -284,8 +286,11 @@ test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due da
   const dialog = page.getByRole("dialog", { name: "New task" });
   const name = unique("Water the plants");
   await dialog.getByRole("combobox", { name: "Task" }).fill(name);
-  await dialog.getByLabel("Due date").fill("2030-01-14"); // a Monday
-  await dialog.getByRole("button", { name: "Set repeat" }).click();
+  await typeDue(page, dialog, "2030-01-14"); // a Monday
+  // The repeat sits under the scheduler's month grid.
+  const schedule = page.getByRole("dialog", { name: "Schedule" });
+  await dialog.getByRole("button", { name: /^Due date:/ }).click();
+  await schedule.getByRole("button", { name: "Set repeat" }).click();
   const options = page.getByRole("group", { name: "Repeat options" });
   await options.getByRole("button", { name: "Custom…" }).click();
   const custom = page.getByRole("group", { name: "Custom repeat" });
@@ -296,22 +301,29 @@ test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due da
   await custom.getByRole("button", { name: "Friday" }).click();
   await expect(custom.getByText("Every 2 weeks on tue, fri")).toBeVisible();
   await custom.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("button", { name: "Repeats every 2 weeks on tue, fri" })).toBeVisible();
-  await expect(dialog.getByLabel("Due date", { exact: true })).toHaveValue("2030-01-15");
+  // Choosing a repeat leaves the scheduler open; Escape closes it and not the form.
+  await expect(schedule.getByRole("button", { name: "Repeats every 2 weeks on tue, fri" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Due date:.*repeats every 2 weeks on tue, fri$/ })).toHaveAttribute("data-date", "2030-01-15");
+  await page.keyboard.press("Escape");
+  await expect(schedule).toHaveCount(0);
   await dialog.getByRole("button", { name: "Add task" }).click();
 
   const panel = page.getByRole("complementary", { name: "Task" });
-  await expect(panel.getByRole("button", { name: "Repeats every 2 weeks on tue, fri" })).toBeVisible();
+  const due = panel.getByRole("button", { name: /^Due date:/ });
+  await expect(due).toHaveAccessibleName(/repeats every 2 weeks on tue, fri$/);
   await panel.getByRole("checkbox", { name: `Complete "${name}"` }).click();
-  await expect(panel.getByLabel("Due date", { exact: true })).toHaveValue("2030-01-18");
+  await expect(due).toHaveAttribute("data-date", "2030-01-18");
 
   // A preset from the panel, then stop repeating.
-  await panel.getByRole("button", { name: "Repeats every 2 weeks on tue, fri" }).click();
+  await due.click();
+  await schedule.getByRole("button", { name: "Repeats every 2 weeks on tue, fri" }).click();
   await options.getByRole("button", { name: /^Every weekday/ }).click();
-  await expect(panel.getByRole("button", { name: "Repeats every weekday" })).toBeVisible();
-  await panel.getByRole("button", { name: "Repeats every weekday" }).click();
+  await expect(schedule.getByRole("button", { name: "Repeats every weekday" })).toBeVisible();
+  await expect(due).toHaveAccessibleName(/repeats every weekday$/);
+  await schedule.getByRole("button", { name: "Repeats every weekday" }).click();
   await options.getByRole("button", { name: "Doesn't repeat" }).click();
-  await expect(panel.getByRole("button", { name: "Set repeat" })).toBeVisible();
+  await expect(schedule.getByRole("button", { name: "Set repeat" })).toBeVisible();
+  await expect(due).not.toHaveAccessibleName(/repeats/);
   await context.close();
 });
 

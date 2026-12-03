@@ -42,10 +42,91 @@ test("the due date on a row reschedules the task without opening it, with Undo",
   await expect.poll(async () => (await saved())[0]).toMatch(/-15$/);
   expect(page.url()).not.toContain(id);
 
+  // A typed date: Enter takes it.
+  await chip.click();
+  await menu.getByLabel("Type a date").fill("in 2 days");
+  await menu.getByLabel("Type a date").press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect.poll(saved).toEqual([day(2), "15:00"]);
+  expect(page.url()).not.toContain(id);
+
   // No date: the chip goes, and so does the time.
   await chip.click();
   await menu.getByRole("button", { name: "No date" }).click();
   await expect(chip).toHaveCount(0);
   await expect.poll(saved).toEqual([null, null]);
+  await context.close();
+});
+
+test("the due date in the task panel: a quick date, a typed date and time, the time and repeat under the grid, No date", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Pick a date");
+  const id = (await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string;
+  const saved = async () => {
+    const t = ((await (await page.request.get("/api/tasks")).json()).tasks as { id: string; dueDate: string | null; dueTime: string | null; recurrence: { text: string } | null }[]).find((x) => x.id === id)!;
+    return [t.dueDate, t.dueTime, t.recurrence?.text ?? null];
+  };
+  await page.goto(`/tasks?task=${id}`);
+  const panel = page.getByRole("complementary", { name: "Task" });
+  const due = panel.getByRole("button", { name: /^(Set due date|Due date:)/ });
+  const menu = page.getByRole("dialog", { name: "Schedule" });
+  const box = menu.getByLabel("Type a date");
+
+  // A quick date: one click, the scheduler closes and the button says the day.
+  await due.click();
+  await expect(box).toBeFocused();
+  // The down arrow walks from the box into the quick dates, the up arrow back.
+  await box.press("ArrowDown");
+  await expect(menu.getByRole("button", { name: "Today" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(box).toBeFocused();
+  await menu.getByRole("button", { name: "Tomorrow" }).click();
+  await expect(menu).toHaveCount(0);
+  await expect(due).toHaveAccessibleName("Due date: Tomorrow");
+  await expect.poll(saved).toEqual([day(1), null, null]);
+
+  // A typed date and time are offered first; Enter takes them.
+  await due.click();
+  await box.fill("in 3 days 3pm");
+  await expect(menu.locator("[data-typed-date]")).toHaveAttribute("data-typed-date", day(3));
+  await box.press("Enter");
+  await expect(menu).toHaveCount(0);
+  await expect.poll(saved).toEqual([day(3), "15:00", null]);
+
+  // Text that isn't a date says so and saves nothing.
+  await due.click();
+  await box.fill("soonish");
+  await box.press("Enter");
+  await expect(box).toHaveAttribute("aria-invalid", "true");
+  await expect(menu).toBeVisible();
+
+  // The time and the repeat under the grid open their own pickers and leave the scheduler open.
+  await menu.getByLabel("Due time").fill("09:30");
+  await menu.getByRole("button", { name: "Set repeat" }).click();
+  await page.getByRole("group", { name: "Repeat options" }).getByRole("button", { name: "Every day" }).click();
+  await expect(menu.getByRole("button", { name: "Repeats every day" })).toBeVisible();
+  await expect.poll(saved).toEqual([day(3), "09:30", "every day"]);
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await expect(due).toHaveAccessibleName(/09:30, repeats every day$/);
+
+  // The box shows the date alone, and a date typed over it keeps the time and the repeat.
+  await due.click();
+  await expect(box).not.toHaveValue(/09:30/);
+  await box.fill("tomorrow");
+  await box.press("Enter");
+  await expect.poll(saved).toEqual([day(1), "09:30", "every day"]);
+
+  // A day of the month grid.
+  await due.click();
+  await menu.getByRole("button", { name: "Next month" }).click();
+  await menu.getByRole("button", { name: /^\w+, 15 / }).click();
+  await expect.poll(async () => (await saved())[0]).toMatch(/-15$/);
+
+  // No date takes the time with it.
+  await due.click();
+  await menu.getByRole("button", { name: "No date" }).click();
+  await expect(panel.getByRole("button", { name: "Set due date" })).toBeVisible();
+  await expect.poll(async () => (await saved()).slice(0, 2)).toEqual([null, null]);
   await context.close();
 });

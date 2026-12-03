@@ -145,6 +145,18 @@ function dateMatches(input: string, today: string): Match[] {
   ];
 }
 
+/**
+ * A date typed on its own, in any form quick add reads ("tomorrow", "fri",
+ * "next week", "in 3 days", "20 oct", "20.10.", "2026-10-20"), or null when
+ * the text is anything else or more than a date.
+ */
+export function parseDate(text: string, today: string): string | null {
+  const s = text.trim().replace(/\s+/g, " ");
+  if (!s) return null;
+  const hit = dateMatches(s, today).find((m) => m.start === 0 && m.end === s.length);
+  return hit ? (hit.value as string) : null;
+}
+
 function timeMatches(input: string): Match[] {
   const hhmm = (h: number, min: number) => (h < 24 && min < 60 ? `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}` : null);
   return [

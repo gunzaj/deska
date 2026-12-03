@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quickDates, reschedule } from "@/lib/client/reschedule";
+import { dateFieldLabel, monthGrid, quickDates, reschedule, typedDate, typedDue } from "@/lib/client/reschedule";
 
 // 2026-12-01 is a Tuesday.
 const TUE = "2026-12-01";
@@ -58,5 +58,97 @@ describe("rescheduling a task", () => {
     expect(out.patch).toEqual({ dueDate: null, dueTime: null });
     expect(out.undo).toEqual({ dueDate: "2026-11-28", dueTime: "09:30", recurrence });
     expect(out.message).toBe("Due date removed");
+  });
+});
+
+describe("a date typed into a date field", () => {
+  const typed = (text: string) => typedDate(text, TUE);
+
+  it("reads what quick add reads, when the text is nothing but the date", () => {
+    expect(typed("today")).toBe("2026-12-01");
+    expect(typed(" Tomorrow ")).toBe("2026-12-02");
+    expect(typed("fri")).toBe("2026-12-04");
+    expect(typed("next week")).toBe("2026-12-07");
+    expect(typed("in 3 days")).toBe("2026-12-04");
+    expect(typed("20 dec")).toBe("2026-12-20");
+    expect(typed("jan 5")).toBe("2027-01-05");
+    expect(typed("20.12.")).toBe("2026-12-20");
+    expect(typed("2030-01-15")).toBe("2030-01-15");
+    expect(typed("call mom tomorrow")).toBeNull();
+    expect(typed("soonish")).toBeNull();
+    expect(typed("")).toBeNull();
+  });
+
+  it("also reads a bare day, a date without its last dot, the weekend and the field's own label", () => {
+    expect(typed("15")).toBe("2026-12-15");
+    expect(typed("1")).toBe("2026-12-01");
+    expect(typedDate("15", "2026-12-20")).toBe("2027-01-15");
+    // No 31 November: the next month that has one.
+    expect(typedDate("31", "2026-11-30")).toBe("2026-12-31");
+    expect(typed("32")).toBeNull();
+    expect(typed("20.12")).toBe("2026-12-20");
+    expect(typed("weekend")).toBe("2026-12-05");
+    expect(typed("this weekend")).toBe("2026-12-05");
+    expect(typed("Fri 4 Dec")).toBe("2026-12-04");
+    expect(typed("Friday, 4 December 2026")).toBe("2026-12-04");
+    expect(typed(dateFieldLabel("2027-03-09", TUE))).toBe("2027-03-09");
+  });
+
+  it("never returns an impossible or unfinished date", () => {
+    expect(typed("2026-02-30")).toBeNull();
+    expect(typed("0202-01-15")).toBeNull();
+    expect(typed("31.2.")).toBeNull();
+  });
+});
+
+describe("what is typed into the scheduler's box", () => {
+  const due = (text: string, date: string | null = null) => typedDue(text, TUE, "10:00", date);
+
+  it("reads a date, and a date with a time", () => {
+    expect(due("fri")).toEqual({ date: "2026-12-04", time: null, recurrence: null });
+    expect(due("15")).toEqual({ date: "2026-12-15", time: null, recurrence: null });
+    expect(due("tomorrow 3pm")).toEqual({ date: "2026-12-02", time: "15:00", recurrence: null });
+    expect(due("20 dec at 9:30")).toEqual({ date: "2026-12-20", time: "09:30", recurrence: null });
+    // The box's own text for a timed task.
+    expect(due("Fri 4 Dec 15:00")).toEqual({ date: "2026-12-04", time: "15:00", recurrence: null });
+  });
+
+  it("a time alone keeps the task's day; without one it is today, or tomorrow once it has passed", () => {
+    expect(due("15:00", "2026-12-20")).toMatchObject({ date: "2026-12-20", time: "15:00" });
+    expect(due("15:00")).toMatchObject({ date: TUE, time: "15:00" });
+    expect(due("9am")).toMatchObject({ date: "2026-12-02", time: "09:00" });
+  });
+
+  it("reads a repeat rule with its first day", () => {
+    expect(due("every friday at 9am")).toEqual({ date: "2026-12-04", time: "09:00", recurrence: { rule: "FREQ=WEEKLY;BYDAY=FR", text: "every friday", fromCompletion: false } });
+  });
+
+  it("is null when any of the text is something else", () => {
+    expect(due("soonish")).toBeNull();
+    expect(due("call mom tomorrow")).toBeNull();
+    expect(due("tomorrow p1")).toBeNull();
+    expect(due("")).toBeNull();
+  });
+});
+
+describe("a date field's label", () => {
+  it("is the weekday, day and month, with the year when it is another one", () => {
+    expect(dateFieldLabel("2026-12-04", TUE)).toBe("Fri 4 Dec");
+    expect(dateFieldLabel("2027-01-15", TUE)).toBe("Fri 15 Jan 2027");
+  });
+});
+
+describe("the month grid", () => {
+  it("is six weeks from the Monday on or before the 1st", () => {
+    const dec = monthGrid("2026-12-01");
+    expect(dec).toHaveLength(42);
+    expect(dec[0]).toBe("2026-11-30");
+    expect(dec[41]).toBe("2027-01-10");
+    // February 2027 starts on a Monday and has four weeks: two more follow.
+    const feb = monthGrid("2027-02-01");
+    expect(feb[0]).toBe("2027-02-01");
+    expect(feb[41]).toBe("2027-03-14");
+    // A month that starts on a Sunday begins six days back.
+    expect(monthGrid("2026-11-01")[0]).toBe("2026-10-26");
   });
 });

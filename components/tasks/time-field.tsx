@@ -25,6 +25,7 @@ export function TimeField({
   disabled,
   size = "sm",
   className = "w-[5.25rem]",
+  placeholder = "Add time",
 }: {
   value: string | null;
   onChange: (t: string | null) => void;
@@ -32,6 +33,7 @@ export function TimeField({
   disabled?: boolean;
   size?: ControlSize;
   className?: string;
+  placeholder?: string;
 }) {
   const anchor = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
@@ -60,7 +62,7 @@ export function TimeField({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-label={label}
-        placeholder="Add time"
+        placeholder={placeholder}
         disabled={disabled}
         value={draft}
         onChange={(e) => {

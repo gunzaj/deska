@@ -70,6 +70,45 @@ test("writes off: the editing keys say so; Z snoozes and moves on, and the issue
   await context.close();
 });
 
+test("the snooze dialog's date field: no day before tomorrow, a typed date, Enter snoozes", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const today: string = (await (await page.request.get("/api/data")).json()).meta.today;
+  const addDay = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  await page.goto("/triage/run?tab=needs");
+  await expect(page.locator("[data-triage-issue]")).toBeVisible();
+  await page.keyboard.press("z");
+  const dialog = page.getByRole("dialog", { name: "Snooze until" });
+  const field = dialog.getByLabel("Snooze until date");
+  const menu = page.getByRole("dialog", { name: "Pick a date" });
+
+  // The menu under the field starts tomorrow: no Today, and today's day can't be picked.
+  await field.click();
+  await expect(menu.getByRole("button", { name: "Tomorrow" })).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Today" })).toHaveCount(0);
+  await expect(menu.locator(`[data-date="${today}"]`)).toHaveAttribute("aria-disabled", "true");
+  // Playwright waits for an enabled target; this one is aria-disabled on purpose.
+  await menu.locator(`[data-date="${today}"]`).click({ force: true });
+  await expect(menu).toBeVisible();
+  await expect(field).toHaveValue("");
+
+  // Today, typed, is not a date here either.
+  await field.fill("today");
+  await field.press("Enter");
+  await expect(field).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: "Snooze", exact: true })).toBeDisabled();
+
+  // A typed date: Enter takes it, Enter again snoozes.
+  await field.fill("in 5 days");
+  await field.press("Enter");
+  await expect(field).toHaveAttribute("data-date", addDay(today, 5));
+  await field.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect
+    .poll(async () => ((await (await page.request.get("/api/triage/snoozes")).json()) as { snoozes: { until: string }[] }).snoozes.map((sn) => sn.until))
+    .toEqual([addDay(today, 5)]);
+  await context.close();
+});
+
 test("with writes on, 1 sets the highest Priority", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
