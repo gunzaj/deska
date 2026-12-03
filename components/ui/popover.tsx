@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
+import { usePresence } from "./presence";
 
 /**
  * Open popovers and dialogs, innermost last. Escape closes only the top one,
@@ -37,6 +38,9 @@ const Nest = createContext("");
 /**
  * Floating panel anchored to a trigger, rendered in a portal so overflow on
  * scroll containers never clips it. Flips above / shifts left near edges.
+ * After closing it fades out where it was: a still copy of its content
+ * (`usePresence`), inert and click-through, and no longer a dialog. Escape,
+ * outside clicks and focus are already the page's.
  */
 export function Popover({
   anchor,
@@ -64,6 +68,7 @@ export function Popover({
   close.current = onClose;
   const id = useId();
   const around = useContext(Nest);
+  const { mounted, closing } = usePresence(open, "--dur-1", panel);
 
   const place = useCallback(() => {
     const a = anchor.current?.getBoundingClientRect();
@@ -85,11 +90,12 @@ export function Popover({
 
   useLayoutEffect(() => {
     if (!open) {
-      setPos(null);
+      // It keeps its place while it fades out.
+      if (!mounted) setPos(null);
       return;
     }
     place();
-  }, [open, place]);
+  }, [open, mounted, place]);
 
   useEffect(() => {
     if (!open) return;
@@ -145,14 +151,17 @@ export function Popover({
     };
   }, [open]);
 
-  if (!open || typeof document === "undefined") return null;
+  if (!mounted || typeof document === "undefined") return null;
   return createPortal(
     <div
       ref={panel}
-      role="dialog"
-      aria-label={label}
+      role={closing ? undefined : "dialog"}
+      aria-label={closing ? undefined : label}
+      aria-hidden={closing || undefined}
+      inert={closing}
+      data-closing={closing ? "" : undefined}
       data-popover-within={around || undefined}
-      className="anim-pop fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop"
+      className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop`}
       // Until it is placed the panel is transparent, not `visibility: hidden`:
       // a hidden input can't take focus, so `autoFocus` inside would be lost.
       style={{
@@ -161,10 +170,10 @@ export function Popover({
         width,
         maxHeight: pos?.maxH,
         opacity: pos ? undefined : 0,
-        pointerEvents: pos ? undefined : "none",
+        pointerEvents: pos && !closing ? undefined : "none",
       }}
     >
-      <Nest.Provider value={`${around} ${id}`.trim()}>{children}</Nest.Provider>
+      <Nest.Provider value={`${around} ${id}`.trim()}>{closing ? null : children}</Nest.Provider>
     </div>,
     document.body,
   );
@@ -277,7 +286,7 @@ export function PickList({
                 // Keep the caret in the search field, so the next pick can be typed straight away.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => onPick(it.id)}
-                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm ${idx === active ? "bg-hover" : ""}`}
+                className={`flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm transition-colors ${idx === active ? "bg-hover" : ""}`}
               >
                 {multi && (
                   <span

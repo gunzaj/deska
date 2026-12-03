@@ -1,0 +1,139 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+
+/** The duration tokens of `app/styles/tokens.css` (UI pass §5). */
+export type MotionToken = "--dur-1" | "--dur-2" | "--dur-3";
+
+/** `"160ms"` or `"0.16s"` as milliseconds; anything else is no time at all. */
+export function parseDuration(raw: string): number {
+  const m = /^(\d*\.?\d+)(ms|s)$/.exec(raw.trim());
+  if (!m) return 0;
+  return Number(m[1]) * (m[2] === "s" ? 1000 : 1);
+}
+
+/**
+ * A motion token's value on this page, in milliseconds. Zero under reduced
+ * motion (the tokens collapse there) and wherever the stylesheet is not loaded.
+ */
+export function motionMs(token: MotionToken): number {
+  if (typeof document === "undefined") return 0;
+  return parseDuration(getComputedStyle(document.documentElement).getPropertyValue(token));
+}
+
+type Still = { nodes: Node[]; scrolls: [el: Element, top: number, left: number][]; top: number; left: number };
+
+/**
+ * A still copy of what `frame` shows: its children cloned, with what a clone
+ * loses put back (typed text, ticked boxes, scroll offsets).
+ */
+function still(frame: HTMLElement): Still {
+  const copy = frame.cloneNode(true) as HTMLElement;
+  const from = frame.querySelectorAll("*");
+  const to = copy.querySelectorAll("*");
+  const scrolls: Still["scrolls"] = [];
+  from.forEach((src, i) => {
+    const dst = to[i]!;
+    if (src instanceof HTMLInputElement) {
+      (dst as HTMLInputElement).value = src.value;
+      (dst as HTMLInputElement).checked = src.checked;
+    } else if (src instanceof HTMLTextAreaElement) (dst as HTMLTextAreaElement).value = src.value;
+    else if (src instanceof HTMLSelectElement) (dst as HTMLSelectElement).value = src.value;
+    if (src.scrollTop || src.scrollLeft) scrolls.push([dst, src.scrollTop, src.scrollLeft]);
+    // A copy must not pull the focus to itself as it lands in the page.
+    dst.removeAttribute("autofocus");
+  });
+  return { nodes: [...copy.childNodes], scrolls, top: frame.scrollTop, left: frame.scrollLeft };
+}
+
+let styles: { key: string; sheet: CSSStyleSheet } | null = null;
+
+/**
+ * The page's own CSS as one sheet a shadow tree can adopt, so the copy looks
+ * like the page it left. Built once per set of stylesheets (a dev reload swaps
+ * them); a sheet that cannot be read is left out.
+ */
+function pageStyles(): CSSStyleSheet {
+  const sheets = [...document.styleSheets];
+  const key = sheets.map((s) => s.href ?? `inline:${s.ownerNode?.textContent?.length ?? 0}`).join("|");
+  if (styles?.key === key) return styles.sheet;
+  let css = "";
+  for (const s of sheets) {
+    try {
+      for (const rule of s.cssRules) css += rule.cssText;
+    } catch {
+      /* not ours to read */
+    }
+  }
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  styles = { key, sheet };
+  return sheet;
+}
+
+/**
+ * Put the copy in `frame`, inside a closed shadow root: on screen, and in no
+ * query. `document.querySelector`, a label lookup or a test's locator finds
+ * nothing of the closed surface, not an id, not a `data-` hook, not its text.
+ * Returns the undo.
+ */
+function show(frame: HTMLElement, s: Still): () => void {
+  const host = document.createElement("div");
+  // The copy's nodes lay out as the frame's own children did.
+  host.style.display = "contents";
+  const root = host.attachShadow({ mode: "closed" });
+  root.adoptedStyleSheets = [pageStyles()];
+  root.append(...s.nodes);
+  frame.append(host);
+  frame.scrollTop = s.top;
+  frame.scrollLeft = s.left;
+  for (const [node, top, left] of s.scrolls) {
+    node.scrollTop = top;
+    node.scrollLeft = left;
+  }
+  return () => host.remove();
+}
+
+/**
+ * Lets a closed surface animate out (UI pass §5) without keeping it alive.
+ *
+ * `open` stays the caller's truth: its content unmounts, its focus trap, Escape
+ * handler and layer end, and focus goes back, all on the commit that closes it,
+ * as they did before there was an exit. For one motion token after that the
+ * surface is `closing`: the caller keeps `frame` mounted, empty, inert,
+ * click-through and without its role, and this hook fills it with a still copy
+ * of what it showed, out of reach of every query. So nothing of the closed
+ * surface can run, save, listen, be found or be reused, and opening it again
+ * mounts it fresh. With a zero duration (reduced motion, no stylesheet) there
+ * is no `closing` at all.
+ */
+export function usePresence(open: boolean, token: MotionToken, frame: RefObject<HTMLElement | null>): { mounted: boolean; closing: boolean } {
+  const [was, setWas] = useState(open);
+  const [lingering, setLingering] = useState(false);
+  const copy = useRef<Still | null>(null);
+  // Decided while rendering: the content is still in the page to copy, and no
+  // frame shows the surface gone and then back.
+  if (open !== was) {
+    const leave = !open && frame.current !== null && motionMs(token) > 0;
+    copy.current = leave ? still(frame.current!) : null;
+    setWas(open);
+    setLingering(leave);
+  }
+  const closing = !open && lingering;
+
+  useLayoutEffect(() => {
+    const el = frame.current;
+    const s = copy.current;
+    if (!closing || !el || !s) return;
+    // Undone when it is opened again before it was gone: the copy makes way for the real content.
+    return show(el, s);
+  }, [closing, frame]);
+
+  useEffect(() => {
+    if (!lingering) return;
+    const t = setTimeout(() => setLingering(false), motionMs(token));
+    return () => clearTimeout(t);
+  }, [lingering, token]);
+
+  return { mounted: open || lingering, closing };
+}

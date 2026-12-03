@@ -10,6 +10,7 @@ import { ComposeTask } from "../tasks/compose";
 import { TaskPeek } from "../tasks/panel";
 import { SnoozeProvider } from "../triage/snoozes";
 import { useFocusTrap } from "../ui/focus-trap";
+import { usePresence } from "../ui/presence";
 import { WatchProvider } from "../watch/store";
 import { DefaultScopeProvider } from "./team-scope";
 import { NotificationsProvider } from "../tasks/notifications";
@@ -48,11 +49,9 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
                 <Sidebar />
               </aside>
 
-              {drawer && (
-                <MobileDrawer onClose={() => setDrawer(false)}>
-                  <Sidebar onNavigate={() => setDrawer(false)} />
-                </MobileDrawer>
-              )}
+              <MobileDrawer open={drawer} onClose={() => setDrawer(false)}>
+                <Sidebar onNavigate={() => setDrawer(false)} />
+              </MobileDrawer>
 
               <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
                 <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
@@ -94,16 +93,26 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
 
 /**
  * The narrow-screen menu drawer: a dialog that moves focus in on open, traps
- * Tab, closes on Escape and returns focus to the opener on close.
+ * Tab, closes on Escape and returns focus to the opener on close. Closed, it
+ * slides back out to the left as a still copy (`usePresence`): the sidebar in
+ * it is unmounted and the trap has let go.
  */
-function MobileDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+function MobileDrawer({ open, onClose, children }: { open: boolean; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  useFocusTrap(ref, true, { escape: () => onClose() });
+  const { mounted, closing } = usePresence(open, "--dur-2", ref);
+  useFocusTrap(ref, open, { escape: () => onClose() });
+  if (!mounted) return null;
   return (
-    <div className="fixed inset-0 z-40 md:hidden">
-      <button type="button" aria-label="Close menu" className="anim-fade absolute inset-0 bg-underlay" onClick={onClose} />
-      <div ref={ref} role="dialog" aria-modal="true" aria-label="Menu" className="anim-slide absolute inset-y-0 left-0 w-[264px] bg-bg shadow-modal">
-        {children}
+    <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-40 md:hidden ${closing ? "pointer-events-none" : ""}`}>
+      <button type="button" aria-label="Close menu" className={`${closing ? "anim-fade-out" : "anim-fade"} absolute inset-0 bg-underlay`} onClick={onClose} />
+      <div
+        ref={ref}
+        role={closing ? undefined : "dialog"}
+        aria-modal={closing ? undefined : "true"}
+        aria-label={closing ? undefined : "Menu"}
+        className={`${closing ? "anim-slide-out" : "anim-slide"} absolute inset-y-0 left-0 w-[264px] bg-bg shadow-modal [--slide-x:-16px]`}
+      >
+        {closing ? null : children}
       </div>
     </div>
   );

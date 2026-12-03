@@ -399,7 +399,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
                   e.preventDefault();
                   run(it, { meta: true, shift: e.shiftKey });
                 }}
-                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-dmd ${on ? "bg-hover" : ""}`}
+                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-dmd transition-colors ${on ? "bg-hover" : ""}`}
               >
                 {it.issue ? (
                   <IssueLine issue={it.issue} />
