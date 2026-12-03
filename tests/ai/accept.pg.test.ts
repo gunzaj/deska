@@ -1,9 +1,18 @@
 // W1: accepting an AI triage suggestion goes through the §4.8 outbox like a
-// manual edit (SPEC §4.9). Runs on an in-memory PGlite database.
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// manual edit (SPEC §4.9). GitHub is mocked (msw); runs on an in-memory PGlite
+// database.
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { resetTables } from "../setup/db";
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
+
+// With a token set, building a suggestion's input reads the issue's live comment
+// thread (`triageInput`). The writes go through the injected client below.
+const server = setupServer(http.get("https://api.github.com/repos/acme/widgets/issues/:number/comments", () => HttpResponse.json([])));
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
 
 describe("accepting an AI suggestion (W1)", async () => {
   const { fixtureSnapshot } = await import("../fixtures/github");
