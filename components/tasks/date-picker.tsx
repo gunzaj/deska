@@ -44,6 +44,7 @@ export function DateMenu({
   typedNote,
   passive = false,
   hint,
+  min,
 }: {
   current: string | null;
   today: string;
@@ -56,6 +57,8 @@ export function DateMenu({
   passive?: boolean;
   /** A line under the grid, e.g. what the field accepts. */
   hint?: string;
+  /** The first day that can be picked (a snooze starts tomorrow): earlier days and quick dates are left out. */
+  min?: string;
 }) {
   // The month on show, as its first day: the typed date's, else the chosen date's, or this month if that has passed.
   const [month, setMonth] = useState(monthOf(typed ?? (current && current > today ? current : today)));
@@ -92,7 +95,8 @@ export function DateMenu({
     }
   };
 
-  const quick = quickDates(today);
+  const quick = quickDates(today).filter((o) => !min || o.date >= min);
+  const early = (d: string) => min != null && d < min;
   return (
     <div className="flex min-h-0 flex-col overflow-y-auto">
       {typed && (typed !== current || typedNote) && (
@@ -132,7 +136,7 @@ export function DateMenu({
           <p className="flex-1 px-1 text-dsm font-semibold" aria-live="polite">
             {shortMonth(month)}
           </p>
-          <button type="button" tabIndex={tab} onClick={() => setMonth(addMonths(month, -1))} className={btn.icon} aria-label="Previous month">
+          <button type="button" tabIndex={tab} disabled={min != null && month <= monthOf(min)} onClick={() => setMonth(addMonths(month, -1))} className={btn.icon} aria-label="Previous month">
             <Icon name="chevronLeft" size={14} />
           </button>
           <button type="button" tabIndex={tab} disabled={inMonth(today)} onClick={() => setMonth(monthOf(today))} className={btn.icon} aria-label="This month" title="Today">
@@ -150,9 +154,12 @@ export function DateMenu({
           ))}
           {days.map((date, i) => {
             const on = date === current;
+            const off = early(date);
             const look = on
               ? "bg-brand font-semibold text-brand-on"
-              : `hover:bg-hover active:bg-active ${
+              : off
+                ? "cursor-default text-faint opacity-40"
+                : `hover:bg-hover active:bg-active ${
                   date === typed
                     ? "bg-brand-soft font-semibold text-brand-text"
                     : date === today
@@ -173,7 +180,9 @@ export function DateMenu({
                 aria-label={longDay(date)}
                 aria-pressed={on}
                 aria-current={date === today ? "date" : undefined}
-                onClick={() => onPick(date)}
+                // Not `disabled`: the arrow keys still walk over a day that can't be picked.
+                aria-disabled={off || undefined}
+                onClick={() => !off && onPick(date)}
                 className={`mx-auto grid size-8 place-items-center rounded-full text-dsm tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-focus ${look} ${inMonth(date) ? "" : "opacity-60"}`}
               >
                 {Number(date.slice(8, 10))}
@@ -295,6 +304,7 @@ export function DateField({
   disabled,
   size = "sm",
   className,
+  min,
 }: {
   value: string | null;
   onChange: (d: string | null) => void;
@@ -302,6 +312,8 @@ export function DateField({
   label: string;
   disabled?: boolean;
   size?: ControlSize;
+  /** The first day the field takes; an earlier one, typed, is not a date here. */
+  min?: string;
   /** The field's width and margins; without it the field is as wide as its text ("Fri 4 Dec", or with a year). */
   className?: string;
 }) {
@@ -315,12 +327,16 @@ export function DateField({
     setDraft(d ? dateFieldLabel(d, today) : "");
     if (d !== value) onChange(d);
   };
+  const read = (text: string) => {
+    const d = typedDate(text, today);
+    return d && (!min || d >= min) ? d : null;
+  };
   /** Saves what was typed; text that isn't a date goes back to the saved one. */
   const commit = (text: string) => {
     if (text.trim() === "") set(null);
-    else if (text !== shown) set(typedDate(text, today) ?? value);
+    else if (text !== shown) set(read(text) ?? value);
   };
-  const typed = draft === shown ? null : typedDate(draft, today);
+  const typed = draft === shown ? null : read(draft);
 
   return (
     <>
@@ -344,7 +360,7 @@ export function DateField({
             setDraft(v);
             setOpen(true);
             // A complete YYYY-MM-DD saves as typed; anything else waits for Enter or blur.
-            if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) && isCompleteDate(v.trim())) set(v.trim());
+            if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim()) && isCompleteDate(v.trim()) && read(v)) set(v.trim());
           }}
           onFocus={(e) => {
             // The whole date is selected, so typing replaces it.
@@ -358,6 +374,8 @@ export function DateField({
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
+              // With the menu closed and nothing new typed, Enter is the form's (the snooze dialog submits on it).
+              if (!open && e.currentTarget.value === shown) return;
               e.preventDefault();
               commit(e.currentTarget.value);
               setOpen(false);
@@ -377,6 +395,7 @@ export function DateField({
             today={today}
             typed={typed}
             passive
+            min={min}
             hint="Or type it: fri, 20 oct"
             onPick={(d) => {
               set(d);

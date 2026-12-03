@@ -24,6 +24,7 @@ import { AI_TRIAGE_EVENT } from "../issue/ai-suggestion";
 import { EmptyHint, Kbd } from "../props";
 import { DefaultScopeChip } from "../app/default-scope-chip";
 import { useSnoozes } from "../triage/snoozes";
+import { DateField } from "../tasks/date-picker";
 import { usePrefs } from "../tasks/notifications";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
@@ -53,10 +54,8 @@ function SnoozeDialog({ open, onClose, today, onPick }: { open: boolean; onClose
             if (custom > today) onPick(custom);
           }}
         >
-          <label className="text-dsm text-muted" htmlFor="snooze-date">
-            Pick a date
-          </label>
-          <input id="snooze-date" type="date" min={addDaysIso(today, 1)} value={custom} onChange={(e) => setCustom(e.target.value)} className="h-8 rounded-md border border-line bg-field px-2 text-dsm" />
+          <span className="text-dsm text-muted">Or until</span>
+          <DateField label="Snooze until date" value={custom || null} min={addDaysIso(today, 1)} today={today} onChange={(d) => setCustom(d ?? "")} size="md" className="min-w-0 flex-1" />
           <button type="submit" className={btn.primary} disabled={!(custom > today)}>
             Snooze
           </button>
