@@ -23,7 +23,6 @@ import { ColorDot, LabelPickerFor, ProjectPickerFor } from "./organize";
 import { openTask } from "./open-task";
 import { useToday } from "./notifications";
 import { QuickAddInput, type SuggestFn } from "./quick-add-input";
-import { RepeatPicker } from "./schedule";
 import { useComposeState, useTasks, type ComposePrefill, type CreateInput } from "./store";
 
 /** Token kinds the task model can store so far (later milestones add the rest). */
@@ -360,7 +359,16 @@ export function ComposeForm({
         )}
       </div>
       <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3 pt-2">
-        <DueInput value={dueDate} onChange={fields.pick.dueDate} time={dueTime} onTimeChange={fields.pick.dueTime} repeat={<RepeatPicker value={recurrence} dueDate={dueDate} today={today} onChange={fields.pick.recurrence} />} />
+        <DueInput
+          today={today}
+          now={now}
+          value={{ date: dueDate, time: dueTime, recurrence }}
+          onChange={(p) => {
+            if (p.recurrence !== undefined) fields.pick.recurrence(p.recurrence, p.date ?? null);
+            else if (p.date !== undefined) fields.pick.dueDate(p.date);
+            if (p.time !== undefined) fields.pick.dueTime(p.time);
+          }}
+        />
         <PriorityPicker value={priority} onChange={fields.pick.priority} />
         <ProjectPickerFor projects={projects} value={projectId} onChange={fields.pick.projectId} />
         <LabelPickerFor labels={labels} value={labelNames} onChange={fields.pick.labels} />

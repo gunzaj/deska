@@ -55,10 +55,18 @@ test("every property can be set with the mouse; a pick wins over the typed word"
   await expect(page.getByLabel("Recognised properties")).toContainText("P4 Low");
   await expect(page.getByRole("button", { name: "Priority: P4 Low" })).toBeVisible();
 
-  await page.getByLabel("Due date").fill("2030-03-04");
-  await page.getByLabel("Due time").fill("09:30");
-  await page.getByRole("button", { name: "Set repeat" }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Every week on/ }).click();
+  // A day of the month grid, then the time and the repeat under it.
+  const schedule = page.getByRole("dialog", { name: "Schedule" });
+  await page.getByRole("button", { name: "Set due date" }).click();
+  await schedule.getByLabel("Type a date").fill("2030-03-04");
+  await schedule.locator('[data-date="2030-03-04"]').click();
+  await expect(schedule).toHaveCount(0);
+  await page.getByRole("button", { name: /^Due date:/ }).click();
+  await schedule.getByLabel("Due time").fill("09:30");
+  await schedule.getByRole("button", { name: "Set repeat" }).click();
+  await page.getByRole("group", { name: "Repeat options" }).getByRole("button", { name: /^Every week on/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(schedule).toHaveCount(0);
   await page.getByRole("button", { name: "Priority: P4 Low" }).click();
   await page.getByRole("option", { name: "P1 · Urgent" }).click();
   await page.getByRole("button", { name: "Project: Inbox" }).click();
@@ -84,8 +92,7 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
   const { context, page } = await as(browser);
   const controls = async (root: ReturnType<typeof page.locator>) => ({
     task: await root.getByRole("combobox", { name: "Task" }).count(),
-    due: await root.getByLabel("Due date").count(),
-    repeat: await root.getByRole("button", { name: "Set repeat" }).count(),
+    due: await root.getByRole("button", { name: "Set due date" }).count(),
     priority: await root.getByRole("button", { name: /^Priority:/ }).count(),
     project: await root.getByRole("button", { name: /^Project:/ }).count(),
     labels: await root.getByRole("button", { name: "Labels" }).count(),

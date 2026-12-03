@@ -1,7 +1,7 @@
 // Shared e2e helpers for the write-back specs. The e2e servers run with
 // writes off; these turn them on in the payload the browser gets and answer
 // the edit route in the test, so nothing is ever sent to GitHub.
-import { expect, type APIRequestContext, type Browser, type BrowserContextOptions, type Page, type Route } from "@playwright/test";
+import { expect, type APIRequestContext, type Browser, type BrowserContextOptions, type Locator, type Page, type Route } from "@playwright/test";
 import { DEFAULT_AI_SETTINGS } from "../../lib/ai/types";
 
 /**
@@ -89,4 +89,17 @@ export async function resetSharedSettings(request: APIRequestContext) {
     request.delete("/api/me/list-prefs", { headers }),
   ]);
   for (const r of results) if (!r.ok()) throw new Error(`resetSharedSettings: ${r.url()} answered ${r.status()}`);
+}
+
+/**
+ * Set a task's due date the way it is typed: the Date button in `root` (a
+ * form or the task panel), the scheduler's "Type a date" box, Enter. The text
+ * may carry a time and a repeat rule ("2030-01-15 9:30", "every weekday").
+ */
+export async function typeDue(page: Page, root: Page | Locator, text: string) {
+  await root.getByRole("button", { name: /^(Set due date|Due date:)/ }).click();
+  const schedule = page.getByRole("dialog", { name: "Schedule" });
+  await schedule.getByLabel("Type a date").fill(text);
+  await schedule.getByLabel("Type a date").press("Enter");
+  await expect(schedule).toHaveCount(0);
 }

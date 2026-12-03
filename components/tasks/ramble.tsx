@@ -11,6 +11,7 @@ import { MAX_RAMBLE_TASKS, type RambleTaskSuggestion } from "@/lib/ai/ramble";
 import { usePoll } from "@/lib/client/poll";
 import { PRIORITIES, type Priority } from "@/lib/tasks/model";
 import { useTasks } from "./store";
+import { DateField } from "./date-picker";
 import { TimeField } from "./time-field";
 import { useToday } from "./notifications";
 import { Icon } from "../icons";
@@ -436,7 +437,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <label className={label}>
                     Due date
-                    <input aria-label={`Task ${i + 1} due date`} type="date" value={r.dueDate} onChange={(e) => edit(r.key, { dueDate: e.target.value, dueTime: e.target.value ? r.dueTime : "" })} className={`mt-0.5 ${field}`} />
+                    <DateField label={`Task ${i + 1} due date`} value={r.dueDate || null} today={today} onChange={(d) => edit(r.key, { dueDate: d ?? "", dueTime: d ? r.dueTime : "" })} size="md" className="mt-0.5 flex w-full" />
                   </label>
                   <label className={label}>
                     Due time

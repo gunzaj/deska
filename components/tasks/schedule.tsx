@@ -39,11 +39,14 @@ export function RepeatPicker({
   dueDate,
   today,
   onChange,
+  className = btn.ghost,
 }: {
   value: Recurrence | null;
   dueDate: string | null;
   today: string;
   onChange: (r: Recurrence | null, firstDate: string | null) => void;
+  /** The button's look; the ghost button of a toolbar unless told otherwise. */
+  className?: string;
 }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -64,12 +67,12 @@ export function RepeatPicker({
         ref={anchor}
         type="button"
         onClick={() => setOpen(true)}
-        className={`${btn.ghost} ${value ? "text-fg" : ""}`}
+        className={`${className} ${value ? "text-fg" : ""}`}
         aria-label={value ? `Repeats ${value.text}` : "Set repeat"}
         title={value ? `Repeats ${value.text}` : "Repeat"}
       >
         <Icon name="repeat" size={13} />
-        {value ? value.text : "Repeat"}
+        <span className="min-w-0 truncate">{value ? capital(value.text) : "Repeat"}</span>
       </button>
       <Popover anchor={anchor} open={open} onClose={close} width={300}>
         {custom ? (

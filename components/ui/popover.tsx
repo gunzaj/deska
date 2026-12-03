@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
 
@@ -23,6 +23,16 @@ export function useLayer(open: boolean): () => boolean {
   }, [open, me]);
   return useCallback(() => layers[layers.length - 1] === me, [me]);
 }
+
+/**
+ * A popover opened from inside another one (the time and repeat pickers in the
+ * due date's popover) is a portal of its own, outside the outer panel in the
+ * page. Its panel names every popover around it (`data-popover-within`), so a
+ * click or a focus move into it does not count as leaving them. The names are
+ * on the element from the start: a field in the inner panel takes the focus
+ * while it mounts, before any effect could register it.
+ */
+const Nest = createContext("");
 
 /**
  * Floating panel anchored to a trigger, rendered in a portal so overflow on
@@ -52,6 +62,8 @@ export function Popover({
   // Callers pass inline handlers; a ref keeps the listeners below from re-subscribing every render.
   const close = useRef(onClose);
   close.current = onClose;
+  const id = useId();
+  const around = useContext(Nest);
 
   const place = useCallback(() => {
     const a = anchor.current?.getBoundingClientRect();
@@ -81,9 +93,10 @@ export function Popover({
 
   useEffect(() => {
     if (!open) return;
+    const within = (t: Node) => Boolean((t instanceof Element ? t : t.parentElement)?.closest(`[data-popover-within~="${id}"]`));
     const onDown = (e: MouseEvent) => {
       const t = e.target as Node;
-      if (panel.current?.contains(t) || anchor.current?.contains(t)) return;
+      if (panel.current?.contains(t) || anchor.current?.contains(t) || within(t)) return;
       close.current();
     };
     const onKey = (e: KeyboardEvent) => {
@@ -100,7 +113,7 @@ export function Popover({
     const panelEl = panel.current;
     const onFocusOut = (e: FocusEvent) => {
       const next = e.relatedTarget as Node | null;
-      if (!next || panelEl?.contains(next) || anchor.current?.contains(next)) return;
+      if (!next || panelEl?.contains(next) || anchor.current?.contains(next) || within(next)) return;
       close.current();
     };
     panelEl?.addEventListener("focusout", onFocusOut);
@@ -116,7 +129,7 @@ export function Popover({
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("resize", place);
     };
-  }, [open, anchor, place, isTop]);
+  }, [open, anchor, place, isTop, id]);
 
   // Focus moved into the panel (its search field) on open. When the panel goes
   // away with focus still inside, hand it back to the trigger, not to <body>.
@@ -138,6 +151,7 @@ export function Popover({
       ref={panel}
       role="dialog"
       aria-label={label}
+      data-popover-within={around || undefined}
       className="anim-pop fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop"
       // Until it is placed the panel is transparent, not `visibility: hidden`:
       // a hidden input can't take focus, so `autoFocus` inside would be lost.
@@ -150,7 +164,7 @@ export function Popover({
         pointerEvents: pos ? undefined : "none",
       }}
     >
-      {children}
+      <Nest.Provider value={`${around} ${id}`.trim()}>{children}</Nest.Provider>
     </div>,
     document.body,
   );

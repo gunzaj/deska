@@ -1,13 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { dueLabel, isCompleteDate, type DueTone } from "@/lib/tasks/dates";
-import { PRIORITIES, type Priority } from "@/lib/tasks/model";
+import { useRef, useState } from "react";
+import { dueLabel, type DueTone } from "@/lib/tasks/dates";
+import { PRIORITIES, type Priority, type Recurrence } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { EmptyHint } from "../props";
-import { fieldClass } from "../ui/button";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
 import { SkeletonRows } from "../ui/skeleton";
+import { Scheduler } from "./date-picker";
+import { useToday } from "./notifications";
+import { RepeatPicker } from "./schedule";
 import { useTasks } from "./store";
 import { TimeField } from "./time-field";
 
@@ -148,65 +150,88 @@ export function PriorityPicker({ value, onChange }: { value: Priority; onChange:
   );
 }
 
-/** A native date input and an optional time field, styled like the rest, with a clear button. `repeat` sits after the time. */
+export type Due = { date: string | null; time: string | null; recurrence: Recurrence | null };
+
+/**
+ * A task's due date, as in Todoist: one button that says when ("Tomorrow
+ * 15:00", coloured like the row's chip) and opens the scheduler: a box to type
+ * the date in, the quick dates, the month grid, and the time and the repeat
+ * under it. `onChange` gets only what changed; taking the date off takes the
+ * time with it, and a time or a repeat set without a date brings its day.
+ */
 export function DueInput({
   value,
   onChange,
-  time,
-  onTimeChange,
-  repeat,
-  label = "Due date",
+  today,
+  now,
+  done,
 }: {
-  value: string | null;
-  onChange: (d: string | null) => void;
-  time?: string | null;
-  onTimeChange?: (t: string | null) => void;
-  repeat?: ReactNode;
-  label?: string;
+  value: Due;
+  onChange: (patch: Partial<Due>) => void;
+  /** The viewer's day and time, where the caller has its own clock; else the shared one. */
+  today?: string;
+  now?: string;
+  done?: boolean;
 }) {
-  const field = fieldClass("sm");
-  // Typing a year digit by digit passes through 0002, 0020, 0202: those stay in
-  // the field and are saved only once complete (on blur or Enter at the latest).
-  const [draft, setDraft] = useState(value ?? "");
-  useEffect(() => setDraft(value ?? ""), [value]);
-  const commit = (v: string) => {
-    if (v === "" ? value !== null : isCompleteDate(v) && v !== value) onChange(v || null);
-    else if (!isCompleteDate(v) && v !== "") setDraft(value ?? "");
+  const clock = useToday();
+  const day = today ?? clock.today;
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const { date, time, recurrence } = value;
+  const label = date ? dueLabel(date, day) : null;
+  const late = label?.tone === "today" && time != null && time < (now ?? clock.now);
+  const name = label ? `Due date: ${label.text}${time ? ` ${time}` : ""}${recurrence ? `, repeats ${recurrence.text}` : ""}` : "Set due date";
+  /** Saves a choice that closes the scheduler; the day already chosen saves nothing. */
+  const set = (patch: Partial<Due>) => {
+    if (Object.keys(patch).length) onChange(patch);
+    setOpen(false);
   };
+  const clear = () => set({ date: null, time: null });
   return (
-    <span className="inline-flex items-center gap-1">
-      <input
-        type="date"
-        aria-label={label}
-        value={draft}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          if (isCompleteDate(e.target.value)) commit(e.target.value);
-        }}
-        onBlur={(e) => commit(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit(e.currentTarget.value);
-        }}
-        className={field}
-      />
-      {onTimeChange && value && (
-        <TimeField label="Due time" value={time ?? null} onChange={onTimeChange} />
-      )}
-      {repeat}
-      {value && (
-        <button
-          type="button"
-          onClick={() => {
-            onChange(null);
-            onTimeChange?.(null);
-          }}
-          className={btn.icon}
-          aria-label="Clear due date"
-          title="Clear due date"
-        >
+    <span className="inline-flex items-center gap-0.5">
+      <button ref={anchor} type="button" data-date={date ?? ""} aria-haspopup="dialog" aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen((o) => !o)} className={btn.ghost}>
+        {label ? (
+          <span className={`inline-flex items-center gap-1.5 ${done ? "text-faint" : late ? TONE.overdue : label.tone === "later" ? "text-fg" : TONE[label.tone]}`}>
+            <Icon name="calendar" size={13} />
+            {label.text}
+            {time && <span className="tabular-nums">{time}</span>}
+            {recurrence && <Icon name="repeat" size={12} />}
+          </span>
+        ) : (
+          <>
+            <Icon name="calendar" size={13} />
+            Date
+          </>
+        )}
+      </button>
+      {date && (
+        <button type="button" onClick={clear} className={btn.icon} aria-label="Clear due date" title="Clear due date">
           <Icon name="x" size={13} />
         </button>
       )}
+      <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={256} label="Schedule">
+        <Scheduler
+          full
+          date={date}
+          today={day}
+          now={now ?? clock.now}
+          onPick={(d) => (d === null ? clear() : set(d === date ? {} : { date: d }))}
+          onTyped={(d) => set({ date: d.date, ...(d.time ? { time: d.time } : {}), ...(d.recurrence ? { recurrence: d.recurrence } : {}) })}
+          footer={
+            <>
+              <TimeField label="Due time" placeholder="Time" className="w-[5.25rem] shrink-0" value={time} onChange={(t) => onChange({ time: t, ...(t && !date ? { date: day } : {}) })} />
+              <RepeatPicker
+                value={recurrence}
+                dueDate={date}
+                today={day}
+                className={`${btn.outline} min-w-0 flex-1 justify-center`}
+                // The due date moves to the rule's first day (Tue/Fri rule on a Monday → Tuesday).
+                onChange={(r, first) => onChange({ recurrence: r, ...(first && first !== date ? { date: first } : {}) })}
+              />
+            </>
+          }
+        />
+      </Popover>
     </span>
   );
 }
