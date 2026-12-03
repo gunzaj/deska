@@ -84,7 +84,7 @@ export async function resetSharedSettings(request: APIRequestContext) {
   const results = await Promise.all([
     request.patch("/api/me/prefs", { headers, data: { tz: null, defaultTeam: null, startPage: null, home: null } }),
     request.post("/api/ai/settings", { headers, data: DEFAULT_AI_SETTINGS }),
-    request.post("/api/settings/theme", { headers, data: { theme: "system" } }),
+    request.post("/api/settings/theme", { headers, data: { theme: "system", colorTheme: "default" } }),
     // The built-in lists' saved filters and display options (SPEC §4.2).
     request.delete("/api/me/list-prefs", { headers }),
   ]);

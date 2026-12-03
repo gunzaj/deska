@@ -12,6 +12,7 @@ import { ConfigError, displayRepo, githubTarget, type GithubTarget } from "./con
 import { parseCalendarPrefs, type CalendarPrefs } from "./calendar/settings";
 import { parseAiSettings, type AiSettings } from "./ai/types";
 import { parseMapping, type FieldMapping } from "./sync/field-map";
+import { isColorTheme, type ColorTheme } from "./themes";
 import { parseListPrefs, type ListPrefs, type ListState } from "./views/list-prefs";
 
 /** The repository and project chosen in onboarding step 2. */
@@ -36,6 +37,7 @@ const KEYS = {
   aiVerified: "ai.verified",
   aiEndpointModes: "ai.endpoint-modes",
   theme: "ui.theme",
+  colorTheme: "ui.colorTheme",
   tabs: "ui.tabs",
   lists: "ui.lists",
   calendar: "calendar.prefs",
@@ -128,6 +130,20 @@ export async function readTheme(): Promise<Theme> {
 
 export async function saveTheme(theme: Theme): Promise<void> {
   await setCosmetic(KEYS.theme, theme);
+}
+
+/** The colour theme's palette (ADR-001, cosmetic like the appearance above). An unknown stored value, such as a theme a later version removed, or any read error is "default". */
+export async function readColorTheme(): Promise<ColorTheme> {
+  try {
+    const v = await get(KEYS.colorTheme);
+    return isColorTheme(v) ? v : "default";
+  } catch {
+    return "default";
+  }
+}
+
+export async function saveColorTheme(colorTheme: ColorTheme): Promise<void> {
+  await setCosmetic(KEYS.colorTheme, colorTheme);
 }
 
 /** The open in-app tabs (ADR-001, cosmetic): restored on the next launch. Validated by the caller; any read error is none. */

@@ -1,6 +1,6 @@
 # ADR-001 — Theme and density live in `app_settings`, not the browser
 
-- **Status:** accepted (Architect), 2026-11-07. Theme implemented 2026-11-13 (`ui.theme`, `/api/settings/theme`, server-rendered `data-theme`, no pre-paint script). Density waits for UI-pass PR2: the app has no density setting yet. The built-in lists' saved filters and display options use the same cosmetic path (`ui.lists`, `/api/me/list-prefs`, SPEC §4.2).
+- **Status:** accepted (Architect), 2026-11-07. Theme implemented 2026-11-13 (`ui.theme`, `/api/settings/theme`, server-rendered `data-theme`, no pre-paint script). Density waits for UI-pass PR2: the app has no density setting yet. The built-in lists' saved filters and display options use the same cosmetic path (`ui.lists`, `/api/me/list-prefs`, SPEC §4.2). **2026-12-03:** a third cosmetic key, `ui.colorTheme`, holds the colour theme (`lib/themes.ts`); it is rendered as `data-color-theme` on `<html>` beside `data-theme`, absent for the default palette, and saved through the same route. `data-theme` keeps meaning the appearance (system, light, dark).
 - **Applies to:** PR2 of the UI pass (`docs/UI-PASS.md` §3), and anything else that
   wants a per-machine preference.
 - **Supersedes:** the pre-pivot ruling that density goes in a cookie read in

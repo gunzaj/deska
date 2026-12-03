@@ -1,0 +1,168 @@
+/*
+ * Colour themes: each block re-tints the surfaces and the brand accent of
+ * tokens.css, and nothing else. Every value is a light-dark() pair, so a theme
+ * works with System, Light and Dark alike. The status colours (critical,
+ * warning, info), the text colours and the chart series stay the default ones
+ * unless a theme's surfaces need them adjusted to keep WCAG AA.
+ *
+ * The selector is the bare attribute, not :root, so the picker can put a theme
+ * on a swatch and preview it with the real tokens.
+ * tests/client/themes.test.ts checks every theme's text pairs for 4.5:1 and
+ * that this file and lib/themes.ts list the same themes.
+ */
+
+/* Vault: deep green on near-black and paper white. */
+[data-color-theme="vault"] {
+  --bg: light-dark(#f5f6f5, #0b0c0b);
+  --sunken: light-dark(#e7e9e7, #000000);
+  --surface: light-dark(#ffffff, #151716);
+  --popover: light-dark(#ffffff, #1c1f1d);
+  --elevated: light-dark(#ffffff, #2a2e2b);
+  --focus: light-dark(#0f6148b8, #3ecf8eb5);
+  --brand: light-dark(#0f6148, #00854d);
+  --brand-hover: light-dark(#0b4d39, #0f6148);
+  --brand-on: light-dark(#ffffff, #ffffff);
+  --brand-text: light-dark(#0f6148, #5fd6a2);
+  --brand-soft: light-dark(#0f61481f, #00a35e2e);
+  --brand-border: light-dark(#17805f, #1fa36b);
+  --brand-dark: light-dark(#06281d, #0a2a1e);
+}
+
+/* Bitcoin: the orange, on warm paper and warm charcoal. */
+[data-color-theme="bitcoin"] {
+  --bg: light-dark(#f7f5f2, #171513);
+  --sunken: light-dark(#ebe7e1, #0f0e0c);
+  --surface: light-dark(#ffffff, #1f1c19);
+  --popover: light-dark(#ffffff, #272320);
+  --elevated: light-dark(#ffffff, #35302b);
+  --focus: light-dark(#e07f0cc4, #f7931ab5);
+  --brand: light-dark(#f7931a, #f7931a);
+  --brand-hover: light-dark(#e8830a, #ffab45);
+  --brand-on: light-dark(#2b1700, #2b1700);
+  --brand-text: light-dark(#8f4b00, #ffb459);
+  --brand-soft: light-dark(#f7931a30, #f7931a29);
+  --brand-border: light-dark(#d97a06, #d98a26);
+  --brand-dark: light-dark(#2b1700, #33200a);
+}
+
+/* Lakers: purple and gold. Purple leads in light, gold in dark. */
+[data-color-theme="lakers"] {
+  --bg: light-dark(#f6f3f9, #15111c);
+  --sunken: light-dark(#e9e3f0, #0d0a12);
+  --surface: light-dark(#ffffff, #1d1726);
+  --popover: light-dark(#ffffff, #251d30);
+  --elevated: light-dark(#ffffff, #33293f);
+  --focus: light-dark(#7a4fb0c4, #fdb927b5);
+  --brand: light-dark(#552583, #fdb927);
+  --brand-hover: light-dark(#46196f, #ffcb57);
+  --brand-on: light-dark(#fdb927, #2e1052);
+  --brand-text: light-dark(#552583, #fdc94f);
+  --brand-soft: light-dark(#55258321, #fdb92726);
+  --brand-border: light-dark(#e0a416, #a274dc);
+  --brand-dark: light-dark(#2e1052, #2e1052);
+}
+
+/* Czech: the flag. Blue leads, red marks progress and selection. */
+[data-color-theme="czech"] {
+  --bg: light-dark(#f4f6f9, #0f141b);
+  --sunken: light-dark(#e4e8ee, #090d12);
+  --surface: light-dark(#ffffff, #161c25);
+  --popover: light-dark(#ffffff, #1d2430);
+  --elevated: light-dark(#ffffff, #2a3340);
+  --focus: light-dark(#11457eb8, #6fa8f0b5);
+  --brand: light-dark(#11457e, #2c6fc2);
+  --brand-hover: light-dark(#0c3563, #1f5aa6);
+  --brand-on: light-dark(#ffffff, #ffffff);
+  --brand-text: light-dark(#11457e, #8fbcf5);
+  --brand-soft: light-dark(#11457e1f, #2c6fc238);
+  --brand-border: light-dark(#d7141a, #e8474c);
+  --brand-dark: light-dark(#0a2a4d, #0f2440);
+}
+
+/* Nord: frost blue on polar night and snow. */
+[data-color-theme="nord"] {
+  --bg: light-dark(#eceff4, #242933);
+  --sunken: light-dark(#dde2ea, #1c2028);
+  --surface: light-dark(#f9fafc, #2e3440);
+  --popover: light-dark(#ffffff, #353c4a);
+  --elevated: light-dark(#ffffff, #434c5e);
+  --fg-muted: light-dark(#212830c4, #ffffffb8);
+  --fg-faint: light-dark(#242d38ba, #ffffffa3);
+  --focus: light-dark(#5e81acc4, #88c0d0b5);
+  --brand: light-dark(#88c0d0, #88c0d0);
+  --brand-hover: light-dark(#73b3c6, #a3d0dc);
+  --brand-on: light-dark(#2e3440, #2e3440);
+  --brand-text: light-dark(#325a80, #9fd0de);
+  --brand-soft: light-dark(#5e81ac2e, #88c0d02e);
+  --brand-border: light-dark(#5e81ac, #81a1c1);
+  --brand-dark: light-dark(#2e3440, #1c2028);
+}
+
+/* Dracula: purple and pink on the night palette. */
+[data-color-theme="dracula"] {
+  --bg: light-dark(#f5f4f9, #21222c);
+  --sunken: light-dark(#e8e6f0, #191a21);
+  --surface: light-dark(#ffffff, #282a36);
+  --popover: light-dark(#ffffff, #303240);
+  --elevated: light-dark(#ffffff, #44475a);
+  --fg-faint: light-dark(#242d38b0, #ffffff94);
+  --focus: light-dark(#7c4ddbb8, #bd93f9b5);
+  --brand: light-dark(#7446d6, #bd93f9);
+  --brand-hover: light-dark(#6233c4, #cfb0fb);
+  --brand-on: light-dark(#ffffff, #1e1a2e);
+  --brand-text: light-dark(#5f31bf, #caa9fa);
+  --brand-soft: light-dark(#7446d621, #bd93f92e);
+  --brand-border: light-dark(#d6409f, #ff79c6);
+  --brand-dark: light-dark(#231942, #1e1a2e);
+}
+
+/* Graphite: no colour at all. Ink on paper, paper on ink. */
+[data-color-theme="graphite"] {
+  --bg: light-dark(#f5f5f5, #111111);
+  --sunken: light-dark(#e8e8e8, #0a0a0a);
+  --surface: light-dark(#ffffff, #1a1a1a);
+  --popover: light-dark(#ffffff, #222222);
+  --elevated: light-dark(#ffffff, #2e2e2e);
+  --brand: light-dark(#18181b, #fafafa);
+  --brand-hover: light-dark(#3f3f46, #d4d4d8);
+  --brand-on: light-dark(#ffffff, #111111);
+  --brand-text: light-dark(#18181b, #fafafa);
+  --brand-soft: light-dark(#18181b17, #ffffff1f);
+  --brand-border: light-dark(#52525b, #a1a1aa);
+  --brand-dark: light-dark(#18181b, #0a0a0a);
+}
+
+/* Sakura: cherry-blossom pink. */
+[data-color-theme="sakura"] {
+  --bg: light-dark(#faf4f6, #1a1316);
+  --sunken: light-dark(#f0e4e9, #120c0f);
+  --surface: light-dark(#ffffff, #221a1e);
+  --popover: light-dark(#ffffff, #2b2126);
+  --elevated: light-dark(#ffffff, #392d33);
+  --focus: light-dark(#d6336cb8, #f783acb5);
+  --brand: light-dark(#c2255c, #f783ac);
+  --brand-hover: light-dark(#a61e4d, #faa2c1);
+  --brand-on: light-dark(#ffffff, #3b0d1f);
+  --brand-text: light-dark(#a61e4d, #faa2c1);
+  --brand-soft: light-dark(#c2255c1f, #f783ac29);
+  --brand-border: light-dark(#e64980, #e64980);
+  --brand-dark: light-dark(#3b0d1f, #33101e);
+}
+
+/* Solarized: the cream and deep-teal pair, with its cyan. */
+[data-color-theme="solarized"] {
+  --bg: light-dark(#fdf6e3, #002b36);
+  --sunken: light-dark(#eee8d5, #00212b);
+  --surface: light-dark(#fffcf2, #073642);
+  --popover: light-dark(#fffdf7, #0b404d);
+  --elevated: light-dark(#ffffff, #14505e);
+  --fg-faint: light-dark(#242d38b8, #ffffff99);
+  --focus: light-dark(#268bd2c4, #2aa198c4);
+  --brand: light-dark(#2aa198, #2aa198);
+  --brand-hover: light-dark(#35b3a8, #35c0b5);
+  --brand-on: light-dark(#002b36, #002b36);
+  --brand-text: light-dark(#1b6497, #6cc7e0);
+  --brand-soft: light-dark(#2aa19833, #2aa19838);
+  --brand-border: light-dark(#268bd2, #268bd2);
+  --brand-dark: light-dark(#002b36, #00212b);
+}

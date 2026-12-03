@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { encodeState, primaryDimension, sprintOn } from "@/lib/client/explorer";
 import { SETTINGS_PAGES } from "@/lib/client/settings-nav";
 import { plainName } from "@/lib/client/format";
+import { COLOR_THEMES } from "@/lib/themes";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PRESETS } from "@/lib/client/presets";
 import { mergeTaskHits, searchTasks } from "@/lib/client/palette";
@@ -115,7 +116,7 @@ type BodyProps = {
 
 function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
   const app = useApp();
-  const { data, views, syncNow, setTheme, theme, byNumber } = app;
+  const { data, views, syncNow, setTheme, theme, setColorTheme, colorTheme, byNumber } = app;
   const { openCompose, tasks } = useTasks();
   const router = useRouter();
   const openIssue = useOpenIssue();
@@ -214,6 +215,9 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
         run: () => setTheme(theme === "dark" ? "light" : "dark"),
       },
       { id: "act:system", section: "Actions", label: "Use system theme", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
+      ...COLOR_THEMES.filter((t) => t.id !== colorTheme).map(
+        (t): Item => ({ id: `act:color-theme:${t.id}`, section: "Actions", label: `Theme: ${t.label}`, keywords: "theme colour color colors palette appearance", icon: ico("sun"), run: () => setColorTheme(t.id) }),
+      ),
       { id: "act:sidebar", section: "Actions", label: "Customize sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
       {
@@ -249,7 +253,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     const sprints = sprintOn(meta);
     const sprintNav = new Set(["nav:backlog", "nav:cur", "nav:next", "nav:plan", "nav:releases"]);
     return [...nav.filter((n) => sprints || !sprintNav.has(n.id)), ...viewItems, ...actions, ...teams, ...(sprints ? releases : []), ...settings];
-  }, [data, views, theme, openCompose, go, setTheme, syncNow, router]);
+  }, [data, views, theme, colorTheme, openCompose, go, setTheme, setColorTheme, syncNow, router]);
 
   const targetActions = useMemo<Item[]>(() => {
     if (!target) return [];

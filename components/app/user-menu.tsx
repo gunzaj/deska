@@ -1,12 +1,13 @@
 "use client";
 
-// The user menu at the bottom of the sidebar: theme, the default Team that
+// The user menu at the bottom of the sidebar: appearance and colour theme, the default Team that
 // every list and Insights filter by, and Settings (the GitHub connection).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { SETTINGS_LAST_PAGE_KEY, settingsHomePath } from "@/lib/client/settings-nav";
 import { plainName } from "@/lib/client/format";
+import { COLOR_THEMES } from "@/lib/themes";
 import { Icon, type IconName } from "../icons";
 import { Avatar } from "../props";
 import { usePrefs } from "../tasks/notifications";
@@ -22,7 +23,7 @@ const THEMES: { id: Theme; icon: IconName; label: string }[] = [
 
 export function UserMenu() {
   const { data, viewer, avatarOf } = useAppData();
-  const { theme, setTheme } = useAppTheme();
+  const { theme, setTheme, colorTheme, setColorTheme } = useAppTheme();
   const router = useRouter();
   const { setPrefs } = usePrefs();
   const { defaultScope } = useDefaultScope();
@@ -52,8 +53,8 @@ export function UserMenu() {
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} align="start" width={272}>
         <div className="space-y-4 p-3 text-dsm" role="group" aria-label="User menu">
           <div>
-            <p className="mb-1.5 font-medium text-muted">Theme</p>
-            <div className="grid grid-cols-3 gap-1 rounded-lg bg-hover p-1" role="radiogroup" aria-label="Theme">
+            <p className="mb-1.5 font-medium text-muted">Appearance</p>
+            <div className="grid grid-cols-3 gap-1 rounded-lg bg-hover p-1" role="radiogroup" aria-label="Appearance">
               {THEMES.map((t) => (
                 <button
                   key={t.id}
@@ -65,6 +66,33 @@ export function UserMenu() {
                 >
                   <Icon name={t.icon} size={12} />
                   {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="mb-1.5 flex items-baseline justify-between font-medium text-muted">
+              Theme
+              <span className="text-dxs font-normal text-faint">{COLOR_THEMES.find((t) => t.id === colorTheme)?.label}</span>
+            </p>
+            <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Theme">
+              {COLOR_THEMES.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={colorTheme === t.id}
+                  aria-label={t.label}
+                  title={t.label}
+                  onClick={() => setColorTheme(t.id)}
+                  className={`rounded-lg p-0.5 ring-2 ${colorTheme === t.id ? "ring-brand-border" : "ring-transparent hover:ring-line-field"}`}
+                >
+                  {/* The swatch carries the theme itself, so it is drawn with that theme's real tokens in the current appearance. */}
+                  <span data-color-theme={t.id} className="flex h-7 items-center justify-center rounded-md border border-line bg-bg">
+                    <span className="size-3 rounded-full bg-brand" />
+                    <span className="-ml-1 size-3 rounded-full bg-brand-border ring-2 ring-bg" />
+                  </span>
                 </button>
               ))}
             </div>
