@@ -27,7 +27,8 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   // Edit the description; it renders as markdown.
   await panel.getByRole("button", { name: "Add description…" }).click();
   await panel.getByLabel("Description").fill("Context: **blocked** on design");
-  await panel.getByRole("button", { name: "Save" }).click();
+  // It saves itself; Esc closes the editor.
+  await panel.getByLabel("Description").press("Escape");
   // The first PATCH may compile /api/tasks/[id] on a cold dev server.
   await expect(panel.locator(".gh-markdown strong")).toHaveText("blocked", { timeout: 20_000 });
 

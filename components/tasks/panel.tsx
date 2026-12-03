@@ -22,6 +22,8 @@ import { SectionPicker } from "./sections";
 import { closeTask, openTask, TASK_PARAM } from "./open-task";
 import { useTasks } from "./store";
 import { usePanelFocus } from "../app/panel-focus";
+import { useAutosave, type AutosaveState } from "@/lib/client/autosave";
+import { getTaskDraft, setTaskDraft, settleTaskDraft } from "@/lib/client/task-drafts";
 import { useTasksOnly } from "../app/tasks-only";
 
 /** Side panel for `?task=<id>`, over the right of the content like the issue panel. */
@@ -59,6 +61,14 @@ export function TaskPeek() {
     </aside>
   );
 }
+
+const SAVE_HINT: Record<AutosaveState, string> = {
+  idle: "Saves as you type",
+  pending: "Saving…",
+  saving: "Saving…",
+  saved: "Saved",
+  failed: "Not saved",
+};
 
 function Prop({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -167,10 +177,14 @@ function TaskBody({
   update: ReturnType<typeof useTasks>["update"];
   remove: ReturnType<typeof useTasks>["remove"];
 }) {
-  const [title, setTitle] = useState(task.title);
-  const [editingDesc, setEditingDesc] = useState(false);
-  const [desc, setDesc] = useState(task.description);
+  // What is typed wins over the task while it is unsaved: a draft is text a
+  // save hasn't confirmed yet (the panel closed mid-save, or the save failed).
+  const [title, setTitle] = useState(() => getTaskDraft(task.id, "title") ?? task.title);
+  const [desc, setDesc] = useState(() => getTaskDraft(task.id, "description") ?? task.description);
+  const [editingDesc, setEditingDesc] = useState(() => desc !== task.description);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const titleEl = useRef<HTMLTextAreaElement>(null);
+  const descEl = useRef<HTMLTextAreaElement>(null);
   const { tasks, labels, sections, toggleComplete } = useTasks();
   const { today, now, tz } = useToday();
   const tasksOnly = useTasksOnly();
@@ -178,24 +192,72 @@ function TaskBody({
   const myLabels = task.labels.map((id) => labelNameOf(id, labels)).filter((n): n is string => Boolean(n));
   const done = Boolean(task.completedAt);
 
-  useEffect(() => setTitle(task.title), [task.title]);
+  // Title and description save themselves: when typing pauses, when the field
+  // loses focus, and when the panel closes or shows another task.
+  const titleSave = useAutosave(async (t) => {
+    if (!(await update(task.id, { title: t }))) return false;
+    settleTaskDraft(task.id, "title", t);
+    return true;
+  });
+  const descSave = useAutosave(async (text) => {
+    const r = await update(task.id, { description: text });
+    if (!r) return false;
+    settleTaskDraft(task.id, "description", text);
+    setRendered({ from: r.task.description, html: r.descriptionHtml });
+    return true;
+  });
+
+  // A draft found on opening still has to reach the server.
+  useEffect(() => {
+    if (title.trim() && title.trim() !== task.title) titleSave.change(title.trim());
+    if (desc !== task.description) descSave.change(desc);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, for the task this panel opened with
+  }, []);
+
+  // A change from elsewhere shows up unless this field holds unsaved text.
+  useEffect(() => {
+    if (document.activeElement !== titleEl.current && titleSave.pending() === undefined) setTitle(task.title);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.title]);
   useEffect(() => {
     if (!editingDesc) setDesc(task.description);
   }, [task.description, editingDesc]);
 
-  const saveTitle = () => {
-    const t = title.trim();
-    if (!t) return setTitle(task.title);
-    if (t !== task.title) void update(task.id, { title: t });
-  };
-  const saveDesc = async () => {
-    if (desc === task.description) return setEditingDesc(false);
-    const r = await update(task.id, { description: desc });
-    // Keep the editor (and the typed text) open if the save failed.
-    if (r) {
-      setEditingDesc(false);
-      setRendered({ from: r.task.description, html: r.descriptionHtml });
+  const typeTitle = (raw: string) => {
+    const text = raw.replace(/\n/g, " ");
+    setTitle(text);
+    const t = text.trim();
+    // A task needs a title: an empty one is not saved.
+    if (!t || t === task.title) {
+      titleSave.drop();
+      setTaskDraft(task.id, "title", null);
+    } else {
+      setTaskDraft(task.id, "title", t);
+      titleSave.change(t);
     }
+  };
+  const leaveTitle = () => {
+    if (titleSave.pending() === undefined) {
+      // Nothing left to send; while a save is on its way the typed text stays.
+      if (titleSave.state() !== "saving") setTitle(task.title);
+      return;
+    }
+    setTitle(title.trim());
+    void titleSave.flush();
+  };
+  const typeDesc = (text: string) => {
+    setDesc(text);
+    if (text === task.description) {
+      descSave.drop();
+      setTaskDraft(task.id, "description", null);
+    } else {
+      setTaskDraft(task.id, "description", text);
+      descSave.change(text);
+    }
+  };
+  /** Save and show the rendered text. The editor stays open if the save failed, or if it has the focus again. */
+  const closeDesc = async () => {
+    if ((await descSave.flush()) && document.activeElement !== descEl.current) setEditingDesc(false);
   };
 
   return (
@@ -223,17 +285,16 @@ function TaskBody({
               <TaskCheck done={done} priority={task.priority} title={task.title} onToggle={() => toggleComplete(task)} />
             </span>
             <textarea
+              ref={titleEl}
               aria-label="Title"
               value={title}
               rows={1}
-              onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))}
-              onBlur={saveTitle}
+              onChange={(e) => typeTitle(e.target.value)}
+              onBlur={leaveTitle}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                if ((e.key === "Enter" && !e.nativeEvent.isComposing) || e.key === "Escape") {
                   e.preventDefault();
                   (e.target as HTMLTextAreaElement).blur();
-                } else if (e.key === "Escape") {
-                  setTitle(task.title);
                 }
               }}
               className={`field-sizing-content min-w-0 flex-1 resize-none bg-transparent text-dlg font-semibold outline-none ${done ? "text-muted line-through" : ""}`}
@@ -244,37 +305,29 @@ function TaskBody({
             {editingDesc ? (
               <div>
                 <textarea
+                  ref={descEl}
                   aria-label="Description"
                   autoFocus
                   value={desc}
-                  onChange={(e) => setDesc(e.target.value)}
+                  onChange={(e) => typeDesc(e.target.value)}
+                  // Switching to another app keeps the editor open; the text is saved either way.
+                  onBlur={() => void (document.hasFocus() ? closeDesc() : descSave.flush())}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void saveDesc();
-                    if (e.key === "Escape") {
+                    if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+                      e.preventDefault();
                       e.stopPropagation();
-                      setDesc(task.description);
-                      setEditingDesc(false);
+                      (e.target as HTMLTextAreaElement).blur();
                     }
                   }}
                   placeholder="Add context, links, acceptance notes… (markdown)"
                   className="min-h-32 w-full resize-y rounded-lg border border-line bg-surface p-2.5 font-mono text-dsm outline-none focus:border-[var(--focus)]"
                 />
-                <div className="mt-1.5 flex items-center gap-1.5">
-                  <button type="button" onClick={() => void saveDesc()} className={btn.primary}>
-                    Save
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDesc(task.description);
-                      setEditingDesc(false);
-                    }}
-                    className={btn.ghost}
-                  >
-                    Cancel
-                  </button>
-                  <span className="ml-auto text-dxs text-faint">Markdown · ⌘↵ to save</span>
-                </div>
+                <p className="mt-1.5 flex items-center gap-2 text-dxs text-faint">
+                  <span>Markdown · Esc to close</span>
+                  <span role="status" className={`ml-auto ${descSave.status === "failed" ? "text-critical" : ""}`}>
+                    {SAVE_HINT[descSave.status]}
+                  </span>
+                </p>
               </div>
             ) : task.description ? (
               <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit description">
@@ -399,7 +452,12 @@ function TaskBody({
 /** One level of sub-tasks (§12.1): full tasks, listed and added inline. */
 function SubTasks({ parent }: { parent: Task }) {
   const { tasks, create, toggleComplete } = useTasks();
-  const [title, setTitle] = useState("");
+  // A line typed but not entered comes back when the task is opened again.
+  const [title, setTitleText] = useState(() => getTaskDraft(parent.id, "subtask") ?? "");
+  const setTitle = (text: string) => {
+    setTitleText(text);
+    setTaskDraft(parent.id, "subtask", text);
+  };
   const { today, now } = useToday();
   const subs = tasks
     .filter((t) => t.parentId === parent.id)
@@ -410,7 +468,7 @@ function SubTasks({ parent }: { parent: Task }) {
     if (!t) return;
     setTitle("");
     // Give the text back if it didn't save (unless something new was typed).
-    if (!(await create({ title: t, parentId: parent.id }))) setTitle((cur) => cur || t);
+    if (!(await create({ title: t, parentId: parent.id })) && !getTaskDraft(parent.id, "subtask")) setTitle(t);
   };
   return (
     <section className="mt-4 pl-[30px]" aria-label="Sub-tasks">

@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.5.3
 
-A task can link the calendar meetings it is for. One database migration (a new table); Deska takes a backup before it runs.
+A task can link the calendar meetings it is for, and the task panel saves what you type by itself. One database migration (a new table); Deska takes a backup before it runs.
 
 ### Tasks for a meeting
 
@@ -17,6 +17,13 @@ A task can link the calendar meetings it is for. One database migration (a new t
 - **Links follow the calendar.** When a meeting is renamed, moved to another time or moved to another calendar, the chip follows. A deleted meeting's chip says "Removed from calendar" and stays until you unlink it.
 - **One occurrence.** A link to a repeating meeting is to one day's meeting. When you complete a repeating task, its link moves on to the meeting's next occurrence if that is the same number of days later (a weekly task for a weekly meeting); Undo moves it back.
 - **Nothing is written to your calendar.** Deska still only reads it. A link never changes the task's due date, and a meeting never completes a task.
+
+### Tasks save themselves
+
+- **No more Save button.** A task's title and description are saved about a second after you stop typing, and at once when you close the panel, open another task or leave the field. Closing the panel in the middle of a sentence loses nothing.
+- **Esc keeps your text.** In the description, Esc, ⌘↵ or a click elsewhere closes the editor; a line under it says "Saving…" or "Saved". To take something back, use ⌘Z while typing. An empty title is not saved.
+- **If a save fails,** the text stays in the field with "Not saved", and is sent again with your next edit or when you close the panel.
+- **Unsent text waits for you.** A comment you didn't post, a comment you were editing and a sub-task line you didn't enter are there again when you reopen the task.
 
 ### What Deska now keeps
 
@@ -56,7 +63,8 @@ You only do this the first time after each update. Because the signature is ad h
 - Meeting links: one occurrence of a repeating meeting that is deleted or moved more than 14 days away keeps its last title and time, without "Removed from calendar". A meeting whose calendar gives it a new ID is found again only when its title and times are unchanged. A repeating task's link moves on only when the meeting repeats in step with the task.
 - A task's length is set by resizing its block or with ⌥⇧↑ / ⌥⇧↓; the task panel has no length field yet. The mouse can't drop a task outside the hours the grid shows; the keyboard and the task's time field can.
 - Relationships: only issues Deska has synced can be linked (none from other repositories), a new issue can't be created as a sub-issue, and sub-issues can't be reordered.
-- At most 30 tabs. A tab that is not shown does not keep unsaved text.
+- At most 30 tabs. A tab that is not shown does not keep unsaved text, except what the task panel keeps (above).
+- An unsent task comment, comment edit or sub-task line is kept until you quit Deska, not across a relaunch.
 - The quick-add window can't link issues (`#1234` stays text); the in-app quick add can.
 - Ramble needs an OpenAI-compatible transcription endpoint or a local dictation app's server; that app must be running with its local API on, recordings stop after two minutes and uploads are capped at 25 MB.
 - A saved task view holds one label and can be deleted but not edited.
