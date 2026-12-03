@@ -80,13 +80,6 @@ async function errorOf(res: Response): Promise<string> {
 
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
-/**
- * Let a small save outlive the page: text autosaved as the window closes or
- * reloads still reaches the server. The browser caps what such requests may
- * carry in total (64 KB), so a long description goes out the normal way.
- */
-const keepSmall = (init: RequestInit): RequestInit => (typeof init.body === "string" && init.body.length <= 8_000 ? { ...init, keepalive: true } : init);
-
 export function TasksProvider({ children }: { children: ReactNode }) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<TaskProject[]>([]);
@@ -279,7 +272,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         let conflict: { task: Task } | null = null;
         const res = await send<{ task: Task; descriptionHtml: string }>(
           `/api/tasks/${id}`,
-          keepSmall(json("PATCH", expected ? { ...patch, expectedUpdatedAt: expected } : patch)),
+          json("PATCH", expected ? { ...patch, expectedUpdatedAt: expected } : patch),
           "save task",
           (b) => (conflict = (b as { current?: { task: Task } } | null)?.current ?? null),
         );

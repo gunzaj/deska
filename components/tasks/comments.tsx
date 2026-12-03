@@ -7,36 +7,16 @@ import { Icon } from "../icons";
 import { btn } from "../ui/popover";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
-import { getTaskDraft, setTaskDraft } from "@/lib/client/task-drafts";
 
 type Shown = TaskComment & { bodyHtml: string };
-type Editing = { id: string; body: string };
-
-function readEditing(taskId: string): Editing | null {
-  try {
-    const e = JSON.parse(getTaskDraft(taskId, "comment-edit") ?? "null") as Editing | null;
-    return e && typeof e.id === "string" && typeof e.body === "string" ? e : null;
-  } catch {
-    return null;
-  }
-}
 
 const REFRESH_MS = 30_000;
 
 /** Comment thread on the task panel (SPEC §12.7): private notes in markdown, which you can edit and delete. */
 export function TaskComments({ taskId }: { taskId: string }) {
   const [list, setList] = useState<Shown[] | null>(null);
-  // An unsent comment and a comment being edited come back when the task is opened again.
-  const [draft, setDraftText] = useState(() => getTaskDraft(taskId, "comment") ?? "");
-  const [editing, setEditingState] = useState<Editing | null>(() => readEditing(taskId));
-  const setDraft = (text: string) => {
-    setDraftText(text);
-    setTaskDraft(taskId, "comment", text);
-  };
-  const setEditing = (next: Editing | null) => {
-    setEditingState(next);
-    setTaskDraft(taskId, "comment-edit", next && JSON.stringify(next));
-  };
+  const [draft, setDraft] = useState("");
+  const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // ⌘↵ doesn't go through the disabled button, so guard sends here too.
@@ -49,14 +29,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
     const res = await fetch(`/api/tasks/${taskId}/comments`, { cache: "no-store" }).catch(() => null);
     if (isUnauthorized(res) || !res?.ok) return;
     const body = (await res.json()) as Shown[];
-    if (seq !== loadSeq.current) return;
-    setList(body);
-    // The comment a kept edit belongs to was deleted meanwhile.
-    const kept = readEditing(taskId);
-    if (kept && !body.some((c) => c.id === kept.id)) {
-      setTaskDraft(taskId, "comment-edit", null);
-      setEditingState(null);
-    }
+    if (seq === loadSeq.current) setList(body);
   }, [taskId]);
 
   // Also catches up when the tab becomes visible again (v5 4.7).
@@ -87,7 +60,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
     if (!text.trim()) return;
     if (await send(`/api/tasks/${taskId}/comments`, "POST", { body: text })) {
       // Clear only if unchanged: don't wipe text typed while sending.
-      if ((getTaskDraft(taskId, "comment") ?? "") === text) setDraft("");
+      setDraft((d) => (d === text ? "" : d));
     }
   };
 
