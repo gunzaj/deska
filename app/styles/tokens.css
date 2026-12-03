@@ -157,3 +157,30 @@
   --text-dlg: 20px;
   --text-dlg--line-height: 28px;
 }
+
+/*
+ * Motion (docs/UI-PASS.md §5): three durations and two easings. Nothing
+ * animates without one. Under reduced motion the durations are zero here, at
+ * the token layer, so no component asks the media query itself.
+ */
+:root {
+  --dur-1: 100ms; /* colour, background and opacity on hover and press; a popover or dialog leaving */
+  --dur-2: 160ms; /* popovers, menus, tooltips, a panel sliding in or out */
+  --dur-3: 240ms; /* full-screen overlays, the bulk-edit bar, layout reflow */
+  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* everything entering */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* things that move within the screen, and things leaving */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0ms;
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+  }
+}
+
+/* A `transition-*` class with no duration of its own fades on the tokens. */
+@theme inline {
+  --default-transition-duration: var(--dur-1);
+  --default-transition-timing-function: var(--ease-out);
+}

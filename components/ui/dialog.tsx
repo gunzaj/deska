@@ -4,10 +4,14 @@ import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useFocusTrap } from "./focus-trap";
 import { useLayer } from "./popover";
+import { usePresence } from "./presence";
 
 /**
  * Centered modal with backdrop; Esc and backdrop click close it. Focus moves
- * in on open, Tab is trapped inside, and focus returns on close (U2).
+ * in on open, Tab is trapped inside, and focus returns on close (U2). It fades
+ * out after closing: by then its content is unmounted and a still copy stands
+ * in (`usePresence`), inert and nameless, so it holds no focus, takes no click
+ * and is no dialog to anything that looks for one.
  */
 export function Dialog({ open, onClose, children, width = 440, label }: { open: boolean; onClose: () => void; children: ReactNode; width?: number; label: string }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -30,12 +34,21 @@ export function Dialog({ open, onClose, children, width = 440, label }: { open: 
       close.current();
     },
   });
-  if (!open || typeof document === "undefined") return null;
+  const { mounted, closing } = usePresence(open, "--dur-1", panel);
+  if (!mounted || typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh]">
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className="anim-fade absolute inset-0 cursor-default bg-underlay" />
-      <div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className="anim-pop relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-popover shadow-modal outline-none" style={{ maxWidth: width }}>
-        {children}
+    <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh] ${closing ? "pointer-events-none" : ""}`}>
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : "anim-fade"} absolute inset-0 cursor-default bg-underlay`} />
+      <div
+        ref={panel}
+        role={closing ? undefined : "dialog"}
+        aria-modal={closing ? undefined : "true"}
+        aria-label={closing ? undefined : label}
+        tabIndex={-1}
+        className={`${closing ? "anim-pop-out" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-popover shadow-modal outline-none`}
+        style={{ maxWidth: width }}
+      >
+        {closing ? null : children}
       </div>
     </div>,
     document.body,

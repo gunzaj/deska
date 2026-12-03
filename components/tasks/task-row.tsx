@@ -106,7 +106,7 @@ function TaskRowView({
         drag.setOver(false);
         drag.onDrop();
       }}
-      className={`group flex min-h-11 cursor-pointer items-start gap-3 border-b border-line-soft px-4 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover active:bg-active"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
+      className={`group flex min-h-11 cursor-pointer items-start gap-3 border-b border-line-soft px-4 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover active:bg-active"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
       data-peek-row
       data-task-row={task.id}
       tabIndex={tabbable ? 0 : -1}

@@ -56,7 +56,7 @@ body {
 @keyframes deska-slide {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(var(--slide-x, 16px));
   }
   to {
     opacity: 1;
@@ -106,13 +106,43 @@ body {
   animation: deska-check-tick 320ms ease-out both;
 }
 .anim-pop {
-  animation: deska-pop 120ms ease-out;
+  animation: deska-pop var(--dur-2) var(--ease-out);
 }
 .anim-slide {
-  animation: deska-slide 160ms ease-out;
+  animation: deska-slide var(--dur-2) var(--ease-out);
 }
 .anim-fade {
-  animation: deska-fade 120ms ease-out;
+  animation: deska-fade var(--dur-1) var(--ease-out);
+}
+
+/* Leaving (UI pass §5): the entrance played back while `usePresence` keeps the
+   closed surface mounted. A dialog or popover goes in --dur-1, a panel or the
+   drawer slides out in --dur-2; `both` holds the last frame until it unmounts. */
+@keyframes deska-pop-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+@keyframes deska-slide-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--slide-x, 16px));
+  }
+}
+@keyframes deska-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+.anim-pop-out {
+  animation: deska-pop-out var(--dur-1) var(--ease-in-out) both;
+}
+.anim-slide-out {
+  animation: deska-slide-out var(--dur-2) var(--ease-in-out) both;
+}
+.anim-fade-out {
+  animation: deska-fade-out var(--dur-1) var(--ease-in-out) both;
 }
 
 /* Settings search: the row a result pointed at keeps a brand outline briefly,
@@ -184,10 +214,10 @@ body {
   animation: deska-celebrate 420ms cubic-bezier(0.3, 1.3, 0.6, 1) both;
 }
 .anim-toast-in {
-  animation: deska-toast-in 140ms ease-out;
+  animation: deska-toast-in var(--dur-2) var(--ease-out);
 }
 .anim-toast-out {
-  animation: deska-toast-out 160ms ease-in both;
+  animation: deska-toast-out var(--dur-2) var(--ease-in-out) both;
 }
 
 /* GitHub-rendered issue/comment HTML (body_html). */

@@ -23,17 +23,23 @@ import { SectionPicker } from "./sections";
 import { closeTask, openTask, TASK_PARAM } from "./open-task";
 import { useTasks } from "./store";
 import { usePanelFocus } from "../app/panel-focus";
+import { usePresence } from "../ui/presence";
 import { useAutosave, type AutosaveState } from "@/lib/client/autosave";
 import { getTaskDraft, setTaskDraft, settleTaskDraft } from "@/lib/client/task-drafts";
 import { useTasksOnly } from "../app/tasks-only";
 
-/** Side panel for `?task=<id>`, over the right of the content like the issue panel. */
+/**
+ * Side panel for `?task=<id>`, over the right of the content like the issue
+ * panel, and like it sliding out after it closes: a still copy, the task's
+ * own panel already unmounted, so its text is on its way to the server.
+ */
 export function TaskPeek() {
   const params = useSearchParams();
   const id = params.get(TASK_PARAM);
   const panel = useRef<HTMLElement>(null);
   const shown = useRef(id);
   shown.current = id;
+  const { mounted, closing } = usePresence(!!id, "--dur-2", panel);
   usePanelFocus(panel, !!id, () => (shown.current ? `[data-task-row="${shown.current}"]` : null));
 
   useEffect(() => {
@@ -49,19 +55,24 @@ export function TaskPeek() {
     return () => window.removeEventListener("keydown", onKey);
   }, [id]);
 
-  if (!id) return null;
+  if (!mounted) return null;
   return (
     <aside
       ref={panel}
-      role="complementary"
-      data-side-panel
-      aria-label="Task"
-      className="anim-slide fixed inset-0 z-30 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']"
+      role={closing ? undefined : "complementary"}
+      data-side-panel={closing ? undefined : ""}
+      data-closing={closing ? "" : undefined}
+      aria-label={closing ? undefined : "Task"}
+      aria-hidden={closing || undefined}
+      inert={closing}
+      className={`${closing ? "anim-slide-out pointer-events-none" : "anim-slide"} fixed inset-0 z-30 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']`}
     >
       {/* A broken task shows a message in the panel; the list behind it keeps working. */}
-      <ErrorBoundary key={id} fallback={(retry) => <PanelError onRetry={retry} onClose={closeTask} />}>
-        <TaskPanel id={id} />
-      </ErrorBoundary>
+      {id && (
+        <ErrorBoundary key={id} fallback={(retry) => <PanelError onRetry={retry} onClose={closeTask} />}>
+          <TaskPanel id={id} />
+        </ErrorBoundary>
+      )}
     </aside>
   );
 }

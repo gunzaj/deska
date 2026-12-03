@@ -154,7 +154,7 @@ export const IssueRow = memo(function IssueRow({
       }}
       onMouseMove={() => onFocus(key)}
       onFocus={() => onFocus(key)}
-      className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
+      className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
     >
       {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
       {selection && <SelectBox issue={issue} rowKey={key} selection={selection} />}
@@ -494,7 +494,7 @@ export function TableLayout({
                 onOpen(i);
               }}
               onMouseMove={() => onFocus(key)}
-              className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
+              className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
               style={{ top: idx * ROW_H, height: ROW_H }}
             >
               {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
