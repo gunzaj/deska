@@ -13,6 +13,7 @@ import { eventKey, meetingRefOf } from "@/lib/calendar/meeting-link";
 import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { Icon } from "../icons";
+import { ErrorBoundary, PanelError } from "../ui/error-boundary";
 import { btn } from "../ui/popover";
 import { EventPopover } from "./event-popover";
 import { MeetingTasks, tasksByMeeting } from "./meeting-links";
@@ -59,7 +60,24 @@ function NextLine({ events, tz }: { events: readonly CalendarEventView[]; tz: st
   );
 }
 
-export function CalendarPanel({ feed, today, tz }: { feed: CalendarFeed; today: string; tz: string }) {
+type CalendarPanelProps = { feed: CalendarFeed; today: string; tz: string };
+
+/** The Home panel. A render error stays inside its frame, so the other panels keep working. */
+export function CalendarPanel(props: CalendarPanelProps) {
+  return (
+    <ErrorBoundary
+      fallback={(retry) => (
+        <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state="failed" className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
+          <PanelError onRetry={retry} />
+        </section>
+      )}
+    >
+      <CalendarPanelBody {...props} />
+    </ErrorBoundary>
+  );
+}
+
+function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
   const [day, setDay] = useState(today);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
