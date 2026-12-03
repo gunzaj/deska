@@ -41,7 +41,7 @@
 | C2a | done | [#73](https://github.com/gunzaj/deska/pull/73) | Planning on the Home Calendar panel ([CALENDAR-SPEC](CALENDAR-SPEC.md) §4, SPEC §4.11): the panel steps 14 days ahead; tasks drop on the grid, move, resize and take ⌥-arrow moves; migration 0011 (`tasks.duration_min`) |
 | 1.5.2 | released | [#81](https://github.com/gunzaj/deska/pull/81) | Patch release: issue history in the panel ([#78](https://github.com/gunzaj/deska/pull/78)), due time field and reschedule from the row ([#76](https://github.com/gunzaj/deska/pull/76)), the Created toast opens the issue ([#80](https://github.com/gunzaj/deska/pull/80)), shortcuts dialog fix ([#77](https://github.com/gunzaj/deska/pull/77)); no migration; tagged `v1.5.2` and published 2026-12-02 |
 | C5 | done | [#82](https://github.com/gunzaj/deska/pull/82) | Tasks linked to calendar meetings ([CALENDAR-SPEC](CALENDAR-SPEC.md) §7a, SPEC §4.11): link from the task panel, compose, `@`, a meeting's popover or a drop on a meeting; the copies are refreshed on every calendar read; helper command `event`; migration 0012 (`task_meetings`); in 1.5.3. The by-hand checks on a real calendar are open (Maintainer to-do) |
-| 1.5.3 | in review | [#83](https://github.com/gunzaj/deska/pull/83) | Patch release: tasks linked to calendar meetings ([#82](https://github.com/gunzaj/deska/pull/82)); migration 0012; not tagged yet |
+| 1.5.3 | tagged, draft | [#83](https://github.com/gunzaj/deska/pull/83) | Patch release: tasks linked to calendar meetings ([#82](https://github.com/gunzaj/deska/pull/82)); migration 0012; tagged `v1.5.3` on 2026-12-03, the draft release with the dmg waits to be published |
 
 ## Decisions to review
 - **Tasks for a meeting (C5, 2026-12-03, CALENDAR-SPEC §7a, SPEC §4.11).** Decisions C5-A to C5-K were asked and answered in chat before building. Where the build had to choose:
@@ -325,7 +325,7 @@
 - [ ] Try D15 by hand on the built app: with `gh` logged in, onboarding step 1 offers "Use my GitHub CLI login (signed in as …)"; check it connects without pasting, and that `gh auth refresh -h github.com -s read:project` is what it tells you when the scope is missing (needs your real login and org).
 - [x] Tag and release `v1.5.1` (published 2026-12-02).
 - [x] Tag and release `v1.5.2` (published 2026-12-02).
-- [ ] Tag `v1.5.3` on `main` once the 1.5.3 release PR is merged; the release workflow builds the dmg and creates a draft release with `docs/release-notes-v1.5.3.md` to review and publish.
+- [ ] Review and publish the draft release `v1.5.3` on the Releases page (tagged 2026-12-03; the workflow built `Deska-1.5.3-universal.dmg` and attached it).
 - [ ] Delete the leftover draft release `v1.0.0` on the Releases page: a published `v1.0.0` exists next to it.
 - [ ] Create a **read-only** fine-grained PAT: resource owner = the org, repository access = only the one repo; Repository → Metadata: Read, Repository → Issues: Read, Organization → Projects: Read, Organization → Issue types: Read (optional); nothing else. Then run the probe (report lands in `private/findings/`):
   ```bash
