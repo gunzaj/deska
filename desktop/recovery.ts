@@ -6,7 +6,7 @@ import { dialog } from "electron";
 
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
 
-type DbStatus = { database: { ok: boolean; error: string | null }; backups: { items: { name: string; createdAt: string }[] } };
+type DbStatus = { database: { ok: boolean; error: string | null; inUse?: boolean }; backups: { items: { name: string; createdAt: string }[] } };
 
 /** A call to the local server's own API, with the launch secret. */
 export function localApi<T>(origin: string, secret: string, method: "GET" | "POST" | "PATCH", pathname: string, body?: unknown): Promise<T> {
@@ -37,11 +37,41 @@ export function localApi<T>(origin: string, secret: string, method: "GET" | "POS
 }
 
 /**
- * Runs the recovery dialog when the server reports a damaged database. The
- * damaged file is kept; choosing Quit exits through `quit`.
+ * The database is open in another process (db/lock.ts). Nothing is wrong with
+ * it, so the only choices are to try again or quit: restoring or starting
+ * empty here would move a healthy database aside. True for "Try again".
+ */
+async function askInUse(error: string | null): Promise<boolean> {
+  const buttons = ["Try again", "Quit"];
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    title: "Deska",
+    message: "Deska's database is in use.",
+    detail: [error ?? "", "Another Deska process has the database open (a second copy of Deska, or a sync running in a terminal). Quit it, then try again.", "Your data was not changed."].filter(Boolean).join("\n\n"),
+    buttons,
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  return buttons[response] === "Try again";
+}
+
+/**
+ * Runs the recovery dialog when the server reports a database it could not
+ * open. A damaged one can be restored or replaced (it is kept aside); one that
+ * is only in use can be tried again, nothing else. Choosing Quit exits through
+ * `quit`.
  */
 export async function offerRecovery(origin: string, secret: string, quit: (code: number) => void): Promise<void> {
-  const status = await localApi<DbStatus>(origin, secret, "GET", "/api/local-data/status");
+  let status = await localApi<DbStatus>(origin, secret, "GET", "/api/local-data/status");
+  while (!status.database.ok && status.database.inUse) {
+    if (!(await askInUse(status.database.error))) {
+      quit(0);
+      return;
+    }
+    await localApi(origin, secret, "POST", "/api/local-data/recover", { mode: "retry" });
+    status = await localApi<DbStatus>(origin, secret, "GET", "/api/local-data/status");
+  }
   if (status.database.ok) return;
   const latest = status.backups.items[0];
   const buttons = latest ? ["Restore from latest backup", "Start empty", "Quit"] : ["Start empty", "Quit"];

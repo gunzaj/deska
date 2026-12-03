@@ -1,14 +1,17 @@
 // SPEC §4.7 / D8: a database that fails to open offers a restore from the latest backup, and restores.
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { closeDb, getDb } from "@/db";
+import { closeDb, getDb, getPglite } from "@/db";
 import { listBackups, writeBackup } from "@/lib/backup/files";
 import { LocalDataError } from "@/lib/backup/local-data";
 import { dbState, recoverDatabase } from "@/lib/backup/recover";
-import { openDatabase } from "@/lib/desktop/startup";
+import { GET as statusRoute } from "@/app/api/local-data/status/route";
+import { closeServerDb } from "@/desktop/server-db";
+import { openDatabase, retryOpenDatabase } from "@/lib/desktop/startup";
 
 // Lets one test make the migration of the fresh database fail; everything else runs for real.
 const failMigration = vi.hoisted(() => ({ next: false }));
@@ -68,7 +71,7 @@ describe("recovery", () => {
     const res = await recoverDatabase("restore", () => void started++);
     expect(res.restored).toMatch(/20261102T090000Z-daily/);
     expect(started).toBe(1);
-    expect(dbState()).toEqual({ ok: true, error: null });
+    expect(dbState()).toEqual({ ok: true, error: null, inUse: false });
     expect(await titles()).toEqual(["Newer", "Survives"]);
     // The damaged folder is moved aside, not deleted.
     expect(res.movedTo && existsSync(res.movedTo)).toBe(true);
@@ -135,5 +138,83 @@ describe("recovery", () => {
     const res = await recoverDatabase("restore");
     expect(res.restored).toMatch(/20261101T090000Z/);
     expect(await titles()).toEqual(["Real data"]);
+  });
+});
+
+describe("a database that is open in another process", () => {
+  const lock = () => path.join(process.env.DESKA_DB_DIR!, "deska.pid");
+  const aside = () => readdirSync(path.dirname(process.env.DESKA_DB_DIR!)).filter((n) => n.startsWith("db.damaged-"));
+
+  it("is reported as in use, is never moved aside, and opens on a retry once the other process is gone", async () => {
+    await useDisk("in-use");
+    expect(await openDatabase()).toBe(true);
+    await getDb().execute(sql`INSERT INTO tasks (creator_login, title) VALUES ('local', 'Healthy')`);
+    await writeBackup("daily", new Date("2026-11-01T09:00:00Z"));
+    await closeDb();
+
+    // Another live process holds the directory.
+    const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    try {
+      await new Promise((resolve) => other.once("spawn", resolve));
+      writeFileSync(lock(), String(other.pid));
+
+      expect(await openDatabase()).toBe(false);
+      expect(dbState()).toMatchObject({ ok: false, inUse: true });
+      expect(dbState().error).toMatch(/open in another process/);
+      const body = await (await statusRoute(new Request("http://127.0.0.1:3000/api/local-data/status"))).json();
+      expect(body.database).toMatchObject({ ok: false, inUse: true });
+
+      // Neither recovery choice touches it.
+      for (const mode of ["restore", "fresh"] as const) {
+        await expect(recoverDatabase(mode)).rejects.toMatchObject({ name: "LocalDataError", status: 409 });
+      }
+      expect(aside()).toEqual([]);
+      expect(readFileSync(lock(), "utf8")).toBe(String(other.pid));
+
+      // Still held: a retry changes nothing.
+      expect(await retryOpenDatabase()).toEqual({ ok: false });
+      expect(dbState()).toMatchObject({ ok: false, inUse: true });
+    } finally {
+      other.kill("SIGKILL");
+      await new Promise((resolve) => (other.exitCode !== null || other.signalCode !== null ? resolve(null) : other.once("exit", resolve)));
+    }
+
+    // The other process is gone: the same database opens, with its data.
+    expect(await retryOpenDatabase()).toEqual({ ok: true });
+    expect(dbState()).toEqual({ ok: true, error: null, inUse: false });
+    expect(await titles()).toEqual(["Healthy"]);
+    expect(aside()).toEqual([]);
+    await expect(retryOpenDatabase()).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("a damaged database is not mistaken for one in use", async () => {
+    await useDisk("damaged");
+    expect(await openDatabase()).toBe(true);
+    await closeDb();
+    const dir = process.env.DESKA_DB_DIR!;
+    writeFileSync(path.join(dir, "PG_VERSION"), "garbage");
+    writeFileSync(path.join(dir, "global", "pg_control"), Buffer.alloc(8192, 7));
+    expect(await openDatabase()).toBe(false);
+    expect(dbState()).toMatchObject({ ok: false, inUse: false });
+    await expect(retryOpenDatabase()).rejects.toMatchObject({ status: 409 });
+    // A database that could not open does not close cleanly either.
+    await closeDb().catch(() => {});
+  });
+});
+
+describe("the server's stop", () => {
+  it("closes the database and removes the pid lockfile, so the next launch finds the directory free", async () => {
+    await useDisk("stop");
+    expect(await openDatabase()).toBe(true);
+    const file = path.join(process.env.DESKA_DB_DIR!, "deska.pid");
+    expect(readFileSync(file, "utf8").split(" ")[0]).toBe(String(process.pid));
+    const pg = getPglite();
+
+    // What desktop/server-entry.ts runs on "stop" before it exits.
+    await closeServerDb();
+    expect(pg.closed).toBe(true);
+    expect(existsSync(file)).toBe(false);
+    // Stopping twice (the "stop" message, then the IPC disconnect) is fine.
+    await expect(closeServerDb()).resolves.toBeUndefined();
   });
 });

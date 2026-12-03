@@ -34,7 +34,7 @@ describe("/api/local-data", () => {
   it("status: database ok, backups listed (names and dates only)", async () => {
     await backupNow(post("/api/local-data/backup"));
     const body = await (await status(new Request("http://127.0.0.1:3000/api/local-data/status"))).json();
-    expect(body.database).toEqual({ ok: true, error: null });
+    expect(body.database).toEqual({ ok: true, error: null, inUse: false });
     expect(body.backups.enabled).toBe(true);
     expect(body.backups.items).toHaveLength(1);
     expect(Object.keys(body.backups.items[0]).sort()).toEqual(["bytes", "createdAt", "name", "reason"]);
@@ -74,6 +74,7 @@ describe("/api/local-data", () => {
 
   it("recover refuses while the database is fine", async () => {
     expect((await recover(post("/api/local-data/recover", { mode: "restore" }))).status).toBe(409);
+    expect((await recover(post("/api/local-data/recover", { mode: "retry" }))).status).toBe(409);
     expect((await recover(post("/api/local-data/recover", { mode: "other" }))).status).toBe(400);
   });
 });

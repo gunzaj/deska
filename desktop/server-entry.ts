@@ -10,6 +10,7 @@
 import http from "node:http";
 import path from "node:path";
 import type { ServerMessage, ServerReply, TokenAuth } from "./bridge";
+import { closeServerDb } from "./server-db";
 
 type Port = { on(event: "message", fn: (e: { data: ServerMessage }) => void): void; postMessage(msg: unknown): void };
 
@@ -33,7 +34,6 @@ const TOKEN_WAITERS = Symbol.for("deska.githubTokenWaiters");
 // lib/ai/key.ts: the AI API key (SPEC §2.3), memory only like the token.
 const AI_KEY = Symbol.for("deska.aiKey");
 const TRANSCRIBE_KEY = Symbol.for("deska.transcribeKey");
-const DB = Symbol.for("deska.db");
 // lib/backup/files.ts: the second backup folder, and the hook that copies to it.
 const MIRROR = Symbol.for("deska.backupMirror");
 const MIRROR_SYNC = Symbol.for("deska.backupMirrorSync");
@@ -94,10 +94,11 @@ async function stop() {
   } catch {
     /* quitting anyway */
   }
-  // PGlite flushes and releases its data directory on close.
-  const db = (globalThis as Record<symbol, { pg?: { close(): Promise<void>; closed?: boolean } } | undefined>)[DB];
+  // PGlite flushes on close, and the directory's pid lockfile goes with it
+  // (db/lock.ts); a lockfile left behind would make the next launch think
+  // the database is still open.
   try {
-    if (db?.pg && !db.pg.closed) await db.pg.close();
+    await closeServerDb();
   } finally {
     process.exit(0);
   }

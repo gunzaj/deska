@@ -9,12 +9,13 @@ import { invalidateReadCache } from "../store";
 import { listBackups, readBackup } from "./files";
 import { importLocalData, LocalDataError } from "./local-data";
 
-type DbState = { ok: boolean | null; error: string | null };
+/** `inUse`: it did not open because another process holds the directory (db/lock.ts); the database itself is fine. */
+type DbState = { ok: boolean | null; error: string | null; inUse: boolean };
 const STATE = Symbol.for("deska.dbState");
 
 function holder() {
   const g = globalThis as Record<symbol, DbState | undefined>;
-  return (g[STATE] ??= { ok: null, error: null });
+  return (g[STATE] ??= { ok: null, error: null, inUse: false });
 }
 
 /** Whether the database opened (null: not tried yet, or there is none). */
@@ -22,8 +23,8 @@ export function dbState(): DbState {
   return { ...holder() };
 }
 
-export function setDbState(ok: boolean, error: string | null = null): void {
-  Object.assign(holder(), { ok, error: error ? error.slice(0, 300) : null });
+export function setDbState(ok: boolean, error: string | null = null, inUse = false): void {
+  Object.assign(holder(), { ok, error: error ? error.slice(0, 300) : null, inUse: !ok && inUse });
 }
 
 export type RecoverResult = { restored: string | null; movedTo: string | null; skipped: string[] };
@@ -39,6 +40,9 @@ export async function recoverDatabase(mode: "restore" | "fresh", after: () => vo
   const dir = dbDir();
   if (!dir || dir.startsWith("memory://")) throw new LocalDataError("There is no database folder to recover.", 409);
   if (holder().ok !== false) throw new LocalDataError("The database opened fine; there is nothing to recover.", 409);
+  // Another process has it open: it is not damaged, and moving it aside would
+  // put an empty database in the place of a healthy one.
+  if (holder().inUse) throw new LocalDataError("The database is open in another process. It was left as it is; quit that process and try again.", 409);
 
   try {
     await closeDb();
