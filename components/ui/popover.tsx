@@ -159,6 +159,7 @@ export function Popover({
       aria-label={closing ? undefined : label}
       aria-hidden={closing || undefined}
       inert={closing}
+      data-popover=""
       data-closing={closing ? "" : undefined}
       data-popover-within={around || undefined}
       className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop`}

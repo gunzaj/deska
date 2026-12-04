@@ -8,6 +8,7 @@ import { EmptyHint } from "../props";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
 import { SkeletonRows } from "../ui/skeleton";
 import { Scheduler } from "./date-picker";
+import type { TypedDue } from "@/lib/client/reschedule";
 import { useToday } from "./notifications";
 import { RepeatPicker } from "./schedule";
 import { useTasks } from "./store";
@@ -186,7 +187,14 @@ export function DueInput({
     if (Object.keys(patch).length) onChange(patch);
     setOpen(false);
   };
-  const clear = () => set({ date: null, time: null });
+  const clear = () => set(date === null && time === null ? {} : { date: null, time: null });
+  /** What a typed due changes: Enter on the text already there saves nothing. */
+  const typed = (d: TypedDue) =>
+    set({
+      ...(d.date !== date ? { date: d.date } : {}),
+      ...(d.time && d.time !== time ? { time: d.time } : {}),
+      ...(d.recurrence && (d.recurrence.rule !== recurrence?.rule || d.recurrence.fromCompletion !== recurrence?.fromCompletion) ? { recurrence: d.recurrence } : {}),
+    });
   return (
     <span className="inline-flex items-center gap-0.5">
       <button ref={anchor} type="button" data-date={date ?? ""} aria-haspopup="dialog" aria-expanded={open} aria-label={name} title={name} onClick={() => setOpen((o) => !o)} className={btn.ghost}>
@@ -216,7 +224,7 @@ export function DueInput({
           today={day}
           now={now ?? clock.now}
           onPick={(d) => (d === null ? clear() : set(d === date ? {} : { date: d }))}
-          onTyped={(d) => set({ date: d.date, ...(d.time ? { time: d.time } : {}), ...(d.recurrence ? { recurrence: d.recurrence } : {}) })}
+          onTyped={typed}
           footer={
             <>
               <TimeField label="Due time" placeholder="Time" className="w-[5.25rem] shrink-0" value={time} onChange={(t) => onChange({ time: t, ...(t && !date ? { date: day } : {}) })} />

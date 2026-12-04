@@ -37,6 +37,8 @@ describe("due dates (§12.4 row 1)", () => {
     ["Spec 20. 10.", "2026-10-20"],
     ["Spec 20.10.2027", "2027-10-20"],
     ["Spec 2026-10-20", "2026-10-20"],
+    ["Spec 29 feb", "2028-02-29"], // the next year that has one
+    ["Spec 29.2.", "2028-02-29"],
   ])("%s → %s", (input, date) => {
     const r = p(input);
     expect(r.dueDate).toBe(date);

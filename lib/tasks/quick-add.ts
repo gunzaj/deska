@@ -91,9 +91,12 @@ function weekdayNextWeek(today: string, wd: number): string {
 function upcoming(today: string, m: number, d: number, year?: number): string | null {
   if (year) return ymd(year, m, d);
   const y = Number(today.slice(0, 4));
-  const thisYear = ymd(y, m, d);
-  if (thisYear && thisYear >= today) return thisYear;
-  return ymd(y + 1, m, d);
+  // The next year that has the day: 29 Feb can be up to eight years away (2096 to 2104).
+  for (let i = 0; i <= 8; i++) {
+    const date = ymd(y + i, m, d);
+    if (date && date >= today) return date;
+  }
+  return null;
 }
 
 type Match = { start: number; end: number; text: string; value: unknown };

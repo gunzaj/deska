@@ -21,6 +21,28 @@ export function motionMs(token: MotionToken): number {
   return parseDuration(getComputedStyle(document.documentElement).getPropertyValue(token));
 }
 
+/** The parts of an input, a textarea or a select that a clone loses. */
+export type Field = { tagName: string; type?: string; value?: string; checked?: boolean };
+
+/**
+ * Puts back on a cloned form field what the clone lost: typed text, a ticked
+ * box, a chosen option. Not a file input's value: the browser keeps that, and
+ * setting it to a file name throws.
+ */
+export function restoreField(src: Field, dst: Field): void {
+  if (src.tagName === "INPUT") {
+    if (src.type !== "file") dst.value = src.value;
+    dst.checked = src.checked;
+  } else if (src.tagName === "TEXTAREA" || src.tagName === "SELECT") dst.value = src.value;
+}
+
+/**
+ * Added to the copy's own styles: the clones are new elements, so a running
+ * animation inside (a checkbox's tick, a spinner) would start over from its
+ * first frame as the surface leaves. The copy shows where they had got to.
+ */
+export const STILL_CSS = "*, *::before, *::after { animation: none !important; }";
+
 type Still = { nodes: Node[]; scrolls: [el: Element, top: number, left: number][]; top: number; left: number };
 
 /**
@@ -34,11 +56,7 @@ function still(frame: HTMLElement): Still {
   const scrolls: Still["scrolls"] = [];
   from.forEach((src, i) => {
     const dst = to[i]!;
-    if (src instanceof HTMLInputElement) {
-      (dst as HTMLInputElement).value = src.value;
-      (dst as HTMLInputElement).checked = src.checked;
-    } else if (src instanceof HTMLTextAreaElement) (dst as HTMLTextAreaElement).value = src.value;
-    else if (src instanceof HTMLSelectElement) (dst as HTMLSelectElement).value = src.value;
+    restoreField(src as unknown as Field, dst as unknown as Field);
     if (src.scrollTop || src.scrollLeft) scrolls.push([dst, src.scrollTop, src.scrollLeft]);
     // A copy must not pull the focus to itself as it lands in the page.
     dst.removeAttribute("autofocus");
@@ -71,6 +89,15 @@ function pageStyles(): CSSStyleSheet {
   return sheet;
 }
 
+let stillStyles: CSSStyleSheet | null = null;
+function stillSheet(): CSSStyleSheet {
+  if (!stillStyles) {
+    stillStyles = new CSSStyleSheet();
+    stillStyles.replaceSync(STILL_CSS);
+  }
+  return stillStyles;
+}
+
 /**
  * Put the copy in `frame`, inside a closed shadow root: on screen, and in no
  * query. `document.querySelector`, a label lookup or a test's locator finds
@@ -82,7 +109,7 @@ function show(frame: HTMLElement, s: Still): () => void {
   // The copy's nodes lay out as the frame's own children did.
   host.style.display = "contents";
   const root = host.attachShadow({ mode: "closed" });
-  root.adoptedStyleSheets = [pageStyles()];
+  root.adoptedStyleSheets = [pageStyles(), stillSheet()];
   root.append(...s.nodes);
   frame.append(host);
   frame.scrollTop = s.top;

@@ -16,7 +16,7 @@ import * as schema from "./schema";
 export type Db = PgliteDatabase<typeof schema>;
 
 /** `close` is `closeDb`: the desktop server entry is compiled apart from this module and stops through it. */
-type Instance = { dir: string; pg: PGlite; db: Db; migrated?: Promise<void>; close(): Promise<void> };
+type Instance = { dir: string; pg: PGlite; db: Db; migrated?: Promise<void>; closing?: Promise<void>; close(): Promise<void> };
 type QueryListener = (sql: string) => void;
 const KEY = Symbol.for("deska.db");
 const LISTENERS = Symbol.for("deska.db.queryListeners");
@@ -50,6 +50,9 @@ function instance(): Instance {
   const dir = dbDir();
   if (!dir) throw new Error("DESKA_DB_DIR is not configured");
   const cur = g[KEY];
+  // Closing (a quit, a recovery): a query now would open a second PGlite on
+  // the same files while the first is still writing them.
+  if (cur?.closing) throw new Error("the database is closing");
   if (cur && cur.dir === dir) return cur;
   if (cur) throw new Error("the database directory changed while it was open; call closeDb() first");
   // An in-memory database belongs to this process alone, so it needs no file.
@@ -105,13 +108,22 @@ export function ensureMigrated(): Promise<void> {
   return inst.migrated;
 }
 
-/** Close the database and give its directory back (the pid lockfile), also when the close itself fails. */
-export async function closeDb(): Promise<void> {
+/**
+ * Close the database and give its directory back (the pid lockfile), also when
+ * the close itself fails. The instance stays in its slot until the close is
+ * done, so a query that arrives meanwhile fails instead of opening the
+ * directory a second time; a second call waits for the first.
+ */
+export function closeDb(): Promise<void> {
   const cur = g[KEY];
-  g[KEY] = undefined;
-  try {
-    if (cur && !cur.pg.closed) await cur.pg.close();
-  } finally {
-    if (cur && !cur.dir.startsWith("memory://")) releaseDbLock(cur.dir);
-  }
+  if (!cur) return Promise.resolve();
+  cur.closing ??= (async () => {
+    try {
+      if (!cur.pg.closed) await cur.pg.close();
+    } finally {
+      if (g[KEY] === cur) g[KEY] = undefined;
+      if (!cur.dir.startsWith("memory://")) releaseDbLock(cur.dir);
+    }
+  })();
+  return cur.closing;
 }

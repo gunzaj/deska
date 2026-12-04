@@ -1,7 +1,7 @@
 // One process per database directory (SPEC §2.1): the pid lockfile that keeps
 // `sync:full --db` and a second launch away from the running app's files.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -109,8 +109,37 @@ describe("the database pid lock", () => {
   it("stays refused when a live pid's start time cannot be read", async () => {
     const dir = tempDir();
     const owner = await liveProcess();
-    writeFileSync(lockFile(dir), `${owner.pid} 1700000000`);
-    expect(() => takeDbLock(dir, () => null)).toThrow(DatabaseInUseError);
+    const now = Math.floor(Date.now() / 1000);
+    writeFileSync(lockFile(dir), `${owner.pid} ${now}`);
+    expect(() => takeDbLock(dir, () => null, () => now - 3600)).toThrow(DatabaseInUseError);
+    // A file with the pid alone, written since the boot: the same.
+    writeFileSync(lockFile(dir), String(owner.pid));
+    expect(() => takeDbLock(dir, () => null, () => now - 3600)).toThrow(DatabaseInUseError);
+    // Nor can the boot time: still refused.
+    expect(() => takeDbLock(dir, () => null, () => null)).toThrow(DatabaseInUseError);
+  });
+
+  it("a lock from before the last boot is stale even when the start time cannot be read", async () => {
+    const dir = tempDir();
+    // The pid went to another process after a reboot, and ps fails.
+    const stranger = await liveProcess();
+    const booted = Math.floor(Date.now() / 1000) - 600;
+    writeFileSync(lockFile(dir), `${stranger.pid} ${booted - 86_400}`);
+    expect(() => takeDbLock(dir, () => null, () => booted)).not.toThrow();
+    expect(pidIn(dir)).toBe(process.pid);
+    // The same for an older version's file, by when it was written.
+    writeFileSync(lockFile(dir), String(stranger.pid));
+    utimesSync(lockFile(dir), booted - 86_400, booted - 86_400);
+    expect(() => takeDbLock(dir, () => null, () => booted)).not.toThrow();
+    expect(pidIn(dir)).toBe(process.pid);
+  });
+
+  it("replaces a file that is not a lock, and leaves no working files behind", () => {
+    const dir = tempDir();
+    writeFileSync(lockFile(dir), "");
+    takeDbLock(dir, () => 1_700_000_000);
+    expect(readFileSync(lockFile(dir), "utf8")).toBe(`${process.pid} 1700000000`);
+    expect(readdirSync(dir)).toEqual(["deska.pid"]);
   });
 
   it("releases only its own claim", () => {
@@ -165,6 +194,21 @@ describe("the database pid lock, with real processes", () => {
     writeFileSync(lockFile(dir), `${stranger.pid} ${started! - 3600}`);
     expect(() => takeDbLock(dir)).not.toThrow();
     expect(pidIn(dir)).toBe(process.pid);
+  });
+
+  it("processes that claim one directory at the same moment: exactly one gets it", async () => {
+    const dir = tempDir();
+    // One moment for all of them, after every process has loaded the module.
+    const go = Date.now() + 4000;
+    const script = `const { takeDbLock } = await import(${LOCK_MODULE}); while (Date.now() < ${go}); try { takeDbLock(${JSON.stringify(dir)}); console.log("got"); } catch (e) { console.log(e.name); } setTimeout(() => {}, 4000)`;
+    const runs = Array.from({ length: 8 }, () => {
+      const child = spawn(process.execPath, [...inOwnProcess, "-e", script], { stdio: ["ignore", "pipe", "inherit"], cwd: process.cwd() });
+      children.push(child);
+      return new Promise<string>((resolve) => child.stdout!.once("data", (d: Buffer) => resolve(d.toString().trim())));
+    });
+    const answers = await Promise.all(runs);
+    expect(answers.filter((a) => a === "got")).toHaveLength(1);
+    expect(answers.filter((a) => a === "DatabaseInUseError")).toHaveLength(7);
   });
 
   it("a process that exits without closing gives the directory back on its way out", () => {

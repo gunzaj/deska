@@ -4,6 +4,7 @@
 // aside, never deleted.
 import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { closeDb, dbDir, ensureMigrated } from "@/db";
+import { isDatabaseInUse, releaseDbLock, takeDbLock } from "@/db/lock";
 import { resetSettingsCache } from "../settings";
 import { invalidateReadCache } from "../store";
 import { listBackups, readBackup } from "./files";
@@ -49,6 +50,16 @@ export async function recoverDatabase(mode: "restore" | "fresh", after: () => vo
   } catch {
     // A database that could not open may not close cleanly either.
   }
+  // Hold the folder while it is moved: a database that failed to open may have
+  // let its claim go, and another process (a `sync:full --db`) may have taken
+  // it since. Moving it from under that process would lose its writes.
+  try {
+    takeDbLock(dir);
+  } catch (e) {
+    if (!isDatabaseInUse(e)) throw e;
+    setDbState(false, (e as Error).message, true);
+    throw new LocalDataError("The database is open in another process. It was left as it is; quit that process and try again.", 409);
+  }
   let movedTo: string | null = null;
   if (existsSync(dir)) {
     movedTo = `${dir}.damaged-${new Date().toISOString().replace(/[:.]/g, "-")}`;
@@ -72,6 +83,8 @@ export async function recoverDatabase(mode: "restore" | "fresh", after: () => vo
       rmSync(dir, { recursive: true, force: true });
       renameSync(movedTo, dir);
     }
+    // The original came back with this process's claim in it; nothing has it open.
+    releaseDbLock(dir);
     const reason = e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e);
     setDbState(false, reason);
     throw new LocalDataError(`Deska could not set up a new database (${reason.slice(0, 200)}). Your original database was put back; nothing was changed.`, 500);

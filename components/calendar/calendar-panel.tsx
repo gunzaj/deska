@@ -66,6 +66,8 @@ type CalendarPanelProps = { feed: CalendarFeed; today: string; tz: string };
 export function CalendarPanel(props: CalendarPanelProps) {
   return (
     <ErrorBoundary
+      // A later feed or the next day may render fine: try again on its own.
+      resetKeys={[props.feed.data, props.today]}
       fallback={(retry) => (
         <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state="failed" className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
           <PanelError onRetry={retry} />

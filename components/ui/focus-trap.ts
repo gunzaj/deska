@@ -35,6 +35,10 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean, 
         return;
       }
       if (e.key !== "Tab" || !panel) return;
+      // A popover opened from the dialog (the due date's scheduler) is a portal
+      // outside it: Tab walks its own fields, and leaving it closes it.
+      const from = document.activeElement;
+      if (from instanceof Element && from.closest("[data-popover]") && !panel.contains(from)) return;
       // Tab and Shift+Tab stay inside.
       const list = focusables(panel);
       if (!list.length) {

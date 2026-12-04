@@ -10,9 +10,15 @@
  * puts data-color-theme="default" on a swatch to show this palette inside a
  * themed page.
  */
+/* The page follows the OS until Appearance says otherwise (below). On :root
+   alone: on a swatch's [data-color-theme="default"] it would set the swatch's
+   own scheme, and that swatch would follow the OS instead of Appearance. */
+:root {
+  color-scheme: light dark;
+}
+
 :root,
 [data-color-theme="default"] {
-  color-scheme: light dark;
   --bg: light-dark(#f4f5f7, #151719); /* surfaceFillPage */
   --sunken: light-dark(#e6e8eb, #0e0f10); /* surfaceFillSunken */
   --surface: light-dark(#ffffff, #1c1e20); /* surfaceFillRaised */

@@ -130,3 +130,38 @@ test("the due date in the task panel: a quick date, a typed date and time, the t
   await expect.poll(async () => (await saved()).slice(0, 2)).toEqual([null, null]);
   await context.close();
 });
+
+test("the scheduler in the new task dialog: Tab stays in it, and Enter on an empty box picks nothing", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await page.getByRole("heading", { name: "My issues" }).click();
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "New task" });
+  const input = dialog.getByRole("combobox", { name: "Task" });
+  await expect(input).toBeFocused();
+  const menu = page.getByRole("dialog", { name: "Schedule" });
+  const box = menu.getByLabel("Type a date");
+
+  // The scheduler is a portal outside the dialog; the dialog's focus trap must
+  // not pull Tab back to its first field and shut the scheduler.
+  await dialog.getByRole("button", { name: "Set due date" }).click();
+  await expect(box).toBeFocused();
+  await box.press("Tab");
+  await expect(menu).toBeVisible();
+  await expect(input).not.toBeFocused();
+  expect(await menu.evaluate((m) => m.contains(document.activeElement))).toBe(true);
+
+  // Enter on the empty box, with no date set, is not a choice of "no date":
+  // a date typed in the title afterwards still counts.
+  await box.focus();
+  await box.press("Enter");
+  await expect(menu).toHaveCount(0);
+  const name = unique("Pay rent");
+  await input.pressSequentially(`${name} tomorrow`);
+  await expect(dialog.getByLabel("Recognised properties").getByText("Tomorrow")).toBeVisible();
+  await input.press("Enter");
+  const panel = page.getByRole("complementary", { name: "Task" });
+  await expect(panel.getByLabel("Title")).toHaveValue(name);
+  await expect(panel.getByRole("button", { name: /^Due date: Tomorrow/ })).toBeVisible();
+  await context.close();
+});

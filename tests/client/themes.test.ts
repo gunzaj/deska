@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { COLOR_THEME_IDS, COLOR_THEMES, isColorTheme } from "@/lib/themes";
+import { saveTheme } from "@/components/app/use-theme";
 
 type Rgba = [number, number, number, number];
 type Mode = "light" | "dark";
@@ -121,4 +122,46 @@ describe("colour themes", () => {
       });
     }
   }
+});
+
+describe("the theme picker", () => {
+  it("leaves the colour scheme to the page: a swatch of the default theme follows Appearance, not the OS", () => {
+    // Every block a swatch can carry ([data-color-theme=…]) must not set
+    // color-scheme, or light-dark() inside the swatch reads the OS setting.
+    const css = (read("app/styles/tokens.css") + read("app/styles/themes.css")).replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const [, selector = "", body = ""] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (selector.includes("data-color-theme")) expect(body, selector.trim()).not.toMatch(/color-scheme/);
+    }
+    expect(read("app/styles/tokens.css")).toMatch(/:root \{\s*color-scheme: light dark;/);
+  });
+
+  it("saves the picks in the order they were made, whatever order the requests finish in", async () => {
+    const arrived: string[] = [];
+    // The first request is slow, the second fast: unordered, the first would land last.
+    const send = (async (_url: string, init?: RequestInit) => {
+      const body = String(init?.body);
+      await new Promise((r) => setTimeout(r, body.includes("vault") ? 30 : 1));
+      arrived.push(body);
+      return new Response("{}");
+    }) as typeof fetch;
+    void saveTheme({ colorTheme: "vault" }, send);
+    await saveTheme({ colorTheme: "nord" }, send);
+    expect(arrived).toEqual(['{"colorTheme":"vault"}', '{"colorTheme":"nord"}']);
+  });
+
+  it("a failed save does not stop the ones after it", async () => {
+    const arrived: string[] = [];
+    let first = true;
+    const send = (async (_url: string, init?: RequestInit) => {
+      if (first) {
+        first = false;
+        throw new Error("offline");
+      }
+      arrived.push(String(init?.body));
+      return new Response("{}");
+    }) as typeof fetch;
+    void saveTheme({ theme: "dark" }, send);
+    await saveTheme({ theme: "light" }, send);
+    expect(arrived).toEqual(['{"theme":"light"}']);
+  });
 });
