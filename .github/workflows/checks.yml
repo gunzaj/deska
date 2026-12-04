@@ -5,8 +5,9 @@ name: checks
 # pull request's head commit, and a skipped job counts as a passing check.
 #
 # The checks are split into independent jobs so they run side by side; the
-# aggregate job `ci` and the desktop job are the required status checks, and
-# their names stay the same.
+# aggregate job `ci` is the required status check, and its name stays the same.
+# It waits for the desktop job too, so a merge (auto-merge included) never
+# goes in before the desktop build has passed.
 on:
   push:
     branches: [main]
@@ -265,7 +266,7 @@ jobs:
   # every job above passed; `always()` keeps it reporting after a failure or a
   # cancellation instead of vanishing (a skipped required check is a pass).
   ci:
-    needs: [static, test, build, e2e]
+    needs: [static, test, build, e2e, desktop]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -275,6 +276,7 @@ jobs:
           echo "test: ${{ needs.test.result }}"
           echo "build: ${{ needs.build.result }}"
           echo "e2e: ${{ needs.e2e.result }}"
-          for result in "${{ needs.static.result }}" "${{ needs.test.result }}" "${{ needs.build.result }}" "${{ needs.e2e.result }}"; do
+          echo "desktop: ${{ needs.desktop.result }}"
+          for result in "${{ needs.static.result }}" "${{ needs.test.result }}" "${{ needs.build.result }}" "${{ needs.e2e.result }}" "${{ needs.desktop.result }}"; do
             [ "$result" = "success" ] || exit 1
           done
