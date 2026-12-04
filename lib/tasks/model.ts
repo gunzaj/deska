@@ -97,6 +97,8 @@ export const LINKS_MAX = 20;
 export const LABELS_MAX = 20;
 export const NAME_MAX = 60;
 export const DESCRIPTION_MAX = 20_000;
+/** Sub-tasks one checklist create may make (an Ask answer's issues, SPEC §4.9). */
+export const CHECKLIST_MAX = 50;
 /** A planned length on the calendar grid, in minutes (CALENDAR-SPEC §4.1, C-D). */
 export const DURATION_MIN = 5;
 export const DURATION_MAX = 720;

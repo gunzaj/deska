@@ -45,6 +45,17 @@
 | 1.5.4 | tagged, draft | [#91](https://github.com/gunzaj/deska/pull/91) | Patch release: colour themes ([#86](https://github.com/gunzaj/deska/pull/86)), the due date scheduler ([#85](https://github.com/gunzaj/deska/pull/85)), UI motion ([#90](https://github.com/gunzaj/deska/pull/90)), the database lock fix ([#88](https://github.com/gunzaj/deska/pull/88)), error boundaries and the AI poll fix ([#89](https://github.com/gunzaj/deska/pull/89)), the test network guard ([#87](https://github.com/gunzaj/deska/pull/87)); no migration; tagged `v1.5.4` on the merge commit of #91 on 2026-12-04, then moved to the merge commit of [#93](https://github.com/gunzaj/deska/pull/93) (the review fixes); the release workflow builds a draft with the dmg, which waits to be published |
 
 ## Decisions to review
+- **Copy and Save to task on an Ask answer** (the maintainer's request in chat, 2026-12-04, SPEC §4.9). Choices made while building:
+  - **Copy copies the answer's markdown**, without the question: it pastes with its headings, lists and `#` numbers into GitHub, a chat or a doc.
+  - **Save to task creates a new task**, not an addition to an existing one: title = the question, description = the answer, filed in the Inbox with no date. It is a normal local create with Undo in the toast; the toast's message opens the task.
+  - **Only the issue panel's task links an issue** (its own). A list's answer can name far more issues than a task may link (20), and a task description already turns `#123` into a link.
+  - **One answer is saved once**: after saving, the button is "Open task" until the answer changes or the surface is reopened. Reopening the dialog offers "Save to task" again (the saved task is not remembered with the answer; no migration).
+  - **Save as checklist** (asked for by the maintainer in another session, same day): a third button, only when the answer names issues. One parent task (the question and the answer, no link) and one sub-task per named issue, in the answer's order, titled `#<number> <title>` and linked to its issue; Inbox, no date. Undo deletes the parent, which takes the sub-tasks with it.
+  - **The checklist is one batch create.** `POST /api/tasks/batch` takes `nested: true`: the first task is the parent of the others, written in one transaction with Ramble's idempotency key, so a failed or retried save leaves no half checklist. Ramble's own limit of 12 is unchanged.
+  - **At most 50 sub-tasks** (`CHECKLIST_MAX`, my choice: a list answer can name up to 200 issues). A longer answer saves its first 50, and the toast and the button's tooltip say so.
+  - **Sub-tasks in a batch are stamped a millisecond apart**, because the task panel lists sub-tasks by creation time and the answer's order has to survive.
+  - **Save to task and Save as checklist are independent**: saving one leaves the other available.
+  - None of the three actions sends anything to the model or to GitHub, and none records an outcome in `ai_results`.
 - **Tasks for a meeting (C5, 2026-12-03, CALENDAR-SPEC §7a, SPEC §4.11).** Decisions C5-A to C5-K were asked and answered in chat before building. Where the build had to choose:
   - **A copy changes C-F.** The maintainer chose to keep the title and times with the link; CALENDAR-SPEC C-F, §6, SPEC §4.11 and `lib/calendar/types.ts` say so.
   - **The refresh rides on the existing read.** No timer of its own: the Home panel's read (load, focus, every 5 minutes, `changed`) and the pickers' reads refresh the copies. A meeting outside every read keeps its last copy; that is why the copy exists.

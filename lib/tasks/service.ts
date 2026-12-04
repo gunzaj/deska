@@ -193,18 +193,37 @@ export async function createTask(me: string, input: CreateTaskInput, resolve: Re
  * Create several tasks in one transaction (item 13): every input is validated
  * first, then the tasks, placements and labels are written together, so a batch
  * that fails part-way leaves none of them behind.
+ *
+ * `nested` makes a checklist: the first task is the parent of all the others,
+ * which no single create can do (a sub-task names a parent that exists).
  */
-export async function createTasks(me: string, inputs: CreateTaskInput[], resolve: Resolve = noResolve): Promise<Result<Task[]>> {
+export async function createTasks(me: string, inputs: CreateTaskInput[], resolve: Resolve = noResolve, { nested = false }: { nested?: boolean } = {}): Promise<Result<Task[]>> {
   const repo = taskRepo();
+  if (nested) {
+    if (inputs.length < 2) return bad("a checklist needs sub-tasks");
+    if (inputs.some((t) => t.parentId)) return bad("sub-tasks can't have sub-tasks");
+    if (inputs.slice(1).some((t) => t.sectionId)) return bad("unknown section");
+  }
   const prepared: StoredTask[] = [];
   for (const input of inputs) {
     const r = await prepareTask(repo, me, input, resolve);
     if (!r.ok) return r;
     prepared.push(r.value);
   }
+  let written = inputs;
+  if (nested) {
+    const parent = prepared[0]!;
+    const base = Date.parse(parent.createdAt);
+    written = inputs.map((input, i) => (i === 0 ? input : { ...input, parentId: parent.id }));
+    for (let i = 1; i < prepared.length; i++) {
+      // Sub-tasks are listed by creation time: a millisecond apart keeps the given order.
+      const at = new Date(base + i).toISOString();
+      Object.assign(prepared[i]!, { parentId: parent.id, createdAt: at, updatedAt: at });
+    }
+  }
   // A random id only opens the transaction; no row is locked.
   const r = await repo.locked<Result<true>>(randomUUID(), async () => {
-    for (let i = 0; i < prepared.length; i++) await insertTask(repo, me, prepared[i]!, inputs[i]!);
+    for (let i = 0; i < prepared.length; i++) await insertTask(repo, me, prepared[i]!, written[i]!);
     return { ok: true, value: true };
   });
   if (!r.ok) return r;
