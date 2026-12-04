@@ -65,7 +65,8 @@ export function TaskPeek() {
       aria-label={closing ? undefined : "Task"}
       aria-hidden={closing || undefined}
       inert={closing}
-      className={`${closing ? "anim-slide-out pointer-events-none" : "anim-slide"} fixed inset-0 z-30 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']`}
+      // A panel on its way out sits under the one coming in (task → issue, issue → task).
+      className={`${closing ? "anim-slide-out pointer-events-none z-[29]" : "anim-slide z-30"} fixed inset-0 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']`}
     >
       {/* A broken task shows a message in the panel; the list behind it keeps working. */}
       {id && (

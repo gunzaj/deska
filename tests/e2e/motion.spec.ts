@@ -243,3 +243,21 @@ test("a row fades its colour on hover and does not move", async ({ browser }) =>
   expect(await row.boundingBox()).toEqual(before);
   await context.close();
 });
+
+test("switching from a task to an issue: the task panel leaves under the issue panel, not over it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const id = (await (await page.request.post("/api/tasks", { data: { title: `Under the issue ${Date.now().toString(36)}` } })).json()).task.id as string;
+  await page.goto(`/backlog?task=${id}`);
+  await expect(page.getByRole("complementary", { name: "Task" })).toBeVisible();
+  // Slow enough to look at.
+  await page.evaluate(() => document.documentElement.style.setProperty("--dur-2", "4000ms"));
+
+  await page.locator('[data-issue="101"]').locator("[data-peek-title]").click();
+  const incoming = page.getByRole("complementary", { name: /^Issue #101/ });
+  await expect(incoming).toBeVisible();
+  const leaving = page.locator("aside[data-closing]");
+  await expect(leaving).toHaveCount(1);
+  const z = (el: Element) => Number(getComputedStyle(el).zIndex);
+  expect(await leaving.evaluate(z)).toBeLessThan(await incoming.evaluate(z));
+  await context.close();
+});
