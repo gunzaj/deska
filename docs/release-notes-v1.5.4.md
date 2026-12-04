@@ -19,7 +19,7 @@ Ten colour themes, one scheduler for a task's due date, panels that close with a
 
 - **One button.** A task's due date is one button ("Tomorrow 15:00") in the task panel, quick add and the quick-add window. It opens a scheduler: a "Type a date" box, Today, Tomorrow, the weekend, Next week and No date, a month grid, and the time and the repeat under it.
 - **Type the date.** The box reads what quick add reads: "tomorrow 3pm", "fri", "20 oct", "every weekday at 9". A date typed over the old one moves the task and keeps its time and repeat. Text that isn't a date says so and saves nothing.
-- **Keyboard.** The up and down arrows walk from the box through the quick dates into the month grid.
+- **Keyboard.** The up and down arrows walk from the box through the quick dates into the month grid, and Tab reaches the time and the repeat, also in quick add.
 - **The same dates everywhere.** The reschedule menu on a task row is the same scheduler without the time and the repeat. Ramble's rows and the triage snooze dialog take a typed date too; a snooze starts tomorrow at the earliest.
 
 ### Motion
@@ -31,7 +31,7 @@ Ten colour themes, one scheduler for a task's due date, panels that close with a
 
 ### Fixed
 
-- **"Database in use" after a normal quit.** Quitting left a lock file behind. A later launch could take it for a running Deska and offer to restore a backup or start empty, and either choice moved a healthy database aside. Quitting now removes the lock, and a leftover lock from a process that is gone is recognised. When the database really is open in another Deska, the dialog offers only Try again and Quit.
+- **"Database in use" after a normal quit.** Quitting left a lock file behind. A later launch could take it for a running Deska and offer to restore a backup or start empty, and either choice moved a healthy database aside. Quitting now removes the lock, and a leftover lock from a process that is gone is recognised. When the database really is open in another Deska, the dialog offers only Try again and Quit. Two copies of Deska (or a sync in Terminal) starting at the same moment can no longer both open the database.
 - **One broken panel no longer takes the window with it.** An error while drawing a page, the issue panel, the task panel or Home's calendar replaced the whole window. Now that page or panel shows a message with "Try again", and the sidebar, the tabs and everything else keep working.
 - **An AI spinner that never stopped.** When an AI job was lost, for example after Deska's server restarted, its spinner kept spinning. It now ends with a message.
 
