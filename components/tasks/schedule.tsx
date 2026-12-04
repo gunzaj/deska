@@ -8,6 +8,9 @@ import { describeRule, firstOccurrence, formatRule, nextOccurrence, ordinal, par
 import { Icon } from "../icons";
 import { fieldClass } from "../ui/button";
 import { btn, Popover } from "../ui/popover";
+import { DateField } from "./date-picker";
+import { useToday } from "./notifications";
+import { TimeField } from "./time-field";
 
 // Recurrence and reminders on the task panel (SPEC §12.5, §12.6).
 
@@ -326,13 +329,16 @@ function describe(r: Task["reminders"][number], task: Task, tz: string): string 
  * to the due time (09:00 for all-day tasks) or an absolute date and time.
  */
 export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string; onChange: (r: ReminderInput[]) => void }) {
+  const { today } = useToday();
   const [adding, setAdding] = useState(false);
-  const [at, setAt] = useState("");
+  const [day, setDay] = useState<string | null>(null);
+  const [time, setTime] = useState<string | null>(null);
   const current: ReminderInput[] = task.reminders.map((r) => (r.kind === "absolute" ? { kind: "absolute", at: r.at } : { kind: "relative", offsetMin: r.offsetMin }));
   const add = (r: ReminderInput) => {
     onChange([...current, r]);
     setAdding(false);
-    setAt("");
+    setDay(null);
+    setTime(null);
   };
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -368,19 +374,25 @@ export function RemindersEditor({ task, tz, onChange }: { task: Task; tz: string
               ))}
             </select>
           )}
-          <input type="datetime-local" aria-label="Remind at" value={at} onChange={(e) => setAt(e.target.value)} className={fieldClass("sm")} />
+          <DateField label="Remind on" value={day} onChange={setDay} today={today} min={today} />
+          <TimeField label="Remind at" placeholder="09:00" value={time} onChange={setTime} />
           <button
             type="button"
-            disabled={!at}
-            onClick={() => {
-              const [d = "", t = "09:00"] = at.split("T");
-              add({ kind: "absolute", at: zonedToUtc(d, t, tz).toISOString() });
-            }}
+            disabled={!day}
+            onClick={() => day && add({ kind: "absolute", at: zonedToUtc(day, time ?? "09:00", tz).toISOString() })}
             className={btn.outline}
           >
             Add
           </button>
-          <button type="button" onClick={() => setAdding(false)} className={btn.ghost}>
+          <button
+            type="button"
+            onClick={() => {
+              setAdding(false);
+              setDay(null);
+              setTime(null);
+            }}
+            className={btn.ghost}
+          >
             Cancel
           </button>
         </span>
