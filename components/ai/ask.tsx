@@ -4,12 +4,15 @@
 // or about the issues of a list ("Ask about this list"). The answer is text with
 // issue references: a reference opens inside Deska, and nothing is ever applied, so
 // there is no Accept. AI runs only when the user asks; a stored answer stays
-// readable with AI off.
+// readable with AI off. An answer can be copied (its markdown) or kept as a local
+// task: the question is the title, the answer the description. "Save as checklist"
+// adds one sub-task per issue the answer names, to tick off one by one.
 import Link from "next/link";
 import { Spinner } from "../ui/spinner";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { longAgo, pluralize } from "@/lib/client/format";
+import { CHECKLIST_MAX, DESCRIPTION_MAX, TITLE_MAX, type Task } from "@/lib/tasks/model";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Elapsed } from "./elapsed";
@@ -17,6 +20,8 @@ import { useAiJob } from "./use-ai-job";
 import { useOpenIssue } from "../app/open-issue";
 import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
+import { openTask } from "../tasks/open-task";
+import { useTasks } from "../tasks/store";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { Skeleton } from "../ui/skeleton";
@@ -191,21 +196,115 @@ function AskForm({
 
 /**
  * The answer, shared by the issue panel and the list dialog (SPEC §4.9, AI4).
- * `onOpenIssue` lets the list dialog close itself first (the side panel opens
- * behind a modal otherwise); the issue panel navigates to the issue's page.
+ * `onOpenIssue` and `onOpenTask` let the list dialog close itself first (the side
+ * panel opens behind a modal otherwise); the issue panel navigates to the issue's
+ * page. Copy, "Save to task" and "Save as checklist" send nothing to the model or
+ * to GitHub.
  */
 function AskAnswer({
   view,
+  taskLinks,
   onRunAgain,
   onDismiss,
   onOpenIssue,
+  onOpenTask,
 }: {
   view: AnswerView;
+  /** Issues the saved task links: the issue panel's own issue. A list's answer names its issues in the text. */
+  taskLinks?: number[];
   onRunAgain: () => void;
   onDismiss: () => void;
   onOpenIssue?: (number: number) => void;
+  onOpenTask?: (id: string) => void;
 }) {
   const { byNumber } = useAppData();
+  const { create, remove, reload } = useTasks();
+  const { toast } = useToast();
+  const openSaved = onOpenTask ?? openTask;
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (copiedTimer.current && clearTimeout(copiedTimer.current)), []);
+  /** The answer's markdown goes to the clipboard, so it pastes with its lists and issue numbers. */
+  const copy = useCallback(() => {
+    const failed = () => toast({ message: "Could not copy the answer", kind: "error" });
+    const written = navigator.clipboard?.writeText(view.answer);
+    if (written === undefined) return void failed();
+    written.then(() => {
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 1500);
+    }, failed);
+  }, [toast, view.answer]);
+
+  // The task this answer was saved to: the button then opens it instead of saving twice.
+  const [savedTask, setSavedTask] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  /** A normal local task with Undo: the question is its title, the answer its description. */
+  const save = useCallback(async () => {
+    if (saving || savedTask) return;
+    setSaving(true);
+    const created = await create({ title: view.question.slice(0, TITLE_MAX), description: view.answer.slice(0, DESCRIPTION_MAX), links: taskLinks });
+    setSaving(false);
+    if (!created) return; // the store's error banner says why
+    setSavedTask(created.id);
+    toast({
+      message: "Saved the answer to a task",
+      open: { title: "Open the task", run: () => openSaved(created.id) },
+      action: {
+        label: "Undo",
+        run: async () => {
+          if (await remove(created.id)) setSavedTask(null);
+        },
+      },
+    });
+  }, [create, openSaved, remove, saving, savedTask, taskLinks, toast, view.answer, view.question]);
+
+  // The checklist: one parent task (the question and the answer, no link) and one
+  // sub-task per issue the answer names, in the answer's order, each linking its issue.
+  const [savedChecklist, setSavedChecklist] = useState<string | null>(null);
+  // One key per save: a retry after a lost answer finds the first request's tasks.
+  const checklistKey = useRef<string | null>(null);
+  const checklistCut = view.references.length > CHECKLIST_MAX;
+  const saveChecklist = useCallback(async () => {
+    if (saving || savedChecklist) return;
+    const numbers = view.references.slice(0, CHECKLIST_MAX);
+    if (!numbers.length) return;
+    setSaving(true);
+    checklistKey.current ??= crypto.randomUUID();
+    let parent: Task | undefined;
+    try {
+      const body = await call("/api/tasks/batch", "POST", {
+        idempotencyKey: checklistKey.current,
+        nested: true,
+        tasks: [
+          { title: view.question.slice(0, TITLE_MAX), description: view.answer.slice(0, DESCRIPTION_MAX) },
+          ...numbers.map((n) => ({ title: `#${n} ${byNumber.get(n)?.title ?? ""}`.trim().slice(0, TITLE_MAX), links: [n] })),
+        ],
+      });
+      parent = (body.tasks as Task[] | undefined)?.[0];
+      if (!parent) throw new Error("The tasks were not created.");
+    } catch (e) {
+      toast({ message: `Could not save the checklist: ${errorText(e)}`, kind: "error" });
+      return;
+    } finally {
+      setSaving(false);
+    }
+    const id = parent.id;
+    checklistKey.current = null;
+    setSavedChecklist(id);
+    await reload();
+    toast({
+      message: checklistCut ? `Saved a checklist of the first ${numbers.length} of ${pluralize(view.references.length, "issue")}` : `Saved a checklist of ${pluralize(numbers.length, "issue")}`,
+      open: { title: "Open the checklist", run: () => openSaved(id) },
+      action: {
+        label: "Undo",
+        // Deleting the parent takes its sub-tasks with it.
+        run: async () => {
+          if (await remove(id)) setSavedChecklist(null);
+        },
+      },
+    });
+  }, [byNumber, checklistCut, openSaved, reload, remove, saving, savedChecklist, toast, view.answer, view.question, view.references]);
   const openIssue = useOpenIssue();
   const open = onOpenIssue ?? openIssue;
   const openInTab = useOpenIssueInTab();
@@ -257,6 +356,40 @@ function AskAnswer({
         {view.model ? ` · ${view.model}` : ""} · {longAgo(view.createdAt)}
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" onClick={copy} className={btn.ghost} title="Copy the answer as markdown" data-ask-copy>
+          <Icon name={copied ? "check" : "copy"} size={13} />
+          {copied ? "Copied" : "Copy"}
+        </button>
+        {savedTask ? (
+          <button type="button" onClick={() => openSaved(savedTask)} className={btn.ghost} data-ask-open-task>
+            <Icon name="check" size={13} />
+            Open task
+          </button>
+        ) : (
+          <button type="button" onClick={() => void save()} className={btn.ghost} disabled={saving} title="Create a local task with this question and answer" data-ask-save-task>
+            <Icon name="plus" size={13} />
+            Save to task
+          </button>
+        )}
+        {view.references.length > 0 &&
+          (savedChecklist ? (
+            <button type="button" onClick={() => openSaved(savedChecklist)} className={btn.ghost} data-ask-open-checklist>
+              <Icon name="check" size={13} />
+              Open checklist
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => void saveChecklist()}
+              className={btn.ghost}
+              disabled={saving}
+              title={checklistCut ? `Create a task with a sub-task for each of the first ${CHECKLIST_MAX} of ${view.references.length} issues` : "Create a task with a sub-task for each issue in this answer"}
+              data-ask-save-checklist
+            >
+              <Icon name="list" size={13} />
+              Save as checklist
+            </button>
+          ))}
         {!view.fresh && (
           <>
             <span className="text-dxs font-medium text-warning" data-ask-outdated>
@@ -277,25 +410,31 @@ function AskAnswer({
   );
 }
 
+const answerKey = (a: AnswerView) => a.id ?? a.createdAt;
+
 /** The running / error / answer block below a form. */
 function AskBody({
   job,
   runError,
   answer,
+  taskLinks,
   onRetry,
   onCancel,
   onRunAgain,
   onDismiss,
   onOpenIssue,
+  onOpenTask,
 }: {
   job: Job | null;
   runError: string | null;
   answer: AnswerView | null;
+  taskLinks?: number[];
   onRetry: () => void;
   onCancel: () => void;
   onRunAgain: () => void;
   onDismiss: () => void;
   onOpenIssue?: (number: number) => void;
+  onOpenTask?: (id: string) => void;
 }) {
   const running = !!job && (job.state === "queued" || job.state === "running");
   const error = runError ?? (job?.state === "error" ? (job.error?.message ?? "The question failed.") : null);
@@ -324,7 +463,8 @@ function AskBody({
       </div>
     );
   }
-  return answer ? <AskAnswer view={answer} onRunAgain={onRunAgain} onDismiss={onDismiss} onOpenIssue={onOpenIssue} /> : null;
+  // Keyed by the answer: "Copied" and the saved task belong to one answer, not to the next one.
+  return answer ? <AskAnswer key={answerKey(answer)} view={answer} taskLinks={taskLinks} onRunAgain={onRunAgain} onDismiss={onDismiss} onOpenIssue={onOpenIssue} onOpenTask={onOpenTask} /> : null;
 }
 
 /** The AI-off reason and the way to Settings → AI; nothing is sent (SPEC §4.9). */
@@ -349,6 +489,7 @@ export function IssueAsk({ number }: { number: number }) {
   const [question, setQuestion] = useState("");
   const answer = view?.answer ?? null;
   const ready = view?.ai.ready ?? false;
+  const taskLinks = useMemo(() => [number], [number]);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -382,13 +523,14 @@ export function IssueAsk({ number }: { number: number }) {
           job={job}
           runError={runError}
           answer={answer}
+          taskLinks={taskLinks}
           onRetry={retry}
           onCancel={() => void cancel()}
           onRunAgain={() => answer && void run(answer.question)}
           onDismiss={() => void dismiss().then((q) => q !== null && setQuestion(q))}
         />
       ) : (
-        answer && <AskAnswer view={answer} onRunAgain={() => void run(answer.question)} onDismiss={() => void dismiss().then((q) => q !== null && setQuestion(q))} />
+        answer && <AskAnswer key={answerKey(answer)} view={answer} taskLinks={taskLinks} onRunAgain={() => void run(answer.question)} onDismiss={() => void dismiss().then((q) => q !== null && setQuestion(q))} />
       )}
     </section>
   );
@@ -446,6 +588,15 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
       openIssue(number);
     },
     [close, openIssue],
+  );
+
+  /** The saved task opens in the side panel: the dialog steps out of its way too. */
+  const openSavedTask = useCallback(
+    (id: string) => {
+      close();
+      openTask(id);
+    },
+    [close],
   );
 
   const total = subject?.total ?? rows.length;
@@ -524,6 +675,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                 onRunAgain={() => answer && void run(answer.question)}
                 onDismiss={() => void dismiss().then((q) => q !== null && setQuestion(q))}
                 onOpenIssue={openReference}
+                onOpenTask={openSavedTask}
               />
             </>
           )}

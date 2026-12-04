@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { as, writesOn } from "./helpers";
 
 // SPEC §4.9, AI4: "Ask" in the issue panel and "Ask about this list" on issue
@@ -44,6 +44,22 @@ function answerOf(question: string, answer: string, answerHtml: string, referenc
     createdAt: new Date(Date.now() - 5 * 60_000).toISOString(),
     fresh,
   };
+}
+
+type SavedTask = { id: string; parentId: string | null; title: string; description: string; createdAt: string; links: { number: number }[] };
+
+/** Read the in-memory task store through the real API (page.request bypasses page.route). */
+async function savedTasks(page: Page): Promise<SavedTask[]> {
+  return ((await (await page.request.get("/api/tasks")).json()) as { tasks: SavedTask[] }).tasks;
+}
+
+async function savedTask(page: Page, title: string): Promise<SavedTask | undefined> {
+  return (await savedTasks(page)).find((t) => t.title === title);
+}
+
+/** A task's sub-tasks in the order the task panel lists them. */
+async function subTasksOf(page: Page, parentId: string): Promise<SavedTask[]> {
+  return (await savedTasks(page)).filter((t) => t.parentId === parentId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 /** The numbers the list GET asked for. */
@@ -227,6 +243,137 @@ test("with AI off the list dialog says why and sends no question", async ({ brow
     await expect(dialog.getByRole("link", { name: "Settings → AI" })).toHaveAttribute("href", "/settings/ai");
     await expect(dialog.locator("[data-ask-run]")).toHaveCount(0);
     expect(posts).toEqual([]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("a list answer is copied as markdown and saved to a task that opens from the toast", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { permissions: ["clipboard-read", "clipboard-write"] });
+  try {
+    // The task store is shared by the specs: the question, and so the task's title, is this run's own.
+    const question = `Which issues should we discuss? ${Date.now()}`;
+    const answer = "**Dashboard**\n\n- #101 loads slowly\n- #102 crashes on start";
+    const answerHtml = "<p><strong>Dashboard</strong></p><ul><li>#101 loads slowly</li><li>#102 crashes on start</li></ul>";
+    const asked: string[] = [];
+    await page.route("**/api/ai/ask*", async (route) => {
+      if (route.request().method() === "POST") asked.push("POST");
+      await route.fulfill({ json: { answer: answerOf(question, answer, answerHtml, [101, 102], true), ai: { ready: true, reason: null } } });
+    });
+
+    await page.goto("/issues");
+    await page.locator("[data-ask-list]").click();
+    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    await expect(dialog.locator("[data-ask-answer]")).toContainText("loads slowly");
+
+    // Copy puts the markdown source on the clipboard, not the rendered text.
+    const copy = dialog.locator("[data-ask-copy]");
+    await expect(copy).toHaveText("Copy");
+    await copy.click();
+    await expect(copy).toHaveText("Copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(answer);
+
+    // Save to task: the question is the title, the answer the description; a list's task links no issue.
+    await dialog.locator("[data-ask-save-task]").click();
+    await expect.poll(async () => (await savedTask(page, question))?.description).toBe(answer);
+    expect((await savedTask(page, question))?.links).toEqual([]);
+    // One answer is saved once: the button now opens the task.
+    await expect(dialog.locator("[data-ask-save-task]")).toHaveCount(0);
+    await expect(dialog.locator("[data-ask-open-task]")).toBeVisible();
+
+    // The toast opens the task: the dialog steps out of the way and the side panel shows it.
+    const toast = page.locator("[data-toast]").filter({ hasText: "Saved the answer to a task" });
+    await toast.locator("[data-toast-open]").click();
+    await expect(dialog).toHaveCount(0);
+    const saved = await savedTask(page, question);
+    await expect.poll(() => new URL(page.url()).searchParams.get("task")).toBe(saved!.id);
+    await expect(page.getByRole("complementary", { name: "Task" }).getByLabel("Title")).toHaveValue(question);
+    // Neither action asked the model again.
+    expect(asked).toEqual([]);
+    await page.request.delete(`/api/tasks/${saved!.id}`);
+  } finally {
+    await context.close();
+  }
+});
+
+test("an issue answer saved to a task links the issue, and Undo removes the task", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    const question = `What blocks this issue? ${Date.now()}`;
+    await page.route("**/api/issues/*/ask", (route) => route.fulfill({ json: { answer: answerOf(question, ANSWER, ANSWER_HTML, [100], true), ai: { ready: true, reason: null } } }));
+
+    await page.goto("/issues/102");
+    const section = page.getByRole("region", { name: "Ask about this issue" });
+    await expect(section.locator("[data-ask-answer]")).toContainText(ANSWER);
+    await section.locator("[data-ask-save-task]").click();
+    await expect.poll(async () => (await savedTask(page, question))?.links.map((l) => l.number)).toEqual([102]);
+    expect((await savedTask(page, question))?.description).toBe(ANSWER);
+    await expect(section.locator("[data-ask-open-task]")).toBeVisible();
+
+    // Undo deletes the task and the answer can be saved again.
+    const toast = page.locator("[data-toast]").filter({ hasText: "Saved the answer to a task" });
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => Boolean(await savedTask(page, question))).toBe(false);
+    await expect(section.locator("[data-ask-save-task]")).toBeEnabled();
+  } finally {
+    await context.close();
+  }
+});
+
+test("Save as checklist makes one sub-task per issue in the answer, and Undo removes them all", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    const question = `Which issues need a decision? ${Date.now()}`;
+    const answer = "Decide on #102 first, then #101.";
+    const answerHtml = "<p>Decide on #102 first, then #101.</p>";
+    // An answer that names no issue first, then one that names two (not in number order).
+    let references: number[] = [];
+    await page.route("**/api/ai/ask*", (route) => route.fulfill({ json: { answer: answerOf(question, answer, answerHtml, references, true), ai: { ready: true, reason: null } } }));
+
+    await page.goto("/issues");
+    const button = page.locator("[data-ask-list]");
+    await button.click();
+    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    await expect(dialog.locator("[data-ask-save-task]")).toBeVisible();
+    // Nothing to tick off: an answer without issue references offers no checklist.
+    await expect(dialog.locator("[data-ask-save-checklist]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+
+    references = [102, 101];
+    await button.click();
+    await dialog.locator("[data-ask-save-checklist]").click();
+    // The parent is the question and the answer, and links no issue.
+    await expect.poll(async () => (await savedTask(page, question))?.description).toBe(answer);
+    const parent = (await savedTask(page, question))!;
+    expect(parent.parentId).toBeNull();
+    expect(parent.links).toEqual([]);
+    // One sub-task per issue, in the answer's order, each linking its issue.
+    const subs = await subTasksOf(page, parent.id);
+    expect(subs.map((t) => t.title)).toEqual(["#102 Bug: crash on start", "#101 Sub: dashboard widget"]);
+    expect(subs.map((t) => t.links.map((l) => l.number))).toEqual([[102], [101]]);
+    // Saved once: the button now opens the parent, and Save to task is still there.
+    await expect(dialog.locator("[data-ask-save-checklist]")).toHaveCount(0);
+    await expect(dialog.locator("[data-ask-open-checklist]")).toBeVisible();
+    await expect(dialog.locator("[data-ask-save-task]")).toBeVisible();
+
+    // One Undo removes the parent and its sub-tasks.
+    const toast = page.locator("[data-toast]").filter({ hasText: "Saved a checklist of 2 issues" });
+    await toast.getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await savedTasks(page)).filter((t) => t.id === parent.id || t.parentId === parent.id).length).toBe(0);
+    await expect(dialog.locator("[data-ask-save-checklist]")).toBeEnabled();
+
+    // Saved again, the button opens the parent with its sub-tasks in the side panel.
+    await dialog.locator("[data-ask-save-checklist]").click();
+    await dialog.locator("[data-ask-open-checklist]").click();
+    await expect(dialog).toHaveCount(0);
+    const again = (await savedTask(page, question))!;
+    expect(again.id).not.toBe(parent.id);
+    await expect.poll(() => new URL(page.url()).searchParams.get("task")).toBe(again.id);
+    const panel = page.getByRole("complementary", { name: "Task" });
+    await expect(panel.getByLabel("Title")).toHaveValue(question);
+    await expect(panel.getByRole("region", { name: "Sub-tasks" })).toContainText("#102 Bug: crash on start");
+    await page.request.delete(`/api/tasks/${again.id}`);
   } finally {
     await context.close();
   }

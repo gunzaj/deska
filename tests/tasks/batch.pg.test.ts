@@ -61,6 +61,42 @@ describe("batch create (item 13)", () => {
     expect(await count()).toBe(2);
   });
 
+  it("a nested batch makes the first task the parent of the others, in the given order", async () => {
+    const r = await createTasks(LOCAL_OWNER, [input({ title: "Question", description: "Answer" }), input({ title: "#3 Third" }), input({ title: "#1 First" }), input({ title: "#2 Second" })], undefined, { nested: true });
+    expect(r.ok).toBe(true);
+    const { tasks } = await listTasks(LOCAL_OWNER);
+    const parent = tasks.find((t) => t.title === "Question")!;
+    expect(parent.parentId).toBeNull();
+    const subs = tasks.filter((t) => t.parentId === parent.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    // The task panel lists sub-tasks by creation time: the batch's order survives.
+    expect(subs.map((t) => t.title)).toEqual(["#3 Third", "#1 First", "#2 Second"]);
+    expect(await count()).toBe(4);
+  });
+
+  it("a nested batch is refused whole when a sub-task is refused, has a parent, or there is none", async () => {
+    const other = await createTasks(LOCAL_OWNER, [input({ title: "Other" })]);
+    const otherId = other.ok ? other.value[0]!.id : "";
+    expect(await createTasks(LOCAL_OWNER, [input({ title: "Question" })], undefined, { nested: true })).toMatchObject({ ok: false, status: 400 });
+    expect(await createTasks(LOCAL_OWNER, [input({ title: "Question" }), input({ title: "Sub", parentId: otherId })], undefined, { nested: true })).toMatchObject({ ok: false, status: 400 });
+    // An issue the cache doesn't know: nothing is written, the parent included.
+    expect(await createTasks(LOCAL_OWNER, [input({ title: "Question" }), input({ title: "Sub" }), input({ title: "#9 Gone", links: [9] })], undefined, { nested: true })).toMatchObject({ ok: false, status: 400 });
+    expect(await count()).toBe(1);
+  });
+
+  it("the route takes 12 tasks, or one parent and up to 50 sub-tasks", async () => {
+    const many = (n: number) => Array.from({ length: n }, (_, i) => input({ title: `Task ${i}` }));
+    expect((await POST(json({ idempotencyKey: "plain-13", tasks: many(13) }))).status).toBe(400);
+    expect((await POST(json({ idempotencyKey: "nested-1", nested: true, tasks: many(1) }))).status).toBe(400);
+    expect((await POST(json({ idempotencyKey: "nested-52", nested: true, tasks: many(52) }))).status).toBe(400);
+    expect(await count()).toBe(0);
+    const res = await POST(json({ idempotencyKey: "nested-51", nested: true, tasks: many(51) }));
+    expect(res.status).toBe(201);
+    const body = (await res.json()) as { tasks: { id: string; parentId: string | null }[] };
+    expect(body.tasks[0]!.parentId).toBeNull();
+    expect(body.tasks.slice(1).every((t) => t.parentId === body.tasks[0]!.id)).toBe(true);
+    expect(await count()).toBe(51);
+  });
+
   it("refuses an empty batch and an empty key", async () => {
     expect((await POST(json({ idempotencyKey: "k", tasks: [] }))).status).toBe(400);
     expect((await POST(json({ idempotencyKey: "", tasks: [input()] }))).status).toBe(400);
