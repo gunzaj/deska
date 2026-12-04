@@ -94,6 +94,41 @@ describe("a date typed into a date field", () => {
     expect(typed(dateFieldLabel("2027-03-09", TUE))).toBe("2027-03-09");
   });
 
+  it("this weekend is the one under way; next weekend is next week's, as next fri is", () => {
+    // Monday 7 Dec.
+    expect(typedDate("this weekend", "2026-12-07")).toBe("2026-12-12");
+    expect(typedDate("next weekend", "2026-12-07")).toBe("2026-12-19");
+    expect(typedDate("next fri", "2026-12-07")).toBe("2026-12-18");
+    // On the Saturday and the Sunday themselves.
+    expect(typedDate("this weekend", "2026-12-12")).toBe("2026-12-12");
+    expect(typedDate("this weekend", "2026-12-13")).toBe("2026-12-13");
+    expect(typedDate("next weekend", "2026-12-12")).toBe("2026-12-19");
+    expect(typedDate("next weekend", "2026-12-13")).toBe("2026-12-19");
+  });
+
+  it("reads 29 February in the next year that has one", () => {
+    expect(typed("29 feb")).toBe("2028-02-29");
+    expect(typed("feb 29")).toBe("2028-02-29");
+    expect(typed("29.2.")).toBe("2028-02-29");
+    expect(typedDate("29 feb", "2028-02-01")).toBe("2028-02-29");
+  });
+
+  it("reads an overdue date's own label back as that date, not next year's", () => {
+    expect(dateFieldLabel("2026-11-20", TUE)).toBe("Fri 20 Nov");
+    expect(typed("Fri 20 Nov")).toBe("2026-11-20");
+    // Without the weekday, or with next year's, a passed day is next year's.
+    expect(typed("20 nov")).toBe("2027-11-20");
+    expect(typed("Sat 20 Nov")).toBe("2027-11-20");
+    expect(typedDue("Fri 20 Nov 15:00", TUE, "10:00", null)).toMatchObject({ date: "2026-11-20", time: "15:00" });
+  });
+
+  it("a bare day is the next one the field takes", () => {
+    // A snooze field takes tomorrow on: "1" on the 1st is next month's.
+    expect(typedDate("1", TUE, "2026-12-02")).toBe("2027-01-01");
+    expect(typedDate("2", TUE, "2026-12-02")).toBe("2026-12-02");
+    expect(typedDate("15", TUE, "2026-12-20")).toBe("2027-01-15");
+  });
+
   it("never returns an impossible or unfinished date", () => {
     expect(typed("2026-02-30")).toBeNull();
     expect(typed("0202-01-15")).toBeNull();
@@ -121,6 +156,13 @@ describe("what is typed into the scheduler's box", () => {
 
   it("reads a repeat rule with its first day", () => {
     expect(due("every friday at 9am")).toEqual({ date: "2026-12-04", time: "09:00", recurrence: { rule: "FREQ=WEEKLY;BYDAY=FR", text: "every friday", fromCompletion: false } });
+  });
+
+  it("a weekday before a time is the date, also with a space before am or pm", () => {
+    for (const text of ["fri 9am", "fri 9 am", "Friday 9 am", "fri 9:00"]) {
+      expect(due(text, "2026-12-20")).toMatchObject({ date: "2026-12-04", time: "09:00" });
+    }
+    expect(due("sat 12 pm", "2026-12-20")).toMatchObject({ date: "2026-12-05", time: "12:00" });
   });
 
   it("is null when any of the text is something else", () => {

@@ -27,15 +27,29 @@ function renderedColorTheme(): ColorTheme {
   return isColorTheme(t) ? t : "default";
 }
 
-function save(body: { theme: Theme } | { colorTheme: ColorTheme }) {
-  void fetch("/api/settings/theme", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
-  }).catch(() => {
-    /* a cosmetic setting is never worth an error */
-  });
+type ThemeBody = { theme: Theme } | { colorTheme: ColorTheme };
+let saving: Promise<void> = Promise.resolve();
+
+/**
+ * Saves one after another, in the order they were made: clicking through the
+ * swatches sends several, and the server must keep the last one picked, not
+ * the one whose request happened to finish last.
+ */
+export function saveTheme(body: ThemeBody, send: typeof fetch = (...a) => fetch(...a)): Promise<void> {
+  saving = saving.then(() =>
+    send("/api/settings/theme", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }).then(
+      () => undefined,
+      () => undefined, // a cosmetic setting is never worth an error
+    ),
+  );
+  return saving;
 }
+
+const save = (body: ThemeBody) => void saveTheme(body);
 
 /**
  * The appearance (system, light, dark) and the colour theme, stored in the

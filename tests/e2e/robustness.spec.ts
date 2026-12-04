@@ -81,6 +81,25 @@ test("a page that fails to render keeps the shell: the sidebar still navigates a
   }
 });
 
+test("a failed page clears when only its query changes, as it does when the path changes", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    let broken = true;
+    await page.route("**/api/tasks/completed", (route) => route.fulfill({ json: { items: broken ? [null] : [] } }));
+    await page.goto("/tasks/completed?from=a");
+    const failure = page.locator("[data-page-error]");
+    await expect(failure).toContainText("This page could not be shown");
+
+    // Another tab on the same page, or a filter in the URL: same path, new query.
+    broken = false;
+    await page.evaluate(() => window.history.pushState(null, "", "/tasks/completed?from=b"));
+    await expect(page.getByText("Nothing completed yet")).toBeVisible();
+    await expect(failure).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("an AI job the server no longer has ends as failed instead of being polled forever", async ({ browser }) => {
   const { context, page } = await as(browser);
   const pageErrors: string[] = [];

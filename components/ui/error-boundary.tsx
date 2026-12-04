@@ -12,12 +12,20 @@ import { btn } from "./button";
 type Props = {
   /** What to show instead of the children; `retry` mounts them again. */
   fallback: (retry: () => void, error: Error) => ReactNode;
+  /** When one of these changes (new data, another day), a failure is tried again on its own. */
+  resetKeys?: readonly unknown[];
   children: ReactNode;
 };
 
+/** Whether two `resetKeys` lists differ, value by value. */
+export function keysChanged(a: readonly unknown[] = [], b: readonly unknown[] = []): boolean {
+  return a.length !== b.length || a.some((v, i) => !Object.is(v, b[i]));
+}
+
 /**
  * Catches a render error in `children`. Give it a `key` (the issue number, the
- * task id) so another subject starts clean instead of inheriting the failure.
+ * task id) so another subject starts clean instead of inheriting the failure,
+ * or `resetKeys` for a panel that stays (new data may render fine).
  */
 export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   state: { error: Error | null } = { error: null };
@@ -27,6 +35,10 @@ export class ErrorBoundary extends Component<Props, { error: Error | null }> {
   }
 
   retry = () => this.setState({ error: null });
+
+  componentDidUpdate(prev: Props) {
+    if (this.state.error && keysChanged(prev.resetKeys, this.props.resetKeys)) this.retry();
+  }
 
   render() {
     const { error } = this.state;

@@ -200,6 +200,32 @@ describe("a database that is open in another process", () => {
     // A database that could not open does not close cleanly either.
     await closeDb().catch(() => {});
   });
+
+  it("a damaged database that another process took meanwhile is not moved from under it", async () => {
+    await useDisk("taken");
+    expect(await openDatabase()).toBe(true);
+    await closeDb();
+    const dir = process.env.DESKA_DB_DIR!;
+    writeFileSync(path.join(dir, "PG_VERSION"), "garbage");
+    writeFileSync(path.join(dir, "global", "pg_control"), Buffer.alloc(8192, 7));
+    expect(await openDatabase()).toBe(false);
+    expect(dbState()).toMatchObject({ ok: false, inUse: false });
+    await closeDb().catch(() => {});
+
+    // While the recovery dialog is open, a `sync:full --db` claims the folder.
+    const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+    try {
+      await new Promise((resolve) => other.once("spawn", resolve));
+      writeFileSync(path.join(dir, "deska.pid"), String(other.pid));
+      await expect(recoverDatabase("fresh")).rejects.toMatchObject({ name: "LocalDataError", status: 409 });
+      expect(dbState()).toMatchObject({ ok: false, inUse: true });
+      expect(aside()).toEqual([]);
+      expect(readFileSync(path.join(dir, "deska.pid"), "utf8")).toBe(String(other.pid));
+    } finally {
+      other.kill("SIGKILL");
+      await new Promise((resolve) => (other.exitCode !== null || other.signalCode !== null ? resolve(null) : other.once("exit", resolve)));
+    }
+  });
 });
 
 describe("the server's stop", () => {
@@ -216,5 +242,20 @@ describe("the server's stop", () => {
     expect(existsSync(file)).toBe(false);
     // Stopping twice (the "stop" message, then the IPC disconnect) is fine.
     await expect(closeServerDb()).resolves.toBeUndefined();
+  });
+
+  it("a query that arrives while the database closes fails instead of opening the folder again", async () => {
+    await useDisk("closing");
+    expect(await openDatabase()).toBe(true);
+    const first = getPglite();
+    const closing = closeServerDb();
+    // The outbox worker or a late request, between the stop and the exit.
+    expect(() => getPglite()).toThrow(/closing/);
+    await closing;
+    expect(first.closed).toBe(true);
+    expect(existsSync(path.join(process.env.DESKA_DB_DIR!, "deska.pid"))).toBe(false);
+    // Once closed, the folder can be opened again (a recovery does this).
+    expect(getPglite()).not.toBe(first);
+    await closeDb();
   });
 });

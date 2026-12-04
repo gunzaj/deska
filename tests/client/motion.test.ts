@@ -4,7 +4,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { motionMs, parseDuration } from "@/components/ui/presence";
+import { motionMs, parseDuration, restoreField, STILL_CSS, type Field } from "@/components/ui/presence";
 
 const TOKENS = readFileSync(path.join(process.cwd(), "app/styles/tokens.css"), "utf8");
 const GLOBALS = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
@@ -65,5 +65,46 @@ describe("the exit duration read off the page", () => {
 
   it("is zero where there is no page", () => {
     expect(motionMs("--dur-2")).toBe(0);
+  });
+});
+
+describe("the still copy of a closing surface", () => {
+  /** A cloned field whose value, like a real file input's, only takes "". */
+  const clone = (tagName: string, type?: string): Field => {
+    let value = "";
+    return {
+      tagName,
+      type,
+      checked: false,
+      get value() {
+        return value;
+      },
+      set value(v: string | undefined) {
+        if (type === "file" && v !== "") throw new DOMException("The input element's type ('file') only accepts the empty string", "InvalidStateError");
+        value = v ?? "";
+      },
+    };
+  };
+
+  it("puts back typed text, ticks and choices", () => {
+    const text = clone("INPUT", "text");
+    restoreField({ tagName: "INPUT", type: "text", value: "draft", checked: false }, text);
+    expect(text.value).toBe("draft");
+    const box = clone("INPUT", "checkbox");
+    restoreField({ tagName: "INPUT", type: "checkbox", value: "on", checked: true }, box);
+    expect(box.checked).toBe(true);
+    const area = clone("TEXTAREA");
+    restoreField({ tagName: "TEXTAREA", value: "notes" }, area);
+    expect(area.value).toBe("notes");
+  });
+
+  it("leaves a file input holding a file alone instead of throwing while it renders", () => {
+    const file = clone("INPUT", "file");
+    expect(() => restoreField({ tagName: "INPUT", type: "file", value: "C:\\fakepath\\backup.json", checked: false }, file)).not.toThrow();
+    expect(file.value).toBe("");
+  });
+
+  it("stops the animations inside it, so nothing replays from its first frame", () => {
+    expect(STILL_CSS).toMatch(/^\*, \*::before, \*::after \{ animation: none !important; \}$/);
   });
 });

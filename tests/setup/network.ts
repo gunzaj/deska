@@ -1,61 +1,65 @@
 // No test reaches the network (SPEC §0.2: GitHub is tested with mocks only).
 //
-// Every outbound connection in Node, `fetch` included, ends in
-// `net.Socket.prototype.connect`. This setup file refuses the ones that leave
-// the machine and fails the test that made them. Refusing alone is not enough:
+// tests/setup/network-guard.mjs refuses what would leave the machine: a socket
+// to another host (`fetch` included), a DNS lookup, a UDP datagram, a real
+// network client such as `claude` or `gh`. Refusing alone is not enough:
 // product code often survives an unreachable GitHub on purpose (a suggestion
 // without comments, a panel without history), so the test would pass and the
-// request would go unnoticed. Mocked requests (msw, injected clients) never get
-// as far as a socket, and loopback stays open for the servers tests start.
-import net from "node:net";
+// request would go unnoticed. This file fails the test that made it. Mocked
+// requests (msw, injected clients) never get as far as a socket, and loopback
+// stays open for the servers tests start.
+//
+// Node processes a test starts load the same guard (NODE_OPTIONS) and write
+// their refusals to a file this process reads after every test.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, afterEach } from "vitest";
+import { install } from "./network-guard.mjs";
 
-type ConnectOptions = { host?: unknown; port?: unknown; path?: unknown };
-
-/** Where a `connect()` call goes, or null for a Unix socket or pipe (always local). */
-function destination(args: unknown[]): { host: string; port: string } | null {
-  // `net.connect()` hands the prototype its already normalized `[options, callback]`.
-  const first: unknown = Array.isArray(args[0]) ? args[0][0] : args[0];
-  if (typeof first === "string") return null;
-  if (typeof first === "number") return { host: typeof args[1] === "string" ? args[1] : "localhost", port: String(first) };
-  if (first && typeof first === "object") {
-    const options = first as ConnectOptions;
-    if (typeof options.path === "string") return null;
-    return { host: typeof options.host === "string" ? options.host : "localhost", port: String(options.port ?? "") };
-  }
-  return null;
-}
-
-function isLoopback(host: string): boolean {
-  const name = host.toLowerCase().replace(/^\[|\]$/g, "");
-  return name === "localhost" || name.endsWith(".localhost") || name === "::1" || /^(::ffff:)?127(\.\d{1,3}){3}$/.test(name);
-}
+export { isLocal } from "./network-guard.mjs";
 
 const refused: string[] = [];
-const connect = net.Socket.prototype.connect;
+install((where) => refused.push(where));
 
-net.Socket.prototype.connect = function guardedConnect(this: net.Socket, ...args: unknown[]) {
-  const to = destination(args);
-  if (!to || isLoopback(to.host)) return Reflect.apply(connect, this, args) as net.Socket;
-  const where = `${to.host}:${to.port}`;
-  refused.push(where);
-  // The caller sees an ordinary connection failure; the test fails in `afterEach`.
-  const error = new Error(`Test tried to reach the network (${where}); mock the request instead.`);
-  process.nextTick(() => this.destroy(error));
-  return this;
-} as typeof net.Socket.prototype.connect;
+const logDir = mkdtempSync(path.join(os.tmpdir(), "deska-net-guard-"));
+const childLog = path.join(logDir, "refused.log");
+writeFileSync(childLog, "");
+process.env.TEST_NET_GUARD_LOG = childLog;
+const childGuard = `--import=${pathToFileURL(path.join(import.meta.dirname, "network-child.mjs")).href}`;
+if (!process.env.NODE_OPTIONS?.includes(childGuard)) process.env.NODE_OPTIONS = [process.env.NODE_OPTIONS, childGuard].filter(Boolean).join(" ");
 
-/** The refused destinations so far, forgotten once read (the guard's own test reads them). */
+/** What the children refused since the last read. */
+function childRefusals(): string[] {
+  let text = "";
+  try {
+    text = readFileSync(childLog, "utf8");
+    writeFileSync(childLog, "");
+  } catch {
+    return [];
+  }
+  return text.split("\n").filter(Boolean);
+}
+
+/** The refused destinations so far, this process's and its children's, forgotten once read (the guard's own test reads them). */
 export function takeRefused(): string[] {
-  return refused.splice(0);
+  return [...refused.splice(0), ...childRefusals()];
 }
 
 function failOnRefused(): void {
-  if (!refused.length) return;
-  const hosts = [...new Set(takeRefused())].join(", ");
+  const all = takeRefused();
+  if (!all.length) return;
+  const hosts = [...new Set(all)].join(", ");
   throw new Error(`Unmocked network request to ${hosts}. Tests never leave the machine: mock it (msw or an injected client).`);
 }
 
 afterEach(failOnRefused);
 // A request made outside a test (a `beforeAll`, or work a test left running).
-afterAll(failOnRefused);
+afterAll(() => {
+  try {
+    failOnRefused();
+  } finally {
+    rmSync(logDir, { recursive: true, force: true });
+  }
+});

@@ -42,28 +42,51 @@ export function dateFieldLabel(date: string, today: string): string {
  * bare day of the month ("15": the next 15th), "20.10" without its last dot,
  * "weekend", and the field's own label ("Fri 4 Dec").
  */
-// "fri 4 dec", "friday, 4 dec": the weekday in front of a full date says nothing new.
-const LABEL_WEEKDAY = /^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? (?=\d{1,2}(?:st|nd|rd|th)? [a-z])/i;
+// "fri 4 dec", "friday, 4 dec": the weekday in front of a day and a month only
+// confirms the date. Not in front of a time ("fri 9 am"), where it is the date.
+const LABEL_WEEKDAY = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*,? (?=\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b)/i;
+const WEEKDAY_NUM: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
 
-export function typedDate(text: string, today: string): string | null {
+/**
+ * A label read back ("Fri 20 Nov" for an overdue task) names a day this year
+ * that has passed, which quick add would put in next year. The weekday tells
+ * them apart: the year whose date falls on it.
+ */
+function labelYear(date: string, wd: string | undefined, today: string): string {
+  if (!wd) return date;
+  const want = WEEKDAY_NUM[wd.toLowerCase()];
+  if (want === undefined || weekday(date) === want) return date;
+  const thisYear = `${today.slice(0, 4)}${date.slice(4)}`;
+  return isCompleteDate(thisYear) && weekday(thisYear) === want ? thisYear : date;
+}
+
+/** Saturday of the week after this one (weeks start on Monday), as "next fri" counts weeks. */
+function nextWeeksSaturday(today: string): string {
+  return addDays(today, 12 - ((weekday(today) + 6) % 7));
+}
+
+export function typedDate(text: string, today: string, min?: string): string | null {
   let s = text.trim().toLowerCase().replace(/\s+/g, " ");
   if (!s) return null;
-  if (/^(this |next )?weekend$/.test(s)) return comingSaturday(today);
+  if (s === "weekend") return comingSaturday(today);
+  // This weekend is the one under way on a Saturday or a Sunday; next weekend
+  // is the next week's, as "next fri" is the next week's Friday.
+  if (s === "this weekend") return weekday(today) === 6 || weekday(today) === 0 ? today : comingSaturday(today);
+  if (s === "next weekend") return nextWeeksSaturday(today);
   if (/^\d{1,2}$/.test(s)) {
-    const [y = 0, m = 1] = today.split("-").map(Number);
-    const here = ymd(y, m, Number(s));
-    if (here && here >= today) return here;
-    // Not this month any more (or it has no such day): the next month that has one.
-    for (let i = 1; i <= 2; i++) {
-      const [ny = 0, nm = 1] = addMonths(`${today.slice(0, 7)}-01`, i).split("-").map(Number);
+    // The next such day on or after the first day the field takes.
+    const from = min && min > today ? min : today;
+    for (let i = 0; i <= 2; i++) {
+      const [ny = 0, nm = 1] = addMonths(`${from.slice(0, 7)}-01`, i).split("-").map(Number);
       const next = ymd(ny, nm, Number(s));
-      if (next) return next;
+      if (next && next >= from) return next;
     }
     return null;
   }
   if (/^\d{1,2}\. ?\d{1,2}$/.test(s)) s = `${s}.`;
+  const wd = LABEL_WEEKDAY.exec(s)?.[1];
   const date = parseDate(s.replace(LABEL_WEEKDAY, ""), today);
-  return date && isCompleteDate(date) ? date : null;
+  return date && isCompleteDate(date) ? labelYear(date, wd, today) : null;
 }
 
 export type TypedDue = { date: string; time: string | null; recurrence: Recurrence | null };
@@ -80,11 +103,13 @@ const DUE_KINDS: ReadonlySet<TokenKind> = new Set<TokenKind>(["date", "time", "r
 export function typedDue(text: string, today: string, now?: string, date?: string | null): TypedDue | null {
   const plain = typedDate(text, today);
   if (plain) return { date: plain, time: null, recurrence: null };
-  const p = parseQuickAdd(text.trim().replace(/\s+/g, " ").replace(LABEL_WEEKDAY, ""), { today, now, enabled: DUE_KINDS });
+  const s = text.trim().replace(/\s+/g, " ");
+  const wd = LABEL_WEEKDAY.exec(s)?.[1];
+  const p = parseQuickAdd(s.replace(LABEL_WEEKDAY, ""), { today, now, enabled: DUE_KINDS });
   if (p.title !== "" || !p.dueDate || !isCompleteDate(p.dueDate)) return null;
   const onlyTime = p.tokens.every((t) => t.kind === "time");
   return {
-    date: onlyTime && date ? date : p.dueDate,
+    date: onlyTime && date ? date : labelYear(p.dueDate, wd, today),
     time: p.dueTime,
     recurrence: p.recurrence ? { rule: p.recurrence.rule, text: p.recurrence.label, fromCompletion: p.recurrence.fromCompletion } : null,
   };

@@ -328,7 +328,7 @@ export function DateField({
     if (d !== value) onChange(d);
   };
   const read = (text: string) => {
-    const d = typedDate(text, today);
+    const d = typedDate(text, today, min);
     return d && (!min || d >= min) ? d : null;
   };
   /** Saves what was typed; text that isn't a date goes back to the saved one. */
