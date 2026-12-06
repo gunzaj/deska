@@ -12,7 +12,7 @@ import { ConfigError, displayRepo, githubTarget, type GithubTarget } from "./con
 import { parseCalendarPrefs, type CalendarPrefs } from "./calendar/settings";
 import { parseAiSettings, type AiSettings } from "./ai/types";
 import { parseMapping, type FieldMapping } from "./sync/field-map";
-import { isColorTheme, type ColorTheme } from "./themes";
+import { storedColorTheme, type ColorTheme } from "./themes";
 import { parseListPrefs, type ListPrefs, type ListState } from "./views/list-prefs";
 
 /** The repository and project chosen in onboarding step 2. */
@@ -132,11 +132,10 @@ export async function saveTheme(theme: Theme): Promise<void> {
   await setCosmetic(KEYS.theme, theme);
 }
 
-/** The colour theme's palette (ADR-001, cosmetic like the appearance above). An unknown stored value, such as a theme a later version removed, or any read error is "default". */
+/** The colour theme's palette (ADR-001, cosmetic like the appearance above). A renamed theme's old id loads the renamed theme; any other unknown stored value, or any read error, is "default". */
 export async function readColorTheme(): Promise<ColorTheme> {
   try {
-    const v = await get(KEYS.colorTheme);
-    return isColorTheme(v) ? v : "default";
+    return storedColorTheme(await get(KEYS.colorTheme));
   } catch {
     return "default";
   }

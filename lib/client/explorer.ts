@@ -4,6 +4,7 @@ import { dimFieldId, isDimKey, MISSING_FIELD } from "../sync/field-map";
 import { closedReason, runView, subProgressBucket, type ViewContext } from "../views/engine";
 import { CLOSED_REASON_VALUES, IN_PROJECT_VALUES, SUB_PROGRESS_VALUES, type Filter, type View } from "../views/view";
 import { BUCKET_LABEL, BUCKET_ORDER, sprintBucket, type SprintBucket } from "./sprint-bucket";
+import { plainName } from "./format";
 import type { ClientDimension, ClientIssue, ClientMeta, DimKey, SingleSelectKey } from "./types";
 
 export type Layout = View["layout"];
@@ -358,7 +359,8 @@ export function groupIssues(rows: ClientIssue[], groupBy: string | undefined, me
   const add = (key: string, label: string, color: string | null | undefined, r: ClientIssue) => {
     let g = map.get(key);
     if (!g) {
-      g = { key, label, color, field: groupBy, rows: [] };
+      // Option names carry emoji ("📋 To do"); a header reads "To do", as on Home.
+      g = { key, label: plainName(label) || label, color, field: groupBy, rows: [] };
       map.set(key, g);
     }
     g.rows.push(r);
@@ -440,7 +442,7 @@ export function boardColumns(rows: ClientIssue[], field: BoardField, meta: Clien
     const have = new Set(groups.map((g) => g.key));
     const empties: Group[] = optionsOf(meta, field)
       .filter((o) => !have.has(o.id))
-      .map((o) => ({ key: o.id, label: o.name, color: o.color, field, rows: [] }));
+      .map((o) => ({ key: o.id, label: plainName(o.name) || o.name, color: o.color, field, rows: [] }));
     const all = [...groups, ...empties];
     return all.sort((a, b) => optionRank(meta, field, a.key) - optionRank(meta, field, b.key));
   }

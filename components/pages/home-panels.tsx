@@ -5,9 +5,8 @@
 // shell in home.tsx arranges them.
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { optionColor } from "@/lib/client/colors";
 import { formatDate, lastDay, longAgo, plainName } from "@/lib/client/format";
-import { RISK_LABEL, tweenValue, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId, type HomeTile } from "@/lib/client/home";
+import { RISK_LABEL, sprintFill, tweenValue, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId, type HomeTile } from "@/lib/client/home";
 import type { HomePanel } from "@/lib/tasks/model";
 import { progressText } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
@@ -15,7 +14,7 @@ import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
 import { useAppData } from "../app/provider";
 import { DefaultScopeChip } from "../app/default-scope-chip";
-import { EmptyHint, OptionDot } from "../props";
+import { EmptyHint, StatusIcon } from "../props";
 import { Icon } from "../icons";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
 import { useToday } from "../tasks/notifications";
@@ -234,6 +233,7 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
 
 export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
   const open = useOpenIssue();
+  const statusOptions = useAppData().data?.meta.fields.status ?? [];
   if (sprint.kind === "none") {
     return (
       <Panel
@@ -302,20 +302,15 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
             </p>
           )}
         </div>
-        <div className="flex h-2 gap-px overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`}>
-          {segments.map((s) => (
-            <span
-              key={s.key}
-              className="h-full transition-[flex-grow] duration-500 ease-out"
-              style={{ flexGrow: s.n, flexBasis: 0, background: s.color ? optionColor(s.color) : "var(--fg-faint)" }}
-            />
-          ))}
+        {/* A neutral track; only what is done fills it. The other Statuses are in the legend. */}
+        <div className="h-2 overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`} data-home-sprint-bar>
+          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)] ease-out" style={{ width: `${sprintFill(stats)}%` }} data-home-sprint-fill />
         </div>
         {segments.length > 0 && (
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
             {segments.map((s) => (
               <li key={s.key} className="flex items-center gap-1.5">
-                <OptionDot color={s.color} size={7} />
+                <StatusIcon option={statusOptions.find((o) => o.id === s.key)} total={statusOptions.length} size={12} />
                 {s.name}
                 <span className="tabular-nums text-faint">{s.n}</span>
               </li>

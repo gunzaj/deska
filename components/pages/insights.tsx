@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeState, type ExplorerState } from "@/lib/client/explorer";
 import { insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, type Scope } from "@/lib/client/insights";
 import { plainName } from "@/lib/client/format";
@@ -97,6 +97,18 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
     return list;
   }, [issues, today]);
   const [hover, setHover] = useState<number | null>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  // The tooltip is placed before its first paint: centred over its week and kept
+  // inside the chart. It then only fades; nothing moves it afterwards.
+  useLayoutEffect(() => {
+    const [box, el] = [plot.current, tip.current];
+    const col = hover === null ? null : (box?.querySelector<HTMLElement>(`[data-week="${hover}"]`) ?? null);
+    if (!box || !el || !col) return;
+    const centre = col.offsetLeft + col.offsetWidth / 2;
+    el.style.left = `${Math.round(Math.max(0, Math.min(box.clientWidth - el.offsetWidth, centre - el.offsetWidth / 2)))}px`;
+  }, [hover]);
+  const hovered = hover === null ? null : (weeks[hover] ?? null);
   const max = Math.max(1, ...weeks.flatMap((w) => [w.created, w.closed]));
   const nice = Math.ceil(max / 5) * 5;
   const H = 160;
@@ -127,32 +139,35 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
             </div>
           ))}
         </div>
-        <div className="ml-6 grid items-end gap-1" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))`, height: H }}>
-          {weeks.map((w, k) => (
-            <div key={w.start} className="relative flex h-full items-end justify-center gap-[2px] rounded-md px-0.5" onMouseEnter={() => setHover(k)} style={{ background: hover === k ? "var(--hover)" : undefined }}>
-              <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-1" style={{ height: (w.created / nice) * H }} />
-              <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-2" style={{ height: (w.closed / nice) * H }} />
-              {hover === k && (
-                <div role="tooltip" className="anim-pop absolute bottom-full z-10 mb-2 w-36 rounded-lg border border-line bg-popover p-2 text-dxs shadow-pop" style={{ left: k > WEEKS - 3 ? "auto" : "50%", right: k > WEEKS - 3 ? 0 : "auto", transform: k > WEEKS - 3 ? undefined : "translateX(-50%)" }}>
-                  <p className="font-semibold">Week of {label(w.start)}</p>
-                  <p className="mt-1 flex justify-between text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm bg-series-1" />
-                      Opened
-                    </span>
-                    <span className="tabular-nums text-fg">{w.created}</span>
-                  </p>
-                  <p className="flex justify-between text-muted">
-                    <span className="flex items-center gap-1.5">
-                      <span className="size-2 rounded-sm bg-series-2" />
-                      Closed
-                    </span>
-                    <span className="tabular-nums text-fg">{w.closed}</span>
-                  </p>
-                </div>
-              )}
+        <div ref={plot} className="relative ml-6">
+          <div className="grid items-end gap-1" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))`, height: H }}>
+            {weeks.map((w, k) => (
+              <div key={w.start} data-week={k} className="flex h-full items-end justify-center gap-[2px] rounded-md px-0.5" onMouseEnter={() => setHover(k)} style={{ background: hover === k ? "var(--hover)" : undefined }}>
+                <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-1" style={{ height: (w.created / nice) * H }} />
+                <span className="w-full max-w-3.5 rounded-t-[4px] bg-series-2" style={{ height: (w.closed / nice) * H }} />
+              </div>
+            ))}
+          </div>
+          {hovered && (
+            // Keyed by week: each week's tooltip is a new element, placed before it is painted.
+            <div key={hover} ref={tip} role="tooltip" className="anim-fade pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-36 rounded-lg border border-line bg-popover p-2 text-dxs shadow-pop">
+              <p className="font-semibold">Week of {label(hovered.start)}</p>
+              <p className="mt-1 flex justify-between text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-sm bg-series-1" />
+                  Opened
+                </span>
+                <span className="tabular-nums text-fg">{hovered.created}</span>
+              </p>
+              <p className="flex justify-between text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span className="size-2 rounded-sm bg-series-2" />
+                  Closed
+                </span>
+                <span className="tabular-nums text-fg">{hovered.closed}</span>
+              </p>
             </div>
-          ))}
+          )}
         </div>
         <div className="ml-6 mt-1.5 grid gap-1 text-center text-d2xs text-faint" style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}>
           {weeks.map((w, k) => (

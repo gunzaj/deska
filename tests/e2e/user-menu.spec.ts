@@ -80,14 +80,14 @@ test("My default filters lists and Insights by default; the chip switches it off
     const brand = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
     const defaultBrand = await brand();
     const themed = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Bitcoin" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "bitcoin");
+    await page.getByRole("radio", { name: "Amber" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
     expect(await brand()).not.toBe(defaultBrand);
     expect((await themed).status()).toBe(200);
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "bitcoin");
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
     await page.locator("[data-user-menu]").first().click();
-    await expect(page.getByRole("radio", { name: "Bitcoin" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByRole("radio", { name: "Amber" })).toHaveAttribute("aria-checked", "true");
     const plain = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "Deska" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-color-theme", /./);

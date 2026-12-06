@@ -43,12 +43,17 @@ describe("stored theme (ADR-001)", async () => {
   it("the colour theme defaults to default, survives a relaunch and does not bump the settings version", async () => {
     expect(await readColorTheme()).toBe("default");
     const before = settingsVersion();
-    await saveColorTheme("bitcoin");
+    await saveColorTheme("amber");
     expect(settingsVersion()).toBe(before);
     resetSettingsCache();
-    expect(await readColorTheme()).toBe("bitcoin");
+    expect(await readColorTheme()).toBe("amber");
     // The appearance is its own key: a colour theme never changes it.
     expect(await readTheme()).toBe("system");
+  });
+
+  it("a colour theme stored under its pre-1.5.6 id loads the renamed theme", async () => {
+    await getDb().execute(sql`INSERT INTO app_settings (key, value, updated_at) VALUES ('ui.colorTheme', '"lakers"'::jsonb, now())`);
+    expect(await readColorTheme()).toBe("royal");
   });
 
   it("an unknown stored colour theme reads as default", async () => {
@@ -61,8 +66,8 @@ describe("stored theme (ADR-001)", async () => {
       POST(new Request("http://127.0.0.1:3000/api/settings/theme", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) as never);
     expect((await post({ colorTheme: "neon" })).status).toBe(400);
     expect((await post({})).status).toBe(400);
-    expect((await post({ colorTheme: "lakers", extra: 1 })).status).toBe(400);
-    expect(await (await post({ colorTheme: "lakers" })).json()).toEqual({ theme: "system", colorTheme: "lakers" });
+    expect((await post({ colorTheme: "royal", extra: 1 })).status).toBe(400);
+    expect(await (await post({ colorTheme: "royal" })).json()).toEqual({ theme: "system", colorTheme: "royal" });
     expect(await (await post({ theme: "light", colorTheme: "czech" })).json()).toEqual({ theme: "light", colorTheme: "czech" });
     // Saving one leaves the other alone.
     expect(await (await post({ theme: "dark" })).json()).toEqual({ theme: "dark", colorTheme: "czech" });

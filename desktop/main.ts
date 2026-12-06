@@ -7,12 +7,14 @@ import { randomBytes } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, powerMonitor, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
 import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
+import { textContextMenu } from "./context-menu";
+import { menuTemplate } from "./menu";
 import { classifyUrl, historyStepOf, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs } from "./prefs";
 import { actionRequest } from "./reminder-notification";
@@ -22,6 +24,7 @@ import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
 import { startServerProcess, waitForServer, type Server } from "./server-process";
+import { MIN_WINDOW_SIZE, nextWindowState, parseWindowState, placeWindow } from "./window-state";
 
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
 const DEV = process.env.DESKA_DESKTOP_DEV === "1";
@@ -108,21 +111,23 @@ function historyStep(dir: 1 | -1, from: HistoryStepSource) {
 }
 
 function installMenu() {
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { label: app.name, submenu: [{ label: `About ${app.name}`, click: showAbout }, { type: "separator" }, { role: "hide" }, { role: "hideOthers" }, { role: "unhide" }, { type: "separator" }, { role: "quit" }] },
-      { role: "editMenu" },
-      { role: "viewMenu" },
-      {
-        label: "Go",
-        submenu: [
-          { label: "Back", accelerator: "CmdOrCtrl+[", click: () => historyStep(-1, "menu") },
-          { label: "Forward", accelerator: "CmdOrCtrl+]", click: () => historyStep(1, "menu") },
-        ],
-      },
-      { role: "windowMenu" },
-    ]),
-  );
+  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ appName: app.name, isPackaged: app.isPackaged, showAbout, historyStep: (dir) => historyStep(dir, "menu") })));
+}
+
+/**
+ * Right-click on text (desktop/context-menu.ts): spelling suggestions, Look Up
+ * and the clipboard items in a field; Copy and Look Up on selected text.
+ */
+function installContextMenu(contents: WebContents) {
+  contents.on("context-menu", (_e, params) => {
+    const template = textContextMenu(params, {
+      replaceMisspelling: (word) => contents.replaceMisspelling(word),
+      learnSpelling: (word) => contents.session.addWordToSpellCheckerDictionary(word),
+      lookUp: () => contents.showDefinitionForSelection(),
+    });
+    if (!template.length) return;
+    Menu.buildFromTemplate(template).popup({ window: BrowserWindow.fromWebContents(contents) ?? undefined });
+  });
 }
 
 /**
@@ -277,16 +282,53 @@ const webPreferences = () => ({
   spellcheck: true,
 });
 
+// Where the main window was last time (desktop/window-state.ts). Its own file:
+// it changes on every move, and the prefs file is what Settings writes.
+const windowStateFile = () => path.join(app.getPath("userData"), "window-state.json");
+const WINDOW_STATE_DEBOUNCE_MS = 500;
+
+/** Remembers the window's place: saved shortly after it stops moving, and when it closes. */
+function rememberWindow(win: BrowserWindow) {
+  let timer: NodeJS.Timeout | null = null;
+  const save = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (win.isDestroyed()) return;
+    try {
+      // getNormalBounds: a maximised or full-screen window still reports where it goes back to.
+      writeAtomic(windowStateFile(), JSON.stringify(nextWindowState(win.getNormalBounds(), { maximized: win.isMaximized(), fullScreen: win.isFullScreen() })));
+    } catch (e) {
+      log(`could not save the window's place: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+  const soon = () => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(save, WINDOW_STATE_DEBOUNCE_MS);
+  };
+  for (const event of ["resize", "move", "maximize", "unmaximize", "enter-full-screen", "leave-full-screen"] as const) win.on(event as "resize", soon);
+  win.on("close", save);
+}
+
 function createWindow(origin: string, pathname = "/") {
+  const place = placeWindow(
+    parseWindowState(readJsonOrQuarantine(windowStateFile())),
+    screen.getAllDisplays().map((d) => d.workArea),
+    screen.getPrimaryDisplay().workArea,
+  );
   const win = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 720,
-    minHeight: 480,
+    x: place.x,
+    y: place.y,
+    width: place.width,
+    height: place.height,
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
     title: "Deska",
     show: false,
     webPreferences: webPreferences(),
   });
+  if (place.maximized) win.maximize();
+  if (place.fullScreen) win.setFullScreen(true);
+  rememberWindow(win);
   lockDown(win.webContents, origin);
   win.once("ready-to-show", () => win.show());
   // A mouse's Back/Forward buttons that the page never sees as button presses.
@@ -619,6 +661,7 @@ function onResume() {
 
 app.on("web-contents-created", (_e, contents) => {
   contents.on("will-attach-webview", (e) => e.preventDefault());
+  installContextMenu(contents);
 });
 
 app.on("window-all-closed", () => {

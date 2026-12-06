@@ -2,57 +2,16 @@
 // accent. This is the gate that keeps a new or edited theme readable: every
 // text pair the app draws must hold WCAG AA (4.5:1) in light and in dark, and
 // the stylesheet and the list in lib/themes.ts must name the same themes.
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { COLOR_THEME_IDS, COLOR_THEMES, isColorTheme } from "@/lib/themes";
+import { COLOR_THEME_IDS, COLOR_THEMES, isColorTheme, storedColorTheme } from "@/lib/themes";
 import { saveTheme } from "@/components/app/use-theme";
+import { baseTokens, contrast, hex, over, readCss, themeBlocks } from "./css-tokens";
 
-type Rgba = [number, number, number, number];
-type Mode = "light" | "dark";
-type Tokens = Record<string, Record<Mode, string>>;
+const read = readCss;
 
-const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
+const BASE = baseTokens();
 
-/** `--name: light-dark(a, b);` declarations of one block. A plain value counts for both sides. */
-function declarations(block: string): Tokens {
-  const out: Tokens = {};
-  for (const [, name = "", raw = ""] of block.matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)) {
-    const value = raw.trim();
-    const [, light, dark] = /^light-dark\(\s*(#[0-9a-fA-F]+)\s*,\s*(#[0-9a-fA-F]+)\s*\)$/.exec(value) ?? [];
-    if (light && dark) out[name] = { light, dark };
-    else if (/^#[0-9a-fA-F]+$/.test(value)) out[name] = { light: value, dark: value };
-  }
-  return out;
-}
-
-const BASE = declarations(/:root,\s*\[data-color-theme="default"\]\s*\{([^}]+)\}/.exec(read("app/styles/tokens.css"))?.[1] ?? "");
-
-const THEME_BLOCKS = new Map<string, Tokens>();
-for (const [, id = "", block = ""] of read("app/styles/themes.css").matchAll(/\[data-color-theme="([a-z]+)"\]\s*\{([^}]+)\}/g)) THEME_BLOCKS.set(id, declarations(block));
-
-function hex(v: string): Rgba {
-  const h = v.slice(1);
-  const full = h.length === 3 ? [...h].map((c) => c + c).join("") : h;
-  const n = (i: number) => parseInt(full.slice(i, i + 2), 16) / 255;
-  return [n(0), n(2), n(4), full.length === 8 ? n(6) : 1];
-}
-
-/** `top` drawn over an opaque `under`. */
-function over(top: Rgba, under: Rgba): Rgba {
-  const a = top[3];
-  return [top[0] * a + under[0] * (1 - a), top[1] * a + under[1] * (1 - a), top[2] * a + under[2] * (1 - a), 1];
-}
-
-function luminance([r, g, b]: Rgba): number {
-  const c = (v: number) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b);
-}
-
-function contrast(a: Rgba, b: Rgba): number {
-  const [la, lb] = [luminance(a), luminance(b)];
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
-}
+const THEME_BLOCKS = themeBlocks();
 
 /** [text, the layers under it from the page up]. Each is a pair the app really draws. */
 const PAIRS: [string, string[]][] = [
@@ -90,7 +49,14 @@ describe("colour themes", () => {
   it("the stylesheet and lib/themes.ts list the same themes", () => {
     expect([...THEME_BLOCKS.keys()].sort()).toEqual(COLOR_THEME_IDS.filter((id) => id !== "default").sort());
     expect(new Set(COLOR_THEMES.map((t) => t.label)).size).toBe(COLOR_THEMES.length);
-    expect(isColorTheme("bitcoin")).toBe(true);
+    expect(isColorTheme("amber")).toBe(true);
+    // The pre-1.5.6 ids are not themes any more, but a stored one still loads its theme.
+    expect(isColorTheme("bitcoin")).toBe(false);
+    expect(storedColorTheme("bitcoin")).toBe("amber");
+    expect(storedColorTheme("lakers")).toBe("royal");
+    expect(storedColorTheme("royal")).toBe("royal");
+    expect(storedColorTheme("neon")).toBe("default");
+    expect(storedColorTheme(null)).toBe("default");
     expect(isColorTheme("neon")).toBe(false);
     expect(isColorTheme(null)).toBe(false);
   });

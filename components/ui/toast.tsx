@@ -5,7 +5,8 @@
 // newest is at the bottom. Info toasts are announced politely, errors
 // assertively. Esc dismisses the newest one, unless a dialog or side panel is
 // open (then Esc is theirs) and focus isn't inside the toasts.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { isAway, ToastClock } from "@/lib/client/toast-clock";
 
 export type ToastInput = {
   message: string;
@@ -40,43 +41,32 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const listRef = useRef(list);
   listRef.current = list;
   const seq = useRef(0);
-  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  // Set below, once `dismiss` exists: the clock calls it when a toast's time is up.
+  const onDone = useRef<(id: number) => void>(() => {});
+  const [clock] = useState(() => new ToastClock((id) => onDone.current(id)));
+  const away = useAway();
   const region = useRef<HTMLDivElement>(null);
   // A toast being taken away: it keeps its place for the fade, then goes.
   const [leaving, setLeaving] = useState<number[]>([]);
 
   const dismiss = useCallback((id: number) => {
     if (!listRef.current.some((x) => x.id === id)) return;
-    const t = timers.current.get(id);
-    if (t) clearTimeout(t);
-    timers.current.delete(id);
+    clock.remove(id);
     setLeaving((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setTimeout(() => {
       setLeaving((prev) => prev.filter((x) => x !== id));
       setList((prev) => prev.filter((x) => x.id !== id));
     }, 160);
-  }, []);
+  }, [clock]);
 
-  /** The pointer or focus is on a toast: it does not go until it leaves (WCAG 2.2.1). */
-  const pause = useCallback((id: number) => {
-    const t = timers.current.get(id);
-    if (t) clearTimeout(t);
-    timers.current.delete(id);
-  }, []);
-  const resume = useCallback(
-    (id: number) => {
-      if (timers.current.has(id)) return;
-      const ms = listRef.current.find((x) => x.id === id)?.ms;
-      if (ms === undefined) return;
-      // A toast on its way out is not resumed by a pointer leaving it.
-      if (!listRef.current.some((x) => x.id === id)) return;
-      timers.current.set(
-        id,
-        setTimeout(() => dismiss(id), ms),
-      );
-    },
-    [dismiss],
-  );
+  onDone.current = dismiss;
+
+  /**
+   * The pointer or focus is on a toast (WCAG 2.2.1), or Deska is hidden or
+   * behind another app: its time stops, and goes on with what was left.
+   */
+  const pause = useCallback((id: number) => clock.pause(id), [clock]);
+  const resume = useCallback((id: number) => clock.resume(id), [clock]);
 
   const toast = useCallback(
     (input: ToastInput) => {
@@ -85,20 +75,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       setList((prev) => {
         const next = [...prev, { ...input, id, ms }];
         // Oldest go first when more than three pile up.
-        for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) {
-          const t = timers.current.get(old.id);
-          if (t) clearTimeout(t);
-          timers.current.delete(old.id);
-        }
+        for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) clock.remove(old.id);
         return next.slice(-MAX_TOASTS);
       });
-      timers.current.set(
-        id,
-        setTimeout(() => dismiss(id), ms),
-      );
+      // Paused until its Toast mounts and says whether anything is holding it.
+      clock.add(id, ms);
       return id;
     },
-    [dismiss],
+    [clock],
   );
 
   useEffect(() => {
@@ -115,12 +99,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [dismiss]);
 
-  useEffect(() => {
-    const t = timers.current;
-    return () => {
-      for (const id of t.values()) clearTimeout(id);
-    };
-  }, []);
+  useEffect(() => () => clock.clear(), [clock]);
 
   const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
   const info = list.filter((t) => t.kind !== "error");
@@ -133,16 +112,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {/* Two live regions: errors interrupt, confirmations wait their turn. */}
         <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 sm:items-end">
           {info.map((t) => (
-            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} />
+            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} away={away} />
           ))}
         </div>
         <div role="alert" aria-live="assertive" className="flex flex-col items-center gap-2 sm:items-end">
           {errors.map((t) => (
-            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} />
+            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} away={away} />
           ))}
         </div>
       </div>
     </Ctx.Provider>
+  );
+}
+
+function subscribeAway(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  window.addEventListener("focus", onChange);
+  window.addEventListener("blur", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    window.removeEventListener("focus", onChange);
+    window.removeEventListener("blur", onChange);
+  };
+}
+
+/** True while Deska is hidden or another app is in front: nobody is reading a toast then. */
+function useAway(): boolean {
+  return useSyncExternalStore(
+    subscribeAway,
+    () => isAway(document),
+    () => false,
   );
 }
 
@@ -152,16 +151,18 @@ function ToastItem({
   dismiss,
   pause,
   resume,
+  away,
 }: {
   t: Shown;
   leaving: boolean;
   dismiss: (id: number) => void;
   pause: (id: number) => void;
   resume: (id: number) => void;
+  away: boolean;
 }) {
-  // Hover and focus each hold the toast; it goes again when both are gone.
+  // Hover, focus and being away each hold the toast; it goes on when all are gone.
   const [held, setHeld] = useState({ hover: false, focus: false });
-  const waiting = held.hover || held.focus;
+  const waiting = held.hover || held.focus || away;
   useEffect(() => {
     if (waiting) pause(t.id);
     else resume(t.id);

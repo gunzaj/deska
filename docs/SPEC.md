@@ -495,7 +495,7 @@ A page that answers "what needs me right now?" across personal tasks and GitHub 
 **Panels.** A 12-column grid from 900 px, one column below; at 390 px nothing scrolls sideways. Each panel is a third, a half, two-thirds or full width; the defaults pack into the old two columns (My work, Current sprint and Epics two-thirds; Needs attention and What changed a third).
 
 - **My work.** Tabs with counts, up to 8 rows each, then "View all N" to the owning page. *Today*: open tasks due today or earlier (the Today page's set), overdue first, then by time, then priority **[Default H-C: tasks only; a linked task shows its issue's number and Status]**. *This sprint*: open issues assigned to me in the current sprint, in the project's Status order, then Priority; "View all" opens the sprint page filtered to me and open. *Upcoming*: open tasks due tomorrow through the next 7 days. Completing a task uses the task store's normal path with the Undo toast; the tile and the sidebar follow at once. The last tab chosen is remembered per install (`localStorage`), read before the first paint so Today does not flash first, and ←/→/Home/End move between the tabs (one tab in the tab order). "This sprint" needs a sprint in progress.
-- **Current sprint.** Title, dates, days left; Done X / Y and %; one bar split by Status option (project option colours) with a legend of counts, not-planned issues left out as in §4.5; "+N added since start"; **At risk**, up to 5 rows from the existing release risk rules (open top-Priority issues with nobody assigned, issues added after the start), each naming its rule. Without a sprint in progress: "No sprint in progress", the next sprint's start date when there is one, and a link to Releases. Without a mapped Sprint field the panel is hidden.
+- **Current sprint.** Title, dates, days left; Done X / Y and %; one bar on a neutral track that fills with what is done and nothing else (so a sprint with nothing done has an empty bar, §4.12), with a legend of the counted issues per Status option, each with its status glyph, not-planned issues left out as in §4.5; "+N added since start"; **At risk**, up to 5 rows from the existing release risk rules (open top-Priority issues with nobody assigned, issues added after the start), each naming its rule. Without a sprint in progress: "No sprint in progress", the next sprint's start date when there is one, and a link to Releases. Without a mapped Sprint field the panel is hidden.
 - **Epics in this sprint.** Open current-sprint issues that have sub-issues, with GitHub's progress (§4.4), lowest first, up to 5; "— progress not loaded" as everywhere else.
 - **Needs attention.** Up to 6 rows, each saying why: the newest 3 issues of the Needs triage queue, then my open issues not updated for 14 days **[Default H-E]**. "Blocked by" is not listed: it is read live, not synced (§4.8).
 - **What changed.** The unseen watched changes, newest first, up to 5, worded as on the Watching page; "Mark all seen" calls the existing seen route.
@@ -545,6 +545,29 @@ Tasks have a nullable **`duration_min`** (5–720, migration 0011): a timed task
 **Still not built:** a Planner link (there is no `/planner` yet), the week view, quick-add durations and a Duration picker in the task panel (rest of C2), any calendar write (C3, maintainer's go) or any AI input (C4).
 
 ---
+
+## 4.12 A Mac app, not a website in a window (design pass 2)
+
+**[Added after v1.5.5, at the maintainer's request]** How Deska looks, moves and behaves as a macOS app. It adds no product feature. `docs/DESIGN-PASS-2.md` is the plan and its decisions (D-01 to D-14); each milestone moves what it built into this section (Phase H in Part 5).
+
+**What you see is true (DP0).**
+- **Focus ring.** One ring everywhere: `2px solid var(--focus)`, offset 1 px. `--focus` is a solid colour with no alpha, 3:1 or better against the page, a card, a popover and the sunken sidebar, in light and in dark, in every colour theme (`tests/client/colors.test.ts`).
+- **Font.** The system font (`-apple-system, BlinkMacSystemFont, system-ui`). No named font that is not shipped, and no global letter-spacing: the system font carries its own tracking.
+- **Sprint bar.** A neutral track that only Done fills, in `--ok`. The other Statuses are in the legend, each with its status glyph, so colour is never the only signal. `--ok` is for done and success only; an action is `--brand`.
+- **Group headers.** A list group and a board column show an option's name without its emoji ("To do", not "📋 To do"), as Home and the sidebar do (`plainName`).
+- **Copying a link.** Deska never copies its own window's address: that is `127.0.0.1` on a port that changes at every launch. On an issue (the panel or its page), ⌘K's "Copy link to #N" and the panel's link button copy the GitHub address. Other pages have no copy action until `deska://` links exist (DP7).
+- **Toasts.** A toast's time runs only while it can be read: it stops while the pointer or focus is on it, and while Deska is hidden, minimised or behind another app, and goes on with the time that was left (`lib/client/toast-clock.ts`). The Undo of a completed task does not expire behind another window.
+- **Insights tooltip.** The chart's tooltip is placed before its first paint (centred over its week, kept inside the chart) and only fades in.
+- **Colour themes.** Two themes were renamed to neutral names (§0.2): Amber and Royal. A theme stored under its old id loads the renamed theme (`storedColorTheme`).
+
+**Accessibility › Display (DP0).** `app/styles/accessibility.css`, for every colour theme at once.
+- **Increase Contrast** (`prefers-contrast: more`): each border steps up to the next-darker border token, secondary text is 7:1 or better on every surface, the focus ring is 3 px.
+- **Reduce Transparency** (`prefers-reduced-transparency: reduce`): every material is its solid token. A surface that may be see-through in the desktop app takes its background from a `--material-*` token, never from an alpha of its own.
+
+**The desktop app (DP0).**
+- **Menu bar.** The View menu is built by hand (`desktop/menu.ts`). A packaged build has no Reload, Force Reload or Toggle Developer Tools: a reload would throw away an unsaved draft without asking. Development builds keep them.
+- **Right-click on text** (`desktop/context-menu.ts`). In a field: the spelling suggestions and Learn Spelling for a misspelled word, Look Up "…" when text is selected, then Cut, Copy, Paste and Select All. On selected text that is not editable: Copy and Look Up. Anywhere else there is no menu yet (rows get theirs in DP3).
+- **The window remembers its place** (`desktop/window-state.ts`, `window-state.json` beside the desktop prefs): size, position, maximised and full screen, saved half a second after the window stops moving and when it closes. On launch a saved place is used when a display still shows it, cut down to that display when it is now too large for it; a display that is gone, or no saved place, gives 1280×840 centred on the primary display.
 
 # Part 5 — Build plan
 
@@ -727,6 +750,14 @@ All write tests use mocks. Real-GitHub verification goes in "Maintainer to-do" (
 - Quick add durations and the task panel's Duration picker; `/planner` with the week view and the side list. See CALENDAR-SPEC §4.
 
 ---
+
+## Phase H — Design pass 2
+
+**[Added after v1.5.5, at the maintainer's request]** §4.12, planned in `docs/DESIGN-PASS-2.md`. One milestone per change, in this order; the decisions D-01 to D-14 of that document are the defaults.
+
+### DP0 — Fix the visible bugs
+- §4.12 "What you see is true", "Accessibility › Display" and "The desktop app (DP0)". No migration.
+- **Acceptance (mocks):** the focus ring is solid and 3:1 on every surface of every theme in light and dark; the sprint bar is empty with nothing done and 38 % ± 1 at 11 of 29; `--font-sans` names no font that is not on the machine; a packaged menu template has no reload or developer-tools role; the text context menu has the right items for a misspelled word, a plain field and a selection; ⌘K has no copy action on `/tasks` and copies the GitHub address on an issue; the window state round-trips and a place on a missing display falls back to the primary one; a 5 s toast shown while hidden is still there after 6 s and goes 5 s after the user is back; a group named "📋 To do" reads "To do"; the Insights tooltip does not move after its first frame; Increase Contrast and Reduce Transparency change the tokens; a stored old theme id loads the renamed theme.
 
 # Part 6 — Test list (all pass for D14)
 

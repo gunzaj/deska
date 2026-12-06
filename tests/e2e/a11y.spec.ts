@@ -153,3 +153,40 @@ test("Alt+↓ moves a task down and the order survives a reload", async ({ brows
   await expect.poll(titles).toEqual([`Second ${stamp}`, `First ${stamp}`, `Third ${stamp}`]);
   await context.close();
 });
+
+// DESIGN-PASS-2 §3 #11: the Mac's Increase Contrast and Reduce Transparency.
+test("Increase Contrast: a thicker focus ring, darker borders and secondary text", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/tasks");
+  const read = () =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return { border: style.getPropertyValue("--border").trim(), muted: style.getPropertyValue("--fg-muted").trim() };
+    });
+  const usual = await read();
+  await page.emulateMedia({ contrast: "more" });
+  const more = await read();
+  expect(more.border).not.toBe(usual.border);
+  expect(more.muted).not.toBe(usual.muted);
+  // The ring on whatever the keyboard reaches first.
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth);
+  expect(ring).toBe("3px");
+  await page.emulateMedia({ contrast: "no-preference" });
+  expect(await read()).toEqual(usual);
+  await context.close();
+});
+
+test("Reduce Transparency: every material is its solid token", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/tasks");
+  // Make a material see-through, as the desktop sidebar is, then ask for less transparency.
+  await page.addStyleTag({ content: ":root { --material-sidebar: transparent; }" });
+  const material = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--material-sidebar").trim());
+  expect(await material()).toBe("transparent");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  const sunken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sunken").trim());
+  expect(await material()).toBe(sunken);
+  await context.close();
+});

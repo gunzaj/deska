@@ -98,9 +98,9 @@ describe("explorer", () => {
     const { data } = await client();
     const cols = boardColumns(data.issues, "status", data.meta);
     expect(cols.map((c) => [c.label, c.rows.length])).toEqual([
-      ["📋 To do", 1],
-      ["🚧 In progress", 1],
-      ["✅ Done", 0],
+      ["To do", 1],
+      ["In progress", 1],
+      ["Done", 0],
       ["No status", 1],
     ]);
   });
@@ -108,8 +108,9 @@ describe("explorer", () => {
   it("labels a deleted option as missing and keeps it after the known ones, before 'no value'", async () => {
     const { data } = await client();
     const issues = data.issues.map((i) => (i.number === 101 ? { ...i, statusId: "deleted-opt", statusName: null, statusRank: null } : i));
-    expect(groupIssues(issues, "status", data.meta).map((g) => g.label)).toEqual(["📋 To do", "Missing option", "No status"]);
-    expect(boardColumns(issues, "status", data.meta).map((c) => c.label)).toEqual(["📋 To do", "🚧 In progress", "✅ Done", "Missing option", "No status"]);
+    // Option names carry emoji ("📋 To do"); a group header and a board column read "To do", as Home does.
+    expect(groupIssues(issues, "status", data.meta).map((g) => g.label)).toEqual(["To do", "Missing option", "No status"]);
+    expect(boardColumns(issues, "status", data.meta).map((c) => c.label)).toEqual(["To do", "In progress", "Done", "Missing option", "No status"]);
     const prio = data.issues.map((i) => (i.number === 102 ? { ...i, priorityId: "deleted-opt", priorityName: null, priorityRank: null } : i));
     expect(boardColumns(prio, "priority", data.meta).map((c) => c.label)).toEqual(["High", "Medium", "Low", "Missing option"]);
   });

@@ -70,15 +70,15 @@ export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [recent, setRecent] = useState<number[]>([]);
-  // The issue open in the side panel when the palette opened: it gets actions of its own.
+  // The issue open when the palette opened (in the side panel, or as the page): it gets actions of its own.
   const [target, setTarget] = useState<{ n: number } | null>(null);
 
   useEffect(() => {
     const show = () => {
       setQ("");
       setRecent(recentIssues());
-      const sp = new URL(window.location.href).searchParams;
-      const issue = parseIssueNumber(sp.get(PEEK_PARAM));
+      const here = new URL(window.location.href);
+      const issue = parseIssueNumber(here.searchParams.get(PEEK_PARAM)) ?? parseIssueNumber(/^\/issues\/(\d+)$/.exec(here.pathname)?.[1] ?? null);
       setTarget(issue !== null ? { n: issue } : null);
       setOpen(true);
     };
@@ -220,14 +220,6 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       ),
       { id: "act:sidebar", section: "Actions", label: "Customize sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
-      {
-        id: "act:copy",
-        section: "Actions",
-        label: "Copy link to this page",
-        keywords: "share url",
-        icon: ico("link"),
-        run: () => void navigator.clipboard?.writeText(window.location.href),
-      },
       { id: "act:task", section: "Actions", label: "Add task", keywords: "new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
       { id: "act:help", section: "Actions", label: "Keyboard shortcuts", keywords: "help keys hotkeys", icon: ico("keyboard"), hint: <Kbd>?</Kbd>, run: () => window.dispatchEvent(new CustomEvent(HELP_EVENT)) },
       { id: "act:newissue", section: "Actions", label: "Create issue", keywords: "new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
@@ -262,7 +254,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     const section = "This issue";
     return [
       { id: "tgt:task", section, label: `Add #${target.n} to tasks`, keywords: "task todo", icon: ico("plus"), run: () => openCompose({ links: [target.n] }) },
-      { id: "tgt:copy", section, label: `Copy link to #${target.n}`, keywords: "share url", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
+      // The GitHub address, never the window's own: that is 127.0.0.1 on a port that changes at every launch.
+      { id: "tgt:copy", section, label: `Copy link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
       { id: "tgt:gh", section, label: `Open #${target.n} on GitHub`, keywords: "external", icon: ico("external"), run: () => { if (!data.meta.demo) window.open(url, "_blank", "noopener"); } },
     ];
   }, [target, byNumber, openCompose, data.meta.demo]);

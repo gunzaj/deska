@@ -35,7 +35,7 @@
   --border-soft: light-dark(#2e395212, #ffffff12); /* elementBorderNeutralSofter */
   --border-field: light-dark(#23304345, #ffffff26); /* elementBorderField */
   --border-field-hover: light-dark(#242d3899, #ffffff80); /* elementBorderFieldHovered */
-  --focus: light-dark(#8fb6ffba, #6698f5b5); /* elementBorderFocusRing */
+  --focus: light-dark(#0a64d6, #4d9bff); /* the keyboard focus ring: solid, 3:1 or better on every surface (tests/client/colors.test.ts) */
   --brand: light-dark(#60e198, #5ad38e); /* elementFillBrandBold */
   --brand-hover: light-dark(#4bce81, #83e7af); /* elementFillBrandBoldHovered */
   --brand-on: light-dark(#062d16, #14231d); /* contentButtonBrandPrimary */
@@ -43,6 +43,7 @@
   --brand-soft: light-dark(#60e19833, #0fbd5924); /* elementFillBrandSofter */
   --brand-border: light-dark(#36ab66, #45b374); /* borderBrand */
   --brand-dark: light-dark(#062d16, #142e22); /* surfaceFillBrandDark */
+  --ok: light-dark(#1f8a4c, #4cc38a); /* done and success, as a fill: the sprint bar, a completed check. Never an action (that is --brand) and never a zero count */
   --critical: light-dark(#82262c, #fea9af); /* contentCritical */
   --critical-on: light-dark(#ffffff, #2a1417); /* text on a solid critical fill */
   --critical-surface: light-dark(#fbe9ea, #3a2529); /* a solid tint for error banners and toasts */
@@ -118,6 +119,7 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-border: var(--brand-border);
   --color-brand-dark: var(--brand-dark);
+  --color-ok: var(--ok);
   --color-critical: var(--critical);
   --color-critical-on: var(--critical-on);
   --color-critical-surface: var(--critical-surface);
@@ -145,7 +147,8 @@
   --shadow-raised: var(--shadow-raised);
   --shadow-pop: var(--shadow-pop);
   --shadow-modal: var(--shadow-modal);
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  /* The system font (DESIGN-PASS-2 D-01): Deska sits beside Mail and Finder all day, and a named font that is not shipped would differ from Mac to Mac. */
+  --font-sans: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
   /*
    * Deska type scale (docs/UI-PASS.md §2): five steps, used everywhere instead

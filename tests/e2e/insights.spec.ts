@@ -36,3 +36,39 @@ test("Insights has no pull request tile (D6)", async ({ browser }) => {
   expect(await page.locator("main").innerText()).not.toMatch(/pull request|\bPRs?\b/i);
   await context.close();
 });
+
+test("the chart tooltip appears where it stays", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/insights");
+  // The first and the last week are the ones a centred tooltip would have to be moved for.
+  for (const week of [0, 5, 11]) {
+    const column = page.locator(`[data-week="${week}"]`);
+    await expect(column).toBeVisible();
+    // Its place on the first frame it is painted in, read inside the page so no round trip is in between.
+    const first = page.evaluate(
+      () =>
+        new Promise<number>((resolve) => {
+          const seen = new MutationObserver(() => {
+            const tip = document.querySelector<HTMLElement>('[role="tooltip"]');
+            if (!tip) return;
+            seen.disconnect();
+            requestAnimationFrame(() => resolve(tip.getBoundingClientRect().left));
+          });
+          seen.observe(document.body, { childList: true, subtree: true });
+        }),
+    );
+    await column.hover();
+    const left = await first;
+    await page.waitForTimeout(200);
+    const tooltip = page.getByRole("tooltip");
+    await expect(tooltip).toContainText("Week of");
+    const box = (await tooltip.boundingBox())!;
+    expect(box.x).toBe(left);
+    // Inside the chart: never past its right edge.
+    const chart = (await page.locator('[data-week="11"]').boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(chart.x + chart.width + 1);
+    await page.mouse.move(0, 0);
+    await expect(tooltip).toHaveCount(0);
+  }
+  await context.close();
+});

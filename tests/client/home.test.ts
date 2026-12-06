@@ -14,6 +14,7 @@ import {
   longDate,
   mySprintHref,
   RISK_ROWS,
+  sprintFill,
   sprintSegments,
   TAB_ROWS,
   TRIAGE_NEW_ROWS,
@@ -247,6 +248,16 @@ describe("Current sprint panel", () => {
     const panel = current(model(data));
     expect(panel.segments.reduce((n, s) => n + s.n, 0)).toBe(panel.stats.counted);
     expect(panel).toMatchObject({ kind: "current", daysLeft: 18, href: `/releases/${SPRINT}` });
+  });
+
+  it("the bar fills with what is done and nothing else", () => {
+    // A sprint with nothing done has an empty bar, however much is in progress.
+    expect(sprintFill({ done: 0, counted: 29 })).toBe(0);
+    expect(sprintFill({ done: 0, counted: 0 })).toBe(0);
+    const fill = sprintFill({ done: 11, counted: 29 });
+    expect(fill).toBeGreaterThanOrEqual(37);
+    expect(fill).toBeLessThanOrEqual(39);
+    expect(sprintFill({ done: 29, counted: 29 })).toBe(100);
   });
 
   it("at risk: the existing rules only, each row naming its rule, capped at 5", async () => {

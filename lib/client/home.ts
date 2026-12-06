@@ -204,6 +204,16 @@ export function sprintSegments(issues: readonly ClientIssue[], meta: Pick<Client
   ];
 }
 
+/**
+ * How much of the sprint bar is filled, in percent: done out of counted and
+ * nothing else. A sprint with nothing done has an empty bar, whatever Status
+ * the rest is in (the legend says that); the unrounded share, so 11 of 29 is
+ * drawn as 37.9% and not snapped to the label's whole percent.
+ */
+export function sprintFill(stats: Pick<SprintStats, "done" | "counted">): number {
+  return stats.counted > 0 ? (Math.min(stats.done, stats.counted) / stats.counted) * 100 : 0;
+}
+
 function sprintPanel(input: HomeInput, meta: ClientMeta, current: ClientRelease, scoped: ClientIssue[], all: ClientIssue[]): Extract<HomeSprint, { kind: "current" }> {
   const { scope, scopeAdded } = input;
   const risk = releaseRisk({ issues: scoped, release: current, meta, scopeAddedIds: scopeAdded?.ids ?? [] });

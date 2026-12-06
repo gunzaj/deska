@@ -355,7 +355,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
     void reload();
   };
   const copy = () => {
-    void navigator.clipboard?.writeText(demo ? window.location.href : issue.url);
+    // Always the GitHub address: the window's own is 127.0.0.1 on a port that changes at every launch.
+    void navigator.clipboard?.writeText(issue.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
@@ -386,7 +387,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
         <span className="flex-1" />
         <WatchStar kind="issue" id={issue.nodeId} />
         <SeenOnOpen kind="issue" id={issue.nodeId} />
-        <button type="button" onClick={copy} title={demo ? "Copy link to this page" : "Copy GitHub link"} className={btn.icon}>
+        <button type="button" onClick={copy} title="Copy GitHub link" className={btn.icon}>
           <Icon name={copied ? "check" : "link"} size={15} />
         </button>
         {mode === "peek" && (
