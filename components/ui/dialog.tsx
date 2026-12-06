@@ -11,9 +11,25 @@ import { usePresence } from "./presence";
  * in on open, Tab is trapped inside, and focus returns on close (U2). It fades
  * out after closing: by then its content is unmounted and a still copy stands
  * in (`usePresence`), inert and nameless, so it holds no focus, takes no click
- * and is no dialog to anything that looks for one.
+ * and is no dialog to anything that looks for one. An `instant` one does
+ * neither: no way in, no way out.
  */
-export function Dialog({ open, onClose, children, width = 440, label }: { open: boolean; onClose: () => void; children: ReactNode; width?: number; label: string }) {
+export function Dialog({
+  open,
+  onClose,
+  children,
+  width = 440,
+  label,
+  instant = false,
+}: {
+  open: boolean;
+  onClose: () => void;
+  children: ReactNode;
+  width?: number;
+  label: string;
+  /** One the keyboard opens (⌘K, Quick Add, the shortcuts sheet): there at once and gone at once, with no fade (DESIGN-PASS-2 §8.1). */
+  instant?: boolean;
+}) {
   const panel = useRef<HTMLDivElement>(null);
   const isTop = useLayer(open);
   // Callers pass inline handlers. Depending on them would re-run the effect on
@@ -34,18 +50,18 @@ export function Dialog({ open, onClose, children, width = 440, label }: { open: 
       close.current();
     },
   });
-  const { mounted, closing } = usePresence(open, "--dur-1", panel);
+  const { mounted, closing } = usePresence(open, "--dur-1", panel, instant);
   if (!mounted || typeof document === "undefined") return null;
   return createPortal(
     <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh] ${closing ? "pointer-events-none" : ""}`}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : "anim-fade"} absolute inset-0 cursor-default bg-underlay`} />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : instant ? "" : "anim-fade"} absolute inset-0 cursor-default bg-underlay`} />
       <div
         ref={panel}
         role={closing ? undefined : "dialog"}
         aria-modal={closing ? undefined : "true"}
         aria-label={closing ? undefined : label}
         tabIndex={-1}
-        className={`${closing ? "anim-pop-out" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-popover shadow-modal outline-none`}
+        className={`${closing ? "anim-pop-out" : instant ? "" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-popover shadow-modal outline-none`}
         style={{ maxWidth: width }}
       >
         {closing ? null : children}

@@ -8,6 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAway, ToastClock } from "@/lib/client/toast-clock";
 import { undoStack } from "@/lib/client/undo-stack";
+import { motionMs } from "./presence";
 
 export type ToastInput = {
   message: string;
@@ -35,12 +36,17 @@ export type ToastInput = {
 
 type Shown = ToastInput & { id: number; ms: number; undoId?: number };
 
-type ToastCtx = { toast: (t: ToastInput) => number; dismiss: (id: number) => void };
+type ToastCtx = {
+  toast: (t: ToastInput) => number;
+  dismiss: (id: number) => void;
+  /** Takes a toast back because what it announced did not happen after all: it goes, and so does its Undo. */
+  retract: (id: number) => void;
+};
 
 const Ctx = createContext<ToastCtx | null>(null);
 
 /** Outside a ToastProvider (tests rendering a piece of the app) toasts are dropped. */
-const noop: ToastCtx = { toast: () => 0, dismiss: () => {} };
+const noop: ToastCtx = { toast: () => 0, dismiss: () => {}, retract: () => {} };
 
 export function useToast(): ToastCtx {
   return useContext(Ctx) ?? noop;
@@ -68,10 +74,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setTimeout(() => {
       setLeaving((prev) => prev.filter((x) => x !== id));
       setList((prev) => prev.filter((x) => x.id !== id));
-    }, 160);
+    }, motionMs("--dur-2"));
   }, [clock]);
 
   onDone.current = dismiss;
+
+  const retract = useCallback(
+    (id: number) => {
+      const undoId = listRef.current.find((x) => x.id === id)?.undoId;
+      if (undoId !== undefined) undoStack().forget(undoId);
+      dismiss(id);
+    },
+    [dismiss],
+  );
 
   /**
    * The pointer or focus is on a toast (WCAG 2.2.1), or Deska is hidden or
@@ -123,7 +138,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [dismiss],
   );
 
-  const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
+  const value = useMemo(() => ({ toast, dismiss, retract }), [toast, dismiss, retract]);
   const info = list.filter((t) => t.kind !== "error");
   const errors = list.filter((t) => t.kind === "error");
 

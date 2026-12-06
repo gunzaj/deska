@@ -222,7 +222,7 @@ function Section({ title, children, action, first }: { title: string; children: 
       </div>
       {/* The height animates: the rows stay mounted, hidden from the pointer and
           from assistive tech (and from Tab) while the section is closed. */}
-      <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+      <div className={`grid transition-[grid-template-rows] duration-[var(--dur-3)] ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
           <div className="mt-0.5 space-y-px" inert={!open} aria-hidden={!open}>
             {children}
@@ -582,6 +582,7 @@ function SyncChip({ demo }: { demo: boolean }) {
               ? syncWarningTitle(sync)
               : "Sync now")
       }
+      data-sync-chip
       data-sync-stale={stale ? "" : undefined}
       className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active"
     >

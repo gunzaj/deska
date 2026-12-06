@@ -257,7 +257,7 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
         </div>
         {/* A neutral track; only what is done fills it. The other Statuses are in the legend. */}
         <div className="h-2 overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`} data-home-sprint-bar>
-          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)] ease-out" style={{ width: `${sprintFill(stats)}%` }} data-home-sprint-fill />
+          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)]" style={{ width: `${sprintFill(stats)}%` }} data-home-sprint-fill />
         </div>
         {segments.length > 0 && (
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>

@@ -100,7 +100,7 @@ export function CommandPalette() {
   // Only while it is open: the body searches every issue and task, and a closed
   // palette should cost nothing on the next render of the app shell.
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="Command palette" width={640}>
+    <Dialog open={open} onClose={() => setOpen(false)} label="Command palette" width={640} instant>
       {open && <PaletteBody q={q} onQuery={setQ} recent={recent} target={target} onClose={() => setOpen(false)} />}
     </Dialog>
   );

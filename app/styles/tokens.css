@@ -169,23 +169,35 @@
 }
 
 /*
- * Motion (docs/UI-PASS.md §5): three durations and two easings. Nothing
- * animates without one. Under reduced motion the durations are zero here, at
- * the token layer, so no component asks the media query itself.
+ * Motion (docs/UI-PASS.md §5, DESIGN-PASS-2 §8): three durations, one curve
+ * for what enters and leaves, one for what moves within the screen. Nothing
+ * animates without one. Reduce Motion is handled here, at the token layer, so
+ * no component asks the media query itself.
  */
 :root {
-  --dur-1: 100ms; /* colour, background and opacity on hover and press; a popover or dialog leaving */
-  --dur-2: 160ms; /* popovers, menus, tooltips, a panel sliding in or out */
+  --dur-1: 100ms; /* colour, background and opacity on hover and press; a popover or dialog leaving; the task check */
+  --dur-2: 160ms; /* popovers, menus, tooltips, a panel sliding in or out, a row leaving, a dropped card */
   --dur-3: 240ms; /* full-screen overlays, the bulk-edit bar, layout reflow */
-  --ease-out: cubic-bezier(0.2, 0, 0, 1); /* everything entering */
-  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* things that move within the screen, and things leaving */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* everything entering and everything leaving */
+  --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1); /* movement within the screen only: drag, reorder */
+  /* How far things travel: every slide, scale and collapse is multiplied by it. */
+  --motion: 1;
+  /* A loading placeholder waits this long, so a fast load shows none at all. */
+  --skeleton-delay: 200ms;
+  /* One list or table row; the same number as ROW_H in lib/density.ts. */
+  --row-h: 38px;
 }
 
+/*
+ * Reduce Motion means gentler, not none: nothing travels (`--motion: 0`), so a
+ * slide or a scale is a fade, and every fade takes the shortest step. Spinners
+ * and the sync glyph keep turning (app/globals.css).
+ */
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --dur-1: 0ms;
-    --dur-2: 0ms;
-    --dur-3: 0ms;
+    --dur-2: 100ms;
+    --dur-3: 100ms;
+    --motion: 0;
   }
 }
 

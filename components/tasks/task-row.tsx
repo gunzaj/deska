@@ -111,6 +111,7 @@ function TaskRowView({
       data-task-row={task.id}
       tabIndex={tabbable ? 0 : -1}
       aria-current={active ? "true" : undefined}
+      data-focused={active ? "" : undefined}
       onFocus={(e) => {
         if (e.target === e.currentTarget) onFocusRow?.(task.id);
       }}
@@ -128,8 +129,8 @@ function TaskRowView({
           e.preventDefault();
           openTask(task.id);
         } else if (action === "complete") {
-          // Same as the checkbox, and through it so the completion pop plays:
-          // a repeating task moves to its next date.
+          // Same as the checkbox, and through it: a repeating task moves to
+          // its next date.
           e.preventDefault();
           const check = e.currentTarget.querySelector<HTMLElement>('[role="checkbox"]');
           if (check) check.click();

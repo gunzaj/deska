@@ -44,6 +44,29 @@ test("drag a card to another column: it moves at once; the request has the field
   await context.close();
 });
 
+test("a card dropped by the pointer glides from where it was let go to its slot", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  await editRoute(page, done);
+  await page.goto(`/releases/${RELEASE}`);
+  const epic = card(page, "Epic: dashboard overhaul");
+  await expect(column(page, /To do/).locator(epic)).toBeVisible();
+  // Slow enough to look at.
+  await page.evaluate(() => document.documentElement.style.setProperty("--dur-2", "3000ms"));
+  await drag(page, epic, column(page, /In progress/));
+  const landed = column(page, /In progress/).locator(card(page, "Epic: dashboard overhaul"));
+  await expect(landed).toHaveClass(/anim-glide/);
+  const glide = await landed.evaluate((el) => ({ name: getComputedStyle(el).animationName, x: parseFloat((el as HTMLElement).style.getPropertyValue("--glide-x")), y: parseFloat((el as HTMLElement).style.getPropertyValue("--glide-y")) }));
+  expect(glide.name).toBe("deska-glide");
+  // It starts where the pointer held it, which is not where it ends up.
+  expect(Math.abs(glide.x) + Math.abs(glide.y)).toBeGreaterThan(1);
+  // And it ends in its slot, with nothing of the glide left on it.
+  await page.evaluate(() => document.documentElement.style.removeProperty("--dur-2"));
+  await expect(landed).not.toHaveClass(/anim-glide/, { timeout: 6000 });
+  expect(await landed.evaluate((el) => (el as HTMLElement).style.getPropertyValue("--glide-x"))).toBe("");
+  await context.close();
+});
+
 test("keyboard: Space picks up, → moves a column, Space drops", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
@@ -61,10 +84,15 @@ test("keyboard: Space picks up, → moves a column, Space drops", async ({ brows
     if ((await target.getAttribute("data-over")) !== "true") await page.keyboard.press("ArrowRight");
     await expect(target).toHaveAttribute("data-over", "true", { timeout: 400 });
   }).toPass({ timeout: 5000 });
+  // Slow enough that a glide would still be running when it is looked for.
+  await page.evaluate(() => document.documentElement.style.setProperty("--dur-2", "3000ms"));
   await page.keyboard.press("Space");
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ field: "status", base: TODO, next: IN_PROGRESS });
-  await expect(column(page, /In progress/).locator(card(page, "Epic: dashboard overhaul"))).toBeVisible();
+  const landed = column(page, /In progress/).locator(card(page, "Epic: dashboard overhaul"));
+  await expect(landed).toBeVisible();
+  // A card the keyboard dropped is simply there: no glide.
+  await expect(landed).not.toHaveClass(/anim-glide/);
   await context.close();
 });
 

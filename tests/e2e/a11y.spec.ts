@@ -5,6 +5,9 @@ import { as } from "./helpers";
 // U2: no serious or critical axe violations on the main screens.
 
 async function audit(page: Page) {
+  // Reduced motion still fades (DESIGN-PASS-2 §8.4), so let every fade that
+  // ends come to its end first: axe would measure contrast at partial opacity.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
   const r = await new AxeBuilder({ page }).analyze();
   return r.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -39,7 +42,7 @@ const SCREENS: { name: string; go: (page: Page) => Promise<void> }[] = [
 for (const s of SCREENS) {
   test(`axe: ${s.name} has no serious or critical violations`, async ({ browser }) => {
     const { context, page } = await as(browser);
-    // No fade-ins mid-audit: axe would measure contrast at partial opacity.
+    // The shortest fades, and `audit` waits for them to end.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await s.go(page);
     expect(await audit(page)).toEqual([]);

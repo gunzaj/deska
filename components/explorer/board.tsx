@@ -26,7 +26,7 @@ import {
   type DragStartEvent,
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { boardMove, cardDragId, draggable, NO_VALUE } from "@/lib/client/board-move";
 import { useIssueMenu } from "../app/row-menus";
 import { rowKey } from "@/lib/client/list-nav";
@@ -93,6 +93,8 @@ function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardFie
 }
 
 const CARD = "rounded-lg border bg-surface p-2.5 shadow-raised transition-colors";
+/** How long a dropped card is looked for in its new column before the glide is given up. */
+const LANDING_WAIT_MS = 500;
 
 /** One card. Memoized, with callbacks that take the issue so every card shares one function (v5 3.4). */
 const BoardCard = memo(function BoardCard({
@@ -145,6 +147,7 @@ const BoardCard = memo(function BoardCard({
       data-tab-issue={issue.number}
       data-peek-row
       data-peeked={peeked ? "" : undefined}
+      data-focused={focused ? "" : undefined}
       onClick={() => onOpen(issue)}
       onMouseMove={() => onFocus(navKey)}
       onKeyDown={(e) => {
@@ -233,13 +236,47 @@ export function BoardLayout({
     if (m) void edit(issue, m.field, m.next);
   };
 
+  /** Where the last pointer drop let its card go, until the card is drawn in its new column. */
+  const landing = useRef<{ issue: number; column: string; left: number; top: number; until: number } | null>(null);
   const onDragStart = (e: DragStartEvent) => setDragging((e.active.data.current as DragData | undefined) ?? null);
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
     const d = e.active.data.current as DragData | undefined;
     if (!d || !e.over) return;
+    // Where the pointer let the card go, for the glide to its slot. A card the
+    // keyboard dropped is simply there (DESIGN-PASS-2 §8.1).
+    const at = e.active.rect.current.translated;
+    landing.current = at && !(e.activatorEvent instanceof KeyboardEvent) ? { issue: d.issue.number, column: String(e.over.id), left: at.left, top: at.top, until: Date.now() + LANDING_WAIT_MS } : null;
     move(d.issue, d.fromKey, String(e.over.id), !!d.backlog);
   };
+
+  // A dropped card glides from the pointer to its slot instead of jumping
+  // (DESIGN-PASS-2 §8.6). FLIP: once the card is drawn in its new column, the
+  // distance back to where it was let go is handed to `.anim-glide`.
+  useLayoutEffect(() => {
+    const l = landing.current;
+    if (!l) return;
+    const card = document.querySelector<HTMLElement>(`[data-column="${CSS.escape(l.column)}"] [data-issue="${l.issue}"]`);
+    if (!card) {
+      // Not drawn there yet (or the move was refused): wait a moment, no longer.
+      if (Date.now() > l.until) landing.current = null;
+      return;
+    }
+    landing.current = null;
+    const to = card.getBoundingClientRect();
+    card.style.setProperty("--glide-x", `${l.left - to.left}px`);
+    card.style.setProperty("--glide-y", `${l.top - to.top}px`);
+    card.classList.add("anim-glide");
+    card.addEventListener(
+      "animationend",
+      () => {
+        card.classList.remove("anim-glide");
+        card.style.removeProperty("--glide-x");
+        card.style.removeProperty("--glide-y");
+      },
+      { once: true },
+    );
+  });
 
   const iconOf = (key: string): ReactNode => {
     if (field === "status") return <StatusIcon option={option("status", key)} total={meta.fields.status.length} />;

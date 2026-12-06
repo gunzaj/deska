@@ -75,9 +75,9 @@ function Prop({ label, children, className = "" }: { label: string; children: Re
 
 function Skeleton() {
   return (
-    <div role="status" className="animate-pulse space-y-2.5" aria-label="Loading">
+    <div role="status" className="space-y-2.5" aria-label="Loading">
       {[92, 78, 85, 60].map((w) => (
-        <div key={w} className="h-3 rounded bg-active" style={{ width: `${w}%` }} />
+        <div key={w} data-skeleton className="anim-skeleton h-3 rounded bg-active" style={{ width: `${w}%` }} />
       ))}
     </div>
   );

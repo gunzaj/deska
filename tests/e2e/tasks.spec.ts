@@ -399,6 +399,8 @@ test("a failed save rolls the optimistic change back and says so", async ({ brow
   // The tasks page and the panel area each render the store's error banner.
   await expect(page.getByRole("alert").filter({ hasText: /Could not save task: boom/ }).first()).toBeVisible();
   await expect(row.getByRole("checkbox", { name: `Complete "${title}"` })).toBeVisible();
+  // Undo was offered on the click; it is taken back with the change, from the toast and from ⌘Z.
+  await expect(page.locator("[data-toast]").getByRole("button", { name: "Undo" })).toHaveCount(0);
   await context.close();
 });
 

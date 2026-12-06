@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groupId, rowKey, type NavRow } from "@/lib/client/list-nav";
+import { ROW_H } from "@/lib/density";
 import { DEFAULT_PROPS, dimensionLabel, type DisplayProp, type Group } from "@/lib/client/explorer";
 import { isDimKey } from "@/lib/sync/field-map";
 import type { ClientIssue, DimKey } from "@/lib/client/types";
@@ -10,7 +11,6 @@ import { Avatar, OptionDot, PriorityIcon, StatusIcon } from "../props";
 import { useAppData } from "../app/provider";
 import { useCells } from "./cells";
 
-const ROW_H = 38;
 const GROUP_H = 36;
 
 type Flat = { kind: "group"; group: Group; collapsed: boolean } | { kind: "issue"; issue: ClientIssue; key: string };
@@ -141,6 +141,7 @@ export const IssueRow = memo(function IssueRow({
     <div
       tabIndex={tabbable ? 0 : -1}
       aria-current={focused ? "true" : undefined}
+      data-focused={focused ? "" : undefined}
       data-issue={issue.number}
       data-tab-issue={issue.number}
       data-tab-title-only
@@ -484,6 +485,7 @@ export function TableLayout({
               role="row"
               tabIndex={key === tabId ? 0 : -1}
               aria-current={focused ? "true" : undefined}
+              data-focused={focused ? "" : undefined}
               onFocus={() => onFocus(key)}
               data-issue={i.number}
               data-tab-issue={i.number}

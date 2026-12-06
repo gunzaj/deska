@@ -90,6 +90,27 @@ describe("UndoStack", () => {
     expect(log).toEqual(["c", "a"]);
   });
 
+  it("forgets an action that did not happen after all, running nothing", async () => {
+    const s = new UndoStack();
+    const undoA = vi.fn();
+    const undoB = vi.fn();
+    const heard = vi.fn();
+    s.push({ name: "Rename Task", undo: undoA });
+    const failed = s.push({ name: "Complete Task", undo: undoB, redo: vi.fn() });
+    s.subscribe(heard);
+    s.forget(failed);
+    expect(s.has(failed)).toBe(false);
+    expect(s.undoName).toBe("Rename Task");
+    expect(s.redoName).toBeNull();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(undoB).not.toHaveBeenCalled();
+    // Forgetting what is not there says nothing.
+    s.forget(failed);
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(await s.undo()).toBe("Rename Task");
+    expect(undoA).toHaveBeenCalledTimes(1);
+  });
+
   it("tells its listeners when the names change", async () => {
     const s = new UndoStack();
     const seen: (string | null)[] = [];

@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
+import { InputModality } from "@/components/app/input-modality";
 import { WindowActive } from "@/components/app/window-active";
 import { readColorTheme, readTheme } from "@/lib/settings";
 
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-theme={theme === "system" ? undefined : theme} data-color-theme={colorTheme === "default" ? undefined : colorTheme} data-desktop={desktop}>
       <body>
         <WindowActive />
+        <InputModality />
         {children}
       </body>
     </html>

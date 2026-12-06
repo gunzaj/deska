@@ -13,8 +13,8 @@ export function parseDuration(raw: string): number {
 }
 
 /**
- * A motion token's value on this page, in milliseconds. Zero under reduced
- * motion (the tokens collapse there) and wherever the stylesheet is not loaded.
+ * A motion token's value on this page, in milliseconds: the shortest step
+ * under reduced motion (tokens.css), zero wherever the stylesheet is not loaded.
  */
 export function motionMs(token: MotionToken): number {
   if (typeof document === "undefined") return 0;
@@ -131,17 +131,18 @@ function show(frame: HTMLElement, s: Still): () => void {
  * click-through and without its role, and this hook fills it with a still copy
  * of what it showed, out of reach of every query. So nothing of the closed
  * surface can run, save, listen, be found or be reused, and opening it again
- * mounts it fresh. With a zero duration (reduced motion, no stylesheet) there
- * is no `closing` at all.
+ * mounts it fresh. With a zero duration (no stylesheet), or when the caller
+ * says the surface is `instant` (one the keyboard opens and closes, DESIGN-PASS-2
+ * §8.1), there is no `closing` at all.
  */
-export function usePresence(open: boolean, token: MotionToken, frame: RefObject<HTMLElement | null>): { mounted: boolean; closing: boolean } {
+export function usePresence(open: boolean, token: MotionToken, frame: RefObject<HTMLElement | null>, instant = false): { mounted: boolean; closing: boolean } {
   const [was, setWas] = useState(open);
   const [lingering, setLingering] = useState(false);
   const copy = useRef<Still | null>(null);
   // Decided while rendering: the content is still in the page to copy, and no
   // frame shows the surface gone and then back.
   if (open !== was) {
-    const leave = !open && frame.current !== null && motionMs(token) > 0;
+    const leave = !open && !instant && frame.current !== null && motionMs(token) > 0;
     copy.current = leave ? still(frame.current!) : null;
     setWas(open);
     setLingering(leave);
@@ -163,4 +164,57 @@ export function usePresence(open: boolean, token: MotionToken, frame: RefObject<
   }, [lingering, token]);
 
   return { mounted: open || lingering, closing };
+}
+
+/** How long a row is watched for after the change that may remove it. */
+const ROW_LEAVE_WAIT_MS = 1000;
+/** How far up from the row a removed container is still followed: the row's list, then its section. */
+const ROW_LEAVE_DEPTH = 3;
+
+/**
+ * A row that leaves its list (a task completed, DESIGN-PASS-2 §8.2) closes up
+ * in `--dur-2` instead of vanishing, and the rows below slide up with it. Call
+ * it just before the change that may remove the row. Nothing waits for it: the
+ * change is made at once, and only if the row is then really gone does a copy
+ * stand where it was and fold. When the row took its list or its whole section
+ * with it (it was the last one), the copy is of that. The copy is sealed like a
+ * closing surface's (a closed shadow root), so no query, test or key finds a
+ * second row. `dress` may touch the copy up before it shows (a ticked box).
+ */
+export function collapseOnLeave(row: HTMLElement, dress?: (copy: HTMLElement) => void): void {
+  const ms = motionMs("--dur-2");
+  if (ms <= 0) return;
+  // The row and the containers that may go with it, each with where it stood.
+  const chain: { node: HTMLElement; parent: HTMLElement; next: ChildNode | null; height: number }[] = [];
+  for (let node: HTMLElement | null = row; node?.parentElement && chain.length < ROW_LEAVE_DEPTH; node = node.parentElement) {
+    chain.push({ node, parent: node.parentElement, next: node.nextSibling, height: node.getBoundingClientRect().height });
+  }
+  const stop = () => {
+    watch.disconnect();
+    clearTimeout(giveUp);
+  };
+  const watch = new MutationObserver(() => {
+    if (row.isConnected) return;
+    stop();
+    // The outermost thing that left, whose place in the page is still there.
+    const gone = [...chain].reverse().find((c) => !c.node.isConnected && c.parent.isConnected);
+    if (!gone) return;
+    const copy = gone.node.cloneNode(true) as HTMLElement;
+    dress?.(copy);
+    const host = document.createElement(gone.node.tagName === "LI" ? "li" : "div");
+    host.setAttribute("aria-hidden", "true");
+    host.setAttribute("data-row-leaving", "");
+    host.inert = true;
+    host.className = "anim-row-collapse pointer-events-none";
+    host.style.setProperty("--row-from", `${gone.height}px`);
+    // A list item cannot hold a shadow tree itself: a plain box inside it does.
+    const seal = host.appendChild(document.createElement("div"));
+    const root = seal.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = [pageStyles()];
+    root.append(copy);
+    gone.parent.insertBefore(host, gone.next && gone.next.parentNode === gone.parent ? gone.next : null);
+    setTimeout(() => host.remove(), ms);
+  });
+  watch.observe(document.body, { childList: true, subtree: true });
+  const giveUp = setTimeout(stop, ROW_LEAVE_WAIT_MS);
 }

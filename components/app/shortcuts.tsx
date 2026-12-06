@@ -186,7 +186,7 @@ export function GlobalShortcuts() {
   }, [router, data.meta.currentReleaseId, openCompose]);
 
   return (
-    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard shortcuts" width={560}>
+    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard shortcuts" width={560} instant>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
         <p className="text-dmd font-semibold">Keyboard shortcuts</p>
         <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))} className="text-dxs text-faint hover:text-fg">

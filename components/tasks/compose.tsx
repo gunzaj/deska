@@ -53,7 +53,7 @@ export function ComposeTask() {
   const issues = useMemo(() => ({ list: data.issues, byNumber }), [data.issues, byNumber]);
   const parent = composePrefill.parentId ? tasks.find((t) => t.id === composePrefill.parentId) : null;
   return (
-    <Dialog open={composeOpen} onClose={closeCompose} label="New task" width={600}>
+    <Dialog open={composeOpen} onClose={closeCompose} label="New task" width={600} instant>
       <ComposeForm
         projects={projects}
         labels={labels}

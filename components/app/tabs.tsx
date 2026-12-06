@@ -463,13 +463,16 @@ function Strip({ store }: { store: Store }) {
                     store.switchTo(t.id);
                   }
                 }}
-                className={`group flex h-7 cursor-default items-center rounded-lg text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${cls} ${
-                  compact ? "w-9 shrink-0 justify-center px-0 transition-[width] duration-150 hover:w-[8.5rem] hover:justify-start hover:gap-1.5 hover:px-2" : "min-w-[7rem] max-w-[14rem] flex-1 gap-1.5 pl-2.5 pr-1"
+                // No fade and no growing on hover (DESIGN-PASS-2 §8.1, §8.7): a tab
+                // switch is there on the next frame, and a compact tab keeps its
+                // width, with its name in the tooltip and Unpin in its menu.
+                className={`group flex h-7 cursor-default items-center rounded-lg text-dsm outline-none focus-visible:ring-2 focus-visible:ring-focus ${cls} ${
+                  compact ? "w-9 shrink-0 justify-center px-0" : "min-w-[7rem] max-w-[14rem] flex-1 gap-1.5 pl-2.5 pr-1"
                 } ${drag?.id === t.id ? "opacity-40" : ""} ${lit === t.id ? "ring-2 ring-brand-border" : ""}`}
               >
                 <Icon name={isPinned && !compact ? "pin" : icon} size={12} className={`shrink-0 ${isPinned && !compact ? "text-brand-text" : "text-faint"}`} />
-                <span className={`min-w-0 flex-1 truncate ${compact ? "hidden group-hover:block" : ""}`}>{text}</span>
-                {isPinned ? (
+                {!compact && <span className="min-w-0 flex-1 truncate">{text}</span>}
+                {compact ? null : isPinned ? (
                   // A pinned tab has no close button: it has to be unpinned first.
                   <button
                     type="button"
@@ -480,7 +483,7 @@ function Strip({ store }: { store: Store }) {
                       e.stopPropagation();
                       store.unpin(t.id);
                     }}
-                    className={`size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100 ${compact ? "hidden group-hover:grid" : "grid"}`}
+                    className="grid size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <Icon name="pinOff" size={12} />
                   </button>

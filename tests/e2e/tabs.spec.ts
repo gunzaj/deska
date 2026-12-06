@@ -224,6 +224,14 @@ test("a pinned page tab shows only its page icon; dragging into the pinned block
   await home.getByRole("button", { name: "Pin Home" }).click();
   await expect(tabs(page).nth(0)).toHaveAttribute("data-pinned", "");
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-label", "Home");
+  // Under the pointer it keeps its width (DESIGN-PASS-2 §8.7): nothing grows and no button appears.
+  const compact = tabs(page).nth(0);
+  await page.mouse.move(0, 0);
+  const width = (await compact.boundingBox())!.width;
+  await compact.hover();
+  expect((await compact.boundingBox())!.width).toBe(width);
+  await expect(compact.getByRole("button")).toHaveCount(0);
+  await expect(compact).toHaveAttribute("title", "Home");
 
   // Dragging another tab to the left of the pinned one pins it there.
   const other = tabs(page).nth(1);

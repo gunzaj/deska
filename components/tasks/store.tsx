@@ -99,7 +99,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composePrefill, setComposePrefill] = useState<ComposePrefill>({});
   const [confirmParent, setConfirmParent] = useState<{ task: Task; open: number } | null>(null);
-  const { toast } = useToast();
+  const { toast, retract } = useToast();
   const lastLoad = useRef(0);
   // Latest committed list, so callbacks stay stable and never act on a stale closure.
   const tasksRef = useRef(tasks);
@@ -336,28 +336,49 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       // Completing a recurring task reopens its done sub-tasks for the next
       // occurrence; Undo must close them again.
       const reopenedChildren = task.recurrence && task.dueDate ? tasksRef.current.filter((t) => t.parentId === task.id && t.completedAt).map((t) => t.id) : [];
-      const res = await update(task.id, cascade === undefined ? { completed: true } : { completed: true, cascade });
-      if (!res) return;
       const recurring = Boolean(task.recurrence && task.dueDate);
+      const patch = cascade === undefined ? { completed: true } : { completed: true, cascade };
+      if (!recurring) {
+        // A plain task is done on the click (DESIGN-PASS-2 §8.2): the list
+        // changes, the save starts and Undo is offered, all at once. Undo waits
+        // for that save; if the save fails, the offer is taken back.
+        let saving: ReturnType<typeof update> | null = null;
+        const offered = toast({
+          message: `Completed “${task.title}”`,
+          action: {
+            label: "Undo",
+            name: "Complete Task",
+            // A plain task can be completed again; a cascade asked a question.
+            ...(cascade === undefined ? { redo: () => void update(task.id, { completed: true }) } : {}),
+            run: async () => {
+              await saving;
+              await update(task.id, { completed: false });
+              for (const id of closedChildren) await update(id, { completed: false });
+            },
+          },
+        });
+        saving = update(task.id, patch);
+        if (!(await saving)) retract(offered);
+        return;
+      }
+      // A repeating task moves on, and only the server knows to which date.
+      const res = await update(task.id, patch);
+      if (!res) return;
       // An occurrence another tab had already logged didn't move: nothing to undo.
-      if (recurring && res.task.dueDate === task.dueDate) return;
+      if (res.task.dueDate === task.dueDate) return;
       toast({
-        message: recurring ? `Completed “${task.title}”, next on ${res.task.dueDate}` : `Completed “${task.title}”`,
+        message: `Completed “${task.title}”, next on ${res.task.dueDate}`,
         action: {
           label: "Undo",
           name: "Complete Task",
-          // A plain task can be completed again; a repeating one moved on, and a cascade asked a question.
-          ...(!recurring && cascade === undefined ? { redo: () => void update(task.id, { completed: true }) } : {}),
           run: async () => {
-            if (recurring) {
-              if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
-            } else await update(task.id, { completed: false });
+            if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
             for (const id of closedChildren) await update(id, { completed: false });
           },
         },
       });
     },
-    [update, toast],
+    [update, toast, retract],
   );
 
   const toggleComplete = useCallback(

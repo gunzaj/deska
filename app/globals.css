@@ -37,17 +37,37 @@ body {
   scrollbar-color: var(--border-field) transparent;
 }
 
+/*
+ * Motion follows the pointer, not the keyboard (DESIGN-PASS-2 §8.1). A colour
+ * fade answers a hover. What the keyboard changes is there on the next frame:
+ * while the last input was a key (`data-input`, components/app/input-modality.tsx)
+ * no colour fades, and the row with the focus, a selected item and a focus ring
+ * never fade in, whatever moved them.
+ */
+html[data-input="keyboard"] .transition-colors,
+.transition-colors:is([data-focused], [aria-selected="true"], :focus-visible) {
+  transition-property: none !important;
+}
+
+/*
+ * Reduce Motion (DESIGN-PASS-2 §8.4): what would move or change size changes at
+ * once; colour and opacity still fade, in the shortest step (tokens.css). Keyframe
+ * animations stay: they travel nowhere while `--motion` is 0, and a spinner
+ * must keep turning to say that something is happening.
+ */
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none !important;
-    animation: none !important;
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity, box-shadow !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @keyframes deska-pop {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(calc(var(--pop-y, -4px) * var(--motion))) scale(calc(1 - 0.02 * var(--motion)));
   }
   to {
     opacity: 1;
@@ -57,7 +77,7 @@ body {
 @keyframes deska-slide {
   from {
     opacity: 0;
-    transform: translateX(var(--slide-x, 16px));
+    transform: translateX(calc(var(--slide-x, 16px) * var(--motion)));
   }
   to {
     opacity: 1;
@@ -71,40 +91,6 @@ body {
   to {
     opacity: 1;
   }
-}
-/* Completing a task: the circle dips, overshoots and sends out a ring; the tick lands a beat later. */
-@keyframes deska-check-pop {
-  0% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--check-c) 50%, transparent);
-  }
-  30% {
-    transform: scale(0.82);
-  }
-  65% {
-    transform: scale(1.18);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 8px transparent;
-  }
-}
-@keyframes deska-check-tick {
-  0%,
-  30% {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-.anim-check-pop {
-  animation: deska-check-pop 320ms cubic-bezier(0.3, 1.4, 0.6, 1) both;
-}
-.anim-check-tick {
-  animation: deska-check-tick 320ms ease-out both;
 }
 .anim-pop {
   animation: deska-pop var(--dur-2) var(--ease-out);
@@ -122,13 +108,13 @@ body {
 @keyframes deska-pop-out {
   to {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: translateY(calc(var(--pop-y, -4px) * var(--motion))) scale(calc(1 - 0.02 * var(--motion)));
   }
 }
 @keyframes deska-slide-out {
   to {
     opacity: 0;
-    transform: translateX(var(--slide-x, 16px));
+    transform: translateX(calc(var(--slide-x, 16px) * var(--motion)));
   }
 }
 @keyframes deska-fade-out {
@@ -137,13 +123,84 @@ body {
   }
 }
 .anim-pop-out {
-  animation: deska-pop-out var(--dur-1) var(--ease-in-out) both;
+  animation: deska-pop-out var(--dur-1) var(--ease-out) both;
 }
 .anim-slide-out {
-  animation: deska-slide-out var(--dur-2) var(--ease-in-out) both;
+  animation: deska-slide-out var(--dur-2) var(--ease-out) both;
 }
 .anim-fade-out {
-  animation: deska-fade-out var(--dur-1) var(--ease-in-out) both;
+  animation: deska-fade-out var(--dur-1) var(--ease-out) both;
+}
+
+/* A row that left its list (a task just completed): it closes up in --dur-2 and
+   the rows below slide up with it. Under Reduce Motion it keeps its height and fades. */
+@keyframes deska-row-collapse {
+  from {
+    height: var(--row-from);
+    opacity: 1;
+  }
+  to {
+    height: calc(var(--row-from) * (1 - var(--motion)));
+    opacity: 0;
+  }
+}
+.anim-row-collapse {
+  overflow: hidden;
+  animation: deska-row-collapse var(--dur-2) var(--ease-out) both;
+}
+
+/* The task check filling on the copy of a row that is leaving (the row itself
+   is gone by then, so there is nothing left to transition). No overshoot. */
+@keyframes deska-check-fill {
+  from {
+    background-color: transparent;
+  }
+}
+@keyframes deska-check-tick {
+  from {
+    opacity: 0;
+  }
+}
+.anim-check-fill {
+  background-color: var(--check-c) !important;
+  animation: deska-check-fill var(--dur-1) var(--ease-out);
+}
+.anim-check-fill > svg {
+  color: var(--color-surface) !important;
+  opacity: 1 !important;
+  animation: deska-check-tick var(--dur-1) var(--ease-out);
+}
+
+/* A loading placeholder (components/ui/skeleton.tsx): hidden for
+   --skeleton-delay, so a fast load shows none; then it pulses. */
+@keyframes deska-late {
+  from {
+    visibility: hidden;
+  }
+}
+@keyframes deska-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+.anim-skeleton {
+  animation:
+    deska-late 0s linear var(--skeleton-delay) backwards,
+    deska-pulse 2s var(--ease-in-out) var(--skeleton-delay) infinite;
+}
+
+/* A dropped board card glides from where it was let go to its slot (FLIP: the
+   offset is measured in the page and handed over as --glide-x / --glide-y). */
+@keyframes deska-glide {
+  from {
+    transform: translate(calc(var(--glide-x, 0px) * var(--motion)), calc(var(--glide-y, 0px) * var(--motion)));
+  }
+  to {
+    transform: none;
+  }
+}
+.anim-glide {
+  animation: deska-glide var(--dur-2) var(--ease-in-out);
 }
 
 /* Settings search: the row a result pointed at keeps a brand outline briefly,
@@ -175,7 +232,7 @@ body {
 @keyframes deska-toast-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(calc(6px * var(--motion)));
   }
   to {
     opacity: 1;
@@ -185,7 +242,7 @@ body {
 @keyframes deska-toast-out {
   to {
     opacity: 0;
-    transform: translateY(4px) scale(0.98);
+    transform: translateY(calc(4px * var(--motion))) scale(calc(1 - 0.02 * var(--motion)));
   }
 }
 @keyframes deska-toast-timer {
@@ -199,11 +256,11 @@ body {
 @keyframes deska-celebrate {
   0% {
     opacity: 0;
-    transform: scale(0.6);
+    transform: scale(calc(1 - 0.4 * var(--motion)));
     box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent);
   }
   55% {
-    transform: scale(1.06);
+    transform: scale(calc(1 + 0.06 * var(--motion)));
   }
   100% {
     opacity: 1;
@@ -218,7 +275,7 @@ body {
   animation: deska-toast-in var(--dur-2) var(--ease-out);
 }
 .anim-toast-out {
-  animation: deska-toast-out var(--dur-2) var(--ease-in-out) both;
+  animation: deska-toast-out var(--dur-2) var(--ease-out) both;
 }
 
 /* GitHub-rendered issue/comment HTML (body_html). */

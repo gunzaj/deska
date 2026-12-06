@@ -58,6 +58,18 @@ export class UndoStack {
     return this.done.some((e) => e.id === id);
   }
 
+  /**
+   * Takes back an action that turned out not to have happened (it was offered
+   * on the click, and its save then failed): it is gone from Undo and from
+   * Redo, and nothing is run.
+   */
+  forget(id: number): void {
+    if (!this.done.some((e) => e.id === id) && !this.undone.some((e) => e.id === id)) return;
+    this.done = this.done.filter((e) => e.id !== id);
+    this.undone = this.undone.filter((e) => e.id !== id);
+    this.emit();
+  }
+
   /** Undo the last action. Resolves with its name, or null when there was nothing. */
   undo(): Promise<string | null> {
     return this.run(() => this.done.at(-1) ?? null, "undo");
