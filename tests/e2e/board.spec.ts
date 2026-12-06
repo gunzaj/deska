@@ -79,12 +79,14 @@ test("a failed move snaps the card back with a toast", async ({ browser }) => {
   await context.close();
 });
 
-test("Move to… in the card's context menu", async ({ browser }) => {
+test("Move to Column… in the card's context menu", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
   const sent = await editRoute(page, done);
   await page.goto(`/releases/${RELEASE}`);
   await card(page, "Epic: dashboard overhaul").click({ button: "right" });
+  // The card has the issue menu every row has (DP3), with the board's own item in it.
+  await page.locator("[data-context-menu]").getByRole("menuitem", { name: "Move to Column…" }).click();
   await page.getByRole("option", { name: /In progress/ }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ field: "status", next: IN_PROGRESS });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { goPath, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
+import { acceleratorText, goPath, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
 import { GO_PAGES, SHORTCUTS } from "@/desktop/menu-state";
 
 const press = (code: string, mods: Partial<Omit<KeyPress, "code" | "key">> = {}): KeyPress => ({ key: "", code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -56,6 +56,23 @@ describe("shortcutsFor", () => {
   it("⌘Z, ⌘↩ and ⌘⌫ are the text field's while typing; the rest work there too", () => {
     for (const c of ["undo", "redo", "task.complete", "task.delete", "issue.openTab"] as const) expect(yieldsToTextField(c), c).toBe(true);
     for (const c of ["find", "tab.new", "issue.github", "sidebar.toggle"] as const) expect(yieldsToTextField(c), c).toBe(false);
+  });
+});
+
+describe("acceleratorText", () => {
+  it("a Mac menu's glyphs, modifiers in the order every Mac menu uses", () => {
+    expect(acceleratorText("CmdOrCtrl+Shift+O", true)).toBe("⇧⌘O");
+    expect(acceleratorText("CmdOrCtrl+Alt+C", true)).toBe("⌥⌘C");
+    expect(acceleratorText("Ctrl+Cmd+S", true)).toBe("⌃⌘S");
+    expect(acceleratorText("CmdOrCtrl+Enter", true)).toBe("⌘↩");
+    expect(acceleratorText("CmdOrCtrl+Backspace", true)).toBe("⌘⌫");
+    expect(acceleratorText("A", true)).toBe("A");
+  });
+
+  it("words elsewhere, Ctrl first", () => {
+    expect(acceleratorText("CmdOrCtrl+Shift+O", false)).toBe("Ctrl+Shift+O");
+    expect(acceleratorText("CmdOrCtrl+Enter", false)).toBe("Ctrl+Enter");
+    expect(acceleratorText("A", false)).toBe("A");
   });
 });
 

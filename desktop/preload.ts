@@ -60,6 +60,7 @@ const bridge: DeskaBridge = {
     clear: () => invoke("deska:transcribe-key-clear"),
     status: () => invoke("deska:transcribe-key-status"),
   },
+  contextMenu: { show: (items) => invoke("deska:context-menu", Array.isArray(items) ? items : []) },
   github: {
     status: () => invoke("deska:github-status"),
     useCli: () => invoke("deska:github-use-cli"),
@@ -80,5 +81,5 @@ const bridge: DeskaBridge = {
 
 contextBridge.exposeInMainWorld(
   "deska",
-  Object.freeze({ ...bridge, menu: Object.freeze(bridge.menu), token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
+  Object.freeze({ ...bridge, menu: Object.freeze(bridge.menu), contextMenu: Object.freeze(bridge.contextMenu), token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
 );

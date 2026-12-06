@@ -169,7 +169,7 @@ export function ComposeForm({
   const resetAssist = assist.reset;
   const resetFields = fields.reset;
   useEffect(() => {
-    setText("");
+    setText(prefill.text ?? "");
     setIgnored(new Set());
     setDescription("");
     setShowDesc(false);

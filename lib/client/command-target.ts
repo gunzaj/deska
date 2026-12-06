@@ -5,7 +5,14 @@
 import type { ClientIssue } from "./types";
 
 /** The list on screen: its focused row and its ticked rows (those still shown). */
-export type ListTarget = { focused: ClientIssue | null; selected: readonly ClientIssue[] };
+export type ListTarget = {
+  focused: ClientIssue | null;
+  selected: readonly ClientIssue[];
+  /** Move the list's focus to a row (a right-click selects the row first, as Finder does). */
+  focusRow?: (key: string) => void;
+  /** Untick every row. */
+  clearSelection?: () => void;
+};
 
 let current: ListTarget | null = null;
 const listeners = new Set<() => void>();

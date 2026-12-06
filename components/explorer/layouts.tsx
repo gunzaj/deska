@@ -149,6 +149,8 @@ export const IssueRow = memo(function IssueRow({
       data-peek-row
       data-peeked={peeked ? "" : undefined}
       data-picked={picked ? "" : undefined}
+      // Drags out as text, address and link (RowMenus sets the formats).
+      draggable
       onClick={(e) => {
         if (selection?.click(issue, e, key)) return;
         onOpen(issue);
@@ -491,6 +493,7 @@ export function TableLayout({
               data-peek-row
               data-peeked={i.number === peeked ? "" : undefined}
               data-picked={picked ? "" : undefined}
+              draggable
               onClick={(e) => {
                 if (selection?.click(i, e, key)) return;
                 onOpen(i);

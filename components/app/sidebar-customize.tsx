@@ -25,22 +25,37 @@ export function useSidebarLayout() {
   const sections = resolveSidebar(layout);
   // Favorites and the order of the items are not this dialog's to change: a save or a Reset here keeps them.
   const kept = { ...(layout?.favorites && { favorites: layout.favorites }), ...(layout?.items && { items: layout.items }) };
+  // Pages hidden one by one stay hidden through a change of sections; Reset shows them again.
+  const gone = layout?.hiddenItems?.length ? { hiddenItems: layout.hiddenItems } : {};
   const save = (next: { id: SidebarSection; hidden: boolean }[] | null) =>
     setPrefs({
       sidebar: next
-        ? { order: next.map((s) => s.id), hidden: next.filter((s) => s.hidden).map((s) => s.id), ...kept }
+        ? { order: next.map((s) => s.id), hidden: next.filter((s) => s.hidden).map((s) => s.id), ...kept, ...gone }
         : Object.keys(kept).length
           ? { order: [], hidden: [], ...kept }
           : null,
     });
   /** Save the favorites and the item order (sidebar-items.ts); the sections stay as they are. */
   const saveItems = (change: Pick<SidebarLayout, "favorites" | "items">) =>
-    setPrefs({ sidebar: { order: layout?.order ?? [], hidden: layout?.hidden ?? [], ...(change.favorites && { favorites: change.favorites }), ...(change.items && { items: change.items }) } });
-  return { layout, sections, save, saveItems };
+    setPrefs({ sidebar: { order: layout?.order ?? [], hidden: layout?.hidden ?? [], ...(change.favorites && { favorites: change.favorites }), ...(change.items && { items: change.items }), ...gone } });
+  /** Save which single items are hidden (right-click › Hide from Sidebar); everything else stays as it is. */
+  const saveHiddenItems = (hiddenItems: string[]) => setPrefs({ sidebar: { order: layout?.order ?? [], hidden: layout?.hidden ?? [], ...kept, ...(hiddenItems.length && { hiddenItems }) } });
+  return { layout, sections, save, saveItems, saveHiddenItems };
 }
 
 /** Show, hide and reorder sidebar sections. Changes apply as you make them. */
-export function CustomizeSidebarDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function CustomizeSidebarDialog({
+  open,
+  onClose,
+  hiddenItems = [],
+  onShowItem,
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** Pages and projects hidden one by one, with the names the sidebar shows them under. */
+  hiddenItems?: { key: string; label: string }[];
+  onShowItem?: (key: string) => void;
+}) {
   const { sections, save } = useSidebarLayout();
   const [rows, setRows] = useState(sections);
   useEffect(() => {
@@ -105,6 +120,21 @@ export function CustomizeSidebarDialog({ open, onClose }: { open: boolean; onClo
           </li>
         ))}
       </ul>
+      {hiddenItems.length > 0 && (
+        <div className="border-t border-line px-2 py-2">
+          <h3 className="px-2 pb-1 text-dxs font-semibold text-muted">Hidden pages</h3>
+          <ul aria-label="Hidden pages">
+            {hiddenItems.map((i) => (
+              <li key={i.key} className="flex h-8 items-center gap-2 rounded-md px-2 text-dsm">
+                <span className="min-w-0 flex-1 truncate text-faint">{i.label}</span>
+                <button type="button" onClick={() => onShowItem?.(i.key)} aria-label={`Show ${i.label}`} className="rounded px-1.5 py-0.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg">
+                  Show
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="flex items-center justify-between border-t border-line px-4 py-2.5 text-dxs text-faint">
         <span>Hidden pages stay reachable from ⌘K.</span>
         <button type="button" onClick={reset} className="rounded px-1.5 py-0.5 text-muted hover:bg-hover active:bg-active hover:text-fg">

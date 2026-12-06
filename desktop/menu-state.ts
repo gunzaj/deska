@@ -3,7 +3,11 @@
 // item sends a `MenuCommand` back. Pure and shared: main, the preload types and
 // the renderer all import it, and nothing here imports Electron.
 
-/** Everything a menu item can ask the page to do. Main validates against this list before sending. */
+/**
+ * Everything a menu item can ask the page to do: the menu bar's commands, then
+ * the ones only a right-click menu has (desktop/row-menus.ts). Main validates
+ * against this list before sending.
+ */
 export const MENU_COMMANDS = [
   // File
   "task.new",
@@ -49,8 +53,23 @@ export const MENU_COMMANDS = [
   "task.delete",
   // Help
   "help.shortcuts",
+  // Right-click menus only (ROW_ONLY_COMMANDS)
+  "issue.move",
+  "task.copy",
+  "page.openTab",
+  "sidebar.favorite",
+  "sidebar.hide",
+  "sidebar.customize",
+  "project.rename",
+  "project.addSection",
 ] as const;
 export type MenuCommand = (typeof MENU_COMMANDS)[number];
+/**
+ * Commands that are not in the menu bar, because they are about the thing under
+ * the pointer: a sidebar item, a board card's column. A task's Copy is the menu
+ * bar's Edit › Copy. Every other command is in a menu (the tests hold both to it).
+ */
+export const ROW_ONLY_COMMANDS: readonly MenuCommand[] = ["issue.move", "task.copy", "page.openTab", "sidebar.favorite", "sidebar.hide", "sidebar.customize", "project.rename", "project.addSection"];
 export const isMenuCommand = (v: unknown): v is MenuCommand => typeof v === "string" && (MENU_COMMANDS as readonly string[]).includes(v);
 
 /** The pages of the Go menu, in menu order. `issues: true` = hidden data in tasks-only mode, so the item is greyed there. */

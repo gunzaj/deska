@@ -5,6 +5,7 @@ import { AI_KEY, CHANNELS, CLASSIC_TOKEN, FINE_GRAINED_TOKEN, type DesktopPrefs,
 import type { CalendarHelper } from "./calendar";
 import type { GhRead } from "./gh";
 import { parseMenuState, type MenuState } from "./menu-state";
+import { parseRowMenu, type RowMenuItem, type RowMenuPick } from "./row-menus";
 import { parsePrefsPatch } from "./prefs";
 import type { SecretStore } from "./secrets";
 import type { Server } from "./server-process";
@@ -27,6 +28,8 @@ export type IpcDeps = {
   mainWindow: () => BrowserWindow | null;
   /** The main window's page said what applies now: the menu bar follows. */
   setMenuState: (state: MenuState) => void;
+  /** Show a row's right-click menu in the main window; resolves with the choice, or null. */
+  showRowMenu: (items: RowMenuItem[]) => Promise<RowMenuPick | null>;
   calendar: () => CalendarHelper | null;
   tokenStore: SecretStore;
   aiKeyStore: SecretStore;
@@ -173,6 +176,12 @@ export function registerIpc(d: IpcDeps): void {
     const main = d.mainWindow();
     if (!d.fromApp(e) || !main || main.isDestroyed() || e.sender !== main.webContents) return;
     d.setMenuState(parseMenuState(raw));
+  });
+  ipcMain.handle(CHANNELS.contextMenu, (e, raw: unknown) => {
+    const main = d.mainWindow();
+    if (!d.fromApp(e) || !main || main.isDestroyed() || e.sender !== main.webContents) return null;
+    const items = parseRowMenu(raw);
+    return items.length ? d.showRowMenu(items) : null;
   });
   ipcMain.handle(CHANNELS.quickAddResize, (e, height: unknown) => {
     const quick = d.quickWindow();

@@ -16,6 +16,7 @@ import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { textContextMenu } from "./context-menu";
 import { menuTemplate } from "./menu";
 import { DEFAULT_MENU_STATE, isMenuCommand, parseCommandArg, type Appearance, type MenuCommand, type MenuState } from "./menu-state";
+import { rowMenuTemplate, type RowMenuItem, type RowMenuPick } from "./row-menus";
 import { classifyUrl, historyStepOf, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs } from "./prefs";
 import { actionRequest } from "./reminder-notification";
@@ -197,6 +198,21 @@ function setMenuState(next: MenuState) {
  * Right-click on text (desktop/context-menu.ts): spelling suggestions, Look Up
  * and the clipboard items in a field; Copy and Look Up on selected text.
  */
+/**
+ * A row's right-click menu (§6), at the pointer in the main window. The page
+ * runs what was chosen: it knows which rows the menu was for.
+ */
+function showRowMenu(items: RowMenuItem[]): Promise<RowMenuPick | null> {
+  return new Promise((resolve) => {
+    const win = mainWindow;
+    if (!win || win.isDestroyed()) return resolve(null);
+    let picked: RowMenuPick | null = null;
+    const menu = Menu.buildFromTemplate(rowMenuTemplate(items, (p) => (picked = p)));
+    // An item's click can arrive just after the menu has closed: wait a moment for it.
+    menu.popup({ window: win, callback: () => setTimeout(() => resolve(picked), 50) });
+  });
+}
+
 function installContextMenu(contents: WebContents) {
   contents.on("context-menu", (_e, params) => {
     const template = textContextMenu(params, {
@@ -645,6 +661,7 @@ function registerIpc() {
     quickWindow: () => quickWindow,
     mainWindow: () => mainWindow,
     setMenuState,
+    showRowMenu,
     calendar: () => calendar,
     tokenStore,
     aiKeyStore,

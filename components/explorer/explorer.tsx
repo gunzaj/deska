@@ -254,11 +254,12 @@ export function Explorer({
   const searchRef = useRef<HTMLInputElement>(null);
   const open = useCallback((i: ClientIssue) => openIssue(i.number), [openIssue]);
 
-  // What the menu bar and the ⌘ shortcuts act on (DESIGN-PASS-2 §5.2).
+  const clearSelection = useCallback(() => setSelected((prev) => (prev.size ? new Set() : prev)), []);
+  // What the menu bar, the ⌘ shortcuts and a right-click act on (DESIGN-PASS-2 §5.2, §6).
   const focusedIssue = useMemo(() => order.find((r) => r.key === focusedKey)?.issue ?? null, [order, focusedKey]);
   useEffect(() => {
-    setListTarget({ focused: focusedIssue, selected: selectable ? selectedIssues : [] });
-  }, [focusedIssue, selectable, selectedIssues]);
+    setListTarget({ focused: focusedIssue, selected: selectable ? selectedIssues : [], focusRow: setFocusedKey, clearSelection });
+  }, [focusedIssue, selectable, selectedIssues, clearSelection]);
   useEffect(() => () => setListTarget(null), []);
 
   useListKeyboard({

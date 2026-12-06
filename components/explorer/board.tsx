@@ -28,6 +28,7 @@ import {
 } from "@dnd-kit/core";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { boardMove, cardDragId, draggable, NO_VALUE } from "@/lib/client/board-move";
+import { useIssueMenu } from "../app/row-menus";
 import { rowKey } from "@/lib/client/list-nav";
 import { boardColumns, CARD_PAGE, type BoardField, type DisplayProp } from "@/lib/client/explorer";
 import type { ClientIssue } from "@/lib/client/types";
@@ -126,6 +127,7 @@ const BoardCard = memo(function BoardCard({
   const data: DragData = { issue, fromKey: colKey, backlog: idPrefix === "backlog:" };
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: cardDragId(issue.nodeId, colKey, idPrefix), data, disabled: !canDrag });
   const ref = useRef<HTMLDivElement | null>(null);
+  const issueMenu = useIssueMenu();
   return (
     <div
       ref={(el) => {
@@ -151,9 +153,12 @@ const BoardCard = memo(function BoardCard({
         if (canDrag) listeners?.onKeyDown?.(e);
       }}
       onContextMenu={(e) => {
-        if (!onMoveMenu || !ref.current) return;
+        // The issue's menu (§6); a card that can change column has its move menu one item further.
         e.preventDefault();
-        onMoveMenu(ref.current, issue, colKey);
+        onFocus(navKey);
+        void issueMenu(e, [issue], { movable: !!onMoveMenu }).then((pick) => {
+          if (pick?.command === "issue.move" && onMoveMenu && ref.current) onMoveMenu(ref.current, issue, colKey);
+        });
       }}
       className={`${CARD} cursor-default outline-none focus-visible:ring-2 focus-visible:ring-focus ${isDragging ? "opacity-40" : ""} ${peeked ? "border-brand-border" : focused ? "border-line-field-hover" : "border-line hover:border-line-field"}`}
     >

@@ -2,6 +2,7 @@
 // main process. Token entry, notifications and app info,
 // nothing else. Types only; preload.ts and main.ts implement it.
 import type { MenuCommand, MenuState } from "./menu-state";
+import type { RowMenuItem, RowMenuPick } from "./row-menus";
 
 export type AppInfo = { name: string; version: string; platform: string };
 
@@ -198,6 +199,12 @@ export interface DeskaBridge {
     onCommand(listener: (command: MenuCommand, arg?: string) => void): () => void;
   };
   /**
+   * A right-click menu for a row (DESIGN-PASS-2 §6), shown as a native menu at
+   * the pointer. Resolves with the item chosen, or null when it was dismissed.
+   * Main checks every item. Absent in builds before design pass 2.
+   */
+  contextMenu?: { show(items: RowMenuItem[]): Promise<RowMenuPick | null> };
+  /**
    * Whether this window is the key window (§5.1): false while another app or
    * window is in front, so selections go grey as they do in every Mac app.
    * Returns an unsubscribe. Absent in builds before design pass 2.
@@ -252,6 +259,7 @@ export const CHANNELS = {
   quickAddClose: "deska:quick-add-close",
   quickAddResize: "deska:quick-add-resize",
   menuState: "deska:menu-state",
+  contextMenu: "deska:context-menu",
   /** main → renderer */
   openTask: "deska:open-task",
   calendarChanged: "deska:calendar-changed",

@@ -6,10 +6,16 @@ import { addDays } from "@/lib/tasks/dates";
 
 /** A window event that runs a command: `detail` is `{ command, arg }`. */
 export const COMMAND_EVENT = "deska:command";
-export type CommandDetail = { command: MenuCommand; arg?: string };
+/**
+ * What a command acts on when the caller knows (a right-click on a row): issue
+ * numbers or a task id. Without it the command acts on what is selected, open
+ * or focused, as the menu bar's does.
+ */
+export type CommandOn = { issues?: number[]; task?: string };
+export type CommandDetail = { command: MenuCommand; arg?: string; on?: CommandOn };
 
-export function runCommand(command: MenuCommand, arg?: string): void {
-  window.dispatchEvent(new CustomEvent<CommandDetail>(COMMAND_EVENT, { detail: { command, arg } }));
+export function runCommand(command: MenuCommand, arg?: string, on?: CommandOn): void {
+  window.dispatchEvent(new CustomEvent<CommandDetail>(COMMAND_EVENT, { detail: { command, arg, on } }));
 }
 
 /** The parts of a KeyboardEvent a shortcut is matched on. */
@@ -50,6 +56,23 @@ function matches(s: Shortcut, e: KeyPress, mac: boolean): boolean {
 export function shortcutsFor(e: KeyPress, mac: boolean): Shortcut[] {
   if (!e.metaKey && !e.ctrlKey) return [];
   return SHORTCUTS.filter((s) => s.owner === "page" && matches(s, e, mac));
+}
+
+const GLYPH: Record<string, string> = { Shift: "⇧", Alt: "⌥", Ctrl: "⌃", Cmd: "⌘", CmdOrCtrl: "⌘", Enter: "↩", Backspace: "⌫" };
+const WORD: Record<string, string> = { CmdOrCtrl: "Ctrl", Cmd: "Ctrl", Enter: "Enter", Backspace: "Backspace" };
+
+/** A shortcut as a menu shows it: "⇧⌘O" on a Mac, "Ctrl+Shift+O" elsewhere. */
+export function acceleratorText(accelerator: string, mac: boolean): string {
+  const parts = accelerator.split("+");
+  if (mac) {
+    const key = parts.pop()!;
+    // The order every Mac menu uses: ⌃ ⌥ ⇧ ⌘, then the key.
+    const order = ["Ctrl", "Alt", "Shift", "Cmd", "CmdOrCtrl"];
+    return [...parts].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((p) => GLYPH[p] ?? p).join("") + (GLYPH[key] ?? key);
+  }
+  const words = parts.map((p) => WORD[p] ?? p);
+  // Ctrl first, once (⌃⌘S is a Mac-only shortcut and never shown elsewhere).
+  return [...new Set(["Ctrl", ...words].filter((w) => words.includes(w)))].join("+");
 }
 
 /** Commands whose keys are a text field's own while one is being typed in (⌘Z, ⌘↩, ⌘⌫). */

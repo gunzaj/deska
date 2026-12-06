@@ -64,6 +64,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["⌘", "⇧", "O"], "Open on GitHub"],
       [["⌘", "⇧", "A"], "Add to Tasks"],
       [["⌘", "⇧", "M"], "Move to sprint"],
+      [["⌘", "C"], "Copy the row: text, GitHub address and link"],
       [["⌘", "⌥", "C"], "Copy link"],
       [["⌘", "⇧", "C"], "Copy number"],
       [["⌘", "⇧", "W"], "Watch, or stop watching"],
@@ -93,7 +94,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
   },
   {
     title: "Task lists",
-    keys: [...TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]), [["⌘", "↵"], "Complete the focused or open task"], [["⌘", "⌫"], "Delete the focused or open task (Undo brings it back)"]],
+    keys: [...TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]), [["⌘", "↵"], "Complete the focused or open task"], [["⌘", "⌫"], "Delete the focused or open task (Undo brings it back)"], [["Right-click"], "The row's menu"]],
   },
 ];
 

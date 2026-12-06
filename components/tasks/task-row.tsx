@@ -82,14 +82,14 @@ function TaskRowView({
       onDragStart={(e) => {
         // Every open task can be dragged onto the sidebar; only manual lists also reorder.
         e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
-        e.dataTransfer.effectAllowed = "move";
+        // Moves inside Deska; another app takes a copy of its title.
+        e.dataTransfer.effectAllowed = "copyMove";
         if (!drag) return;
         // A drag that began on the touch handle is the handle's own (a mouse would start both).
         if (handleDown.current) {
           e.preventDefault();
           return;
         }
-        e.dataTransfer.effectAllowed = "move";
         drag.onDragStart();
       }}
       // A drag dropped outside the list must not leave a stale drag behind for the next drop.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrangeSidebar, DEFAULT_FAVORITES, dropItem, toggleFavorite, type Keyed } from "@/lib/client/sidebar-items";
+import { arrangeSidebar, DEFAULT_FAVORITES, dropItem, setItemHidden, toggleFavorite, type Keyed } from "@/lib/client/sidebar-items";
 import { prefsSchema, type SidebarLayout, type SidebarSection } from "@/lib/tasks/model";
 
 const item = (key: string, home: SidebarSection): Keyed => ({ key, home });
@@ -111,7 +111,35 @@ describe("sidebar drag and drop", () => {
   });
 });
 
+describe("Hide from Sidebar (DESIGN-PASS-2 §6)", () => {
+  it("a hidden page is in neither Favorites nor its section, and comes back where it was", () => {
+    const hidden = layout({ hiddenItems: setItemHidden(null, "/triage", true, exists) });
+    expect(keys(hidden).favorites).toEqual(["/home", "/my", "/watching"]);
+    expect(keys(hidden).sections.workspace).toEqual(["/issues", "/epics"]);
+    const shown = layout({ hiddenItems: setItemHidden(hidden, "/triage", false, exists) });
+    expect(keys(shown)).toEqual(keys(null));
+  });
+
+  it("hiding a project leaves the others in their order", () => {
+    const hidden = layout({ hiddenItems: setItemHidden(null, "/tasks/p/b", true, exists) });
+    expect(keys(hidden).sections.projects).toEqual(["/tasks/p/a", "/tasks/p/c"]);
+  });
+
+  it("hiding twice stores the key once; the key of a deleted project is dropped, a built-in page's is kept", () => {
+    const once = setItemHidden(layout({ hiddenItems: ["/tasks/p/a"] }), "/tasks/p/a", true, exists);
+    expect(once).toEqual(["/tasks/p/a"]);
+    // Backlog is built in, and shown only while a Sprint field is mapped.
+    expect(setItemHidden(layout({ hiddenItems: ["/tasks/p/gone", "/backlog"] }), "/epics", true, exists)).toEqual(["/backlog", "/epics"]);
+  });
+});
+
 describe("stored sidebar layout", () => {
+  it("accepts hidden items", () => {
+    expect(prefsSchema.safeParse({ sidebar: { order: [], hidden: [], hiddenItems: ["/epics", "/tasks/p/a"] } }).success).toBe(true);
+    expect(prefsSchema.safeParse({ sidebar: { order: [], hidden: [], hiddenItems: [""] } }).success).toBe(false);
+  });
+
+
   it("accepts favorites and item orders, and layouts stored before they existed", () => {
     expect(prefsSchema.safeParse({ sidebar: { order: [], hidden: [] } }).success).toBe(true);
     expect(prefsSchema.safeParse({ sidebar: { order: [], hidden: [], favorites: ["/home"], items: { projects: ["/tasks/p/a"] } } }).success).toBe(true);

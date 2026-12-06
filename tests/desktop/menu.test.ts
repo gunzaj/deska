@@ -2,7 +2,7 @@
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import { itemsById, menuTemplate, rolesIn, type MenuDeps } from "@/desktop/menu";
-import { DEFAULT_MENU_STATE, GO_PAGES, MENU_COMMANDS, SHORTCUTS, type MenuState } from "@/desktop/menu-state";
+import { DEFAULT_MENU_STATE, GO_PAGES, MENU_COMMANDS, ROW_ONLY_COMMANDS, SHORTCUTS, type MenuState } from "@/desktop/menu-state";
 
 const deps = (over: Partial<MenuDeps> = {}): MenuDeps => ({
   appName: "Deska",
@@ -52,7 +52,8 @@ describe("the menu bar", () => {
 
   it("every command the page can run is in a menu, and every Go page", () => {
     const ids = [...itemsById(withState({ issue: ISSUE, task: { done: false }, ...OPTIONS })).keys()];
-    for (const command of MENU_COMMANDS) expect(ids.some((id) => id === command || id.startsWith(`${command}:`)), command).toBe(true);
+    // All but the ones that are about the thing under the pointer, which its right-click menu has (DP3).
+    for (const command of MENU_COMMANDS) expect(ids.some((id) => id === command || id.startsWith(`${command}:`)), command).toBe(!ROW_ONLY_COMMANDS.includes(command));
     for (const page of GO_PAGES) expect(ids, page.id).toContain(`go:${page.id}`);
   });
 

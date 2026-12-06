@@ -17,6 +17,8 @@ import { NotificationsProvider } from "../tasks/notifications";
 import { TasksProvider } from "../tasks/store";
 import { useAppData } from "./provider";
 import { CommandCenter } from "./commands";
+import { ContextMenuProvider } from "./context-menu";
+import { RowMenus } from "./row-menus";
 import { CommandPalette } from "./palette";
 import { PanelDismiss } from "./panel-dismiss";
 import { GlobalShortcuts } from "./shortcuts";
@@ -47,6 +49,7 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
             <SnoozeProvider>
             <DefaultScopeProvider>
             <WatchProvider>
+            <ContextMenuProvider>
             <div className="flex h-dvh overflow-hidden" data-app-shell data-sidebar={sidebarShown ? "shown" : "hidden"}>
               <aside className={`hidden w-[232px] shrink-0 flex-col ${sidebarShown ? "md:flex" : ""}`} data-app-sidebar>
                 {/* The Mac window's title bar runs through here: room for the traffic lights, and a place to drag the window by. */}
@@ -87,7 +90,9 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
               <CreateIssue />
               <CommandPalette />
               <GlobalShortcuts />
+              <RowMenus />
             </div>
+            </ContextMenuProvider>
             </WatchProvider>
             </DefaultScopeProvider>
             </SnoozeProvider>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { HELP_EVENT } from "./palette";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { longAgo, plainName } from "@/lib/client/format";
 import { syncWarning, syncWarningTitle } from "@/lib/client/sync-health";
 import { Icon, Logo, type IconName } from "../icons";
@@ -14,7 +14,12 @@ import { RambleDialog } from "../tasks/ramble";
 import { SaveTaskViewDialog } from "../tasks/task-views";
 import { useTaskDrop } from "../tasks/drop";
 import type { DropTarget } from "@/lib/client/task-drop";
-import { arrangeSidebar, CURRENT_KEY, dropItem, NAV_DRAG_TYPE, toggleFavorite, type SidebarList } from "@/lib/client/sidebar-items";
+import { arrangeSidebar, CURRENT_KEY, dropItem, NAV_DRAG_TYPE, setItemHidden, toggleFavorite, type SidebarList } from "@/lib/client/sidebar-items";
+import { sidebarPageMenu, sidebarProjectMenu, type RowMenuPick } from "@/desktop/row-menus";
+import { SectionDialog } from "../tasks/sections";
+import { useToast } from "../ui/toast";
+import { useContextMenu } from "./context-menu";
+import { useTabs } from "./tabs";
 import { useWatchlist } from "../watch/store";
 import { useDefaultScope } from "./team-scope";
 import { primaryDimension, sprintOn } from "@/lib/client/explorer";
@@ -57,6 +62,8 @@ const NavDndContext = createContext<{
   drop: (at: DropAt) => void;
   end: () => void;
   toggle: (key: string) => void;
+  /** What was chosen from an item's right-click menu (DESIGN-PASS-2 §6). */
+  pick: (item: NavItem, pick: RowMenuPick) => void;
 } | null>(null);
 
 function useNavDnd() {
@@ -84,6 +91,8 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
   const dnd = useNavDnd();
   const favorite = list === "favorites";
   const labelId = useId();
+  const showMenu = useContextMenu();
+  const isProject = item.drop?.kind === "project";
   // An item moves inside its own list, into Favorites, or from Favorites back to its section.
   const accepts = (e: DragEvent) => Boolean(dnd.drag) && isNavDrag(e) && (favorite || list === dnd.drag!.home);
   const line = dnd.over?.list === list && dnd.over.key === item.key ? (dnd.over.after ? "after" : "before") : null;
@@ -91,6 +100,10 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
     <div
       className="group/row relative"
       data-nav-item={item.key}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        void showMenu(e, isProject ? sidebarProjectMenu() : sidebarPageMenu({ favorite }), item.label).then((pick) => pick && dnd.pick(item, pick));
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(NAV_DRAG_TYPE, item.key);
@@ -248,8 +261,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const [newLabel, setNewLabel] = useState(false);
   const [saveView, setSaveView] = useState(false);
   const [ramble, setRamble] = useState(false);
-  const { layout, sections, saveItems } = useSidebarLayout();
+  const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
+  // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
+  const layoutNow = useRef(layout);
+  layoutNow.current = layout;
   const [customize, setCustomize] = useState(false);
+  const [renameProject, setRenameProject] = useState<string | null>(null);
+  const [sectionFor, setSectionFor] = useState<string | null>(null);
+  const tabs = useTabs();
+  const { toast } = useToast();
   const inDrawer = Boolean(onNavigate);
   useEffect(() => {
     // The desktop sidebar stays mounted (hidden) on mobile and answers the
@@ -330,7 +350,36 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     },
     end: endDrag,
     toggle: (key: string) => void saveItems(toggleFavorite(layout, shown().favorites, key, exists)),
+    pick: (item: NavItem, pick: RowMenuPick) => {
+      const project = item.drop?.kind === "project" ? item.drop.id : null;
+      switch (pick.command) {
+        case "page.openTab":
+          tabs?.open(item.href, false);
+          return;
+        case "sidebar.favorite":
+          void saveItems(toggleFavorite(layout, shown().favorites, item.key, exists));
+          return;
+        case "sidebar.hide":
+          void saveHiddenItems(setItemHidden(layout, item.key, true, exists));
+          toast({ message: `“${item.label}” is hidden from the sidebar. ⌘K still opens it.`, action: { label: "Undo", name: "Hide from Sidebar", run: () => void saveHiddenItems(setItemHidden(layoutNow.current, item.key, false, exists)) } });
+          return;
+        case "sidebar.customize":
+          setCustomize(true);
+          return;
+        case "project.rename":
+          if (project) setRenameProject(project);
+          return;
+        case "project.addSection":
+          if (project) setSectionFor(project);
+          return;
+      }
+    },
   };
+  // Hidden one by one: listed in Customize Sidebar, where each can be shown again.
+  const hiddenItems = (layout?.hiddenItems ?? []).flatMap((key) => {
+    const item = items.find((i) => i.key === key);
+    return item ? [{ key, label: item.label }] : [];
+  });
 
   /** The Tasks heading carries the task actions. */
   const taskActions = (
@@ -477,7 +526,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <NewLabelDialog open={newLabel} onClose={() => setNewLabel(false)} />
         <SaveTaskViewDialog open={saveView} onClose={() => setSaveView(false)} />
         <RambleDialog open={ramble} onClose={() => setRamble(false)} />
-        <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} />
+        <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} hiddenItems={hiddenItems} onShowItem={(key) => void saveHiddenItems(setItemHidden(layout, key, false, exists))} />
+        <ProjectDialog open={renameProject != null} onClose={() => setRenameProject(null)} project={projects.find((p) => p.id === renameProject)} />
+        {sectionFor && <SectionDialog open onClose={() => setSectionFor(null)} projectId={sectionFor} />}
       </nav>
 
       <div className="mt-2 space-y-1.5 border-t border-line pt-2.5">

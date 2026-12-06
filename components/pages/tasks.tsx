@@ -10,6 +10,7 @@ import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
+import { useTextDrop } from "../tasks/drop";
 import { ColorDot, LabelDialog, ProjectDialog } from "../tasks/organize";
 import { DeleteSectionDialog, movedPosition, SectionDialog, SectionMenu } from "../tasks/sections";
 import { endPosition } from "@/lib/client/task-order";
@@ -51,6 +52,8 @@ type ViewDef = {
   /** Manual drag-and-drop order within the single group. */
   manual?: boolean;
   hideProject?: boolean;
+  /** Text dropped on the page opens Quick Add with it (Inbox, DESIGN-PASS-2 §6). */
+  textDrop?: boolean;
   empty: { title: string; hint: string; icon: IconName };
   banner?: ReactNode;
   actions?: ReactNode;
@@ -96,6 +99,7 @@ function TaskList({ def }: { def: ViewDef }) {
   const { toast } = useToast();
   const [showDone, setShowDone] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const textDrop = useTextDrop(def.textDrop === true);
   // Roving focus (U2): the row Tab reaches.
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -231,6 +235,8 @@ function TaskList({ def }: { def: ViewDef }) {
         </>
       }
     >
+      {/* Inbox takes text dropped from another app, or an issue row: Quick Add opens with it. */}
+      <div {...(def.textDrop ? textDrop.handlers : {})} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
       <TaskErrorBanner />
       {def.banner}
       {!loaded ? (
@@ -319,6 +325,7 @@ function TaskList({ def }: { def: ViewDef }) {
         </>
       )}
       {loaded && def.footer}
+      </div>
     </Page>
   );
 }
@@ -352,6 +359,7 @@ export function TaskInboxPage() {
     filter: (t) => t.projectId == null && (!label || t.labels.includes(label)),
     group: (open, c) => overdueSplit(open, c.today, "Upcoming & no date"),
     prefill: () => ({ projectId: null }),
+    textDrop: true,
     empty: { title: "Inbox zero", hint: "Tasks without a project show up here.", icon: "inbox" },
     actions: (
       <>

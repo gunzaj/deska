@@ -262,7 +262,14 @@ export type SidebarSection = (typeof SIDEBAR_SECTIONS)[number];
  * listed keep their default order after the listed ones. Both are optional, so
  * layouts stored before favorites existed stay valid.
  */
-export type SidebarLayout = { order: SidebarSection[]; hidden: SidebarSection[]; favorites?: string[]; items?: Partial<Record<SidebarSection, string[]>> };
+export type SidebarLayout = {
+  order: SidebarSection[];
+  hidden: SidebarSection[];
+  favorites?: string[];
+  items?: Partial<Record<SidebarSection, string[]>>;
+  /** Pages and projects taken out of the sidebar one by one (right-click › Hide from Sidebar). ⌘K still reaches them. */
+  hiddenItems?: string[];
+};
 const sidebarSection = z.enum(SIDEBAR_SECTIONS);
 const sidebarKeys = z.array(z.string().min(1).max(200)).max(500);
 const sidebarSchema = z
@@ -271,6 +278,7 @@ const sidebarSchema = z
     hidden: z.array(sidebarSection).max(SIDEBAR_SECTIONS.length * 2),
     favorites: sidebarKeys.optional(),
     items: z.object(Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, sidebarKeys.optional()])) as Record<SidebarSection, z.ZodOptional<typeof sidebarKeys>>).strict().optional(),
+    hiddenItems: sidebarKeys.optional(),
   })
   .strict();
 

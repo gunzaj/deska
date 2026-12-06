@@ -9,7 +9,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { APPEARANCES, GO_PAGES, TASK_SCHEDULES, type Appearance, type MenuCommand, type MenuState, type TaskSchedule } from "@/desktop/menu-state";
 import { isSelection, issueTargets, listTarget, subscribeListTarget } from "@/lib/client/command-target";
-import { COMMAND_EVENT, goPath, isGoPage, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail } from "@/lib/client/commands";
+import { INBOX_OPTION } from "@/desktop/row-menus";
+import { COMMAND_EVENT, goPath, isGoPage, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn } from "@/lib/client/commands";
+import { issueClip, taskClip, writeClip, type RowClip } from "@/lib/client/row-clipboard";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { sprintOn } from "@/lib/client/explorer";
 import { reschedule } from "@/lib/client/reschedule";
@@ -37,8 +39,6 @@ import { useAppData, useAppTheme } from "./provider";
 import { useOpenIssueInTab, useTabs } from "./tabs";
 import { useTasksOnly } from "./tasks-only";
 
-/** Task › Move to Project › Inbox: a task without a project. */
-export const INBOX_OPTION = "inbox";
 /** Open in New Tab and Open on GitHub stop here: nobody means sixty tabs. */
 const OPEN_MAX = 10;
 /** Shortcuts another key handler already answers (the tab strip, the palette). The menu items still run here. */
@@ -106,20 +106,19 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
   // The issue being read: the side panel's, or the issue page's.
   const openNumber = parseIssueNumber(params.get(PEEK_PARAM)) ?? issueOfUrl(path);
   const openOne = !tasksOnly && openNumber != null ? (byNumber.get(openNumber) ?? null) : null;
-  const targets = useMemo(() => (tasksOnly ? [] : issueTargets(list, openOne)), [tasksOnly, list, openOne]);
-  const one = targets.length === 1 ? targets[0]! : null;
-  const watched = targets.length > 0 && targets.every((i) => isWatching("issue", i.nodeId));
+  const shownTargets = useMemo(() => (tasksOnly ? [] : issueTargets(list, openOne)), [tasksOnly, list, openOne]);
+  const allWatched = (issues: readonly ClientIssue[]) => issues.length > 0 && issues.every((i) => isWatching("issue", i.nodeId));
 
   // The task: the focused row, else the one open in the panel.
   const taskId = focus.task ?? params.get(TASK_PARAM);
-  const task = taskId ? (tasks.find((t) => t.id === taskId) ?? null) : null;
+  const shownTask = taskId ? (tasks.find((t) => t.id === taskId) ?? null) : null;
 
   const [closing, setClosing] = useState<ClientIssue | null>(null);
 
   /** Whether a command has something to act on. A shortcut with nothing to do is left to the page. */
   const can = (command: MenuCommand): boolean => {
-    if (command.startsWith("issue.") && command !== "issue.new") return targets.length > 0;
-    if (command.startsWith("task.") && command !== "task.new") return task != null;
+    if (command.startsWith("issue.") && command !== "issue.new") return shownTargets.length > 0;
+    if (command.startsWith("task.") && command !== "task.new") return shownTask != null;
     if (command === "undo") return undoName != null;
     if (command === "redo") return redoName != null;
     // In a browser ⌘F stays the browser's own unless this page has a list to search.
@@ -146,7 +145,41 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
   };
   const several = (n: number, one: string, many: string) => (n === 1 ? one : `${n} ${many}`);
 
-  const run = (command: MenuCommand, arg?: string) => {
+  /** A copy this component asked for: the next `copy` event carries it, whatever is focused. */
+  const copying = useRef<RowClip | null>(null);
+  /**
+   * Copy rows in the three formats (§6). Through the page's own Copy, so the
+   * address goes along as a URL; where the page may not start a copy (no user
+   * gesture), the text and the link still go through the clipboard API.
+   */
+  const copyRows = (clip: RowClip, message: string) => {
+    copying.current = clip;
+    let done = false;
+    try {
+      done = document.execCommand("copy");
+    } catch {
+      done = false;
+    }
+    const taken = copying.current === null;
+    copying.current = null;
+    if (done && taken) {
+      toast({ message });
+      return;
+    }
+    const items = typeof ClipboardItem === "undefined" ? null : [new ClipboardItem({ "text/plain": new Blob([clip.text], { type: "text/plain" }), "text/html": new Blob([clip.html], { type: "text/html" }) })];
+    void (items ? navigator.clipboard.write(items) : navigator.clipboard.writeText(clip.text)).then(
+      () => toast({ message }),
+      () => toast({ kind: "error", message: "Could not copy: the clipboard is not available." }),
+    );
+  };
+
+  const run = (command: MenuCommand, arg?: string, on?: CommandOn) => {
+    // A right-click names its rows; anything else acts on what is selected, open or focused.
+    const targets = on?.issues ? on.issues.map((n) => byNumber.get(n)).filter((i): i is ClientIssue => i != null) : shownTargets;
+    const one = targets.length === 1 ? targets[0]! : null;
+    const watched = allWatched(targets);
+    const bulk = !on?.issues && isSelection(list);
+    const task = on?.task ? (tasks.find((t) => t.id === on.task) ?? null) : shownTask;
     switch (command) {
       // File
       case "task.new":
@@ -243,7 +276,7 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
         if (!targets.length || refuseWrite()) return;
         if (command === "issue.sprint" && !sprintOn(meta)) return;
         const field = command === "issue.assign" ? "assignees" : "release";
-        if (isSelection(list)) requestBulk({ menu: command === "issue.assign" ? "assign" : "release" });
+        if (bulk) requestBulk({ menu: command === "issue.assign" ? "assign" : "release" });
         else if (one) withIssueShown(one, () => openPicker(one.nodeId, field));
         return;
       }
@@ -251,7 +284,7 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
       case "issue.status": {
         const field = command === "issue.priority" ? "priority" : "status";
         if (!targets.length || !arg || !meta.fields[field].some((o) => o.id === arg) || refuseWrite()) return;
-        if (isSelection(list)) requestBulk({ menu: field, choose: arg });
+        if (bulk) requestBulk({ menu: field, choose: arg });
         else if (one) void edit(one, field, arg);
         return;
       }
@@ -312,6 +345,9 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
         });
         return;
       }
+      case "task.copy":
+        if (task) copyRows(taskClip([task]), `Copied “${task.title}”`);
+        return;
       case "task.delete": {
         if (!task) return;
         const { id } = task;
@@ -325,14 +361,47 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
   };
 
   // Listeners are set once; they run whatever this render knows.
-  const latest = useRef({ run, can });
-  latest.current = { run, can };
+  /** ⌘C with no text selected: the focused task, else the issues a command would act on. */
+  const rowClip = (): { clip: RowClip; message: string } | null => {
+    const sel = window.getSelection();
+    if ((sel && !sel.isCollapsed) || isTextField(document.activeElement) || document.querySelector('[aria-modal="true"]')) return null;
+    if (shownTask && focus.task === shownTask.id) return { clip: taskClip([shownTask]), message: `Copied “${shownTask.title}”` };
+    if (shownTargets.length) return { clip: issueClip(shownTargets), message: several(shownTargets.length, `Copied #${shownTargets[0]!.number}`, "issues copied") };
+    return shownTask ? { clip: taskClip([shownTask]), message: `Copied “${shownTask.title}”` } : null;
+  };
+
+  const latest = useRef({ run, can, rowClip });
+  latest.current = { run, can, rowClip };
+
+  // ⌘C and Edit › Copy on a row (§6): text, address and link at once.
+  useEffect(() => {
+    const onCopy = (e: ClipboardEvent) => {
+      if (e.defaultPrevented || !e.clipboardData) return;
+      const asked = copying.current;
+      copying.current = null;
+      const row = asked ? { clip: asked, message: null } : latest.current.rowClip();
+      if (!row) return;
+      writeClip(e.clipboardData, row.clip);
+      e.preventDefault();
+      if (row.message) toast({ message: row.message });
+    };
+    // Copy is only offered with a selection unless the page says it has something to copy.
+    const onBeforeCopy = (e: Event) => {
+      if (copying.current || latest.current.rowClip()) e.preventDefault();
+    };
+    document.addEventListener("copy", onCopy);
+    document.addEventListener("beforecopy", onBeforeCopy);
+    return () => {
+      document.removeEventListener("copy", onCopy);
+      document.removeEventListener("beforecopy", onBeforeCopy);
+    };
+  }, [toast]);
 
   // The menu bar and anything on the page that names a command.
   useEffect(() => {
     const onEvent = (e: Event) => {
       const d = (e as CustomEvent<CommandDetail>).detail;
-      latest.current.run(d.command, d.arg);
+      latest.current.run(d.command, d.arg, d.on);
     };
     window.addEventListener(COMMAND_EVENT, onEvent);
     const off = window.deska?.menu?.onCommand((command, arg) => latest.current.run(command, arg));
@@ -367,8 +436,8 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
     tasksOnly,
     writes: meta.writeMode,
     editing: focus.editing,
-    issue: targets.length ? { count: targets.length, watched, open: targets[0]!.state === "open" } : null,
-    task: task ? { done: Boolean(task.completedAt) } : null,
+    issue: shownTargets.length ? { count: shownTargets.length, watched: allWatched(shownTargets), open: shownTargets[0]!.state === "open" } : null,
+    task: shownTask ? { done: Boolean(shownTask.completedAt) } : null,
     tabs: { count: tabsState?.tabs.length ?? 1, canReopen: (tabsState?.closed.length ?? 0) > 0 },
     sidebarShown,
     appearance: theme,
