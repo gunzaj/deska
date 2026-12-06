@@ -100,6 +100,7 @@ export function ComposeForm({
   onCancel,
   onCreated,
   error,
+  footerHint,
 }: {
   projects: TaskProject[];
   labels: TaskLabel[];
@@ -114,6 +115,8 @@ export function ComposeForm({
   onCreated: (id: string) => void;
   /** A save failure the caller shows (the in-app store has its own banner). */
   error?: ReactNode;
+  /** In place of the examples in the footer (the Quick Add panel says where the task goes). */
+  footerHint?: string;
 }) {
   // Links attached outside the text: the item quick add was opened from, or picked by hand.
   const [attached, setAttached] = useState<number[]>([]);
@@ -381,9 +384,15 @@ export function ComposeForm({
         </p>
       )}
       <div className="flex items-center gap-1.5 border-t border-line px-3 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-dxs text-faint">
-          <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
-        </span>
+        {footerHint ? (
+          <span className="min-w-0 flex-1 truncate text-dxs text-faint" data-footer-hint>
+            {footerHint}
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-dxs text-faint">
+            <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
+          </span>
+        )}
         <button
           type="button"
           onClick={() => void assist.run(text, { today, now, tz })}

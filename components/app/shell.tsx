@@ -27,18 +27,46 @@ import { StatusBanners } from "./status-banner";
 import { ConnectionBanner, ConnectionProvider } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
+import { initUiState, parseUiState, setUiState, uiState } from "@/lib/client/ui-state";
+import { MainWindowLinks, SettingsWindowLinks, SettingsWindowProvider } from "./settings-window";
 
 /**
  * Linear-style frame: a quiet sidebar on the page colour and the content in an
  * inset raised panel. On narrow screens the sidebar becomes a drawer.
  */
-export function AppShell({ children, savedTabs = null, persistTabs = false }: { children: ReactNode; savedTabs?: unknown; persistTabs?: boolean }) {
+export function AppShell({
+  children,
+  savedTabs = null,
+  persistTabs = false,
+  savedUi = null,
+  settingsWindow = false,
+}: {
+  children: ReactNode;
+  savedTabs?: unknown;
+  persistTabs?: boolean;
+  /** Where the window was last time (the desktop app); null in a browser, which keeps it in `localStorage`. */
+  savedUi?: unknown;
+  /** The desktop app's Settings window: Settings and nothing else, with no sidebar and no tabs. */
+  settingsWindow?: boolean;
+}) {
+  // Before anything below reads it (the Home tab, ⌘K's recent issues).
+  initUiState(savedUi);
   const [drawer, setDrawer] = useState(false);
-  // View › Hide Sidebar (⌃⌘S). Kept for this window's life; DP4 remembers it across launches.
-  const [sidebarShown, setSidebarShown] = useState(true);
+  // View › Hide Sidebar (⌃⌘S), remembered across launches. The server draws it shown or hidden as saved; a browser reads its own storage once it is up.
+  const [sidebarShown, setSidebarShown] = useState(() => !(savedUi != null && parseUiState(savedUi).sidebarHidden));
+  useEffect(() => {
+    if (savedUi == null && uiState().sidebarHidden) setSidebarShown(false);
+  }, [savedUi]);
+  const toggleSidebar = () =>
+    setSidebarShown((shown) => {
+      setUiState({ sidebarHidden: shown });
+      return !shown;
+    });
   const path = usePathname();
   const tasksOnly = useTasksOnly();
   useEffect(() => setDrawer(false), [path]);
+
+  if (settingsWindow) return <SettingsWindowShell>{children}</SettingsWindowShell>;
 
   return (
     <TabsProvider saved={savedTabs} persist={persistTabs}>
@@ -84,7 +112,8 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
                 <IssuePeek />
                 <TaskPeek />
                 <PanelDismiss />
-                <CommandCenter sidebarShown={sidebarShown} onToggleSidebar={() => setSidebarShown((s) => !s)} />
+                <CommandCenter sidebarShown={sidebarShown} onToggleSidebar={toggleSidebar} />
+                <MainWindowLinks />
               </Suspense>
               <ComposeTask />
               <CreateIssue />
@@ -101,6 +130,42 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
       </EditsProvider>
     </ConnectionProvider>
     </TabsProvider>
+  );
+}
+
+/**
+ * The Settings window (DESIGN-PASS-2 D-09): the same data and stores as the
+ * main window, so every settings page works as it does there, and none of its
+ * frame. Its one tab is never saved: the main window's tabs are what a relaunch
+ * restores.
+ */
+function SettingsWindowShell({ children }: { children: ReactNode }) {
+  return (
+    <SettingsWindowProvider value>
+      <TabsProvider saved={null} persist={false}>
+        <ConnectionProvider>
+          <EditsProvider>
+            <TasksProvider>
+              <NotificationsProvider>
+                <SnoozeProvider>
+                  <DefaultScopeProvider>
+                    <WatchProvider>
+                      <div className="flex h-dvh flex-col overflow-hidden bg-surface" data-settings-window>
+                        {children}
+                      </div>
+                      <Suspense>
+                        <TabUrlSync />
+                        <SettingsWindowLinks />
+                      </Suspense>
+                    </WatchProvider>
+                  </DefaultScopeProvider>
+                </SnoozeProvider>
+              </NotificationsProvider>
+            </TasksProvider>
+          </EditsProvider>
+        </ConnectionProvider>
+      </TabsProvider>
+    </SettingsWindowProvider>
   );
 }
 

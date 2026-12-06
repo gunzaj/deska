@@ -15,6 +15,18 @@ const bridge: DeskaBridge = {
     set: (patch) => invoke("deska:desktop-set", patch && typeof patch === "object" ? { ...patch } : {}),
     chooseBackupFolder: () => invoke("deska:backup-folder-choose"),
     clearBackupFolder: () => invoke("deska:backup-folder-clear"),
+    testNotification: () => invoke("deska:desktop-test-notification"),
+    reveal: (what) => invoke("deska:desktop-reveal", String(what)),
+  },
+  settings: {
+    open: (path) => invoke("deska:settings-open", path === undefined ? undefined : String(path)),
+    resize: (height) => invoke("deska:settings-resize", Number(height)),
+    openInMain: (path) => invoke("deska:settings-open-in-main", String(path)),
+  },
+  onNavigate: (listener) => {
+    const handler = (_e: unknown, path: unknown) => typeof path === "string" && path.startsWith("/") && listener(path);
+    ipcRenderer.on("deska:navigate", handler);
+    return () => void ipcRenderer.removeListener("deska:navigate", handler);
   },
   quickAdd: { close: () => invoke("deska:quick-add-close"), resize: (height) => invoke("deska:quick-add-resize", Number(height)) },
   onOpenTask: (listener) => {
@@ -81,5 +93,5 @@ const bridge: DeskaBridge = {
 
 contextBridge.exposeInMainWorld(
   "deska",
-  Object.freeze({ ...bridge, menu: Object.freeze(bridge.menu), contextMenu: Object.freeze(bridge.contextMenu), token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
+  Object.freeze({ ...bridge, menu: Object.freeze(bridge.menu), contextMenu: Object.freeze(bridge.contextMenu), token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), settings: Object.freeze(bridge.settings), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
 );

@@ -526,6 +526,8 @@ test.describe("desktop shell", () => {
       const themeSaved = first.win.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
       await first.win.getByRole("radio", { name: "Dark" }).click();
       expect((await themeSaved).status()).toBe(200);
+      // Native UI follows it (design pass 2, D-04): menus, alerts and the window's material.
+      await expect.poll(() => first.app.evaluate(({ nativeTheme }) => nativeTheme.themeSource), { timeout: 15_000 }).toBe("dark");
     } finally {
       await first.app.close();
     }
@@ -539,6 +541,7 @@ test.describe("desktop shell", () => {
       const list = (Array.isArray(views) ? views : (views.views ?? [])) as { id: string; name: string }[];
       expect(list.find((v) => v.id === saved.id)?.name).toBe(view.name);
       await expect(second.win.locator("html")).toHaveAttribute("data-theme", "dark");
+      expect(await second.app.evaluate(({ nativeTheme }) => nativeTheme.themeSource)).toBe("dark");
 
       // Disconnect: the token file goes, the app is back at onboarding, and the API has no user.
       await second.win.goto(`${second.origin}/settings/github`);

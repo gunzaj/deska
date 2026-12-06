@@ -224,12 +224,13 @@ export type Launched = { app: ElectronApplication; win: Page; origin: string; lo
 /**
  * `envTarget`: also set GITHUB_REPO / _ORG / _PROJECT_NUMBER (tests may; the
  * token check uses them until a project is chosen). Without it the app knows
- * only what onboarding step 2 stores (D4).
+ * only what onboarding step 2 stores (D4). `env`: more variables for this
+ * launch (a test hook such as DESKA_TEST_CRASH_ANSWER).
  */
 export async function launch(
   userData: string,
   github: MockGitHub,
-  opts: { seed?: string; envTarget?: boolean; ghDir?: string; beforeWindow?: (app: ElectronApplication) => Promise<void> } = {},
+  opts: { seed?: string; envTarget?: boolean; ghDir?: string; beforeWindow?: (app: ElectronApplication) => Promise<void>; env?: Record<string, string> } = {},
 ): Promise<Launched> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("DESKA_") && !k.startsWith("GITHUB_")) env[k] = v;
@@ -242,6 +243,7 @@ export async function launch(
     // so no test can reach a real GitHub CLI.
     DESKA_TEST_PATH: opts.ghDir ?? path.join(userData, "no-gh"),
     ...(opts.envTarget === false ? {} : { GITHUB_REPO: "acme/widgets", GITHUB_ORG: "acme", GITHUB_PROJECT_NUMBER: "7" }),
+    ...opts.env,
   });
   const exe = packagedApp();
   const args = ["--use-mock-keychain"];

@@ -7,11 +7,16 @@ import { randomBytes } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
-import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, Tray, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type TodaySummary } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
-import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
+import { aboutPanelOptions, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./about";
+import { crashLogLine, crashSheet, isCrash, RESTART, type Stopped } from "./crash";
+import { dockMenuTemplate } from "./dock-menu";
+import { centreOn, quickAddOptions } from "./quick-add-panel";
+import { appPath, settingsHeight, settingsPath, settingsWindowOptions, SETTINGS_UA_TAG, SETTINGS_WIDTH } from "./settings-window";
+import { parseTodaySummary, trayGlyph, trayMenuTemplate, trayTitle } from "./tray";
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { textContextMenu } from "./context-menu";
 import { menuTemplate } from "./menu";
@@ -19,7 +24,7 @@ import { DEFAULT_MENU_STATE, isMenuCommand, parseCommandArg, type Appearance, ty
 import { rowMenuTemplate, type RowMenuItem, type RowMenuPick } from "./row-menus";
 import { classifyUrl, historyStepOf, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs } from "./prefs";
-import { actionRequest } from "./reminder-notification";
+import { actionRequest, reminderOptions, todayInFront } from "./reminder-notification";
 import { secretStore } from "./secrets";
 import { installPermissions } from "./permissions";
 import { registerIpc as installIpc } from "./ipc";
@@ -102,11 +107,48 @@ function buildInfo(): BuildInfo {
   return stamped;
 }
 
+/** The native About panel (§7.5). Its text is set once at launch; Releases are under Help › Release Notes. */
 function showAbout() {
-  const d = aboutDetails(app.getVersion(), buildInfo());
-  const opts = { type: "info" as const, title: d.title, message: d.message, detail: d.detail, buttons: [d.releasesButton, "OK"], defaultId: 1, cancelId: 1, noLink: true };
-  void (mainWindow ? dialog.showMessageBox(mainWindow, opts) : dialog.showMessageBox(opts)).then((r) => {
-    if (r.response === 0) void shell.openExternal(RELEASES_URL);
+  app.showAboutPanel();
+}
+
+// --- "Deska stopped unexpectedly" (DESIGN-PASS-2 §7.6) ---------------------------
+
+let crashSheetOpen = false;
+/** Tests answer the sheet without macOS showing it; only with a throwaway profile. */
+const testCrashAnswer = () => (process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_CRASH_ANSWER : undefined);
+
+/**
+ * One sheet for the local server stopping and for a window's page crashing.
+ * Restart reloads the window whose page stopped; a stopped server needs a new
+ * port, secret and cookie, so the whole app starts again (its tabs come back).
+ */
+function showCrash(what: Stopped, detail: { code?: number | null; reason?: string }, win?: BrowserWindow) {
+  log(crashLogLine(what, detail));
+  if (crashSheetOpen || quitting) return;
+  crashSheetOpen = true;
+  log(`crash sheet shown: ${what}`);
+  const answer = (restart: boolean) => {
+    crashSheetOpen = false;
+    if (restart && what === "window") {
+      if (win && !win.isDestroyed()) win.webContents.reload();
+      return;
+    }
+    if (restart) app.relaunch();
+    // A stopped server has nothing left to close; a stopped page leaves the server to shut down cleanly.
+    if (what === "server") quitNow(restart ? 0 : 1);
+    else app.quit();
+  };
+  const test = testCrashAnswer();
+  if (test) return answer(test === "restart");
+  const owner = win && !win.isDestroyed() ? win : mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
+  const opts = crashSheet(what);
+  void (owner ? dialog.showMessageBox(owner, opts) : dialog.showMessageBox(opts)).then((r) => answer(r.response === RESTART));
+}
+
+function watchForCrash(win: BrowserWindow) {
+  win.webContents.on("render-process-gone", (_e, d) => {
+    if (isCrash(d.reason)) showCrash("window", { reason: d.reason, code: d.exitCode }, win);
   });
 }
 
@@ -126,6 +168,10 @@ const HELP_URLS = { guide: "https://github.com/gunzaj/deska#readme", releases: R
 /** Ask the main window's page to run a command, bringing the window up first. */
 function runInPage(command: MenuCommand, arg?: string) {
   if (!server || !booted || !isMenuCommand(command)) return;
+  // Settings is its own window (D-09): ⌘, opens it or brings it forward.
+  if (command === "settings.open") return openSettings();
+  // File › Close Tab with Settings in front closes Settings: it has no tabs of its own.
+  if (command === "tab.close" && settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isFocused()) return settingsWindow.close();
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingCommand = { command, arg: parseCommandArg(arg) };
     createWindow(server.origin);
@@ -148,12 +194,26 @@ function installMenu() {
         run: runInPage,
         quickAdd: openQuickAdd,
         showWindow: () => showMainWindow(),
-        showBackups: () => void shell.openPath(path.join(app.getPath("userData"), DEV ? "backups-dev" : "backups")),
+        showBackups: () => void shell.openPath(backupsDir()),
         openHelp: (page) => void shell.openExternal(HELP_URLS[page]),
       }),
     ),
   );
+  applyDockMenu();
 }
+
+/** Sync Now, from the Dock menu and the menu bar icon. */
+function syncNow() {
+  server?.send({ type: "sync", reason: "manual" });
+}
+
+/** The Dock icon's menu (§7.2): follows tasks-only mode and the write gate, as the menu bar does. */
+function applyDockMenu() {
+  if (process.platform !== "darwin" || !app.dock) return;
+  app.dock.setMenu(Menu.buildFromTemplate(dockMenuTemplate({ tasksOnly: menuState.tasksOnly, writes: menuState.writes, quickAdd: openQuickAdd, run: runInPage, sync: syncNow })));
+}
+
+const backupsDir = () => path.join(app.getPath("userData"), DEV ? "backups-dev" : "backups");
 
 /** Focus moves from row to row many times a second: the menu is rebuilt once things settle. */
 let menuTimer: NodeJS.Timeout | null = null;
@@ -341,8 +401,9 @@ function lockDown(contents: WebContents, origin: string) {
   const guard = (e: { preventDefault(): void }, url: string) => {
     const where = classifyUrl(url, origin);
     if (where === "app") {
-      // The quick-add window must not turn into the whole app.
-      if (contents !== mainWindow?.webContents) {
+      // The Quick Add panel and the Settings window must not turn into the whole app.
+      const ownSettings = contents === settingsWindow?.webContents && new URL(url).pathname.startsWith("/settings");
+      if (contents !== mainWindow?.webContents && !ownSettings) {
         e.preventDefault();
         openInMainWindow(contents, url, origin);
       }
@@ -426,6 +487,7 @@ function createWindow(origin: string, pathname = "/") {
   if (place.fullScreen) win.setFullScreen(true);
   rememberWindow(win);
   lockDown(win.webContents, origin);
+  watchForCrash(win);
   win.once("ready-to-show", () => win.show());
   // The red button and ⌘W on the last tab hide the window instead of destroying
   // it: tabs, scroll positions and open panels are as they were when the Dock
@@ -509,7 +571,9 @@ function backupFolderProblem(dir: string): string | null {
 }
 
 function desktopState(): DesktopState {
-  return { prefs, shortcutActive, notificationsSupported: Notification.isSupported(), canLaunchAtLogin: canLaunchAtLogin() };
+  // macOS 13 and later: a login item the person has not allowed yet in System Settings.
+  const loginNeedsApproval = canLaunchAtLogin() && prefs.launchAtLogin && app.getLoginItemSettings().status === "requires-approval";
+  return { prefs, shortcutActive, notificationsSupported: Notification.isSupported(), canLaunchAtLogin: canLaunchAtLogin(), loginNeedsApproval };
 }
 
 /** (Re)registers the global shortcut. False when another app holds it. */
@@ -550,55 +614,167 @@ function applyAppIcon() {
 
 function applyBadge() {
   app.dock?.setBadge(prefs.dockBadge && badgeCount > 0 ? String(badgeCount) : "");
+  tray?.setTitle(trayTitle(badgeCount));
+}
+
+// --- the menu bar icon (DESIGN-PASS-2 §7.3, D-10): off until turned on ----------
+
+let tray: Tray | null = null;
+/** Today's first tasks and the last sync, as the server last reported them. */
+let today: TodaySummary = { tasks: [], syncedAt: null };
+
+function completeFromTray(taskId: string) {
+  if (!server) return;
+  const req = actionRequest("complete", taskId);
+  localApi(server.origin, launchSecret, req.method, req.path, req.body).catch((e: unknown) => log(`completing from the menu bar failed: ${e instanceof Error ? e.message : String(e)}`));
+}
+
+function applyTray() {
+  if (!prefs.menuBarIcon) {
+    tray?.destroy();
+    tray = null;
+    return;
+  }
+  if (!tray) {
+    const image = nativeImage.createEmpty();
+    for (const scaleFactor of [1, 2]) image.addRepresentation({ scaleFactor, width: 16 * scaleFactor, height: 16 * scaleFactor, buffer: trayGlyph(16 * scaleFactor) });
+    // A template image: macOS colours it for a light or a dark menu bar.
+    image.setTemplateImage(true);
+    tray = new Tray(image);
+    tray.setToolTip("Deska");
+    // Built when it opens, so the tasks and "Synced 2 min ago" are right at that moment.
+    const popUp = () =>
+      tray?.popUpContextMenu(
+        Menu.buildFromTemplate(
+          trayMenuTemplate({
+            summary: today,
+            now: Date.now(),
+            tasksOnly: menuState.tasksOnly,
+            quickAdd: openQuickAdd,
+            complete: completeFromTray,
+            open: () => showMainWindow(),
+            sync: syncNow,
+            settings: () => openSettings(),
+            quit: () => app.quit(),
+          }),
+        ),
+      );
+    tray.on("click", popUp);
+    tray.on("right-click", popUp);
+    log("menu bar icon shown");
+  }
+  tray.setTitle(trayTitle(badgeCount));
 }
 
 function applyLoginItem() {
   if (canLaunchAtLogin()) app.setLoginItemSettings({ openAtLogin: prefs.launchAtLogin });
 }
 
-// --- quick add window (SPEC §4.6) ------------------------------------------------
+// --- the Quick Add panel (SPEC §4.6, DESIGN-PASS-2 §7.1) ---------------------------
 
 let quickWindow: BrowserWindow | null = null;
 
-/** A small floating window over whatever app is in front; Enter saves and closes, Esc closes. */
+/** Hide the panel. It stays loaded: the next open is instant, and half-typed text is still there. */
+function hideQuickAdd() {
+  if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) quickWindow.hide();
+}
+
+/**
+ * A small panel over whatever app is in front, on the display the pointer is
+ * on. It takes the keyboard without bringing Deska forward, and hides on Esc,
+ * on Add and when another window is clicked.
+ */
 function openQuickAdd() {
   if (!server || !booted) return;
+  const place = (win: BrowserWindow) => {
+    const { x, y } = centreOn(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea);
+    win.setPosition(x, y);
+  };
   if (quickWindow && !quickWindow.isDestroyed()) {
+    if (!quickWindow.isVisible()) place(quickWindow);
     quickWindow.show();
     quickWindow.focus();
     return;
   }
-  const win = new BrowserWindow({
-    width: 600,
-    height: 170,
-    useContentSize: true,
-    title: "Quick add",
-    frame: false,
-    resizable: false,
-    minimizable: false,
-    maximizable: false,
-    fullscreenable: false,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    show: false,
-    webPreferences: webPreferences(),
-  });
+  const win = new BrowserWindow({ ...quickAddOptions(process.platform), webPreferences: webPreferences() });
   lockDown(win.webContents, server.origin);
+  // A panel is on every desktop and over a full-screen app by itself; this keeps it above other floating windows.
   win.setAlwaysOnTop(true, "floating");
-  // `visibleOnFullScreen` makes macOS briefly turn Deska into a background app, which hides
-  // an open main window. Only use it when there is no main window on screen to hide.
-  const mainOnScreen = !!mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized();
-  win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: !mainOnScreen });
+  place(win);
   win.once("ready-to-show", () => {
     win.show();
     win.focus();
-    app.focus({ steal: true });
+  });
+  win.on("blur", () => hideQuickAdd());
+  // Closing it (⌘W) hides it too; it goes for good when Deska quits.
+  win.on("close", (e) => {
+    if (appQuitting || quitting) return;
+    e.preventDefault();
+    win.hide();
   });
   win.on("closed", () => {
     if (quickWindow === win) quickWindow = null;
   });
   void win.loadURL(`${server.origin}/quick-add`);
   quickWindow = win;
+}
+
+// --- the Settings window (DESIGN-PASS-2 §7.9, D-09) -------------------------------
+
+let settingsWindow: BrowserWindow | null = null;
+
+/** Open Settings, or bring it forward. With a page (`/settings/github`) it goes there; plain ⌘, leaves the tab as it is. */
+function openSettings(raw?: unknown) {
+  if (!server || !booted) return;
+  const target = settingsPath(raw);
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    if (settingsWindow.isMinimized()) settingsWindow.restore();
+    settingsWindow.show();
+    settingsWindow.focus();
+    if (target !== "/settings") settingsWindow.webContents.send(CHANNELS.navigate, target);
+    return;
+  }
+  const win = new BrowserWindow({ ...settingsWindowOptions(), webPreferences: webPreferences() });
+  // The app's server reads this and draws the Settings frame: tabs along the top, no sidebar.
+  win.webContents.setUserAgent(`${win.webContents.getUserAgent()} ${SETTINGS_UA_TAG}`);
+  lockDown(win.webContents, server.origin);
+  watchForCrash(win);
+  win.once("ready-to-show", () => win.show());
+  win.on("closed", () => {
+    if (settingsWindow === win) settingsWindow = null;
+  });
+  void win.loadURL(`${server.origin}${target}`);
+  settingsWindow = win;
+}
+
+/** The Settings window says how tall its tab is. */
+function resizeSettings(height: number) {
+  if (!settingsWindow || settingsWindow.isDestroyed()) return;
+  const area = screen.getDisplayMatching(settingsWindow.getBounds()).workArea;
+  settingsWindow.setContentSize(SETTINGS_WIDTH, settingsHeight(height, area.height));
+}
+
+/** A link in Settings to a page of the app: the main window goes there. */
+function openInMain(raw: unknown) {
+  const target = appPath(raw);
+  if (!server || !booted || !target) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return createWindow(server.origin, target);
+  showMainWindow();
+  mainWindow.webContents.send(CHANNELS.navigate, target);
+}
+
+/** Settings › Desktop: what macOS keeps in System Settings, and the backups in Finder. */
+function reveal(what: unknown) {
+  if (what === "notifications") void shell.openExternal("x-apple.systempreferences:com.apple.Notifications-Settings.extension");
+  else if (what === "login-items") void shell.openExternal("x-apple.systempreferences:com.apple.LoginItems-Settings.extension");
+  else if (what === "backups") void shell.openPath(backupsDir());
+}
+
+/** Send Test Notification: a sample reminder, with the same buttons a real one has. */
+function testNotification(): boolean {
+  if (!Notification.isSupported()) return false;
+  new Notification(reminderOptions({ notificationId: "test", taskId: "test", title: "This is a test reminder", context: "Due today · Sample project" })).show();
+  return true;
 }
 
 // --- reminders as native notifications (SPEC §4.6) ----------------------------
@@ -631,7 +807,8 @@ async function runReminderAction(item: ReminderItem, action: ReminderAction) {
 
 /** The native banner for a reminder; the in-app bell already has the list. */
 const showReminders = reminderBanner({
-  enabled: () => prefs.notifications,
+  // Not while Deska is in front with Today open: the task is on screen, and the bell has the reminder.
+  enabled: () => prefs.notifications && !todayInFront(!!mainWindow && !mainWindow.isDestroyed() && mainWindow.isFocused(), mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.getURL() : null),
   showTask: showMainWindow,
   onAction: (item, action) => app.emit("deska:reminder-action" as never, item, action),
   log,
@@ -657,9 +834,17 @@ function registerIpc() {
     applyBadge,
     applyLoginItem,
     applyAppIcon,
+    applyTray,
     backupFolderProblem,
     quickWindow: () => quickWindow,
+    hideQuickAdd,
     mainWindow: () => mainWindow,
+    settingsWindow: () => settingsWindow,
+    openSettings,
+    resizeSettings,
+    openInMain,
+    reveal,
+    testNotification,
     setMenuState,
     showRowMenu,
     calendar: () => calendar,
@@ -699,14 +884,17 @@ async function boot() {
   server = s;
   s.onExit((code) => {
     if (quitting) return;
-    dialog.showErrorBox("Deska", `The local server stopped unexpectedly (exit code ${code ?? "unknown"}).`);
-    quitNow(1);
+    showCrash("server", { code });
   });
   s.onReply((m) => {
     if (m?.type === "reminders") return showReminders(m.items);
     if (m?.type === "badge") {
       badgeCount = m.count;
       return applyBadge();
+    }
+    if (m?.type === "today") {
+      today = parseTodaySummary(m.summary);
+      return;
     }
     // GitHub refused the GitHub CLI's token: read it again, once (the server asks only once per token).
     if (m?.type === "gh-reread") {
@@ -777,6 +965,7 @@ async function boot() {
   installMenu();
   applyBadge();
   applyLoginItem();
+  applyTray();
 }
 
 // Back from sleep: sync now (SPEC D5), once the network had a moment.
@@ -850,6 +1039,7 @@ void app.whenReady().then(async () => {
   // Before any window or menu: they open in the appearance last chosen in the app.
   applyAppearance(parseAppearance(readJsonOrQuarantine(appearanceFile())), false);
   applyAppIcon();
+  app.setAboutPanelOptions(aboutPanelOptions(app.getVersion(), buildInfo()));
   installMenu();
   registerIpc();
   calendar = startCalendar();

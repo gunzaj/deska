@@ -86,12 +86,37 @@ export function DesktopSettings() {
         <Toggle
           setting="desktop-notifications"
           label="Reminder notifications"
-          hint={state.notificationsSupported ? "Reminders appear as macOS notifications with Complete, Snooze 1 h and Tomorrow. If macOS blocks them, the bell in the sidebar still shows every reminder." : "Notifications are not available here. The bell in the sidebar still shows every reminder."}
+          hint={state.notificationsSupported ? "Reminders appear as macOS notifications with Complete, Snooze 1 Hour and Tomorrow. If macOS blocks them, the bell in the sidebar still shows every reminder." : "Notifications are not available here. The bell in the sidebar still shows every reminder."}
           checked={prefs.notifications}
           disabled={!state.notificationsSupported}
           onChange={(v) => void change({ notifications: v })}
         />
+        <div data-setting="desktop-notification-test" className="flex flex-wrap items-center gap-2 pl-7">
+          <button
+            type="button"
+            disabled={!state.notificationsSupported}
+            onClick={() =>
+              void window.deska?.desktop.testNotification?.().then(
+                (shown) => setMessage(shown ? { kind: "ok", text: "Sent. If nothing appeared, macOS is blocking Deska's notifications." } : { kind: "error", text: "Notifications are not available here." }),
+                () => setMessage({ kind: "error", text: "Could not send a notification." }),
+              )
+            }
+            className={buttonClass({ variant: "outline", size: "sm" })}
+          >
+            Send Test Notification
+          </button>
+          <button type="button" onClick={() => void window.deska?.desktop.reveal?.("notifications")} className={buttonClass({ variant: "outline", size: "sm" })}>
+            Open Notification Settings…
+          </button>
+        </div>
         <Toggle setting="desktop-dock-badge" label="Dock badge" hint="Shows the number of tasks overdue or due today." checked={prefs.dockBadge} onChange={(v) => void change({ dockBadge: v })} />
+        <Toggle
+          setting="desktop-menu-bar"
+          label="Show Deska in the menu bar"
+          hint="An icon with the same number, today's first tasks (click one to complete it), Quick Add and Sync Now."
+          checked={prefs.menuBarIcon}
+          onChange={(v) => void change({ menuBarIcon: v })}
+        />
         <Toggle
           setting="desktop-login"
           label="Open Deska when I log in"
@@ -100,6 +125,23 @@ export function DesktopSettings() {
           disabled={!state.canLaunchAtLogin}
           onChange={(v) => void change({ launchAtLogin: v })}
         />
+        {state.loginNeedsApproval && (
+          <div role="status" data-setting="desktop-login-approval" className="flex flex-wrap items-center gap-2 rounded-md bg-banner-warning px-3 py-2 text-warning">
+            <span className="min-w-0 flex-1">Waiting for your approval in System Settings.</span>
+            <button type="button" onClick={() => void window.deska?.desktop.reveal?.("login-items")} className={buttonClass({ variant: "outline", size: "sm" })}>
+              Open Login Items…
+            </button>
+          </div>
+        )}
+        <div data-setting="desktop-backups" className="flex items-center gap-3 border-t border-line pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Backups</p>
+            <p className="text-dxs text-muted">Deska keeps daily backups on this Mac. Settings › Data has the rest.</p>
+          </div>
+          <button type="button" onClick={() => void window.deska?.desktop.reveal?.("backups")} className={buttonClass({ variant: "outline", size: "sm" })}>
+            Show in Finder
+          </button>
+        </div>
         <div role="group" aria-labelledby="app-icon-h" data-setting="desktop-icon" className="space-y-2 border-t border-line pt-3">
           <div>
             <p id="app-icon-h" className="font-medium">App icon</p>

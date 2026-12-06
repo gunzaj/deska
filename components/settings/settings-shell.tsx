@@ -10,14 +10,15 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   flattenMatches,
   searchSettings,
-  SETTINGS_LAST_PAGE_KEY,
   SETTINGS_PAGES,
   settingsEntryHref,
   settingsPageForPath,
   type SettingsEntry,
   type SettingsMatch,
 } from "@/lib/client/settings-nav";
+import { setUiState, uiState } from "@/lib/client/ui-state";
 import { Icon } from "../icons";
+import { useInSettingsWindow } from "../app/settings-window";
 import { Page } from "../app/shell";
 import { keepStep } from "../app/tab-store";
 import { fieldClass } from "../ui/button";
@@ -41,15 +42,34 @@ export function SettingsShell({ version, children }: { version: string; children
   const matches = useMemo(() => flattenMatches(groups), [groups]);
   const searching = query.trim().length > 0;
 
-  // Plain /settings goes to the last page opened here (see settings-index).
+  // Plain /settings goes to the last page opened here (see settings-index), after a relaunch too.
   useEffect(() => {
-    if (!page) return;
-    try {
-      window.localStorage.setItem(SETTINGS_LAST_PAGE_KEY, page.id);
-    } catch {
-      // Private mode or a full disk: the next visit opens General. Not an error.
-    }
+    if (page && uiState().settingsPage !== page.id) setUiState({ settingsPage: page.id });
   }, [page]);
+
+  // The desktop app's Settings window (D-09) is as tall as the tab it shows.
+  const windowed = useInSettingsWindow();
+  const frame = useRef<HTMLDivElement>(null);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!windowed || !frame.current || !body.current) return;
+    const tabs = frame.current;
+    const content = body.current;
+    let last = 0;
+    const fit = () => {
+      const want = Math.ceil(tabs.offsetHeight + content.offsetHeight);
+      if (want === last) return;
+      last = want;
+      void window.deska?.settings?.resize(want);
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(content);
+    return () => ro.disconnect();
+  }, [windowed]);
+  useEffect(() => {
+    if (windowed) document.title = page ? `${page.label}` : "Settings";
+  }, [windowed, page]);
 
   // Opening a page ends the search, so the page shows instead of the results.
   useEffect(() => {
@@ -126,39 +146,79 @@ export function SettingsShell({ version, children }: { version: string; children
     }
   };
 
+  const search = (
+    <label className="relative block">
+      <span className="sr-only">Search settings</span>
+      <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
+      <input
+        ref={input}
+        type="search"
+        value={query}
+        placeholder="Search settings"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={onKeyDown}
+        className={fieldClass("md", "w-full pl-8 pr-7 [&::-webkit-search-cancel-button]:hidden")}
+      />
+      {query && (
+        <button
+          type="button"
+          aria-label="Clear search"
+          onClick={() => {
+            setQuery("");
+            input.current?.focus();
+          }}
+          className="absolute right-1.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
+        >
+          <Icon name="x" size={12} />
+        </button>
+      )}
+    </label>
+  );
+  const content = searching ? <SearchResults query={query} groups={groups} active={active} onHover={setActive} onPick={() => setQuery("")} /> : children;
+
+  // Its own window: the pages are tabs along the top, as in a Mac settings window, and the window fits the tab.
+  if (windowed) {
+    return (
+      <>
+        <div ref={frame} className="shrink-0 border-b border-line bg-bg px-3 pb-2 pt-2" data-settings-tabs>
+          <nav aria-label="Settings" className="flex items-stretch justify-center gap-1">
+            {SETTINGS_PAGES.map((p) => {
+              const on = page?.id === p.id;
+              return (
+                <Link
+                  key={p.id}
+                  href={p.path}
+                  aria-current={on ? "page" : undefined}
+                  className={`flex min-w-[76px] flex-col items-center gap-1 rounded-md px-2 py-1.5 text-dxs ${on ? "bg-active font-medium text-fg" : "text-muted hover:bg-hover hover:text-fg active:bg-active"}`}
+                >
+                  <Icon name={p.icon} size={18} className={on ? "text-brand" : "text-faint"} />
+                  <span className="whitespace-nowrap">{p.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="min-h-0 flex-1 overflow-auto">
+          <div ref={body} className="px-6 pb-6 pt-4">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="w-56">{search}</div>
+              <span className="ml-auto text-dxs tabular-nums text-faint">Deska {version}</span>
+            </div>
+            {content}
+          </div>
+        </div>
+      </>
+    );
+  }
+
   return (
     <Page title="Settings" actions={<span className="text-dxs tabular-nums text-faint">Deska {version}</span>}>
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 py-4 md:flex-row md:gap-8 md:px-6 md:py-6">
         <aside className="md:w-[196px] md:shrink-0">
           <div className="space-y-2 md:sticky md:top-0 md:py-1">
-            <label className="relative block">
-              <span className="sr-only">Search settings</span>
-              <Icon name="search" size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-              <input
-                ref={input}
-                type="search"
-                value={query}
-                placeholder="Search settings"
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={onKeyDown}
-                className={fieldClass("md", "w-full pl-8 pr-7 [&::-webkit-search-cancel-button]:hidden")}
-              />
-              {query && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => {
-                    setQuery("");
-                    input.current?.focus();
-                  }}
-                  className="absolute right-1.5 top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
-                >
-                  <Icon name="x" size={12} />
-                </button>
-              )}
-            </label>
+            {search}
 
             <nav aria-label="Settings" className="hidden space-y-0.5 md:block">
               {SETTINGS_PAGES.map((p) => {
@@ -196,11 +256,7 @@ export function SettingsShell({ version, children }: { version: string; children
         </aside>
 
         <div className="min-w-0 flex-1 md:max-w-2xl">
-          {searching ? (
-            <SearchResults query={query} groups={groups} active={active} onHover={setActive} onPick={() => setQuery("")} />
-          ) : (
-            children
-          )}
+          {content}
         </div>
       </div>
     </Page>

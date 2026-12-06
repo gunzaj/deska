@@ -7,12 +7,15 @@
 // for the Dock badge. Firing stays idempotent (dedupe keys), so it does not
 // matter whether the page or this timer got there first: a notification is
 // handed over once, whoever created it.
-import type { ReminderItem } from "../../desktop/bridge";
+import type { ReminderItem, TodaySummary, TrayTask } from "../../desktop/bridge";
 import { LOCAL_OWNER } from "../local-owner";
+import { readSyncState } from "../sync/runtime";
 import { localToday } from "../tasks/dates";
 import { fireReminders } from "../tasks/notify";
 import { taskRepo } from "../tasks/repo";
+import { listTasks } from "../tasks/service";
 import { onTasksChanged } from "./events";
+import { reminderContext } from "./reminder-context";
 
 /** Well inside the 60 s the spec allows between a reminder coming due and its notification. */
 export const TICK_MS = 30_000;
@@ -20,13 +23,18 @@ export const TICK_MS = 30_000;
 const BADGE_DEBOUNCE_MS = 400;
 
 export type { ReminderItem };
-export type MainMessage = { type: "reminders"; items: ReminderItem[] } | { type: "badge"; count: number };
+export type MainMessage = { type: "reminders"; items: ReminderItem[] } | { type: "badge"; count: number } | { type: "today"; summary: TodaySummary };
+
+/** The menu bar icon's menu lists this many tasks. */
+export const TODAY_TASKS = 5;
 
 export type ReminderState = {
   /** Only reminders created from here on are handed over: older ones were shown by an earlier run. */
   since: number;
   delivered: Set<string>;
   badge: number | null;
+  /** The last today summary sent, as text: an unchanged one is not sent again. */
+  today?: string;
 };
 
 export const newReminderState = (now = new Date()): ReminderState => ({ since: now.getTime(), delivered: new Set(), badge: null });
@@ -54,7 +62,50 @@ export async function reminderTick(state: ReminderState, now = new Date(), tz?: 
   }
   // Oldest first, so several at once appear in the order they came due.
   items.reverse();
+  if (items.length) await addContext(items, localToday(now, tz ?? (await zone())));
   return { items, badge: await badgeChange(state, now, tz) };
+}
+
+/** Each notification's body: when the task is due, its linked issue, its project. A task that is gone gets none. */
+async function addContext(items: ReminderItem[], today: string): Promise<void> {
+  const { tasks, projects } = await listTasks(LOCAL_OWNER);
+  for (const item of items) {
+    const task = tasks.find((t) => t.id === item.taskId);
+    if (!task) continue;
+    const project = task.projectId ? (projects.find((p) => p.id === task.projectId)?.name ?? null) : null;
+    item.context = reminderContext(task, project, today);
+  }
+}
+
+/**
+ * What the menu bar icon's menu lists: the open tasks that are overdue or due
+ * today (the Dock badge's rule), overdue first, then by time, the first five.
+ */
+export async function todaySummary(now = new Date(), tz?: string): Promise<TodaySummary> {
+  const today = localToday(now, tz ?? (await zone()));
+  const { tasks, projects } = await listTasks(LOCAL_OWNER);
+  const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
+  const due = tasks.filter((t) => !t.completedAt && t.dueDate && t.dueDate <= today && !(t.projectId && archived.has(t.projectId)));
+  // All-day tasks after the timed ones of the same day.
+  const key = (t: (typeof due)[number]) => `${t.dueDate} ${t.dueTime ?? "99:99"}`;
+  due.sort((a, b) => key(a).localeCompare(key(b)));
+  const list: TrayTask[] = due.slice(0, TODAY_TASKS).map((t) => ({ id: t.id, title: t.title, time: t.dueDate === today ? t.dueTime : null, overdue: t.dueDate! < today }));
+  let syncedAt: string | null = null;
+  try {
+    syncedAt = (await readSyncState()).lastSync;
+  } catch {
+    // No database (the preview) or no sync yet: the menu says so.
+  }
+  return { tasks: list, syncedAt };
+}
+
+/** The today summary when it differs from the last one sent; null when unchanged. */
+export async function todayChange(state: ReminderState, now = new Date(), tz?: string): Promise<TodaySummary | null> {
+  const summary = await todaySummary(now, tz);
+  const text = JSON.stringify(summary);
+  if (text === state.today) return null;
+  state.today = text;
+  return summary;
 }
 
 /** The Dock count when it differs from the last one sent; null when unchanged. */
@@ -80,16 +131,17 @@ export function startReminderService(): void {
   const state = newReminderState();
   g[SERVICE] = state;
   let running = false;
-  const send = (items: ReminderItem[], badge: number | null) => {
+  const send = (items: ReminderItem[], badge: number | null, today: TodaySummary | null = null) => {
     if (items.length) toMain({ type: "reminders", items });
     if (badge !== null) toMain({ type: "badge", count: badge });
+    if (today) toMain({ type: "today", summary: today });
   };
   const tick = async () => {
     if (running) return;
     running = true;
     try {
       const r = await reminderTick(state);
-      send(r.items, r.badge);
+      send(r.items, r.badge, await todayChange(state));
     } catch (e) {
       console.error(`deska: reminder check failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -104,8 +156,8 @@ export function startReminderService(): void {
     if (pending) return;
     pending = setTimeout(() => {
       pending = null;
-      badgeChange(state)
-        .then((count) => send([], count))
+      Promise.all([badgeChange(state), todayChange(state)])
+        .then(([count, today]) => send([], count, today))
         .catch(() => undefined);
     }, BADGE_DEBOUNCE_MS);
     pending.unref?.();

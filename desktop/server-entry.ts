@@ -65,7 +65,7 @@ type SyncHandle = { request(reason: string): Promise<unknown>; stop(): Promise<v
 const syncHandle = () => (globalThis as Record<symbol, SyncHandle | undefined>)[SYNC];
 
 /** Ask the sync service for a run, if it is up (it runs one on start anyway). */
-function requestSync(reason: "wake" | "token") {
+function requestSync(reason: "wake" | "token" | "manual") {
   syncHandle()
     ?.request(reason)
     .catch((e: unknown) => console.error(`deska: sync request failed: ${e instanceof Error ? e.message : String(e)}`));

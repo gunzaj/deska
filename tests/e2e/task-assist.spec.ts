@@ -134,7 +134,8 @@ test("Enter without ✨ sends no AI request and saves the plain parse", async ({
   const title = unique("Call the dentist");
   const aiRequests: string[] = [];
   page.on("request", (r) => {
-    if (r.url().includes("/api/ai/")) aiRequests.push(r.url());
+    // /api/ai/status only reads the local setting (the menu bar greys its AI items by it): nothing goes to a model.
+    if (r.url().includes("/api/ai/") && !r.url().endsWith("/api/ai/status")) aiRequests.push(r.url());
   });
   try {
     await page.goto("/tasks");

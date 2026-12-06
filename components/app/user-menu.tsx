@@ -3,9 +3,10 @@
 // The user menu at the bottom of the sidebar: appearance and colour theme, the default Team that
 // every list and Insights filter by, and Settings (the GitHub connection).
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { SETTINGS_LAST_PAGE_KEY, settingsHomePath } from "@/lib/client/settings-nav";
+import { settingsHomePath } from "@/lib/client/settings-nav";
+import { uiState } from "@/lib/client/ui-state";
+import { useOpenSettings } from "./settings-window";
 import { plainName } from "@/lib/client/format";
 import { COLOR_THEMES } from "@/lib/themes";
 import { Icon, type IconName } from "../icons";
@@ -24,7 +25,7 @@ const THEMES: { id: Theme; icon: IconName; label: string }[] = [
 export function UserMenu() {
   const { data, viewer, avatarOf } = useAppData();
   const { theme, setTheme, colorTheme, setColorTheme } = useAppTheme();
-  const router = useRouter();
+  const openSettings = useOpenSettings();
   const { setPrefs } = usePrefs();
   const { defaultScope } = useDefaultScope();
   const teamName = defaultScope?.name ?? null;
@@ -132,14 +133,9 @@ export function UserMenu() {
                 setOpen(false);
                 // A modified click opens /settings in a new tab, which redirects there itself.
                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-                let stored: string | null = null;
-                try {
-                  stored = window.localStorage.getItem(SETTINGS_LAST_PAGE_KEY);
-                } catch {
-                  stored = null;
-                }
                 e.preventDefault();
-                router.push(settingsHomePath(stored));
+                // The desktop app opens its Settings window; a browser goes to the page last open.
+                openSettings(settingsHomePath(uiState().settingsPage));
               }}
               className="flex h-7 w-full items-center gap-2 rounded-md px-1.5 text-muted hover:bg-hover active:bg-active hover:text-fg"
             >

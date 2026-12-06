@@ -23,9 +23,20 @@ export type IpcDeps = {
   applyBadge: () => void;
   applyLoginItem: () => void;
   applyAppIcon: () => void;
+  /** The menu bar icon follows its pref. */
+  applyTray: () => void;
   backupFolderProblem: (dir: string) => string | null;
   quickWindow: () => BrowserWindow | null;
+  hideQuickAdd: () => void;
   mainWindow: () => BrowserWindow | null;
+  settingsWindow: () => BrowserWindow | null;
+  /** Open the Settings window, at a page under /settings when one is given. Main checks the path. */
+  openSettings: (path?: unknown) => void;
+  resizeSettings: (height: number) => void;
+  /** Show a page of the app in the main window. Main checks the path. */
+  openInMain: (path: unknown) => void;
+  reveal: (what: unknown) => void;
+  testNotification: () => boolean;
   /** The main window's page said what applies now: the menu bar follows. */
   setMenuState: (state: MenuState) => void;
   /** Show a row's right-click menu in the main window; resolves with the choice, or null. */
@@ -147,6 +158,7 @@ export function registerIpc(d: IpcDeps): void {
     d.applyBadge();
     d.applyLoginItem();
     if (d.prefs().appIcon !== before.appIcon) d.applyAppIcon();
+    if (d.prefs().menuBarIcon !== before.menuBarIcon) d.applyTray();
     return { state: d.desktopState(), error };
   });
   /** Applies a new second backup folder ("" = none): stored, then handed to the server, which copies to it. */
@@ -169,7 +181,26 @@ export function registerIpc(d: IpcDeps): void {
   ipcMain.handle(CHANNELS.backupFolderClear, (e) => (d.fromApp(e) ? setBackupFolder("") : null));
   ipcMain.handle(CHANNELS.quickAddClose, (e) => {
     const quick = d.quickWindow();
-    if (d.fromApp(e) && quick && !quick.isDestroyed() && e.sender === quick.webContents) quick.close();
+    // Hidden, not closed: the next open is instant and the text typed so far is kept (§7.1).
+    if (d.fromApp(e) && quick && !quick.isDestroyed() && e.sender === quick.webContents) d.hideQuickAdd();
+  });
+  ipcMain.handle(CHANNELS.desktopTestNotification, (e) => (d.fromApp(e) ? d.testNotification() : false));
+  ipcMain.handle(CHANNELS.desktopReveal, (e, what: unknown) => {
+    if (d.fromApp(e)) d.reveal(what);
+  });
+  // Settings is its own window (D-09). Any page of the app may ask for it.
+  ipcMain.handle(CHANNELS.settingsOpen, (e, path: unknown) => {
+    if (d.fromApp(e)) d.openSettings(path);
+  });
+  const fromSettings = (e: IpcMainInvokeEvent) => {
+    const win = d.settingsWindow();
+    return d.fromApp(e) && !!win && !win.isDestroyed() && e.sender === win.webContents;
+  };
+  ipcMain.handle(CHANNELS.settingsResize, (e, height: unknown) => {
+    if (fromSettings(e) && typeof height === "number" && Number.isFinite(height)) d.resizeSettings(height);
+  });
+  ipcMain.handle(CHANNELS.settingsOpenInMain, (e, path: unknown) => {
+    if (fromSettings(e)) d.openInMain(path);
   });
   // The menu bar follows the main window only: the quick-add window has no say in it.
   ipcMain.handle(CHANNELS.menuState, (e, raw: unknown) => {

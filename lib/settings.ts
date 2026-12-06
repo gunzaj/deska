@@ -14,6 +14,7 @@ import { parseAiSettings, type AiSettings } from "./ai/types";
 import { parseMapping, type FieldMapping } from "./sync/field-map";
 import { storedColorTheme, type ColorTheme } from "./themes";
 import { parseListPrefs, type ListPrefs, type ListState } from "./views/list-prefs";
+import { DEFAULT_UI_STATE, parseUiState, type UiState } from "./client/ui-state";
 
 /** The repository and project chosen in onboarding step 2. */
 export type StoredTarget = {
@@ -40,6 +41,7 @@ const KEYS = {
   colorTheme: "ui.colorTheme",
   tabs: "ui.tabs",
   lists: "ui.lists",
+  uiState: "ui.state",
   calendar: "calendar.prefs",
 } as const;
 
@@ -156,6 +158,19 @@ export async function readTabs(): Promise<unknown> {
 
 export async function saveTabs(tabs: unknown): Promise<void> {
   await setCosmetic(KEYS.tabs, tabs);
+}
+
+/** Where the window was (ADR-001, cosmetic): recent issues, the last Settings and Home tab, the sidebar. Any read error is the defaults. */
+export async function readUiState(): Promise<UiState> {
+  try {
+    return parseUiState(await get(KEYS.uiState));
+  } catch {
+    return DEFAULT_UI_STATE;
+  }
+}
+
+export async function saveUiState(state: UiState): Promise<void> {
+  await setCosmetic(KEYS.uiState, state);
 }
 
 /**

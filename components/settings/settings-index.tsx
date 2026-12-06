@@ -5,11 +5,8 @@
 // still land on the right page.
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import {
-  LEGACY_SETTINGS_ANCHORS,
-  SETTINGS_LAST_PAGE_KEY,
-  settingsHomePath,
-} from "@/lib/client/settings-nav";
+import { LEGACY_SETTINGS_ANCHORS, settingsHomePath } from "@/lib/client/settings-nav";
+import { uiState } from "@/lib/client/ui-state";
 import { Skeleton } from "../ui/skeleton";
 import { replaceStep } from "../app/tab-store";
 
@@ -23,12 +20,7 @@ export function SettingsIndex() {
       anchor = "";
     }
     const legacy = anchor ? LEGACY_SETTINGS_ANCHORS[anchor] : undefined;
-    let stored: string | null = null;
-    try {
-      stored = window.localStorage.getItem(SETTINGS_LAST_PAGE_KEY);
-    } catch {
-      stored = null;
-    }
+    const stored = uiState().settingsPage;
     const href = legacy
       ? `${settingsHomePath(legacy.page)}${legacy.highlight ? `?highlight=${legacy.highlight}` : ""}`
       : settingsHomePath(stored);

@@ -82,6 +82,8 @@ export type DesktopPrefs = {
   githubAuthSource: GithubAuthSource;
   /** The Dock icon while Deska runs: one of `APP_ICONS`. The packaged icon is always Coral. */
   appIcon: AppIconId;
+  /** An icon in the menu bar with today's count and tasks (DESIGN-PASS-2 D-10). Off until turned on. */
+  menuBarIcon: boolean;
 };
 
 /**
@@ -107,16 +109,34 @@ export type SettablePrefs = Omit<DesktopPrefs, "backupFolder" | "githubAuthSourc
 
 export const DEFAULT_SHORTCUT = "Control+Alt+Space";
 
-export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON };
+export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON, menuBarIcon: false };
 
 /** What Settings shows: the prefs plus whether the shortcut is registered right now. */
-export type DesktopState = { prefs: DesktopPrefs; shortcutActive: boolean; notificationsSupported: boolean; canLaunchAtLogin: boolean };
+export type DesktopState = {
+  prefs: DesktopPrefs;
+  shortcutActive: boolean;
+  notificationsSupported: boolean;
+  canLaunchAtLogin: boolean;
+  /** Open at Login is on but macOS is waiting for the person to allow it in System Settings. */
+  loginNeedsApproval?: boolean;
+};
 
 /** A native-notification action on a reminder (SPEC §4.6). */
 export type ReminderAction = "complete" | "snooze1h" | "tomorrow";
 
 /** A reminder that just fired: the server hands these to main to show. */
-export type ReminderItem = { notificationId: string; taskId: string; title: string };
+export type ReminderItem = {
+  notificationId: string;
+  taskId: string;
+  title: string;
+  /** The notification's body: when it is due, its linked issue, its project. Built by the server. */
+  context?: string;
+};
+
+/** A task in the menu bar icon's menu: due today or overdue. */
+export type TrayTask = { id: string; title: string; time: string | null; overdue: boolean };
+/** What the menu bar icon's menu shows besides the count. */
+export type TodaySummary = { tasks: TrayTask[]; syncedAt: string | null };
 
 export interface DeskaBridge {
   appInfo(): Promise<AppInfo>;
@@ -130,16 +150,33 @@ export interface DeskaBridge {
     chooseBackupFolder(): Promise<{ state: DesktopState; error: string | null }>;
     /** Stops copying backups to the second folder (the copies already there stay). */
     clearBackupFolder(): Promise<{ state: DesktopState; error: string | null }>;
+    /** Shows a sample reminder notification. Resolves false when macOS has no notifications here. Absent before design pass 2. */
+    testNotification?(): Promise<boolean>;
+    /** Opens System Settings at Notifications, Login Items, or the backups folder in Finder. */
+    reveal?(what: "notifications" | "login-items" | "backups"): Promise<void>;
+  };
+  /**
+   * Settings is its own window in the desktop app (DESIGN-PASS-2 D-09). `open`
+   * shows it (at `path`, a page under /settings, when given); `resize` is the
+   * Settings window saying how tall its tab is; `openInMain` hands a page that
+   * is not Settings to the main window. Absent in builds before design pass 2.
+   */
+  settings?: {
+    open(path?: string): Promise<void>;
+    resize(height: number): Promise<void>;
+    openInMain(path: string): Promise<void>;
   };
   /** The floating quick-add window (§4.6). */
   quickAdd: {
-    /** Closes the quick-add window (Esc, or after saving). */
+    /** Hides the Quick Add panel (Esc, or after saving). It stays loaded, so the next open is instant. */
     close(): Promise<void>;
     /** Sets the window's content height (px), so an open suggestion list is not clipped. */
     resize(height: number): Promise<void>;
   };
   /** A native notification asked to open this task. Returns an unsubscribe. */
   onOpenTask(listener: (taskId: string) => void): () => void;
+  /** Main asks this window to go to a page of the app (a link followed in the Settings window). Returns an unsubscribe. */
+  onNavigate?(listener: (path: string) => void): () => void;
   /**
    * Back (-1) or Forward (1) asked for outside the page: the Go menu, or a
    * mouse whose buttons arrive as a gesture. Returns an unsubscribe.
@@ -258,10 +295,16 @@ export const CHANNELS = {
   calendarOpenSettings: "deska:calendar-open-settings",
   quickAddClose: "deska:quick-add-close",
   quickAddResize: "deska:quick-add-resize",
+  desktopTestNotification: "deska:desktop-test-notification",
+  desktopReveal: "deska:desktop-reveal",
+  settingsOpen: "deska:settings-open",
+  settingsResize: "deska:settings-resize",
+  settingsOpenInMain: "deska:settings-open-in-main",
   menuState: "deska:menu-state",
   contextMenu: "deska:context-menu",
   /** main → renderer */
   openTask: "deska:open-task",
+  navigate: "deska:navigate",
   calendarChanged: "deska:calendar-changed",
   historyStep: "deska:history-step",
   menuCommand: "deska:menu-command",
@@ -304,8 +347,8 @@ export type ServerMessage =
   /** An answer to a `calendar-request`: the helper's result, or why it failed. */
   | { type: "calendar-result"; id: number; ok: true; result: unknown }
   | { type: "calendar-result"; id: number; ok: false; error: string }
-  /** Run a sync now: the Mac woke from sleep (powerMonitor "resume"). */
-  | { type: "sync"; reason: "wake" }
+  /** Run a sync now: the Mac woke from sleep (powerMonitor "resume"), or Sync Now in the Dock or menu bar menu. */
+  | { type: "sync"; reason: "wake" | "manual" }
   | { type: "stop" };
 
 /** Messages from the server process to main. */
@@ -319,6 +362,8 @@ export type ServerReply =
   | { type: "reminders"; items: ReminderItem[] }
   /** The Dock badge: open tasks overdue or due today (D12). */
   | { type: "badge"; count: number }
+  /** The menu bar icon's menu: today's first tasks and when the last sync finished. */
+  | { type: "today"; summary: TodaySummary }
   /**
    * The server needs calendar data for `GET /api/calendar/events`
    * (CALENDAR-SPEC §2.2). Main answers with `calendar-result`; the permission

@@ -17,9 +17,10 @@ describe("global shortcut accelerators (D12)", () => {
 });
 
 describe("desktop prefs (D12)", () => {
-  it("defaults: ⌃⌥Space, notifications and badge on, launch at login off", () => {
-    expect(parseDesktopPrefs(null)).toEqual({ shortcut: "Control+Alt+Space", notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: "coral" });
+  it("defaults: ⌃⌥Space, notifications and badge on, launch at login and the menu bar icon off", () => {
+    expect(parseDesktopPrefs(null)).toEqual({ shortcut: "Control+Alt+Space", notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: "coral", menuBarIcon: false });
     expect(DEFAULT_DESKTOP_PREFS.launchAtLogin).toBe(false);
+    expect(DEFAULT_DESKTOP_PREFS.menuBarIcon).toBe(false);
   });
 
   it("replaces each wrong field with its default and keeps the right ones", () => {
@@ -31,7 +32,15 @@ describe("desktop prefs (D12)", () => {
       backupFolder: "",
       githubAuthSource: "token",
       appIcon: "coral",
+      menuBarIcon: false,
     });
+  });
+
+  it("the menu bar icon is on only when it says true", () => {
+    expect(parseDesktopPrefs({ menuBarIcon: true }).menuBarIcon).toBe(true);
+    for (const bad of ["true", 1, null, {}]) expect(parseDesktopPrefs({ menuBarIcon: bad }).menuBarIcon, String(bad)).toBe(false);
+    expect(parsePrefsPatch({ menuBarIcon: true })).toEqual({ patch: { menuBarIcon: true }, error: null });
+    expect(parsePrefsPatch({ menuBarIcon: "yes" })).toEqual({ patch: {}, error: null });
   });
 
   it("the second backup folder must be an absolute path; anything else is no folder", () => {

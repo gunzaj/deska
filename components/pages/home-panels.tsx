@@ -23,9 +23,9 @@ import { subCounts, TaskRow } from "../tasks/task-row";
 import { useWatchlist, type WatchKind } from "../watch/store";
 import { btn } from "../ui/popover";
 import { PANEL_LABELS } from "./home-customize";
+import { setUiState, uiState } from "@/lib/client/ui-state";
 
 /** Which "My work" tab was last open; a local read, never sent anywhere. */
-const TAB_KEY = "deska.home.tab";
 
 export function Panel({ id, title, meta, action, children }: { id: HomePanel; title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
@@ -83,22 +83,13 @@ export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode
 export function MyWork({ tabs }: { tabs: HomeTab[] }) {
   const { tasks, loaded, openCompose } = useTasks();
   const { today, now } = useToday();
-  // The last tab chosen is remembered per install; read before the first paint,
-  // so the remembered tab does not flash "Today" first. A blocked storage falls
-  // back to Today (and the server render has no storage at all).
-  const [picked, setPicked] = useState<HomeTabId>(() => {
-    if (typeof window === "undefined") return "today";
-    try {
-      return (localStorage.getItem(TAB_KEY) as HomeTabId | null) ?? "today";
-    } catch {
-      return "today";
-    }
-  });
+  // The last tab chosen is remembered, across launches too (lib/client/ui-state.ts);
+  // read before the first paint, so the remembered tab does not flash "Today"
+  // first. The server render has nothing to read and shows Today.
+  const [picked, setPicked] = useState<HomeTabId>(() => (typeof window === "undefined" ? "today" : ((uiState().homeTab as HomeTabId | null) ?? "today")));
   const pick = (id: HomeTabId) => {
     setPicked(id);
-    try {
-      localStorage.setItem(TAB_KEY, id);
-    } catch {}
+    setUiState({ homeTab: id });
   };
   const subs = useMemo(() => subCounts(tasks as Parameters<typeof subCounts>[0]), [tasks]);
   // A remembered "This sprint" with no sprint now: Today.

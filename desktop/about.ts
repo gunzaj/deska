@@ -1,4 +1,4 @@
-// About window and build stamp (SPEC D14). Pure helpers: main.ts shows the dialog.
+// The About panel and the build stamp (SPEC D14). Pure helpers: main.ts hands the options to macOS.
 
 /** Where the downloads live. Deska never checks for updates itself (§1.3). */
 export const RELEASES_URL = "https://github.com/gunzaj/deska/releases";
@@ -12,15 +12,16 @@ export function parseBuildInfo(raw: unknown): BuildInfo {
   return { writes: writes === "on" ? "on" : "off" };
 }
 
-export function aboutDetails(version: string, info: BuildInfo) {
+/** The native About panel (DESIGN-PASS-2 §7.5). Releases are under Help › Release Notes. */
+export function aboutPanelOptions(version: string, info: BuildInfo) {
   return {
-    title: "About Deska",
-    message: `Deska ${version}`,
-    detail: [
+    applicationName: "Deska",
+    applicationVersion: version,
+    // The build number line: Deska has one version, so it is left empty.
+    version: "",
+    credits: [
       "GitHub issues, sprints and personal tasks on your Mac.",
       info.writes === "off" ? "This build is read-only: it never writes to GitHub." : "GitHub writes are available in this build (off until you turn them on in Settings).",
-      "Deska doesn't update itself. New versions are on the Releases page.",
     ].join("\n"),
-    releasesButton: "Open Releases",
   };
 }

@@ -42,7 +42,7 @@ test.describe("desktop app", () => {
   const mainWindows = (app: ElectronApplication) =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isAlwaysOnTop()).map((w) => ({ contents: w.webContents.id, visible: w.isVisible() })));
 
-  test("D12: the global shortcut opens the floating quick add; Enter saves and closes, Esc closes", async () => {
+  test("D12: the global shortcut opens the Quick Add panel; Enter saves and hides it, Esc hides it and keeps the text", async () => {
     const { app, win, origin } = await launch(userData, github);
     try {
       await connect(win, origin);
@@ -55,7 +55,9 @@ test.describe("desktop app", () => {
       expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isAlwaysOnTop()).length)).toBe(1);
       await q.getByRole("combobox", { name: "Task" }).fill("Water the plants tomorrow high");
       await q.keyboard.press("Enter");
-      await q.waitForEvent("close", { timeout: 30_000 });
+      // Hidden, not closed (design pass 2, §7.1): the next open is instant.
+      const quickShown = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isAlwaysOnTop()).map((w) => w.isVisible()));
+      await expect.poll(quickShown, { timeout: 30_000 }).toEqual([false]);
 
       const tasks = (await api(win, "GET", "/api/tasks")).body.tasks as { title: string; dueDate: string | null; priority: number }[];
       const saved = tasks.find((t) => t.title === "Water the plants");
@@ -63,16 +65,20 @@ test.describe("desktop app", () => {
       expect(saved!.dueDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(saved!.priority).toBe(2);
 
-      // Esc closes without saving; nothing was written.
-      const again = app.waitForEvent("window");
+      // The same panel comes back, empty after an Add. Esc hides it without saving; nothing was written.
       await app.evaluate(({ app: a }) => a.emit("deska:quick-add"));
-      const q2 = await again;
-      await q2.waitForURL(/\/quick-add$/, { timeout: 60_000 });
-      await q2.getByRole("combobox", { name: "Task" }).fill("Never saved");
-      // Escape closes the window under the key press itself, so the press may report a closed page.
-      await Promise.all([q2.waitForEvent("close", { timeout: 30_000 }), q2.keyboard.press("Escape").catch(() => undefined)]);
+      await expect.poll(quickShown, { timeout: 30_000 }).toEqual([true]);
+      await expect(q.getByRole("combobox", { name: "Task" })).toHaveValue("");
+      await q.getByRole("combobox", { name: "Task" }).fill("Never saved");
+      await q.keyboard.press("Escape");
+      await expect.poll(quickShown, { timeout: 30_000 }).toEqual([false]);
       const after = (await api(win, "GET", "/api/tasks")).body.tasks as { title: string }[];
       expect(after.some((t) => t.title === "Never saved")).toBe(false);
+      // Opened again within ten minutes, the text typed and not added is still there.
+      await app.evaluate(({ app: a }) => a.emit("deska:quick-add"));
+      await expect.poll(quickShown, { timeout: 30_000 }).toEqual([true]);
+      await expect(q.getByRole("combobox", { name: "Task" })).toHaveValue("Never saved");
+      await expect(q.locator("[data-footer-hint]")).toHaveText("Deska stays in the background");
       // It opened over the app and never gave the window a second origin.
       expect(win.url()).toMatch(/^http:\/\/127\.0\.0\.1:\d+\//);
     } finally {
@@ -154,7 +160,7 @@ test.describe("desktop app", () => {
       await first.app.close();
     }
     // The prefs file keeps no secret and is read again on the next launch.
-    expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8"))).toEqual({ shortcut: "Control+Alt+K", notifications: true, launchAtLogin: false, dockBadge: false, backupFolder: "", githubAuthSource: "token", appIcon: "violet" });
+    expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8"))).toEqual({ shortcut: "Control+Alt+K", notifications: true, launchAtLogin: false, dockBadge: false, backupFolder: "", githubAuthSource: "token", appIcon: "violet", menuBarIcon: false });
     const second = await launch(userData, github);
     try {
       expect(await second.app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Control+Alt+K"))).toBe(true);
@@ -207,7 +213,7 @@ test.describe("desktop app", () => {
       const forB = notes.list.find((n) => n.taskId === b.body.task.id)!;
       expect(forA && forB).toBeTruthy();
 
-      // The buttons: Complete finishes A and marks its notification read; Snooze 1 h and Tomorrow add a reminder to B.
+      // The buttons: Complete finishes A and marks its notification read; Snooze 1 Hour and Tomorrow add a reminder to B.
       await app.evaluate(({ app: x }, args) => x.emit("deska:reminder-action", args.item, "complete"), { item: { notificationId: forA.id, taskId: a.body.task.id, title: "Reminder A" } });
       await expect
         .poll(async () => ((await api(page, "GET", `/api/tasks/${a.body.task.id}`)).body.task as { completedAt: string | null }).completedAt, { timeout: 15_000 })
@@ -293,6 +299,118 @@ test.describe("desktop app", () => {
       await win.waitForURL(`${origin}/tasks/today`, { timeout: 30_000 });
     } finally {
       await app.close();
+    }
+  });
+
+  test("⌘, opens Settings in its own window; chosen again it is the same window", async () => {
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      const settingsWindows = () =>
+        app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getUserAgent().includes("DeskaWindow/settings")).map((w) => ({ resizable: w.isResizable(), width: w.getContentSize()[0] })));
+      expect(await settingsWindows()).toEqual([]);
+      const opened = app.waitForEvent("window");
+      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
+      const settings = await opened;
+      await settings.waitForURL(/\/settings\/[a-z-]+$/, { timeout: 60_000 });
+      // Settings and nothing else, with its tabs along the top.
+      await expect(settings.locator("[data-settings-window]")).toBeVisible();
+      await expect(settings.locator("[data-app-sidebar]")).toHaveCount(0);
+      await expect(settings.locator("[data-settings-tabs]").getByRole("link", { name: "Desktop" })).toBeVisible();
+      expect(await settingsWindows()).toEqual([{ resizable: false, width: 720 }]);
+      // The main window stayed on its page.
+      expect(new URL(win.url()).pathname).not.toMatch(/^\/settings/);
+
+      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
+      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
+      expect(await settingsWindows()).toHaveLength(1);
+
+      // Closing it really closes it; the next ⌘, opens a new one.
+      await settings.close();
+      await expect.poll(settingsWindows, { timeout: 15_000 }).toEqual([]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the menu bar icon is off until it is turned on in Settings", async () => {
+    const { app, win, origin, logs } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      expect(logs()).not.toContain("menu bar icon shown");
+      const r = await win.evaluate(() => window.deska!.desktop.set({ menuBarIcon: true }));
+      expect(r.state.prefs.menuBarIcon).toBe(true);
+      await expect.poll(logs, { timeout: 15_000 }).toContain("menu bar icon shown");
+      expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8")).menuBarIcon).toBe(true);
+      await win.evaluate(() => window.deska!.desktop.set({ menuBarIcon: false }));
+      expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8")).menuBarIcon).toBe(false);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("a window whose page crashed says Deska stopped unexpectedly; Restart Deska reloads it", async () => {
+    // The sheet is answered for the test: macOS would wait for a click.
+    const { app, win, origin, logs } = await launch(userData, github, { env: { DESKA_TEST_CRASH_ANSWER: "restart" } });
+    try {
+      await connect(win, origin);
+      await win.goto(`${origin}/tasks/today`);
+      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.isAlwaysOnTop())!.webContents.forcefullyCrashRenderer());
+      await expect.poll(logs, { timeout: 30_000 }).toContain("crash sheet shown: window");
+      expect(logs()).toContain("the window's page stopped (");
+      // Reloaded: the same page, working again.
+      await expect(win.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: 60_000 });
+      expect(win.url()).toBe(`${origin}/tasks/today`);
+      expect((await api(win, "GET", "/api/tasks")).status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the local server stopping shows the same sheet, with the exit code in the log only", async () => {
+    const { app, win, origin, logs } = await launch(userData, github, { env: { DESKA_TEST_CRASH_ANSWER: "quit" } });
+    await connect(win, origin);
+    const closed = app.waitForEvent("close", { timeout: 60_000 });
+    // The server is the app's one utility process.
+    await app.evaluate(({ app: a }) => {
+      const server = a.getAppMetrics().find((m) => m.type === "Utility" && (m.serviceName === "Deska server" || m.name === "Deska server"));
+      if (!server) throw new Error("no server process");
+      process.kill(server.pid, "SIGKILL");
+    });
+    await closed;
+    expect(logs()).toContain("the local server stopped unexpectedly (exit code");
+    expect(logs()).toContain("crash sheet shown: server");
+  });
+
+  test("recent issues, the last Home tab and a hidden sidebar survive a relaunch", async () => {
+    const first = await launch(userData, github);
+    try {
+      await connect(first.win, first.origin);
+      const saved = first.win.waitForResponse((r) => r.url().endsWith("/api/settings/ui-state") && r.request().method() === "POST", { timeout: 30_000 });
+      await first.win.getByText("Bug: crash on start").click();
+      expect((await saved).status()).toBe(200);
+      const hidden = first.win.waitForResponse((r) => r.url().endsWith("/api/settings/ui-state") && r.request().postData()?.includes("sidebarHidden") === true, { timeout: 30_000 });
+      await first.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("sidebar.toggle")!.click());
+      expect((await hidden).status()).toBe(200);
+    } finally {
+      await first.app.close();
+    }
+
+    const second = await launch(userData, github);
+    try {
+      // A new origin: localStorage is empty, the settings are not.
+      expect(second.origin).not.toBe(first.origin);
+      await second.win.goto(`${second.origin}/issues`);
+      await expect(second.win.getByText("Bug: crash on start")).toBeVisible({ timeout: 60_000 });
+      await expect(second.win.locator("[data-app-sidebar]")).toBeHidden();
+      // ⌘K with nothing typed lists what was opened last.
+      await second.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("palette.open")!.click());
+      const palette = second.win.getByRole("dialog", { name: "Command palette" });
+      await expect(palette).toBeVisible();
+      await expect(palette.getByText("Recent issues")).toBeVisible();
+      await expect(palette.getByRole("option", { name: /Bug: crash on start/ }).first()).toBeVisible();
+    } finally {
+      await second.app.close();
     }
   });
 
