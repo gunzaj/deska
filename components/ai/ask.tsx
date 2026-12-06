@@ -5,7 +5,7 @@
 // issue references: a reference opens inside Deska, and nothing is ever applied, so
 // there is no Accept. AI runs only when the user asks; a stored answer stays
 // readable with AI off. An answer can be copied (its markdown) or kept as a local
-// task: the question is the title, the answer the description. "Save as checklist"
+// task: the question is the title, the answer the description. "Save as Checklist"
 // adds one sub-task per issue the answer names, to tick off one by one.
 import Link from "next/link";
 import { Spinner } from "../ui/spinner";
@@ -198,7 +198,7 @@ function AskForm({
  * The answer, shared by the issue panel and the list dialog (SPEC §4.9, AI4).
  * `onOpenIssue` and `onOpenTask` let the list dialog close itself first (the side
  * panel opens behind a modal otherwise); the issue panel navigates to the issue's
- * page. Copy, "Save to task" and "Save as checklist" send nothing to the model or
+ * page. Copy, "Save to Task" and "Save as Checklist" send nothing to the model or
  * to GitHub.
  */
 function AskAnswer({
@@ -365,19 +365,19 @@ function AskAnswer({
         {savedTask ? (
           <button type="button" onClick={() => openSaved(savedTask)} className={btn.ghost} data-ask-open-task>
             <Icon name="check" size={13} />
-            Open task
+            Open Task
           </button>
         ) : (
           <button type="button" onClick={() => void save()} className={btn.ghost} disabled={saving} title="Create a local task with this question and answer" data-ask-save-task>
             <Icon name="plus" size={13} />
-            Save to task
+            Save to Task
           </button>
         )}
         {view.references.length > 0 &&
           (savedChecklist ? (
             <button type="button" onClick={() => openSaved(savedChecklist)} className={btn.ghost} data-ask-open-checklist>
               <Icon name="check" size={13} />
-              Open checklist
+              Open Checklist
             </button>
           ) : (
             <button
@@ -389,7 +389,7 @@ function AskAnswer({
               data-ask-save-checklist
             >
               <Icon name="list" size={13} />
-              Save as checklist
+              Save as Checklist
             </button>
           ))}
         {!view.fresh && (
@@ -399,7 +399,7 @@ function AskAnswer({
             </span>
             <button type="button" onClick={onRunAgain} className={btn.ghost} data-ask-run-again>
               <Icon name="refresh" size={13} />
-              Run again
+              Run Again
             </button>
           </>
         )}
@@ -614,13 +614,13 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
         data-ask-list
       >
         <Icon name="message" size={13} />
-        Ask about this list
+        Ask About This List
       </button>
-      <Dialog open={open} onClose={close} label="Ask about this list" width={520}>
+      <Dialog open={open} onClose={close} label="Ask About This List" width={520}>
         <div className="max-h-[80vh] space-y-3 overflow-y-auto p-4" data-ask-list-dialog>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-dmd font-semibold">Ask about this list</p>
+              <p className="text-dmd font-semibold">Ask About This List</p>
               <p className="text-dxs text-faint">{pluralize(total, "issue")}</p>
             </div>
             <button type="button" onClick={close} aria-label="Close" className={btn.icon}>
@@ -642,7 +642,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                 </p>
                 <button type="button" onClick={() => void load()} className={btn.outline} data-ask-retry>
                   <Icon name="refresh" size={13} />
-                  Try again
+                  Try Again
                 </button>
               </div>
             ) : (

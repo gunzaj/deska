@@ -19,7 +19,7 @@ vi.mock("@/lib/sync/source-github", async (orig) => {
     }
     async fetchNodes(ids: string[]) {
       calls.fetchNodes++;
-      // What "Change project" does while the GitHub call is in flight.
+      // What "Change Project" does while the GitHub call is in flight.
       if (calls.bumpEpoch) (await import("@/lib/sync/issue-import")).bumpGithubCacheEpoch();
       return new Map(
         ids.map((id) => [

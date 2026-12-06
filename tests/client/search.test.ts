@@ -30,7 +30,7 @@ describe("palette issue search", () => {
 
   it("matches commands by label or keywords", () => {
     expect(matchesCommand("Backlog", "", "back")).toBe(true);
-    expect(matchesCommand("Use system theme", "appearance auto", "appear")).toBe(true);
+    expect(matchesCommand("Use System Theme", "appearance auto", "appear")).toBe(true);
     expect(matchesCommand("Backlog", "", "board")).toBe(false);
   });
 });

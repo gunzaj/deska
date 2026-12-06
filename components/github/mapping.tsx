@@ -254,7 +254,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
         </label>
         <button type="submit" disabled={busy || !repoOk} className={secondary}>
           <Icon name="search" size={13} />
-          {busy ? "Looking…" : "Find projects"}
+          {busy ? "Looking…" : "Find Projects"}
         </button>
       </form>
 

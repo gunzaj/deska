@@ -18,7 +18,7 @@ test("⌘K finds a task by title", async ({ browser }) => {
   const title = `Palette task ${Date.now().toString(36)}`;
   await page.request.post("/api/tasks", { data: { title } });
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill(title);
   await page.getByRole("option", { name: title, exact: true }).click();
@@ -30,7 +30,7 @@ test("the New issue button opens the create form", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
   await page.locator("[data-new-issue]").click();
-  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  const dialog = page.getByRole("dialog", { name: "Create Issue" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Title")).toBeVisible();
   await context.close();
@@ -47,7 +47,7 @@ test("⌘K finds a task by a word only in its description or in a comment", asyn
   expect(a.task.id).not.toBe(b.task.id);
 
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill(inDescription);
   await expect(page.getByRole("option", { name: new RegExp(`Palette description ${stamp}.*in description`) })).toBeVisible();
@@ -62,19 +62,19 @@ test("⌘K finds a task by a word only in its description or in a comment", asyn
 test("Escape closes the switcher without opening anything", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#102");
   await expect(page.getByRole("option", { name: /Bug: crash on start/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Command Palette" })).toHaveCount(0);
   await expect(page).not.toHaveURL(/issue=/);
   // The switcher still opens, moves and selects afterwards.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(input).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Command Palette" })).toHaveCount(0);
   await context.close();
 });
 
@@ -92,7 +92,7 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
     // The page stays mounted: its state has to follow the new URL.
     await expect(search).toHaveValue("zzz-no-such-title");
     await expect(page.locator("[data-list-state=empty]")).toBeVisible();
-    await page.getByRole("link", { name: "All issues" }).first().click();
+    await page.getByRole("link", { name: "All Issues" }).first().click();
     await expect(search).toHaveValue("");
     await expect(rows).toHaveCount(all);
   } finally {
@@ -103,7 +103,7 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
 test("⌘K does not offer a GitHub lookup for sample data", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#999");
   await expect(page.getByRole("option", { name: /Look up #999 on GitHub/ })).toHaveCount(0);
@@ -123,7 +123,7 @@ test("⌘K offers a GitHub lookup for a number the cache does not hold", async (
     await route.fulfill({ response: res, json, headers: { ...res.headers(), etag: "" } });
   });
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#9876");
   const option = page.getByRole("option", { name: /Look up #9876 on GitHub/ });
@@ -137,7 +137,7 @@ test("⌘K offers a GitHub lookup for a number the cache does not hold", async (
 test("⌘K Customize Home works from another page", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("Customize Home");
   await page.getByRole("option", { name: "Customize Home", exact: true }).click();

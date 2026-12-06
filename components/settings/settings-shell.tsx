@@ -164,7 +164,7 @@ export function SettingsShell({ version, children }: { version: string; children
       {query && (
         <button
           type="button"
-          aria-label="Clear search"
+          aria-label="Clear Search"
           onClick={() => {
             setQuery("");
             input.current?.focus();

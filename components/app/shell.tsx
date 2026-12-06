@@ -100,7 +100,7 @@ export function AppShell({
                   <span className="font-semibold">Deska</span>
                 </div>
                 <TabStrip />
-                <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-xl md:border md:border-line md:shadow-raised">
+                <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-xl md:border md:border-line">
                   <StatusBanners />
                   {!tasksOnly && <ConnectionBanner />}
                   {!tasksOnly && <SampleBanner />}

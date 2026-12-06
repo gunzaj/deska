@@ -30,7 +30,7 @@ export function SectionDialog({ open, onClose, projectId, section }: { open: boo
     await submit.run(async (onError) => (section ? await updateSection(section.id, { name: n }, onError) : Boolean(await createSection(projectId, n, onError))), onClose);
   };
   return (
-    <Dialog open={open} onClose={onClose} label={section ? "Rename section" : "New section"} width={400}>
+    <Dialog open={open} onClose={onClose} label={section ? "Rename Section" : "New Section"} width={400}>
       <form
         className="p-4"
         onSubmit={(e) => {
@@ -38,7 +38,7 @@ export function SectionDialog({ open, onClose, projectId, section }: { open: boo
           void save();
         }}
       >
-        <p className="text-dmd font-semibold">{section ? "Rename section" : "New section"}</p>
+        <p className="text-dmd font-semibold">{section ? "Rename Section" : "New Section"}</p>
         <input
           autoFocus
           aria-label="Section name"
@@ -54,7 +54,7 @@ export function SectionDialog({ open, onClose, projectId, section }: { open: boo
             Cancel
           </button>
           <button type="submit" disabled={!name.trim()} className={btn.primary}>
-            {section ? "Save" : "Add section"}
+            {section ? "Save" : "Add Section"}
           </button>
         </div>
       </form>
@@ -70,7 +70,7 @@ export function DeleteSectionDialog({ section, onClose }: { section: TaskSection
   const s = shown.current;
   const n = s ? tasks.filter((t) => t.sectionId === s.id && !t.completedAt).length : 0;
   return (
-    <Dialog open={section != null} onClose={onClose} label="Delete section" width={420}>
+    <Dialog open={section != null} onClose={onClose} label="Delete Section" width={420}>
       <div className="p-4">
         <p className="text-dmd font-semibold">Delete “{s?.name}”?</p>
         <p className="mt-1 text-muted">
@@ -88,7 +88,7 @@ export function DeleteSectionDialog({ section, onClose }: { section: TaskSection
               if (s) void deleteSection(s.id).then((ok) => ok && onClose());
             }}
           >
-            Delete section
+            Delete Section
           </button>
         </div>
       </div>
@@ -118,9 +118,9 @@ export function SectionMenu({
   const [open, setOpen] = useState(false);
   const items: PickItem[] = [
     { id: "rename", label: "Rename", icon: <Icon name="sliders" size={13} className="text-faint" /> },
-    ...(first ? [] : [{ id: "up", label: "Move up", icon: <Icon name="chevronUp" size={13} className="text-faint" /> }]),
-    ...(last ? [] : [{ id: "down", label: "Move down", icon: <Icon name="chevronDown" size={13} className="text-faint" /> }]),
-    { id: "delete", label: "Delete section", icon: <Icon name="trash" size={13} className="text-faint" /> },
+    ...(first ? [] : [{ id: "up", label: "Move Up", icon: <Icon name="chevronUp" size={13} className="text-faint" /> }]),
+    ...(last ? [] : [{ id: "down", label: "Move Down", icon: <Icon name="chevronDown" size={13} className="text-faint" /> }]),
+    { id: "delete", label: "Delete Section", icon: <Icon name="trash" size={13} className="text-faint" /> },
   ];
   return (
     <>

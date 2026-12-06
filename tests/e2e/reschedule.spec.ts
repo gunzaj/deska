@@ -52,7 +52,7 @@ test("the due date on a row reschedules the task without opening it, with Undo",
 
   // No date: the chip goes, and so does the time.
   await chip.click();
-  await menu.getByRole("button", { name: "No date" }).click();
+  await menu.getByRole("button", { name: "No Date" }).click();
   await expect(chip).toHaveCount(0);
   await expect.poll(saved).toEqual([null, null]);
   await context.close();
@@ -102,7 +102,7 @@ test("the due date in the task panel: a quick date, a typed date and time, the t
 
   // The time and the repeat under the grid open their own pickers and leave the scheduler open.
   await menu.getByLabel("Due time").fill("09:30");
-  await menu.getByRole("button", { name: "Set repeat" }).click();
+  await menu.getByRole("button", { name: "Set Repeat" }).click();
   await page.getByRole("group", { name: "Repeat options" }).getByRole("button", { name: "Every day" }).click();
   await expect(menu.getByRole("button", { name: "Repeats every day" })).toBeVisible();
   await expect.poll(saved).toEqual([day(3), "09:30", "every day"]);
@@ -125,8 +125,8 @@ test("the due date in the task panel: a quick date, a typed date and time, the t
 
   // No date takes the time with it.
   await due.click();
-  await menu.getByRole("button", { name: "No date" }).click();
-  await expect(panel.getByRole("button", { name: "Set due date" })).toBeVisible();
+  await menu.getByRole("button", { name: "No Date" }).click();
+  await expect(panel.getByRole("button", { name: "Set Due Date" })).toBeVisible();
   await expect.poll(async () => (await saved()).slice(0, 2)).toEqual([null, null]);
   await context.close();
 });
@@ -134,9 +134,9 @@ test("the due date in the task panel: a quick date, a typed date and time, the t
 test("the scheduler in the new task dialog: Tab stays in it, and Enter on an empty box picks nothing", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await page.getByRole("heading", { name: "My issues" }).click();
+  await page.getByRole("heading", { name: "My Issues" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const input = dialog.getByRole("combobox", { name: "Task" });
   await expect(input).toBeFocused();
   const menu = page.getByRole("dialog", { name: "Schedule" });
@@ -144,7 +144,7 @@ test("the scheduler in the new task dialog: Tab stays in it, and Enter on an emp
 
   // The scheduler is a portal outside the dialog; the dialog's focus trap must
   // not pull Tab back to its first field and shut the scheduler.
-  await dialog.getByRole("button", { name: "Set due date" }).click();
+  await dialog.getByRole("button", { name: "Set Due Date" }).click();
   await expect(box).toBeFocused();
   await box.press("Tab");
   await expect(menu).toBeVisible();

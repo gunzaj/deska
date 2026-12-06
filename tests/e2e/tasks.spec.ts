@@ -11,13 +11,13 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Finish send-flow spec");
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
   await typeDue(page, dialog, "2030-01-15");
   await dialog.getByRole("button", { name: /^Priority/ }).click();
   await page.getByRole("option", { name: /P2 · High/ }).click();
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
 
   // The new task opens in the side panel.
   const panel = page.getByRole("complementary", { name: "Task" });
@@ -25,28 +25,28 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   await expect(panel.getByRole("button", { name: /Priority: P2 High/ })).toBeVisible();
 
   // Edit the description; it renders as markdown.
-  await panel.getByRole("button", { name: "Add description…" }).click();
+  await panel.getByRole("button", { name: "Add Description…" }).click();
   await panel.getByLabel("Description").fill("Context: **blocked** on design");
   // It saves itself; Esc closes the editor.
   await panel.getByLabel("Description").press("Escape");
   // The first PATCH may compile /api/tasks/[id] on a cold dev server.
   await expect(panel.locator(".gh-markdown strong")).toHaveText("blocked", { timeout: 20_000 });
 
-  // Complete from the list: it disappears, and "Show completed" brings it back.
+  // Complete from the list: it disappears, and "Show Completed" brings it back.
   await page.keyboard.press("Escape");
   const row = page.getByRole("listitem").filter({ hasText: title });
   await expect(row).toBeVisible();
   await row.getByRole("checkbox", { name: `Complete "${title}"` }).click();
   await expect(row).toHaveCount(0);
-  await page.getByRole("button", { name: "Show completed" }).click();
+  await page.getByRole("button", { name: "Show Completed" }).click();
   await expect(row).toBeVisible();
   await row.getByRole("checkbox", { name: `Mark "${title}" as not done` }).click();
-  await page.getByRole("button", { name: "Hide completed" }).click();
+  await page.getByRole("button", { name: "Hide Completed" }).click();
   await expect(row).toBeVisible();
 
   // Delete from the panel.
   await row.getByRole("button", { name: title, exact: true }).click();
-  await panel.getByRole("button", { name: "Delete task" }).click();
+  await panel.getByRole("button", { name: "Delete Task" }).click();
   await expect(row).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(title)).toHaveCount(0);
@@ -71,7 +71,7 @@ test("tasks belong to this install: another GitHub account sees them and can cha
   await expect(row.getByText("from alice")).toHaveCount(0);
   await row.getByRole("button", { name: title, exact: true }).click();
   const panel = m.page.getByRole("complementary", { name: "Task" });
-  await expect(panel.getByRole("button", { name: "Delete task" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Delete Task" })).toBeVisible();
   await expect(panel.getByText("Assignee")).toHaveCount(0);
   await Promise.all([g.context.close(), m.context.close()]);
 });
@@ -80,7 +80,7 @@ test("G then D opens the task inbox", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
   // Focus the page, not the list's search box, so the keys reach the shortcuts.
-  await page.getByRole("heading", { name: "My issues" }).click();
+  await page.getByRole("heading", { name: "My Issues" }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("d");
   await expect(page).toHaveURL(/\/tasks$/);
@@ -91,9 +91,9 @@ test("G then D opens the task inbox", async ({ browser }) => {
 test("quick add parses properties, and Backspace keeps a highlight as text", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await page.getByRole("heading", { name: "My issues" }).click();
+  await page.getByRole("heading", { name: "My Issues" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const input = dialog.getByRole("combobox", { name: "Task" });
   await expect(input).toBeFocused();
 
@@ -122,10 +122,10 @@ test("add an issue to tasks from its panel; an empty title takes the issue title
   const { context, page } = await as(browser);
   await page.goto("/issues/102");
   const section = page.getByRole("region", { name: "Tasks" });
-  await section.getByRole("button", { name: "Add to tasks" }).click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await section.getByRole("button", { name: "Add to Tasks" }).click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByLabel("Attached").getByText("#102")).toBeVisible();
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
 
   const panel = page.getByRole("complementary", { name: "Task" });
   await expect(panel.getByLabel("Title")).toHaveValue("Bug: crash on start");
@@ -149,7 +149,7 @@ test("T on a focused row and #number in quick add both link issues", async ({ br
   await page.getByRole("heading", { name: "Backlog" }).click();
   await page.keyboard.press("j");
   await page.keyboard.press("t");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByLabel("Attached")).toBeVisible();
   const input = dialog.getByRole("combobox", { name: "Task" });
   const name = unique("Compare with");
@@ -187,15 +187,15 @@ test("projects, labels and Today: quick add files the task; archiving hides it f
   const { context, page } = await as(browser, "bob");
   const project = unique("Specs");
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New project" }).click();
+  await page.getByRole("button", { name: "New Project" }).click();
   await page.getByLabel("Project name").fill(project);
-  await page.getByRole("button", { name: "Create project" }).click();
+  await page.getByRole("button", { name: "Create Project" }).click();
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link", { name: project })).toBeVisible();
 
   await page.getByRole("heading", { name: "Inbox" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const name = unique("Write staking spec");
   await dialog.getByRole("combobox", { name: "Task" }).pressSequentially(`${name} today =${project} +specwork`);
   await expect(dialog.getByLabel("Recognised properties").getByText(project)).toBeVisible();
@@ -245,9 +245,9 @@ test("sub-tasks: add inline, and completing the parent asks to complete them too
   const row = page.getByRole("listitem").filter({ hasText: name });
   await expect(row.getByText("0/2")).toBeVisible();
   await row.getByRole("checkbox", { name: `Complete "${name}"` }).click();
-  const confirm = page.getByRole("dialog", { name: "Complete task" });
+  const confirm = page.getByRole("dialog", { name: "Complete Task" });
   await expect(confirm.getByText("2 open sub-tasks")).toBeVisible();
-  await confirm.getByRole("button", { name: "Complete all" }).click();
+  await confirm.getByRole("button", { name: "Complete All" }).click();
   await expect(subs.getByText("2/2")).toBeVisible();
   await context.close();
 });
@@ -257,7 +257,7 @@ test("recurring task from quick add: completing moves it to the next weekday", a
   await page.goto("/tasks");
   await page.getByRole("heading", { name: "Inbox" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const name = unique("Standup notes");
   await dialog.getByRole("combobox", { name: "Task" }).pressSequentially(`${name} every weekday at 9am`);
   const chips = dialog.getByLabel("Recognised properties");
@@ -273,7 +273,7 @@ test("recurring task from quick add: completing moves it to the next weekday", a
   await panel.getByRole("checkbox", { name: `Complete "${name}"` }).click();
   await expect(due).not.toHaveAttribute("data-date", before);
   await expect(panel.getByRole("checkbox", { name: `Complete "${name}"` })).toHaveAttribute("aria-checked", "false");
-  await panel.getByRole("button", { name: "Complete forever" }).click();
+  await panel.getByRole("button", { name: "Complete Forever" }).click();
   await expect(panel.getByRole("checkbox", { name: `Mark "${name}" as not done` })).toBeVisible();
   await context.close();
 });
@@ -281,15 +281,15 @@ test("recurring task from quick add: completing moves it to the next weekday", a
 test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due date to its first day", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const name = unique("Water the plants");
   await dialog.getByRole("combobox", { name: "Task" }).fill(name);
   await typeDue(page, dialog, "2030-01-14"); // a Monday
   // The repeat sits under the scheduler's month grid.
   const schedule = page.getByRole("dialog", { name: "Schedule" });
   await dialog.getByRole("button", { name: /^Due date:/ }).click();
-  await schedule.getByRole("button", { name: "Set repeat" }).click();
+  await schedule.getByRole("button", { name: "Set Repeat" }).click();
   const options = page.getByRole("group", { name: "Repeat options" });
   await options.getByRole("button", { name: "Custom…" }).click();
   const custom = page.getByRole("group", { name: "Custom repeat" });
@@ -305,7 +305,7 @@ test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due da
   await expect(dialog.getByRole("button", { name: /^Due date:.*repeats every 2 weeks on tue, fri$/ })).toHaveAttribute("data-date", "2030-01-15");
   await page.keyboard.press("Escape");
   await expect(schedule).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
 
   const panel = page.getByRole("complementary", { name: "Task" });
   const due = panel.getByRole("button", { name: /^Due date:/ });
@@ -321,7 +321,7 @@ test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due da
   await expect(due).toHaveAccessibleName(/repeats every weekday$/);
   await schedule.getByRole("button", { name: "Repeats every weekday" }).click();
   await options.getByRole("button", { name: "Doesn't repeat" }).click();
-  await expect(schedule.getByRole("button", { name: "Set repeat" })).toBeVisible();
+  await expect(schedule.getByRole("button", { name: "Set Repeat" })).toBeVisible();
   await expect(due).not.toHaveAccessibleName(/repeats/);
   await context.close();
 });
@@ -367,7 +367,7 @@ test("comments: private notes on a task that you can edit and delete", async ({ 
   await thread.getByRole("button", { name: "Comment" }).click();
   await expect(thread.locator(".gh-markdown strong")).toHaveText("error states");
   await expect(thread.getByLabel("Write a comment")).toHaveValue("");
-  await expect(thread.getByRole("button", { name: "Delete comment" })).toBeAttached();
+  await expect(thread.getByRole("button", { name: "Delete Comment" })).toBeAttached();
 
   // Another connected GitHub account sees the same note.
   const m = await as(browser, "bob");
@@ -383,10 +383,10 @@ test("a failed save rolls the optimistic change back and says so", async ({ brow
   const { context, page } = await as(browser);
   const title = unique("Rollback check");
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
   await page.keyboard.press("Escape");
   const row = page.getByRole("listitem").filter({ hasText: title });
   await expect(row).toBeVisible();
@@ -411,19 +411,19 @@ test("sections: add one, file tasks in it, collapse it (kept after reload), move
   await page.goto(`/tasks/p/${project.id}`);
 
   // Add a section from the page.
-  await page.getByRole("button", { name: "Add section" }).click();
-  const naming = page.getByRole("dialog", { name: "New section" });
+  await page.getByRole("button", { name: "Add Section" }).click();
+  const naming = page.getByRole("dialog", { name: "New Section" });
   await naming.getByLabel("Section name").fill("Design");
-  await naming.getByRole("button", { name: "Add section" }).click();
+  await naming.getByRole("button", { name: "Add Section" }).click();
   const design = page.getByRole("region", { name: "Design" });
   await expect(design).toBeVisible();
 
   // Add a task straight into it.
   const title = unique("Mock the flow");
   await design.getByRole("button", { name: "Add task to Design" }).click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
   const panel = page.getByRole("complementary", { name: "Task" });
   await expect(panel.getByLabel("Title")).toHaveValue(title);
   await expect(panel.getByRole("button", { name: "Section: Design" })).toBeVisible();
@@ -452,8 +452,8 @@ test("sections: add one, file tasks in it, collapse it (kept after reload), move
 
   // Deleting a section keeps its task, in the project without a section.
   await page.getByRole("button", { name: "Section options: Build" }).click();
-  await page.getByRole("option", { name: "Delete section" }).click();
-  await page.getByRole("dialog", { name: "Delete section" }).getByRole("button", { name: "Delete section" }).click();
+  await page.getByRole("option", { name: "Delete Section" }).click();
+  await page.getByRole("dialog", { name: "Delete Section" }).getByRole("button", { name: "Delete Section" }).click();
   await expect(page.getByRole("region", { name: "Build" })).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Tasks" }).getByRole("listitem").filter({ hasText: title })).toBeVisible();
   await context.close();

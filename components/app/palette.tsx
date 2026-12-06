@@ -100,7 +100,7 @@ export function CommandPalette() {
   // Only while it is open: the body searches every issue and task, and a closed
   // palette should cost nothing on the next render of the app shell.
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="Command palette" width={640} instant>
+    <Dialog open={open} onClose={() => setOpen(false)} label="Command Palette" width={640} instant>
       {open && <PaletteBody q={q} onQuery={setQ} recent={recent} target={target} onClose={() => setOpen(false)} />}
     </Dialog>
   );
@@ -161,22 +161,22 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       { id: "nav:home", section: "Go to", label: "Home", keywords: "start overview dashboard cockpit today", icon: ico("home"), hint: <Kbd>G H</Kbd>, run: go("/home") },
       { id: "nav:triage", section: "Go to", label: "Triage", keywords: "inbox untriaged", icon: ico("inbox"), hint: <Kbd>G T</Kbd>, run: go("/triage") },
       { id: "nav:watching", section: "Go to", label: "Watching", keywords: "starred follow changes watchlist", icon: ico("star"), run: go("/watching") },
-      { id: "nav:my", section: "Go to", label: "My issues", icon: ico("user"), hint: <Kbd>G M</Kbd>, run: go("/my") },
-      { id: "nav:tasks", section: "Go to", label: "Tasks inbox", keywords: "todo to-do my tasks", icon: ico("inbox"), hint: <Kbd>G D</Kbd>, run: go("/tasks") },
-      { id: "nav:today", section: "Go to", label: "Tasks due today", keywords: "todo today overdue", icon: ico("star"), run: go("/tasks/today") },
-      { id: "nav:upcoming", section: "Go to", label: "Upcoming tasks", keywords: "todo week schedule", icon: ico("calendar"), run: go("/tasks/upcoming") },
-      { id: "nav:completed", section: "Go to", label: "Completed tasks", keywords: "todo done finished history", icon: ico("circleCheck"), run: go("/tasks/completed") },
-      { id: "nav:all", section: "Go to", label: "All issues", icon: ico("layers"), hint: <Kbd>G I</Kbd>, run: go("/issues") },
+      { id: "nav:my", section: "Go to", label: "My Issues", icon: ico("user"), hint: <Kbd>G M</Kbd>, run: go("/my") },
+      { id: "nav:tasks", section: "Go to", label: "Tasks Inbox", keywords: "todo to-do my tasks", icon: ico("inbox"), hint: <Kbd>G D</Kbd>, run: go("/tasks") },
+      { id: "nav:today", section: "Go to", label: "Tasks Due Today", keywords: "todo today overdue", icon: ico("star"), run: go("/tasks/today") },
+      { id: "nav:upcoming", section: "Go to", label: "Upcoming Tasks", keywords: "todo week schedule", icon: ico("calendar"), run: go("/tasks/upcoming") },
+      { id: "nav:completed", section: "Go to", label: "Completed Tasks", keywords: "todo done finished history", icon: ico("circleCheck"), run: go("/tasks/completed") },
+      { id: "nav:all", section: "Go to", label: "All Issues", icon: ico("layers"), hint: <Kbd>G I</Kbd>, run: go("/issues") },
       { id: "nav:backlog", section: "Go to", label: "Backlog", icon: ico("list"), hint: <Kbd>G B</Kbd>, run: go("/backlog") },
       ...(cur ? [{ id: "nav:cur", section: "Go to", label: `Current release · ${cur.title}`, keywords: "board sprint", icon: ico("calendar"), hint: <Kbd>G R</Kbd>, run: go(`/releases/${cur.id}`) }] : []),
       ...(next ? [{ id: "nav:next", section: "Go to", label: `Next release · ${next.title}`, keywords: "upcoming", icon: ico("calendar"), run: go(`/releases/${next.id}`) }] : []),
-      { id: "nav:plan", section: "Go to", label: "Release planning", keywords: "plan carry-over load capacity next release", icon: ico("rocket"), run: go("/releases/plan") },
+      { id: "nav:plan", section: "Go to", label: "Release Planning", keywords: "plan carry-over load capacity next release", icon: ico("rocket"), run: go("/releases/plan") },
       { id: "nav:releases", section: "Go to", label: "Releases", keywords: "overview iterations sprints", icon: ico("rocket"), run: go("/releases") },
       { id: "nav:epics", section: "Go to", label: "Epics", keywords: "parent sub-issues", icon: ico("epic"), hint: <Kbd>G E</Kbd>, run: go("/epics") },
       { id: "nav:insights", section: "Go to", label: "Insights", keywords: "stats health dashboard charts", icon: ico("chart"), run: go("/insights") },
-      { id: "nav:stale", section: "Go to", label: "Stale issues", keywords: "triage old", icon: ico("clock"), run: go("/triage?tab=stale") },
-      { id: "nav:views", section: "Go to", label: "All views", icon: ico("eye"), hint: <Kbd>G V</Kbd>, run: go("/views") },
-      { id: "nav:newview", section: "Go to", label: "New view", keywords: "create filter", icon: ico("plus"), run: go("/views/new") },
+      { id: "nav:stale", section: "Go to", label: "Stale Issues", keywords: "triage old", icon: ico("clock"), run: go("/triage?tab=stale") },
+      { id: "nav:views", section: "Go to", label: "All Views", icon: ico("eye"), hint: <Kbd>G V</Kbd>, run: go("/views") },
+      { id: "nav:newview", section: "Go to", label: "New View", keywords: "create filter", icon: ico("plus"), run: go("/views/new") },
     ];
     const viewItems: Item[] = views.map((v) => ({
       id: `view:${v.id}`,
@@ -205,7 +205,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       run: go(`/releases/${r.id}`),
     }));
     const actions: Item[] = [
-      { id: "act:sync", section: "Actions", label: "Sync now", keywords: "refresh github update", icon: ico("refresh"), run: () => void syncNow() },
+      { id: "act:sync", section: "Actions", label: "Sync Now", keywords: "refresh github update", icon: ico("refresh"), run: () => void syncNow() },
       {
         id: "act:theme",
         section: "Actions",
@@ -214,19 +214,19 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
         icon: ico(theme === "dark" ? "sun" : "moon"),
         run: () => setTheme(theme === "dark" ? "light" : "dark"),
       },
-      { id: "act:system", section: "Actions", label: "Use system theme", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
+      { id: "act:system", section: "Actions", label: "Use System Theme", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
       ...COLOR_THEMES.filter((t) => t.id !== colorTheme).map(
         (t): Item => ({ id: `act:color-theme:${t.id}`, section: "Actions", label: `Theme: ${t.label}`, keywords: "theme colour color colors palette appearance", icon: ico("sun"), run: () => setColorTheme(t.id) }),
       ),
-      { id: "act:sidebar", section: "Actions", label: "Customize sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
+      { id: "act:sidebar", section: "Actions", label: "Customize Sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
-      { id: "act:task", section: "Actions", label: "Add task", keywords: "new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
-      { id: "act:help", section: "Actions", label: "Keyboard shortcuts", keywords: "help keys hotkeys", icon: ico("keyboard"), hint: <Kbd>?</Kbd>, run: () => window.dispatchEvent(new CustomEvent(HELP_EVENT)) },
-      { id: "act:newissue", section: "Actions", label: "Create issue", keywords: "new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
+      { id: "act:task", section: "Actions", label: "Add Task", keywords: "new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
+      { id: "act:help", section: "Actions", label: "Keyboard Shortcuts", keywords: "help keys hotkeys", icon: ico("keyboard"), hint: <Kbd>?</Kbd>, run: () => window.dispatchEvent(new CustomEvent(HELP_EVENT)) },
+      { id: "act:newissue", section: "Actions", label: "Create Issue", keywords: "new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
       {
         id: "act:github",
         section: "Actions",
-        label: "Open repository on GitHub",
+        label: "Open Repository on GitHub",
         keywords: "github repo issues",
         icon: ico("external"),
         run: () => window.open(`https://github.com/${meta.repo}/issues`, "_blank", "noopener"),

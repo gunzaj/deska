@@ -29,7 +29,7 @@ import { setUiState, uiState } from "@/lib/client/ui-state";
 
 export function Panel({ id, title, meta, action, children }: { id: HomePanel; title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={PANEL_LABELS[id]} data-home-panel={id} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
+    <section aria-label={PANEL_LABELS[id]} data-home-panel={id} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
         <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
         {meta && <span className="min-w-0 truncate text-dxs text-faint">{meta}</span>}
@@ -239,7 +239,7 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
             done · <span data-home-days-left>{sprint.daysLeft} day{sprint.daysLeft === 1 ? "" : "s"} left</span>
           </p>
           {stats.pct === 100 && (
-            <span data-sprint-complete className="anim-celebrate inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-dxs font-semibold text-brand-text">
+            <span data-sprint-complete className="anim-celebrate inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-dxs font-semibold text-ok-text">
               <Icon name="check" size={12} />
               Sprint complete
             </span>
@@ -331,7 +331,7 @@ export function Changes({ changes }: { changes: NonNullable<HomeModel["changes"]
         <>
           {changes.watchKeys.length > 0 && (
             <button type="button" className={btn.ghost} data-home-mark-seen onClick={() => void Promise.all(changes.watchKeys.map((k) => markSeen(...split(k))))}>
-              Mark all seen
+              Mark All Seen
             </button>
           )}
           <MoreLink href="/watching">Watching</MoreLink>
@@ -404,13 +404,13 @@ export function Epics({ rows }: { rows: NonNullable<HomeModel["epics"]> }) {
           {rows.map(({ issue, progress }) => (
             <li key={issue.nodeId} className="border-b border-line-soft last:border-b-0">
               <button type="button" data-tab-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-left hover:bg-hover active:bg-active">
-                <span className="min-w-0 flex-1 truncate text-dmd">
-                  <span className="font-mono text-dxs tabular-nums text-faint">#{issue.number}</span> {issue.title}
+                <span className="min-w-0 flex-1 truncate text-dsm">
+                  <span className="text-dxs tabular-nums text-faint">#{issue.number}</span> {issue.title}
                 </span>
                 <span className="flex shrink-0 items-center gap-2 text-dxs tabular-nums text-muted" data-sub-progress={progress.kind}>
                   {progress.kind === "counted" && (
                     <span aria-hidden className="block h-1.5 w-16 overflow-hidden rounded-full bg-active">
-                      <span className="block h-full rounded-full bg-brand-border" style={{ width: `${progress.pct}%` }} />
+                      <span className="block h-full rounded-full bg-ok" style={{ width: `${progress.pct}%` }} />
                     </span>
                   )}
                   {progressText(progress)}

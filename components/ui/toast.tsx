@@ -213,8 +213,8 @@ function ToastItem({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld((h) => ({ ...h, focus: false }));
       }}
-      className={`${leaving ? "anim-toast-out" : "anim-toast-in"} pointer-events-auto relative max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-lg border text-dsm shadow-modal ${
-        t.kind === "error" ? "border-critical bg-critical-surface text-critical" : "border-line bg-surface text-fg"
+      className={`${leaving ? "anim-toast-out" : "anim-toast-in"} pointer-events-auto relative max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-lg text-dsm shadow-modal ${
+        t.kind === "error" ? "bg-critical-surface text-critical" : "bg-surface text-fg"
       }`}
     >
       <div className="flex items-center gap-3 px-3 py-2">

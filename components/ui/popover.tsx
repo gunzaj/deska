@@ -167,7 +167,7 @@ export function Popover({
       data-popover=""
       data-closing={closing ? "" : undefined}
       data-popover-within={around || undefined}
-      className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop`}
+      className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover shadow-pop`}
       // Until it is placed the panel is transparent, not `visibility: hidden`:
       // a hidden input can't take focus, so `autoFocus` inside would be lost.
       style={{

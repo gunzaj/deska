@@ -144,7 +144,7 @@ test.describe("desktop shell", () => {
       expect(filesContaining(userData, TOKEN)).toEqual([]);
       // Not in any log line of main or the server.
       expect(logs()).not.toContain(TOKEN);
-      // The AI key: ciphertext on disk, nowhere in the page or any answer, no log line; "Remove key" deletes the file.
+      // The AI key: ciphertext on disk, nowhere in the page or any answer, no log line; "Remove Key" deletes the file.
       expect(existsSync(path.join(userData, "ai-key.bin"))).toBe(true);
       expect(filesContaining(userData, AI_TEST_KEY)).toEqual([]);
       expect(logs()).not.toContain(AI_TEST_KEY);
@@ -173,7 +173,7 @@ test.describe("desktop shell", () => {
       await win.getByRole("button", { name: "Continue" }).click();
       // Step 2 can't list the projects either: it names the permission, never an empty list.
       await win.getByLabel("Repository", { exact: true }).fill("acme/widgets");
-      await win.getByRole("button", { name: "Find projects" }).click();
+      await win.getByRole("button", { name: "Find Projects" }).click();
       await expect(win.getByRole("alert").filter({ hasText: "This token is missing a permission: Organization → Projects: Read" })).toBeVisible({ timeout: 30_000 });
       await expect(win.getByRole("radio")).toHaveCount(0);
       // The app stays on step 2 until a project is chosen.
@@ -286,7 +286,7 @@ test.describe("desktop shell", () => {
       await win.getByRole("button", { name: "Continue" }).click();
       await expect(win.getByRole("heading", { name: "Choose your project" })).toBeVisible({ timeout: 60_000 });
       await win.getByLabel("Repository", { exact: true }).fill("acme/widgets");
-      await win.getByRole("button", { name: "Find projects" }).click();
+      await win.getByRole("button", { name: "Find Projects" }).click();
       await win.getByRole("radio", { name: /^Widgets Roadmap/ }).check();
       await expect(win.locator("[data-mapping-form]")).toBeVisible({ timeout: 30_000 });
       await win.getByRole("button", { name: "Save and open Deska" }).click();
@@ -439,7 +439,7 @@ test.describe("desktop shell", () => {
       await win.goto(`${origin}/settings/github`);
       await expect(win.locator('[data-connection-summary="ok"]')).toContainText("@alice", { timeout: 60_000 });
       await expect(win.locator('[data-auth-source="gh"]')).toBeVisible();
-      const again = win.getByRole("button", { name: "Check again" }).first();
+      const again = win.getByRole("button", { name: "Check Again" }).first();
 
       // Logged out of the CLI: its own message, the command to run, and the way to a pasted token.
       fakeGh(ghDir, "logged-out");
@@ -448,8 +448,8 @@ test.describe("desktop shell", () => {
       await expect(win.locator('[data-connection-summary] [data-command]')).toHaveText("gh auth login");
       const banner = win.locator('[data-connection-state="gh-logged-out"]');
       await expect(banner).toContainText("GitHub CLI isn't logged in");
-      await expect(banner.getByRole("link", { name: "Paste a token instead" })).toBeVisible();
-      await expect(win.getByRole("heading", { name: "Paste a token instead" })).toBeVisible();
+      await expect(banner.getByRole("link", { name: "Paste a Token Instead" })).toBeVisible();
+      await expect(win.getByRole("heading", { name: "Paste a Token Instead" })).toBeVisible();
       // The cached data stays up, under the banner: an error is never an empty list.
       await win.goto(`${origin}/issues`);
       await expect(win.getByText("Bug: crash on start")).toBeVisible({ timeout: 60_000 });
@@ -457,26 +457,26 @@ test.describe("desktop shell", () => {
 
       // The CLI gone from the PATH: a different message.
       rmSync(path.join(ghDir, "gh"));
-      await win.locator("[data-connection-state]").getByRole("button", { name: "Check again" }).click();
+      await win.locator("[data-connection-state]").getByRole("button", { name: "Check Again" }).click();
       await expect(win.locator('[data-connection-state="gh-not-found"]')).toContainText("GitHub CLI isn't installed", { timeout: 30_000 });
 
       // Back, but the login lacks read:project: the scope and the exact command.
       github.ghScopes = "gist, read:org, repo";
       fakeGh(ghDir, "logged-in");
-      await win.locator("[data-connection-state]").getByRole("button", { name: "Check again" }).click();
+      await win.locator("[data-connection-state]").getByRole("button", { name: "Check Again" }).click();
       const scope = win.locator('[data-connection-state="missing-scope"]');
       await expect(scope).toContainText("Your GitHub CLI login is missing the read:project scope", { timeout: 30_000 });
       await expect(scope).toContainText("gh auth refresh -h github.com -s read:project");
 
       // The scope added: connected again, without a restart.
       github.ghScopes = "gist, project, read:org, repo";
-      await scope.getByRole("button", { name: "Check again" }).click();
+      await scope.getByRole("button", { name: "Check Again" }).click();
       await expect(win.locator("[data-connection-state]")).toHaveCount(0, { timeout: 30_000 });
 
-      // "Paste a token instead": the source switches, and now a token file exists (encrypted).
+      // "Paste a Token Instead": the source switches, and now a token file exists (encrypted).
       await win.goto(`${origin}/settings/github`);
       await win.getByLabel("Personal access token").fill(TOKEN);
-      await win.getByRole("button", { name: "Use this token" }).click();
+      await win.getByRole("button", { name: "Use This Token" }).click();
       await expect(win.locator('[data-auth-source="token"]')).toBeVisible({ timeout: 30_000 });
       expect(existsSync(path.join(userData, "github-token.bin"))).toBe(true);
       expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8"))).toMatchObject({ githubAuthSource: "token" });
@@ -592,7 +592,7 @@ test.describe("desktop shell", () => {
       const meta = (await data()).meta;
       expect(meta.mapping).toMatchObject({ status: { name: "Stage" }, priority: { name: "Urgency" }, sprint: null, doneStatusIds: ["f0000003"] });
       expect(meta.dimensions.map((d: { name: string }) => d.name)).toEqual(["Squad", "Surface"]);
-      await expect(win.getByRole("link", { name: "All issues" }).first()).toBeVisible();
+      await expect(win.getByRole("link", { name: "All Issues" }).first()).toBeVisible();
       await expect(win.getByRole("link", { name: "Releases", exact: true })).toHaveCount(0);
       await expect(win.getByRole("link", { name: /^Backlog/ })).toHaveCount(0);
       await win.goto(`${origin}/releases`);
@@ -614,7 +614,7 @@ test.describe("desktop shell", () => {
       await win.locator("#map-sprint").selectOption("PVTIF_acme_cycle");
       await win.getByRole("radio", { name: "Last option is the highest priority" }).check();
       await expect(win.locator("[data-priority-preview]")).toContainText("P2 › P1 › P0");
-      await win.getByRole("button", { name: "Save mapping" }).click();
+      await win.getByRole("button", { name: "Save Mapping" }).click();
       await expect(win.getByText("Saved", { exact: true })).toBeVisible({ timeout: 30_000 });
       await expect(win.getByRole("link", { name: "Releases", exact: true })).toBeVisible({ timeout: 30_000 });
       const remapped = (await data()).meta;
@@ -623,10 +623,10 @@ test.describe("desktop shell", () => {
       // Priority rank follows the setting: P2 is now the top.
       expect(remapped.fields.priority.map((o: { name: string }) => o.name)).toEqual(["P0", "P1", "P2"]);
 
-      // GitHub renames Squad and deletes Surface; "Reload fields" picks it up.
+      // GitHub renames Squad and deletes Surface; "Reload Fields" picks it up.
       const ops = github.orgProjects.find((p) => p.number === 3)!;
       ops.fields = ops.fields.filter((f) => f.id !== "PVTSSF_acme_surface").map((f) => (f.id === "PVTSSF_acme_squad" ? { ...f, name: "Crew" } : f));
-      await win.getByRole("button", { name: "Reload fields" }).click();
+      await win.getByRole("button", { name: "Reload Fields" }).click();
       await expect(win.getByRole("checkbox", { name: /^Crew/ })).toBeChecked({ timeout: 30_000 });
       await expect(win.locator("[data-mapping-form] [data-missing-field]")).toContainText("Missing field — remap");
       await expect(win.locator("[data-missing-summary]")).toContainText("Surface");

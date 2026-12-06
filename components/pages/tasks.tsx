@@ -38,7 +38,7 @@ type Group = { key: string; title: string; tasks: Task[]; keepEmpty?: boolean; s
 
 type Ctx = { today: string; byId: Map<string, Task> };
 
-/** A view: which tasks, how they group, and what "New task" pre-fills (§12.8). */
+/** A view: which tasks, how they group, and what "New Task" pre-fills (§12.8). */
 type ViewDef = {
   title: string;
   icon: ReactNode;
@@ -224,13 +224,13 @@ function TaskList({ def }: { def: ViewDef }) {
       actions={
         <>
           {def.actions}
-          <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide completed" : "Show completed"} title={showDone ? "Hide completed" : "Show completed"}>
+          <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide Completed" : "Show Completed"} title={showDone ? "Hide Completed" : "Show Completed"}>
             <Icon name="circleCheck" size={14} />
-            <span className="hidden sm:inline">{showDone ? "Hide completed" : "Show completed"}</span>
+            <span className="hidden sm:inline">{showDone ? "Hide Completed" : "Show Completed"}</span>
           </button>
-          <button type="button" onClick={() => openCompose(prefill)} className={btn.primary} aria-label="New task">
+          <button type="button" onClick={() => openCompose(prefill)} className={btn.primary} aria-label="New Task">
             <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">New task</span>
+            <span className="hidden sm:inline">New Task</span>
           </button>
         </>
       }
@@ -250,7 +250,7 @@ function TaskList({ def }: { def: ViewDef }) {
             action={
               <button type="button" onClick={() => openCompose(prefill)} className={btn.outline}>
                 <Icon name="plus" size={14} />
-                New task
+                New Task
               </button>
             }
           />
@@ -489,7 +489,7 @@ export function TaskProjectPage({ id }: { id: string }) {
             <>
               {!project.archived && (
                 <button type="button" onClick={() => setNaming("new")} className={btn.ghost}>
-                  <Icon name="plus" size={13} /> Add section
+                  <Icon name="plus" size={13} /> Add Section
                 </button>
               )}
               {!project.source && !tasksOnly && (
@@ -580,7 +580,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
             empty: { title: "No tasks match", hint: "Save a view with different filters.", icon: "sliders" },
             actions: (
               <button type="button" onClick={() => setDeleting(true)} className={btn.ghost}>
-                <Icon name="trash" size={13} /> Delete view
+                <Icon name="trash" size={13} /> Delete View
               </button>
             ),
           }
@@ -593,7 +593,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
   return (
     <>
       <TaskList def={def} />
-      <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete view" width={420}>
+      <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete View" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">Delete “{view.name}”?</p>
           <p className="mt-1 text-dsm text-muted">Its tasks stay where they are; only the saved view goes.</p>

@@ -33,14 +33,14 @@ test("plan page: current Release load, carry-over list, and a GitHub search when
   const { context, page } = await as(browser);
   await bend(page, { writes: false });
   await page.goto("/releases/plan");
-  await expect(page.getByRole("heading", { name: "Release planning" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Release Planning" })).toBeVisible();
   await expect(page.locator(`[data-plan-release="${CURRENT}"]`)).toBeVisible();
   await expect(page.getByText("No next Release yet")).toBeVisible();
   await expect(page.locator("[data-carry-row]").first()).toBeVisible();
   const count = await page.locator("[data-carry-row]").count();
   await expect(page.locator("[data-carry-count]")).toContainText(`${count} open issue`);
   await expect(page.getByRole("link", { name: "Search on GitHub" })).toHaveAttribute("href", /github\.com\/.*\/issues\?q=/);
-  await expect(page.getByRole("button", { name: "Copy as GitHub search" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Copy as GitHub Search" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Move .* to Release/ })).toHaveCount(0);
   await context.close();
 });

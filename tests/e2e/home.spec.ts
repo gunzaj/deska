@@ -286,8 +286,8 @@ test("G H and the palette open Home; Add task opens quick add", async ({ browser
   await page.getByRole("option", { name: /^Home/ }).first().click();
   await expect(page).toHaveURL(/\/home$/);
 
-  await page.locator("main").getByRole("button", { name: "Add task" }).click();
-  await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+  await page.locator("main").getByRole("button", { name: "Add Task" }).click();
+  await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
   await context.close();
 });
 

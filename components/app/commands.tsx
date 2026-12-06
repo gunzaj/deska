@@ -459,7 +459,7 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
 
   const reopen = closing?.state !== "open";
   return (
-    <Dialog open={closing != null} onClose={() => setClosing(null)} label={reopen ? "Reopen issue" : "Close issue"} width={400}>
+    <Dialog open={closing != null} onClose={() => setClosing(null)} label={reopen ? "Reopen Issue" : "Close Issue"} width={400}>
       {closing && (
         <div className="p-4">
           <p className="text-dmd font-semibold">{reopen ? `Reopen #${closing.number}?` : `Close #${closing.number}?`}</p>

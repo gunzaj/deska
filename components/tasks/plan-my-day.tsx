@@ -1,11 +1,11 @@
 "use client";
 
-// "Plan my day" (SPEC §4.9, AI3): asks the model for one ordered plan for today
+// "Plan My Day" (SPEC §4.9, AI3): asks the model for one ordered plan for today
 // and shows each item with its reason. Accepting a new date is a normal local task
-// edit with Undo, "Add to tasks" creates a linked local task, and a row can be
+// edit with Undo, "Add to Tasks" creates a linked local task, and a row can be
 // dismissed from the list. AI runs only when the user asks: opening the dialog
 // reads today's stored plan and what a new one would be built from, and nothing is
-// sent until "Plan my day" is clicked. Nothing changes until an item is accepted.
+// sent until "Plan My Day" is clicked. Nothing changes until an item is accepted.
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import { AI_FEATURES } from "@/lib/ai/features";
@@ -62,7 +62,7 @@ const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const SENDS = AI_FEATURES.find((f) => f.id === "plan-my-day")?.sends ?? "Your open tasks and the issues assigned to you in the current sprint.";
 
 /**
- * The "Plan my day" button and dialog. The button sits in the Today page's
+ * The "Plan My Day" button and dialog. The button sits in the Today page's
  * actions; the dialog reads today's stored plan and the candidates on open, runs
  * one job on request, and shows every item only after checking it against the
  * local task store and the issue cache.
@@ -218,13 +218,13 @@ export function PlanMyDay() {
     <>
       <button type="button" onClick={() => void load()} className={btn.ghost} data-ai-plan-open>
         <Icon name="zap" size={13} />
-        Plan my day
+        Plan My Day
       </button>
-      <Dialog open={open} onClose={close} label="Plan my day" width={560}>
+      <Dialog open={open} onClose={close} label="Plan My Day" width={560}>
         <div className="space-y-3 p-4" data-ai-plan-dialog>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-dmd font-semibold">Plan my day</p>
+              <p className="text-dmd font-semibold">Plan My Day</p>
               {view && (
                 <p className="text-dxs text-faint">
                   {view.candidates.tasks} task{view.candidates.tasks === 1 ? "" : "s"} and {view.candidates.issues} issue{view.candidates.issues === 1 ? "" : "s"} to plan from
@@ -249,7 +249,7 @@ export function PlanMyDay() {
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-plan-retry>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
             </div>
           )}
@@ -294,7 +294,7 @@ export function PlanMyDay() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={() => void start()} className={btn.primary} data-ai-plan-start>
                     <Icon name="zap" size={13} />
-                    Plan my day
+                    Plan My Day
                   </button>
                   <button type="button" onClick={close} className={btn.ghost}>
                     Cancel
@@ -332,7 +332,7 @@ export function PlanMyDay() {
                   </span>
                   <button type="button" onClick={() => void start()} className={btn.ghost} data-ai-plan-rerun>
                     <Icon name="refresh" size={13} />
-                    Run again
+                    Run Again
                   </button>
                 </p>
               )}
@@ -380,7 +380,7 @@ export function PlanMyDay() {
                             data-ai-plan-add-task
                           >
                             <Icon name="plus" size={13} />
-                            {row.linked ? "Already in tasks" : "Add to tasks"}
+                            {row.linked ? "Already in tasks" : "Add to Tasks"}
                           </button>
                         )}
                       </div>
@@ -394,7 +394,7 @@ export function PlanMyDay() {
                 {plan.id && (
                   <button type="button" onClick={dismissPlan} className={btn.ghost} data-ai-plan-dismiss-plan>
                     <Icon name="x" size={13} />
-                    Dismiss plan
+                    Dismiss Plan
                   </button>
                 )}
                 <button type="button" onClick={close} className={btn.ghost}>

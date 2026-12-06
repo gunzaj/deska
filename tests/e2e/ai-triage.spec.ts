@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { as, writesOn } from "./helpers";
 
 // SPEC §4.9, AI1: issue triage suggestions in the issue panel, the free key in
-// triage mode and "Suggest for this queue". The AI API routes are mocked here so
+// triage mode and "Suggest for This Queue". The AI API routes are mocked here so
 // the specs never touch the shared AI settings (the e2e servers are shared with
 // other specs); the server side (jobs, storage, schema) is covered by Vitest.
 
@@ -114,13 +114,13 @@ test("Suggest for this queue confirms a big batch and can be cancelled", async (
   });
   try {
     await page.goto("/triage?tab=needs");
-    await page.getByRole("button", { name: "Suggest for this queue" }).click();
-    const dialog = page.getByRole("dialog", { name: "Suggest for this queue" });
+    await page.getByRole("button", { name: "Suggest for This Queue" }).click();
+    const dialog = page.getByRole("dialog", { name: "Suggest for This Queue" });
     await expect(dialog).toContainText("26 issues");
     await expect(dialog.locator("[data-ai-queue-big]")).toContainText("big batch");
     await dialog.getByRole("button", { name: "Send 26 to the model" }).click();
     await expect(dialog.locator("[data-ai-queue-progress]")).toContainText("of 26");
-    await dialog.getByRole("button", { name: "Cancel batch" }).click();
+    await dialog.getByRole("button", { name: "Cancel Batch" }).click();
     await expect(dialog.locator("[data-ai-queue-done]")).toContainText("Cancelled after 0 of 26.");
     expect(numbers).toHaveLength(26);
     expect(cancelled).toHaveLength(26);
@@ -155,7 +155,7 @@ test("Edit applies only the parts the user keeps", async ({ browser }) => {
     const section = page.getByRole("region", { name: "AI suggestion" });
     await section.getByRole("button", { name: "Suggest with AI" }).click();
     await section.getByRole("button", { name: "Edit" }).click();
-    const dialog = page.getByRole("dialog", { name: "Accept suggestion" });
+    const dialog = page.getByRole("dialog", { name: "Accept Suggestion" });
     await expect(dialog).toContainText("Apply which parts?");
     await dialog.getByRole("checkbox", { name: "status" }).uncheck();
     await dialog.getByRole("button", { name: "Apply" }).click();

@@ -47,7 +47,7 @@ test("the Issue menu is greyed with no issue focused and enabled with one; its i
   await expect.poll(async () => (await menu.state())?.issue?.count).toBe(1);
 
   await menu.command("issue.addTask");
-  const compose = page.getByRole("dialog", { name: "New task" });
+  const compose = page.getByRole("dialog", { name: "New Task" });
   await expect(compose).toBeVisible();
   await expect(compose).toContainText("#101");
   await page.keyboard.press("Escape");
@@ -86,7 +86,7 @@ test("Go, Hide Sidebar and Keyboard Shortcuts are commands: from the menu bar, o
   await expect(page).toHaveURL(/\/tasks\/today$/);
 
   await menu.command("help.shortcuts");
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
   await context.close();
 });
 
@@ -162,7 +162,7 @@ test("⌘Z in a text field is the field's own undo; the menu is told a field has
   await expect.poll(async () => (await menu.state())?.undo).toBe("Complete Task");
 
   await page.keyboard.press("q");
-  const field = page.getByRole("dialog", { name: "New task" }).getByRole("combobox", { name: "Task" });
+  const field = page.getByRole("dialog", { name: "New Task" }).getByRole("combobox", { name: "Task" });
   await field.fill("typed");
   await expect.poll(async () => (await menu.state())?.editing).toBe(true);
   await page.keyboard.press("Control+z");

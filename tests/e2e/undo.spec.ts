@@ -17,7 +17,7 @@ test("delete a task, Undo: it is back with its links and labels", async ({ brows
   const row = page.getByRole("listitem").filter({ hasText: title });
   await row.getByRole("button", { name: title, exact: true }).click();
   const panel = page.getByRole("complementary", { name: "Task" });
-  await panel.getByRole("button", { name: "Delete task" }).click();
+  await panel.getByRole("button", { name: "Delete Task" }).click();
   await expect(row).toHaveCount(0);
 
   // The confirmation sits in a polite live region, so screen readers hear it.

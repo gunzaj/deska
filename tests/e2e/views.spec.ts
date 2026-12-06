@@ -21,13 +21,13 @@ test("a copied view imports as a new view with the same filters and layout; ther
   await expect(page.getByTitle(/Shared view|Personal view/)).toHaveCount(0);
   await page.getByRole("button", { name: "View options" }).click();
   await expect(page.getByRole("option", { name: /Share with team|Make personal/ })).toHaveCount(0);
-  await page.getByRole("option", { name: "Copy view" }).click();
+  await page.getByRole("option", { name: "Copy View" }).click();
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(JSON.parse(text)).toMatchObject({ kind: "deska-view", view: { name, layout: "board" } });
 
   await page.goto("/views");
-  await page.getByRole("button", { name: "Import view" }).click();
-  const dialog = page.getByRole("dialog", { name: "Import view" });
+  await page.getByRole("button", { name: "Import View" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import View" });
   await dialog.getByLabel("View text").fill("not a view");
   await dialog.getByRole("button", { name: "Import" }).click();
   await expect(dialog.getByRole("alert")).toContainText("isn't a Deska view");
@@ -49,13 +49,13 @@ test("the Views + in the sidebar opens New view; the saved view is listed under 
   const name = unique("Sidebar view");
   await page.goto("/home");
   const views = page.getByRole("navigation", { name: "Main" }).locator('[data-sidebar-section="Views"]');
-  await views.getByRole("link", { name: "New view" }).click();
+  await views.getByRole("link", { name: "New View" }).click();
   await expect(page).toHaveURL(/\/views\/new$/);
-  await expect(page.getByRole("heading", { name: "New view", level: 1 })).toBeVisible();
-  await page.locator("main").getByRole("button", { name: "Save view" }).click();
-  const dialog = page.getByRole("dialog", { name: "Save as view" });
+  await expect(page.getByRole("heading", { name: "New View", level: 1 })).toBeVisible();
+  await page.locator("main").getByRole("button", { name: "Save View" }).click();
+  const dialog = page.getByRole("dialog", { name: "Save as View" });
   await dialog.getByLabel("View name").fill(name);
-  await dialog.getByRole("button", { name: "Save view" }).click();
+  await dialog.getByRole("button", { name: "Save View" }).click();
   await page.waitForURL(/\/views\/(?!new$)[^/]+$/);
   await expect(views.getByRole("link", { name })).toBeVisible();
   const id = new URL(page.url()).pathname.split("/").pop()!;

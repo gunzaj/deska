@@ -1,4 +1,4 @@
-// "Change project…" to another repository or project (SPEC §4.1): the old
+// "Change Project…" to another repository or project (SPEC §4.1): the old
 // cache and sync cursors must not carry over, or the next poll skips the first
 // import and only fetches what changed after the old repo's cursor.
 import { beforeEach, describe, expect, it, vi } from "vitest";

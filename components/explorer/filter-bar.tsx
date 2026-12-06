@@ -117,7 +117,7 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   if (filter.field === "any") {
     const parts = filter.filters.map((f) => `${fieldLabel(f.field, data.meta)} ${"op" in f && f.op === "empty" ? "empty" : "op" in f && f.op === "not_empty" ? "set" : "…"}`);
     return (
-      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
+      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm">
         <span className="px-2 text-muted">Any of</span>
         <span className="border-l border-line px-2 font-medium">{parts.join(" or ")}</span>
         <button type="button" aria-label="Remove filter" onClick={remove} className="grid h-full w-7 place-items-center border-l border-line text-faint hover:text-fg">
@@ -128,7 +128,7 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   }
   if (isDateFilter(filter)) {
     return (
-      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
+      <span className="inline-flex h-7 items-center rounded-md border border-line bg-surface text-dsm">
         <span className="flex items-center gap-1.5 px-2 font-medium">
           <Icon name="clock" size={13} className="text-faint" />
           {dateFilterLabel(filter)}
@@ -155,7 +155,7 @@ function Chip({ filter, index, filters, onChange, pool }: { filter: Filter; inde
   };
 
   return (
-    <span className="inline-flex h-7 max-w-full items-center rounded-md border border-line bg-surface text-dsm shadow-raised">
+    <span className="inline-flex h-7 max-w-full items-center rounded-md border border-line bg-surface text-dsm">
       <span className="flex items-center gap-1.5 pl-2 pr-1.5 text-muted">
         <Icon name={(meta?.icon ?? "filter") as IconName} size={13} className="text-faint" />
         {fieldLabel(field, data.meta)}
@@ -248,7 +248,7 @@ export function AddFilter({ filters, onChange, pool, compact = false }: { filter
 
   return (
     <>
-      <button ref={ref} type="button" onClick={() => setOpen(true)} className={btn.ghost} aria-label="Add filter" title="Add filter (f)" aria-haspopup="dialog">
+      <button ref={ref} type="button" onClick={() => setOpen(true)} className={btn.ghost} aria-label="Add Filter" title="Add Filter (f)" aria-haspopup="dialog">
         <Icon name="filter" size={14} />
         {!compact && filters.filter((f) => f.field !== "text" && f.field !== "state").length === 0 && "Filter"}
       </button>

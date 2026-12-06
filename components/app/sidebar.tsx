@@ -153,7 +153,7 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         onClick={() => dnd.toggle(item.key)}
         aria-pressed={favorite}
         // The name is the same on every row and the row's label describes it: an item can be called anything,
-        // and a name with the label in it would answer to "Backlog" or "Add section" as the page's own buttons do.
+        // and a name with the label in it would answer to "Backlog" or "Add Section" as the page's own buttons do.
         aria-label={favorite ? "Unfavorite" : "Favorite"}
         aria-describedby={labelId}
         title={favorite ? "Remove from favorites" : "Add to favorites"}
@@ -303,9 +303,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const githubItems: NavItem[] = [
     page("workspace", "/home", "Home", "home"),
     page("workspace", "/triage", "Triage", "inbox", { count: triage }),
-    page("workspace", "/my", "My issues", "user", { count: counts.mine }),
+    page("workspace", "/my", "My Issues", "user", { count: counts.mine }),
     page("workspace", "/watching", "Watching", "star", { count: watchUnseen }),
-    page("workspace", "/issues", "All issues", "layers", { match: (p) => p === "/issues" }),
+    page("workspace", "/issues", "All Issues", "layers", { match: (p) => p === "/issues" }),
     // Sprint features show only with a mapped Sprint field (§4.1).
     ...(sprints
       ? [
@@ -387,10 +387,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <button type="button" onClick={() => setRamble(true)} title="Ramble: speak your tasks" aria-label="Ramble" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="mic" size={13} />
       </button>
-      <button type="button" onClick={() => setSaveView(true)} title="Save view" aria-label="Save view" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
+      <button type="button" onClick={() => setSaveView(true)} title="Save View" aria-label="Save View" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="sliders" size={13} />
       </button>
-      <button type="button" onClick={() => openCompose()} title="New task" aria-label="New task" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
+      <button type="button" onClick={() => openCompose()} title="New Task" aria-label="New Task" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="plus" size={13} />
       </button>
     </>
@@ -407,7 +407,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="projects"
         title="Projects"
         action={
-          <button type="button" onClick={() => setNewProject(true)} title="New project" aria-label="New project" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <button type="button" onClick={() => setNewProject(true)} title="New Project" aria-label="New Project" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </button>
         }
@@ -431,7 +431,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="labels"
         title="Labels"
         action={
-          <button type="button" onClick={() => setNewLabel(true)} title="New label" aria-label="New label" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <button type="button" onClick={() => setNewLabel(true)} title="New Label" aria-label="New Label" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </button>
         }
@@ -450,7 +450,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         key="views"
         title="Views"
         action={
-          <Link href="/views/new" onClick={onNavigate} title="New view" aria-label="New view" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <Link href="/views/new" onClick={onNavigate} title="New View" aria-label="New View" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="plus" size={13} />
           </Link>
         }
@@ -483,8 +483,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <button
             type="button"
             onClick={() => openCreateIssue()}
-            title={meta.writeMode ? "New issue" : (meta.editOffReason ?? "Editing is off for this deployment")}
-            aria-label="New issue"
+            title={meta.writeMode ? "New Issue" : (meta.editOffReason ?? "Editing is off for this deployment")}
+            aria-label="New Issue"
             data-new-issue
             className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
           >
@@ -497,7 +497,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <button
         type="button"
         onClick={openPalette}
-        className="mt-3 flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-left text-muted shadow-raised transition-colors hover:border-line-field"
+        className="mt-3 flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-left text-muted transition-colors hover:border-line-field"
       >
         <Icon name="search" size={14} className="text-faint" />
         <span className="flex-1">Search or jump to…</span>
@@ -541,11 +541,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <SyncChip demo={meta.demo} />
         )}
         <div className="flex gap-1">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard Shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="keyboard" size={14} className="text-faint" />
             <span className="truncate">Shortcuts</span>
           </button>
-          <button type="button" onClick={() => setCustomize(true)} title="Customize sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <button type="button" onClick={() => setCustomize(true)} title="Customize Sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
             <Icon name="sliders" size={14} className="text-faint" />
             <span className="truncate">Customize</span>
           </button>
@@ -580,7 +580,7 @@ function SyncChip({ demo }: { demo: boolean }) {
             ? `Showing cached data from ${sync.lastSync ? new Date(sync.lastSync).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "the last sync"}`
             : syncWarn
               ? syncWarningTitle(sync)
-              : "Sync now")
+              : "Sync Now")
       }
       data-sync-chip
       data-sync-stale={stale ? "" : undefined}
@@ -589,7 +589,7 @@ function SyncChip({ demo }: { demo: boolean }) {
       <span
         aria-hidden
         className={`size-1.5 shrink-0 rounded-full ${
-          sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-brand-border" : "bg-faint"
+          sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-ok" : "bg-faint"
         }`}
       />
       <span className="min-w-0 flex-1 truncate">

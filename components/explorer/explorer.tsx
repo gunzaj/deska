@@ -165,7 +165,7 @@ export function Explorer({
     const all = base.length ? runExplorer(data.issues, base, [], data.meta) : data.issues;
     return hideIds?.size ? all.filter((i) => !hideIds.has(i.nodeId)) : all;
   }, [data, base, hideIds]);
-  // "Show failed" after a bulk edit narrows the list to those issues (W4).
+  // "Show Failed" after a bulk edit narrows the list to those issues (W4).
   const [onlyIds, setOnlyIds] = useState<Set<string> | null>(null);
   // The viewer's default dimension value (user menu), unless the page already says something about that dimension.
   const teamScope = useDefaultScope();
@@ -190,12 +190,12 @@ export function Explorer({
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const collapsed = useMemo(() => collapsedGroups(groups, toggledGroups), [groups, toggledGroups]);
   const onToggleGroup = useCallback((g: Group) => setToggledGroups((t) => toggleGroup(t, g, collapsed)), [collapsed]);
-  // Cards shown per board column once "Show more" was used.
+  // Cards shown per board column once "Show More" was used.
   const [boardLimits, setBoardLimits] = useState<Readonly<Record<string, number>>>({});
   // j/k walk rows as shown: down each board column in turn, or down the (grouped) list.
   // A row is a place (group + issue): grouped by Label or Assignee an issue shows more than once.
   const order = useMemo(
-    // The board renders CARD_PAGE cards per column, more after "Show more": j/k walk exactly the cards shown (v5 3.10).
+    // The board renders CARD_PAGE cards per column, more after "Show More": j/k walk exactly the cards shown (v5 3.10).
     () => (layout === "board" ? boardNavRows(boardColumns(rows, state.boardColumnsField ?? "status", data.meta), (key) => boardLimits[key] ?? CARD_PAGE) : listNavRows(groups, collapsed)),
     [layout, state.boardColumnsField, rows, groups, collapsed, data.meta, boardLimits],
   );
@@ -338,7 +338,7 @@ export function Explorer({
 
   // Saving
   const [dialog, setDialog] = useState<null | "new" | "rename">(null);
-  // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save view" is always offered.
+  // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save View" is always offered.
   const modified = (!!view || !!prefsKey) && !sameState(state, saved);
   const dropUrlState = () => {
     // The saved defaults now say the same, so the URL need not carry them.
@@ -433,8 +433,8 @@ export function Explorer({
               setQ("");
               searchRef.current?.focus();
             }}
-            aria-label="Clear search"
-            title="Clear search"
+            aria-label="Clear Search"
+            title="Clear Search"
             className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg"
             data-clear-search
           >
@@ -445,7 +445,7 @@ export function Explorer({
         )}
       </label>
       {onlyIds && (
-        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
+        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show All Issues Again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
           Failed edits ({onlyIds.size})
           <Icon name="x" size={12} />
         </button>
@@ -484,7 +484,7 @@ export function Explorer({
           <div data-pending-creates className="sticky top-0 z-10 space-y-1 border-b border-line bg-hover px-3 py-1.5">
             {data.meta.pendingCreates!.map((p) => (
               <div key={p.id} className="flex items-center gap-2 text-dsm" data-pending-create>
-                <span className="rounded-full bg-active px-1.5 py-px text-d2xs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
+                <span className="rounded-full bg-active px-1.5 py-px text-dxs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
                 <span className="truncate">{p.title}</span>
                 <span className="text-faint">— GitHub has not confirmed it yet</span>
               </div>
@@ -494,7 +494,7 @@ export function Explorer({
         {rows.length === 0 && pool.length === 0 && connectionProblem(connection) ? (
           // An error is never an empty list (SPEC §3.3). With cached issues on
           // this page it is the filters that match nothing: the empty state
-          // below names them and offers "Clear filters", and the banner already
+          // below names them and offers "Clear Filters", and the banner already
           // reports the connection.
           <div data-list-state="error">
             <EmptyHint
@@ -533,7 +533,7 @@ export function Explorer({
                       </button>
                     )}
                     <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
-                      Clear filters
+                      Clear Filters
                     </button>
                   </div>
                 ) : undefined
@@ -579,7 +579,7 @@ export function Explorer({
       <SaveViewDialog
         open={dialog !== null}
         onClose={() => setDialog(null)}
-        title={dialog === "rename" ? "Rename view" : view ? "Duplicate view" : "Save as view"}
+        title={dialog === "rename" ? "Rename View" : view ? "Duplicate View" : "Save as View"}
         initialName={dialog === "rename" ? (view?.name ?? "") : view ? `${view.name} (copy)` : typeof title === "string" ? title : ""}
         onSave={async (name) => {
           if (dialog === "rename" && view) {

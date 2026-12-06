@@ -18,7 +18,7 @@ export function MyIssuesPage() {
   const { data } = useAppData();
   return (
     <Explorer
-      title="My issues"
+      title="My Issues"
       icon={<Icon name="user" size={15} />}
       base={ME}
       defaults={PRESETS.my}
@@ -30,7 +30,7 @@ export function MyIssuesPage() {
 }
 
 export function AllIssuesPage() {
-  return <Explorer title="All issues" icon={<Icon name="layers" size={15} />} defaults={PRESETS.all} prefsKey="issues" />;
+  return <Explorer title="All Issues" icon={<Icon name="layers" size={15} />} defaults={PRESETS.all} prefsKey="issues" />;
 }
 
 export function BacklogPage() {

@@ -185,7 +185,7 @@ function Properties({ issue }: { issue: ClientIssue }) {
   );
 }
 
-/** "Assign to me" and Close / Reopen (W2). */
+/** "Assign to Me" and Close / Reopen (W2). */
 function IssueActions({ issue }: { issue: ClientIssue }) {
   const { data, viewer } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
@@ -201,7 +201,7 @@ function IssueActions({ issue }: { issue: ClientIssue }) {
           onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
           className={btn.ghost}
         >
-          <Icon name="user" size={13} /> Assign to me
+          <Icon name="user" size={13} /> Assign to Me
         </button>
       )}
       <span className="flex-1" />
@@ -214,7 +214,7 @@ function IssueActions({ issue }: { issue: ClientIssue }) {
       >
         {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
         <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
-        {issue.state === "open" ? "Close issue" : "Reopen issue"}
+        {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
       </button>
     </div>
   );
@@ -383,7 +383,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             ))}
           </nav>
         ) : null}
-        <span className="shrink-0 font-mono text-dxs text-faint">#{issue.number}</span>
+        <span className="shrink-0 text-dxs tabular-nums text-faint">#{issue.number}</span>
         <span className="flex-1" />
         <WatchStar kind="issue" id={issue.nodeId} />
         <SeenOnOpen kind="issue" id={issue.nodeId} />
@@ -449,7 +449,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
 
           <SubIssues issue={issue} />
 
-          <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5 shadow-raised">
+          <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <h3 className="mb-2 text-dsm font-semibold text-muted">Description</h3>
             {loading && !detail ? (
               <Skeleton />

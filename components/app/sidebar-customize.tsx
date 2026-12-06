@@ -85,9 +85,9 @@ export function CustomizeSidebarDialog({
   };
 
   return (
-    <Dialog open={open} onClose={onClose} label="Customize sidebar" width={380}>
+    <Dialog open={open} onClose={onClose} label="Customize Sidebar" width={380}>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <h2 className="text-dmd font-semibold">Customize sidebar</h2>
+        <h2 className="text-dmd font-semibold">Customize Sidebar</h2>
         <button type="button" onClick={onClose} aria-label="Close" className="grid size-6 place-items-center rounded-md text-faint hover:bg-hover active:bg-active hover:text-fg">
           <Icon name="x" size={14} />
         </button>

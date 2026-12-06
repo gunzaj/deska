@@ -14,14 +14,14 @@ test("AI assist is off by default and lists what each feature sends", async ({ b
   const modelCalls: string[] = [];
   page.on("request", (r) => /\/api\/ai\/(test|jobs)/.test(r.url()) && modelCalls.push(r.url()));
   await page.goto("/settings/ai");
-  await expect(page.getByRole("heading", { name: "AI assist" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI Assist" })).toBeVisible();
   // The form fills from the saved settings once (the GET asks the local Claude
   // Code CLI what it supports, which can be slow): wait for it, as the others do.
   await expect(page.getByLabel("Provider")).toBeEnabled({ timeout: 30_000 });
   await expect(page.getByLabel("Provider")).toHaveValue("off");
-  await expect(page.getByRole("button", { name: "Test connection" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Test Connection" })).toHaveCount(0);
   const sends = page.locator("[data-ai-sends]");
-  for (const name of ["Issue triage", "Task assist", "Plan my day", "Ask"]) await expect(sends.getByText(name, { exact: false }).first()).toBeVisible();
+  for (const name of ["Issue triage", "Task assist", "Plan My Day", "Ask"]) await expect(sends.getByText(name, { exact: false }).first()).toBeVisible();
   await expect(sends.getByText("Never sent:")).toContainText("GitHub token");
   expect(modelCalls).toEqual([]);
   await context.close();

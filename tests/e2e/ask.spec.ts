@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { as, writesOn } from "./helpers";
 
-// SPEC §4.9, AI4: "Ask" in the issue panel and "Ask about this list" on issue
+// SPEC §4.9, AI4: "Ask" in the issue panel and "Ask About This List" on issue
 // lists. The AI API routes are mocked in the browser (like AI1's spec), so the
 // specs never touch the shared AI settings and never call a model. The server side
 // (jobs, `ai_results`, references) is covered by Vitest.
@@ -168,9 +168,9 @@ test("Ask about this list sends only the first 200 of 213 issues and keeps the a
     await page.goto("/issues");
     const button = page.locator("[data-ask-list]");
     await expect(button).toBeEnabled();
-    await expect(button).toContainText("Ask about this list");
+    await expect(button).toContainText("Ask About This List");
     await button.click();
-    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    const dialog = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(dialog).toContainText("213 issues");
     // A list over 200 rows says only the first 200 were sent (SPEC §4.9, AI4).
     await expect(dialog.locator("[data-ask-limit]")).toHaveText("Only the first 200 of 213 issues are sent.");
@@ -192,7 +192,7 @@ test("Ask about this list sends only the first 200 of 213 issues and keeps the a
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await button.click();
-    const reopened = page.getByRole("dialog", { name: "Ask about this list" });
+    const reopened = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(reopened.locator("[data-ask-answer]")).toContainText(LIST_ANSWER);
     await expect(reopened.locator("[data-ask-limit]")).toBeVisible();
 
@@ -207,7 +207,7 @@ test("Ask about this list sends only the first 200 of 213 issues and keeps the a
 
     // A reference chip does the same.
     await button.click();
-    const third = page.getByRole("dialog", { name: "Ask about this list" });
+    const third = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(third.locator("[data-ask-answer]")).toContainText(LIST_ANSWER);
     await third.locator("[data-ask-references] button").filter({ hasText: "#100" }).click();
     await expect(third).toHaveCount(0);
@@ -238,7 +238,7 @@ test("with AI off the list dialog says why and sends no question", async ({ brow
 
     await page.goto("/issues");
     await page.locator("[data-ask-list]").click();
-    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    const dialog = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(dialog.getByRole("alert")).toContainText(reason);
     await expect(dialog.getByRole("link", { name: "Settings → AI" })).toHaveAttribute("href", "/settings/ai");
     await expect(dialog.locator("[data-ask-run]")).toHaveCount(0);
@@ -263,7 +263,7 @@ test("a list answer is copied as markdown and saved to a task that opens from th
 
     await page.goto("/issues");
     await page.locator("[data-ask-list]").click();
-    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    const dialog = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(dialog.locator("[data-ask-answer]")).toContainText("loads slowly");
 
     // Copy puts the markdown source on the clipboard, not the rendered text.
@@ -333,7 +333,7 @@ test("Save as checklist makes one sub-task per issue in the answer, and Undo rem
     await page.goto("/issues");
     const button = page.locator("[data-ask-list]");
     await button.click();
-    const dialog = page.getByRole("dialog", { name: "Ask about this list" });
+    const dialog = page.getByRole("dialog", { name: "Ask About This List" });
     await expect(dialog.locator("[data-ask-save-task]")).toBeVisible();
     // Nothing to tick off: an answer without issue references offers no checklist.
     await expect(dialog.locator("[data-ask-save-checklist]")).toHaveCount(0);

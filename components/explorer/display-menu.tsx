@@ -160,9 +160,9 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
               ))}
               {state.sort.length > 0 && state.sort.length < MAX_SORT_KEYS && (
                 <div className="flex items-center justify-between gap-3 py-1">
-                  <span className="text-muted">Add sort key</span>
+                  <span className="text-muted">Add Sort Key</span>
                   <select
-                    aria-label="Add sort key"
+                    aria-label="Add Sort Key"
                     value=""
                     onChange={(e) => {
                       const o = SORT_OPTIONS.find((x) => x.key === e.target.value);

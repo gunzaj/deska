@@ -35,7 +35,7 @@ function Bars({ rows, href, title }: { rows: LoadRow[]; href: (r: LoadRow) => st
           <Link href={href(r)} className="group flex items-center gap-2 text-dsm">
             <span className="w-32 shrink-0 truncate text-muted group-hover:text-fg">{plainName(r.label) || r.label}</span>
             <span className="flex h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-active" aria-hidden>
-              <span className="h-full bg-brand-border" style={{ width: `${(r.open / max) * 100}%` }} />
+              <span className="h-full bg-faint" style={{ width: `${(r.open / max) * 100}%` }} />
               <span className="h-full" style={{ width: `${(r.closed / max) * 100}%`, background: "var(--closed)" }} />
             </span>
             <span className="w-16 shrink-0 text-right tabular-nums text-faint">
@@ -55,7 +55,7 @@ function LoadColumn({ load, label }: { load: ReleaseLoad; label: string }) {
   const { release: r } = load;
   const dim = primaryDimension(useAppData().data.meta);
   return (
-    <section aria-label={`${label}: Release ${r.title}`} data-plan-release={r.id} className="min-w-0 rounded-xl border border-line bg-surface p-4 shadow-raised">
+    <section aria-label={`${label}: Release ${r.title}`} data-plan-release={r.id} className="min-w-0 rounded-xl border border-line bg-surface p-4">
       <p className="text-dxs font-semibold uppercase tracking-wide text-faint">{label}</p>
       <h2 className="mt-0.5 flex items-center gap-2 text-dmd font-semibold">
         <Link href={`/releases/${r.id}`} className="hover:underline">
@@ -154,7 +154,7 @@ export function ReleasePlanPage() {
   const chosen = left.filter((i) => picked.has(i.nodeId));
 
   return (
-    <Page title="Release planning" icon={<Icon name="rocket" size={15} />} actions={<Link href="/releases" className={btn.ghost}>All releases</Link>}>
+    <Page title="Release Planning" icon={<Icon name="rocket" size={15} />} actions={<Link href="/releases" className={btn.ghost}>All Releases</Link>}>
       <div className="space-y-8 p-4 md:p-6">
         <div className="grid gap-4 md:grid-cols-2">
           {loads.current ? <LoadColumn load={loads.current} label="Current" /> : <EmptyHint icon="calendar" title="No current Release" />}
@@ -174,7 +174,7 @@ export function ReleasePlanPage() {
                   <Icon name="external" size={13} /> Search on GitHub
                 </a>
                 <button type="button" className={btn.ghost} onClick={() => void navigator.clipboard?.writeText(githubSearch(meta.repo, numbers))}>
-                  <Icon name="link" size={13} /> Copy as GitHub search
+                  <Icon name="link" size={13} /> Copy as GitHub Search
                 </button>
               </>
             )}
@@ -208,7 +208,7 @@ export function ReleasePlanPage() {
                   </span>
                   {canWrite && (
                     <button type="button" className={btn.ghost} disabled={!!progress} onClick={() => ask([i])} aria-label={`Move #${i.number} to Release ${next!.title}`}>
-                      Move to next
+                      Move to Next
                     </button>
                   )}
                 </li>
@@ -218,7 +218,7 @@ export function ReleasePlanPage() {
           {left.length > 0 && !canWrite && <p className="mt-2 text-dxs text-faint" data-plan-off-reason>{planOffReason}. Move these on GitHub, or use the search above to find them there.</p>}
         </section>
       </div>
-      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} label="Confirm move" width={420}>
+      <Dialog open={confirm !== null} onClose={() => setConfirm(null)} label="Confirm Move" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">{confirm?.text}</p>
           <div className="mt-4 flex justify-end gap-2">

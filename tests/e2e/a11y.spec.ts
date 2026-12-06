@@ -126,8 +126,8 @@ test("Tab reaches the first issue row; Enter opens the panel; Esc closes it and 
 test("Tab inside the quick-add dialog never leaves it", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog).toBeVisible();
   for (let n = 0; n < 25; n++) {
     await page.keyboard.press(n % 3 === 2 ? "Shift+Tab" : "Tab");

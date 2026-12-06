@@ -30,9 +30,9 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["G", "H"], "Home"],
       [["G", "T"], "Triage"],
-      [["G", "M"], "My issues"],
-      [["G", "D"], "Tasks inbox"],
-      [["G", "I"], "All issues"],
+      [["G", "M"], "My Issues"],
+      [["G", "D"], "Tasks Inbox"],
+      [["G", "I"], "All Issues"],
       [["G", "B"], "Backlog"],
       [["G", "R"], "Current release"],
       [["G", "E"], "Epics"],
@@ -186,11 +186,11 @@ export function GlobalShortcuts() {
   }, [router, data.meta.currentReleaseId, openCompose]);
 
   return (
-    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard shortcuts" width={560} instant>
+    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard Shortcuts" width={560} instant>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <p className="text-dmd font-semibold">Keyboard shortcuts</p>
+        <p className="text-dmd font-semibold">Keyboard Shortcuts</p>
         <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))} className="text-dxs text-faint hover:text-fg">
-          Open palette
+          Open Palette
         </button>
       </div>
       <div className="grid gap-x-8 gap-y-5 p-4 sm:grid-cols-2">

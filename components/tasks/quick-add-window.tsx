@@ -27,7 +27,7 @@ const close = () => void window.deska?.quickAdd?.close();
  * typed or set with the mouse. Enter saves and hides, Esc hides. The panel is
  * hidden, not closed: it opens at once the next time, and text typed and not
  * added is still there for ten minutes. It has no issue data, so `#1234` stays
- * text and there is no "Link issue" button.
+ * text and there is no "Link Issue" button.
  */
 export function QuickAddWindow() {
   const [projects, setProjects] = useState<TaskProject[]>([]);

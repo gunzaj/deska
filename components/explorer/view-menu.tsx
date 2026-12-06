@@ -33,8 +33,8 @@ export function ViewMenu({ onRename, onDuplicate, onCopy, onDelete }: { onRename
           items={[
             { id: "rename", label: "Rename…", icon: <Icon name="save" size={13} className="text-faint" /> },
             { id: "dup", label: "Duplicate", icon: <Icon name="copy" size={13} className="text-faint" /> },
-            { id: "copy", label: "Copy view", icon: <Icon name="link" size={13} className="text-faint" /> },
-            { id: "del", label: "Delete view", icon: <Icon name="trash" size={13} className="text-critical" /> },
+            { id: "copy", label: "Copy View", icon: <Icon name="link" size={13} className="text-faint" /> },
+            { id: "del", label: "Delete View", icon: <Icon name="trash" size={13} className="text-critical" /> },
           ]}
         />
       </Popover>
@@ -49,7 +49,7 @@ export function ViewMenu({ onRename, onDuplicate, onCopy, onDelete }: { onRename
  *
  * A built-in list saves its own defaults: Save keeps the current filters and
  * display options, Reset returns to them, and the ⋯ menu forgets them again
- * ("Reset to default"). Saving a named view stays available in that menu.
+ * ("Reset to Default"). Saving a named view stays available in that menu.
  */
 export function ViewActions({
   view,
@@ -87,7 +87,7 @@ export function ViewActions({
         ) : (
           <button type="button" onClick={() => onOpenDialog("new")} className={btn.ghost} title="Save these filters as a view">
             <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">Save view</span>
+            <span className="hidden sm:inline">Save View</span>
           </button>
         )}
         {(modified || page?.saved) && (
@@ -166,8 +166,8 @@ function PageMenu({ onSaveAsView, onResetToDefault }: { onSaveAsView: () => void
           placeholder="Action…"
           onPick={pick}
           items={[
-            { id: "new", label: "Save as view…", icon: <Icon name="plus" size={13} className="text-faint" /> },
-            ...(onResetToDefault ? [{ id: "reset", label: "Reset to default", icon: <Icon name="refresh" size={13} className="text-faint" /> }] : []),
+            { id: "new", label: "Save as View…", icon: <Icon name="plus" size={13} className="text-faint" /> },
+            ...(onResetToDefault ? [{ id: "reset", label: "Reset to Default", icon: <Icon name="refresh" size={13} className="text-faint" /> }] : []),
           ]}
         />
       </Popover>

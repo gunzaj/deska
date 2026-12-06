@@ -67,8 +67,8 @@ test("a dialog fades out after it closes, and holds nothing while it does", asyn
   await expect(page.locator('[data-issue="101"]')).toBeVisible();
   await watchClosing(page);
 
-  await page.getByRole("button", { name: "Customize sidebar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
+  await page.getByRole("button", { name: "Customize Sidebar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
   await expect(dialog).toBeVisible();
   expect(await dialog.evaluate((el) => getComputedStyle(el).animationName)).toBe("deska-pop");
   await page.keyboard.press("Escape");
@@ -90,9 +90,9 @@ test("⌘K, Quick Add and the shortcuts sheet are there at once and gone at once
   await watchClosing(page);
 
   for (const [key, name] of [
-    ["ControlOrMeta+k", "Command palette"],
-    ["q", "New task"],
-    ["Shift+Slash", "Keyboard shortcuts"],
+    ["ControlOrMeta+k", "Command Palette"],
+    ["q", "New Task"],
+    ["Shift+Slash", "Keyboard Shortcuts"],
   ] as const) {
     await page.keyboard.press(key);
     const dialog = page.getByRole("dialog", { name });

@@ -1,6 +1,6 @@
 // POST /api/ai/transcribe (Ramble): an oversized upload is refused from its
 // declared size, before it is read, and a recording never goes to a chat
-// endpoint that has not passed "Test connection" (SPEC §4.9).
+// endpoint that has not passed "Test Connection" (SPEC §4.9).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { NextRequest } from "next/server";

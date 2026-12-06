@@ -1,7 +1,7 @@
 "use client";
 
 // Tasks linked to calendar meetings (SPEC §4.11): the meetings a picker offers,
-// a linked meeting's chip, the "Link meeting" button, and a meeting's tasks in
+// a linked meeting's chip, the "Link Meeting" button, and a meeting's tasks in
 // its popover on Home. A link keeps a copy of the meeting's title and times, so
 // a chip reads the same with the calendar out of reach.
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -100,7 +100,7 @@ export function meetingItems(events: readonly CalendarEventView[], linked: reado
   }));
 }
 
-/** "Link meeting": a searchable list of the coming meetings. */
+/** "Link Meeting": a searchable list of the coming meetings. */
 export function AddMeetingButton({ linked, onAdd }: { linked: readonly MeetingRef[]; onAdd: (m: MeetingRef) => void }) {
   const { today, tz } = useToday();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -113,7 +113,7 @@ export function AddMeetingButton({ linked, onAdd }: { linked: readonly MeetingRe
   return (
     <>
       <button ref={anchor} type="button" onClick={() => setOpen(true)} disabled={full} title={full ? MEETINGS_FULL : undefined} className={`${btn.ghost} disabled:cursor-not-allowed disabled:opacity-50`} data-link-meeting>
-        <Icon name="calendar" size={13} /> Link meeting
+        <Icon name="calendar" size={13} /> Link Meeting
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={340}>
         {choices.state === "off" ? (
@@ -260,7 +260,7 @@ export function tasksByMeeting(tasks: readonly Task[]): Map<string, Task[]> {
   return out;
 }
 
-/** The meeting's tasks in its popover on Home, with checkboxes, and "Add task" (§4.11). */
+/** The meeting's tasks in its popover on Home, with checkboxes, and "Add Task" (§4.11). */
 export function MeetingTasks({ tasks, onToggle, onAdd, onOpen }: { tasks: readonly Task[]; onToggle: (t: Task) => void; onAdd: () => void; onOpen: () => void }) {
   const sorted = [...tasks].sort((a, b) => Number(Boolean(a.completedAt)) - Number(Boolean(b.completedAt)) || a.createdAt.localeCompare(b.createdAt));
   return (
@@ -288,7 +288,7 @@ export function MeetingTasks({ tasks, onToggle, onAdd, onOpen }: { tasks: readon
         </ul>
       )}
       <button type="button" className={btn.ghost} onClick={onAdd} data-meeting-add-task>
-        <Icon name="plus" size={12} /> Add task
+        <Icon name="plus" size={12} /> Add Task
       </button>
     </div>
   );

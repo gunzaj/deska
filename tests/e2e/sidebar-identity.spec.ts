@@ -18,7 +18,7 @@ test("the sidebar shows the project title and the repository", async ({ browser 
   const { context, page } = await as(browser);
   await withProjectTitle(page, "Widgets Roadmap");
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const sidebar = page.locator("aside").first();
   await expect(sidebar.getByText("Widgets Roadmap")).toBeVisible();
   await expect(sidebar.getByText("acme/widgets")).toBeVisible();
@@ -42,7 +42,7 @@ test("a long project title is truncated, not wrapped", async ({ browser }) => {
 test("without a project the sidebar falls back to Deska and the repository", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const sidebar = page.locator("aside").first();
   await expect(sidebar.getByText("Deska", { exact: true })).toBeVisible();
   await expect(sidebar.getByText("acme/widgets")).toBeVisible();
@@ -53,19 +53,19 @@ test("without a project the sidebar falls back to Deska and the repository", asy
 test("the sidebar is Favorites, then the sections in their default order", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
-  await expect.poll(() => nav.getByRole("link").evaluateAll((els) => els.slice(0, 4).map((e) => (e.textContent ?? "").replace(/[\d,]+$/, "")))).toEqual(["Home", "Triage", "My issues", "Watching"]);
+  await expect.poll(() => nav.getByRole("link").evaluateAll((els) => els.slice(0, 4).map((e) => (e.textContent ?? "").replace(/[\d,]+$/, "")))).toEqual(["Home", "Triage", "My Issues", "Watching"]);
   await expect.poll(() => nav.getByRole("heading", { level: 2 }).allInnerTexts()).toEqual(["Favorites", "Tasks", "Projects", "Labels", "GitHub", "Views", "Team"]);
   await expect(nav.getByText("Workspace")).toHaveCount(0);
 
   const tasks = nav.locator('[data-sidebar-section="Tasks"]');
   for (const name of ["Inbox", "Today", "Upcoming", "Completed"]) await expect(tasks.getByRole("link", { name, exact: false }).first()).toBeVisible();
   // The Tasks heading carries the task actions; Projects and Labels have their own "+".
-  for (const name of ["Ramble", "Save view", "New task"]) await expect(tasks.getByRole("button", { name, exact: true })).toBeVisible();
-  await expect(nav.locator('[data-sidebar-section="Projects"]').getByRole("button", { name: "New project", exact: true })).toBeVisible();
-  await expect(nav.locator('[data-sidebar-section="Labels"]').getByRole("button", { name: "New label", exact: true })).toBeVisible();
-  await expect(tasks.getByRole("link", { name: "All issues" })).toHaveCount(0);
+  for (const name of ["Ramble", "Save View", "New Task"]) await expect(tasks.getByRole("button", { name, exact: true })).toBeVisible();
+  await expect(nav.locator('[data-sidebar-section="Projects"]').getByRole("button", { name: "New Project", exact: true })).toBeVisible();
+  await expect(nav.locator('[data-sidebar-section="Labels"]').getByRole("button", { name: "New Label", exact: true })).toBeVisible();
+  await expect(tasks.getByRole("link", { name: "All Issues" })).toHaveCount(0);
   // A section folds to its heading: its rows leave the accessibility tree and
   // Tab order, and the heading says so.
   await tasks.getByRole("button", { name: "Tasks", exact: true }).click();
@@ -76,7 +76,7 @@ test("the sidebar is Favorites, then the sections in their default order", async
   await expect(tasks.getByRole("link", { name: "Inbox", exact: false }).first()).toBeVisible();
 
   const github = nav.locator('[data-sidebar-section="GitHub"]');
-  for (const name of ["All issues", "Backlog", "Releases", "Epics", "Insights"]) await expect(github.getByRole("link", { name, exact: false }).first()).toBeVisible();
+  for (const name of ["All Issues", "Backlog", "Releases", "Epics", "Insights"]) await expect(github.getByRole("link", { name, exact: false }).first()).toBeVisible();
   await expect(github.getByRole("link", { name: /^Current · Sprint 23/ })).toBeVisible();
   await context.close();
 });
@@ -86,11 +86,11 @@ test("Customize sidebar is one list; a section moves anywhere, past the task and
   // The layout is cached in the browser and saved to prefs: answer the save here so the shared prefs stay as they are.
   await page.route("**/api/me/prefs", (route) => (route.request().method() === "PATCH" ? route.fulfill({ json: {} }) : route.fallback()));
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   const order = () => nav.locator("[data-sidebar-section]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.sidebarSection));
-  await page.getByRole("button", { name: "Customize sidebar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
+  await page.getByRole("button", { name: "Customize Sidebar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
   const list = dialog.getByRole("list", { name: "Sidebar sections" }).getByRole("listitem");
   await expect(list).toHaveText(["Tasks", "Projects", "Labels", "GitHub", "Views", "First dimension"]);
   await expect(dialog.getByRole("button", { name: "Move Tasks up" })).toBeDisabled();
@@ -117,7 +117,7 @@ test("favorites: star and unstar an item, and drag to reorder a list", async ({ 
   // Answer the save here so the shared prefs stay as they are.
   await page.route("**/api/me/prefs", (route) => (route.request().method() === "PATCH" ? route.fulfill({ json: {} }) : route.fallback()));
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   const keys = (list: string) => nav.locator(`[data-nav-list="${list}"] [data-nav-item]`).evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.navItem));
   const item = (key: string) => nav.locator(`[data-nav-item="${key}"]`);

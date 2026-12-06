@@ -4,7 +4,7 @@
 // user asks, show the suggestion, Accept / Edit / Dismiss. The model only
 // suggests: Accept writes to GitHub through the write gate (W1), so while writes
 // are off it is disabled with the reason. Nothing is sent until AI is on and
-// "Test connection" passed; a changed issue marks the suggestion outdated.
+// "Test Connection" passed; a changed issue marks the suggestion outdated.
 import Link from "next/link";
 import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -318,12 +318,12 @@ export function IssueAiSuggestion({ number }: { number: number }) {
             {!suggestion.fresh && (
               <button type="button" onClick={() => void run()} className={btn.ghost} data-ai-run-again>
                 <Icon name="refresh" size={13} />
-                Run again
+                Run Again
               </button>
             )}
           </div>
           {!meta.writeMode && <p className="text-dxs text-faint">{meta.editOffReason ?? EDITING_OFF}: accepting a GitHub change is off.</p>}
-          <Dialog open={editing != null} onClose={() => setEditing(null)} label="Accept suggestion" width={420}>
+          <Dialog open={editing != null} onClose={() => setEditing(null)} label="Accept Suggestion" width={420}>
             {editing && (
               <div className="space-y-3 p-4">
                 <p className="text-dsm font-semibold">Apply which parts?</p>

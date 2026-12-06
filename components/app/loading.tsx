@@ -40,7 +40,7 @@ export function Loading({ viewer, error, retry }: { viewer: string; error: strin
           <Logo size={20} />
           <Skeleton className="h-3 w-16" />
         </div>
-        <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-card md:border md:border-line md:shadow-raised">
+        <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-card md:border md:border-line">
           {expired || error ? (
             <div className="grid min-h-0 flex-1 place-items-center p-6 text-center">
               <div className="anim-fade">
@@ -57,7 +57,7 @@ export function Loading({ viewer, error, retry }: { viewer: string; error: strin
                     <p className="text-dmd font-semibold">Could not load issues</p>
                     <p className="mt-1 max-w-sm text-muted">{error}</p>
                     <button type="button" onClick={retry} className={`mt-4 ${buttonClass("primary", "md")}`}>
-                      Try again
+                      Try Again
                     </button>
                   </>
                 )}

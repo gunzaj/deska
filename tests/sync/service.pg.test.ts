@@ -1,7 +1,7 @@
 // D5: the in-process sync service end to end on PGlite, with GitHub replaced
 // by a fake (tests/sync/fake-github.ts): the first import and its progress,
 // resuming after a quit, a remote change within one cycle, offline and 401
-// keeping the cached data, the daily reconcile, wake and "Sync now".
+// keeping the cached data, the daily reconcile, wake and "Sync Now".
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";

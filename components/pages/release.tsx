@@ -47,9 +47,9 @@ function ReleaseSummary({ sprint, all, scopeFilters, rows, filtered, filters }: 
   const timing = sprintTiming(sprint, data.meta.today);
   const when = timing.phase === "current" ? `${timing.daysLeft} day${timing.daysLeft === 1 ? "" : "s"} left` : timing.phase === "upcoming" ? `starts in ${timing.startsIn} day${timing.startsIn === 1 ? "" : "s"}` : "ended";
   const toggleBtn = (
-    <button type="button" onClick={toggle} aria-expanded={!collapsed} aria-controls="release-summary" data-summary-toggle className={`${btn.outline} shrink-0`} title={collapsed ? "Show summary" : "Hide summary"}>
+    <button type="button" onClick={toggle} aria-expanded={!collapsed} aria-controls="release-summary" data-summary-toggle className={`${btn.outline} shrink-0`} title={collapsed ? "Show Summary" : "Hide Summary"}>
       <Icon name={collapsed ? "chevronDown" : "chevronUp"} size={12} />
-      {collapsed ? "Show summary" : "Hide summary"}
+      {collapsed ? "Show Summary" : "Hide Summary"}
     </button>
   );
   if (collapsed) {
@@ -107,7 +107,7 @@ function ReleasePicker({ currentId }: { currentId: string }) {
       </button>
       <button ref={ref} type="button" onClick={() => setOpen(true)} className={btn.outline}>
         <Icon name="calendar" size={13} />
-        Switch release
+        Switch Release
         <Icon name="chevronDown" size={12} className="text-faint" />
         <Kbd>[ ]</Kbd>
       </button>
@@ -177,7 +177,7 @@ export function ReleasePage({ id }: { id: string }) {
       title={
         <span className="flex items-center gap-2">
           Release {r.title}
-          {isCurrent && <span className="rounded-full bg-brand-soft px-1.5 py-px text-d2xs font-semibold text-brand-text">Current</span>}
+          {isCurrent && <span className="rounded-full bg-brand-soft px-1.5 py-px text-dxs font-semibold text-brand-text">Current</span>}
         </span>
       }
       summary={({ rows, filtered, filters }) => (
@@ -193,7 +193,7 @@ export function ReleasePage({ id }: { id: string }) {
             // Planning stays visible, disabled, with the reason (§4.5).
             <button type="button" disabled data-planning-disabled title={data.meta.editOffReason ?? EDITING_OFF} className={btn.outline}>
               <Icon name="lock" size={12} />
-              Bulk edit
+              Bulk Edit
               <span className="text-faint">{data.meta.editOffReason ?? EDITING_OFF}</span>
             </button>
           )}

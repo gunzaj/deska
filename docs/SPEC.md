@@ -635,6 +635,25 @@ Tasks have a nullable **`duration_min`** (5–720, migration 0011): a timed task
 - **Loading placeholders** take the height of a real row (38 px: `--row-h`, `ROW_H` in `lib/density.ts`) and stay out of sight for 200 ms (`--skeleton-delay`).
 - **No literal durations** are left in the components: the sidebar fold and the sprint bar are on `--dur-3`, the toast's exit reads `--dur-2`. The sprint celebration, the settings flash, the toast's countdown and the placeholder's pulse keep their own lengths on purpose.
 
+**Visual system and words (DP6).** Every screen uses the same few signals the same way.
+- **Depth is a line or a shadow, never both.** What floats over the page (a menu, a popover, a dialog, a toast, the bulk bar, the side panels on a wide window) has a shadow and no border; the shadow tokens carry their own hairline. What lies in the page (a card, a field, a board card, a tab) has a 1 px `--line` border and no shadow. The side panels have no gradient strip. The main window pane is the page itself, not a card.
+- **Colour has jobs.**
+
+  | Token | Only for |
+  |---|---|
+  | `--brand` (the accent; with `--brand-text`, `--brand-soft`, `--brand-border`, `--focus`) | What can be acted on: links, the one filled button, selection, focus |
+  | `--ok` (with `--ok-text`, `--ok-soft`) | Done and success: the sprint's done share, a completed check, a finished import step, "Synced" |
+  | `--critical` | Overdue, errors, destructive actions |
+  | `--warning` | Needs a decision soon: waiting for approval, at risk, a sync that is late |
+
+  A zero is not a success: "nothing overdue" and an empty list are neutral text. A colour theme changes the accent and never `--ok`. Checkboxes, radios and the text cursor follow the accent (`accent-color`, `caret-color`).
+- **Type roles.** `docs/UI-PASS.md` §2 has the scale. The same role has the same step everywhere (a row's title is `text-dsm`, on Home too). `text-d2xs` (11 px) is only for what is glanced at, not read: key hints, counts, initials, axis labels; anything read is `text-dxs` (12 px) or larger. An issue number is in the body font with `tabular-nums`, never monospace; monospace is for code, tokens, paths and Markdown source. A page has one `h1` (its title, or Home's greeting) and an `h2` per section. Headings balance their lines; paragraphs do not end on one word.
+- **Words.**
+  - **Title Case names a command; sentence case says something** (D-03). Title Case: menus, buttons, tabs and page names, a dialog's title, a notification's actions, the command palette's commands ("Add Task", "Save View…", "My Issues"). Sentence case: descriptions, messages, tooltips that explain, empty states, errors, field and setting labels, and what the shortcuts sheet says a key does. Short joining words stay small ("Add to Tasks", "Save as View…").
+  - **One verb per action.** "New Task" creates; the toast says "Created …". A button and its menu item, palette command and tooltip use the same words.
+  - **An ellipsis (…) on any control that opens a dialog before it acts** ("Move to Sprint…", "Save as View…"); none on one that acts at once.
+  - **An error says what happened and what to do** ("Couldn't reach GitHub. Try Again"), never the raw error alone.
+
 # Part 5 — Build plan
 
 Build in this order. One PR per milestone. Data model changes are listed inside each milestone.
@@ -846,6 +865,10 @@ All write tests use mocks. Real-GitHub verification goes in "Maintainer to-do" (
 ### DP5 — Motion that keeps up with the keyboard
 - §4.12 "Motion", `docs/UI-PASS.md` §5. No migration, no new setting.
 - **Acceptance (mocks and unit):** the tokens hold the three durations, the one curve for entering and leaving and `--motion`; under reduced motion `--motion` is 0, the two longer steps are 100 ms and no duration is zero; every distance and scale in the entrance and exit keyframes is multiplied by `--motion`; the reduced-motion rule limits transitions and never turns an animation off; no `duration-<number>` class, no second easing class and no reduced-motion media query anywhere under `components/`; the completion pop is gone and the checkbox calls its toggle on the click; a bare modifier is not a key press and a move with unchanged screen coordinates is not a pointer move; a popover's origin is the corner at its trigger. In the browser: after `j` the focused row has its final colour on the next frame with no transition, and a hover fades again once the pointer moves; ⌘K, Quick Add and the shortcuts sheet have no animation in and are gone on the frame after Esc; an ordinary dialog still fades out in 100 ms; a task completed with the pointer is complete in data, saved and offers Undo while its copy is still closing, and its row is in no query; a refused save leaves no Undo behind; an undo entry that is forgotten runs nothing; completed with `E`, nothing closes; a 100 ms load shows no placeholder and a slow one shows rows 38 px tall; with reduced motion the sync glyph keeps turning, a panel fades in without moving and both a popover and a panel leave in 100 ms; a card dropped by the pointer glides and ends with nothing of the glide left on it, a card dropped by the keyboard does not glide.
+
+### DP6 — Visual system and words
+- §4.12 "Visual system and words", `docs/UI-PASS.md` §2, §9 and §12. No migration.
+- **Acceptance (unit):** no class list under `components/` or `app/` has both a border and a depth shadow; the floating layers have a shadow, the side panels have no gradient strip, a board card has no shadow; `--ok` differs from `--brand` in both modes and no colour theme overrides it; `--ok` is 3:1 and `--ok-text` 4.5:1 on the surface and on its own tint; the done colour is used only in the files that mark something finished; `accent-color` and `caret-color` follow the accent; no `font-mono` on a line that prints an issue number; no paragraph is set in `text-d2xs`; headings balance; `Page` renders its title as the `h1`; every command of the palette, every `Dialog` label and every native menu label is in Title Case.
 
 ---
 

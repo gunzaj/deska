@@ -27,7 +27,7 @@ function issuesHref(filters: Filter[], extra: Partial<ExplorerState> = {}): stri
 
 function Tile({ label, value, sub, href, tone }: { label: string; value: number; sub?: ReactNode; href: string; tone?: "warning" | "critical" }) {
   return (
-    <Link href={href} className="group rounded-xl border border-line bg-surface p-4 shadow-raised transition-colors hover:border-line-field">
+    <Link href={href} className="group rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-field">
       <p className="flex items-center justify-between text-dsm text-muted">
         {label}
         <Icon name="chevronRight" size={13} className="text-faint opacity-0 transition-opacity group-hover:opacity-100" />
@@ -46,7 +46,7 @@ type Bar = { key: string; label: string; icon?: ReactNode; n: number; href: stri
 function BarList({ title, bars, total, note }: { title: string; bars: Bar[]; total: number; note?: string }) {
   const max = Math.max(1, ...bars.map((b) => b.n));
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-raised">
+    <section className="rounded-xl border border-line bg-surface p-4">
       <h2 className="text-dsm font-semibold">{title}</h2>
       {note && <p className="mt-0.5 text-dxs text-faint">{note}</p>}
       <ul className="mt-3 space-y-1">
@@ -116,7 +116,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
   const totals = weeks.reduce((a, w) => ({ created: a.created + w.created, closed: a.closed + w.closed }), { created: 0, closed: 0 });
 
   return (
-    <section className="rounded-xl border border-line bg-surface p-4 shadow-raised lg:col-span-2">
+    <section className="rounded-xl border border-line bg-surface p-4 lg:col-span-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-dsm font-semibold">Opened vs closed per week</h2>
@@ -150,7 +150,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
           </div>
           {hovered && (
             // Keyed by week: each week's tooltip is a new element, placed before it is painted.
-            <div key={hover} ref={tip} role="tooltip" className="anim-fade pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-36 rounded-lg border border-line bg-popover p-2 text-dxs shadow-pop">
+            <div key={hover} ref={tip} role="tooltip" className="anim-fade pointer-events-none absolute bottom-full left-0 z-10 mb-2 w-36 rounded-lg bg-popover p-2 text-dxs shadow-pop">
               <p className="font-semibold">Week of {label(hovered.start)}</p>
               <p className="mt-1 flex justify-between text-muted">
                 <span className="flex items-center gap-1.5">

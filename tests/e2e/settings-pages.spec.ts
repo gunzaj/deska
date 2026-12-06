@@ -85,7 +85,7 @@ test("an old /settings#ai link lands on the AI page", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/settings#ai");
   await expect(page).toHaveURL(/\/settings\/ai$/);
-  await expect(page.getByRole("heading", { name: "AI assist" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "AI Assist" })).toBeVisible();
   await context.close();
 });
 

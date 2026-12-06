@@ -115,7 +115,7 @@ export function CalendarSettings() {
               }
               className={buttonClass("primary", "md")}
             >
-              Connect calendars
+              Connect Calendars
             </button>
           </div>
         ) : (

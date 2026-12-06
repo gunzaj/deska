@@ -65,7 +65,7 @@ export function TaskPeek() {
       aria-hidden={closing || undefined}
       inert={closing}
       // A panel on its way out sits under the one coming in (task → issue, issue → task).
-      className={`${closing ? "anim-slide-out pointer-events-none z-[29]" : "anim-slide z-30"} fixed inset-0 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']`}
+      className={`${closing ? "anim-slide-out pointer-events-none z-[29]" : "anim-slide z-30"} fixed inset-0 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:shadow-modal`}
     >
       {/* A broken task shows a message in the panel; the list behind it keeps working. */}
       {id && (
@@ -279,7 +279,7 @@ function TaskBody({
       <PanelTop>
         {task.recurrence && !done && (
           <button type="button" onClick={() => void update(task.id, { completed: true, endRecurrence: true })} className={btn.ghost} title="Stop repeating and complete">
-            <Icon name="check" size={13} /> Complete forever
+            <Icon name="check" size={13} /> Complete Forever
           </button>
         )}
         <button
@@ -287,8 +287,8 @@ function TaskBody({
           // No question first: the toast offers Undo, and so does Edit › Undo after it.
           onClick={() => void remove(task.id).then((ok) => ok && closeTask())}
           className={btn.icon}
-          aria-label="Delete task"
-          title="Delete task"
+          aria-label="Delete Task"
+          title="Delete Task"
         >
           <Icon name="trash" size={14} />
         </button>
@@ -351,7 +351,7 @@ function TaskBody({
                 </p>
               </div>
             ) : task.description ? (
-              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit description">
+              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit Description">
                 {html != null ? (
                   <div className="gh-markdown px-1 py-1" dangerouslySetInnerHTML={{ __html: html }} />
                 ) : (
@@ -360,7 +360,7 @@ function TaskBody({
               </button>
             ) : (
               <button type="button" onClick={() => setEditingDesc(true)} className="text-dsm text-faint hover:text-muted">
-                Add description…
+                Add Description…
               </button>
             )}
           </div>

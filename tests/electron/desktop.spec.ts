@@ -405,7 +405,7 @@ test.describe("desktop app", () => {
       await expect(second.win.locator("[data-app-sidebar]")).toBeHidden();
       // ⌘K with nothing typed lists what was opened last.
       await second.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("palette.open")!.click());
-      const palette = second.win.getByRole("dialog", { name: "Command palette" });
+      const palette = second.win.getByRole("dialog", { name: "Command Palette" });
       await expect(palette).toBeVisible();
       await expect(palette.getByText("Recent issues")).toBeVisible();
       await expect(palette.getByRole("option", { name: /Bug: crash on start/ }).first()).toBeVisible();
@@ -423,7 +423,7 @@ test.describe("desktop app", () => {
       await session.win.waitForURL(`${session.origin}/tasks`, { timeout: 60_000 });
       // No GitHub screens in the way: no issue links, a way back to GitHub, no connection banner.
       await expect(session.win.getByRole("link", { name: "Connect GitHub" })).toBeVisible({ timeout: 60_000 });
-      await expect(session.win.getByRole("link", { name: "All issues" })).toHaveCount(0);
+      await expect(session.win.getByRole("link", { name: "All Issues" })).toHaveCount(0);
       await expect(session.win.locator("[data-connection-state]")).toHaveCount(0);
       // Tasks are saved without a token (no 401).
       const created = await session.win.evaluate(() =>
@@ -433,21 +433,21 @@ test.describe("desktop app", () => {
       // No GitHub-only controls in tasks-only mode (FIX-SPEC T-13): quick add's
       // `#1234` hint, the panel's Link issue and a project's Pull in from GitHub.
       const { win } = session;
-      await win.getByRole("button", { name: "New task" }).first().click();
-      const compose = win.getByRole("dialog", { name: "New task" });
+      await win.getByRole("button", { name: "New Task" }).first().click();
+      const compose = win.getByRole("dialog", { name: "New Task" });
       await expect(compose.getByText("+label")).toBeVisible();
       await expect(compose.getByText("#1234")).toHaveCount(0);
-      await expect(compose.getByRole("button", { name: "Link issue" })).toHaveCount(0);
+      await expect(compose.getByRole("button", { name: "Link Issue" })).toHaveCount(0);
       await compose.getByRole("combobox", { name: "Task" }).fill("Call the plumber");
-      await compose.getByRole("button", { name: "Add task" }).click();
+      await compose.getByRole("button", { name: "Add Task" }).click();
       const panel = win.getByRole("complementary", { name: "Task" });
       await expect(panel).toBeVisible({ timeout: 30_000 });
-      await expect(panel.getByRole("button", { name: "Link issue" })).toHaveCount(0);
+      await expect(panel.getByRole("button", { name: "Link Issue" })).toHaveCount(0);
       const project = await win.evaluate(() =>
         fetch("/api/task-projects", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Home" }) }).then((r) => r.json() as Promise<{ id: string }>),
       );
       await win.goto(`${session.origin}/tasks/p/${project.id}`);
-      await expect(win.getByRole("button", { name: "Add section" })).toBeVisible({ timeout: 30_000 });
+      await expect(win.getByRole("button", { name: "Add Section" })).toBeVisible({ timeout: 30_000 });
       await expect(win.getByRole("button", { name: "Pull in from GitHub" })).toHaveCount(0);
       // Nothing went to GitHub.
       expect(github.requests).toHaveLength(0);
@@ -474,7 +474,7 @@ test.describe("desktop app", () => {
       const nav = session.win.getByRole("navigation", { name: "Main" });
       // (The test also has a task project called "Home": the first link is the page.)
       await expect(nav.getByRole("link", { name: "Home", exact: true }).first()).toHaveAttribute("href", "/home");
-      for (const name of ["Triage", "My issues", "Watching"]) await expect(nav.getByRole("link", { name })).toHaveCount(0);
+      for (const name of ["Triage", "My Issues", "Watching"]) await expect(nav.getByRole("link", { name })).toHaveCount(0);
       await expect(nav.locator('[data-sidebar-section="Tasks"]')).toBeVisible();
       await expect(nav.locator('[data-sidebar-section="GitHub"]')).toHaveCount(0);
       const titles = await session.win.evaluate(() => fetch("/api/tasks").then((r) => r.json()).then((b: { tasks: { title: string }[] }) => b.tasks.map((t) => t.title)));
@@ -488,7 +488,7 @@ test.describe("desktop app", () => {
       await expect(session.win.getByText("Connected as")).toContainText("@alice", { timeout: 30_000 });
       await session.win.getByRole("button", { name: "Continue" }).click();
       await chooseProject(session.win, session.origin, "Widgets Roadmap");
-      await expect(session.win.getByRole("link", { name: "All issues" })).toBeVisible({ timeout: 120_000 });
+      await expect(session.win.getByRole("link", { name: "All Issues" })).toBeVisible({ timeout: 120_000 });
       expect(await session.win.evaluate(() => fetch("/api/settings/mode").then((r) => r.json()))).toEqual({ tasksOnly: false });
     } finally {
       await session.app.close();

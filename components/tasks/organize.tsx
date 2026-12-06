@@ -179,7 +179,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
     await submit.run(async (onError) => (project ? await updateProject(project.id, { name: n, color }, onError) : Boolean(await createProject(n, color, onError))), onClose);
   };
   return (
-    <Dialog open={open} onClose={onClose} label={project ? "Edit project" : "New project"} width={400}>
+    <Dialog open={open} onClose={onClose} label={project ? "Edit Project" : "New Project"} width={400}>
       <form
         className="p-4"
         onSubmit={(e) => {
@@ -187,7 +187,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
           void save();
         }}
       >
-        <p className="text-dmd font-semibold">{project ? "Edit project" : "New project"}</p>
+        <p className="text-dmd font-semibold">{project ? "Edit Project" : "New Project"}</p>
         <input
           autoFocus
           aria-label="Project name"
@@ -218,7 +218,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
             Cancel
           </button>
           <button type="submit" disabled={!name.trim()} className={btn.primary}>
-            {project ? "Save" : "Create project"}
+            {project ? "Save" : "Create Project"}
           </button>
         </div>
       </form>
@@ -244,7 +244,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
     await submit.run(async (onError) => Boolean(await createLabel(n, color, onError)), onClose);
   };
   return (
-    <Dialog open={open} onClose={onClose} label="New label" width={400}>
+    <Dialog open={open} onClose={onClose} label="New Label" width={400}>
       <form
         className="p-4"
         onSubmit={(e) => {
@@ -252,7 +252,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
           void save();
         }}
       >
-        <p className="text-dmd font-semibold">New label</p>
+        <p className="text-dmd font-semibold">New Label</p>
         <input
           autoFocus
           aria-label="Label name"
@@ -283,7 +283,7 @@ export function NewLabelDialog({ open, onClose }: { open: boolean; onClose: () =
             Cancel
           </button>
           <button type="submit" disabled={!name.trim()} className={btn.primary}>
-            Create label
+            Create Label
           </button>
         </div>
       </form>
@@ -314,7 +314,7 @@ export function LabelDialog({ open, onClose, label, onDeleted }: { open: boolean
     await submit.run((onError) => updateLabel(label.id, { name: n, color }, onError), onClose);
   };
   return (
-    <Dialog open={open} onClose={onClose} label="Edit label" width={400}>
+    <Dialog open={open} onClose={onClose} label="Edit Label" width={400}>
       <form
         className="p-4"
         onSubmit={(e) => {
@@ -322,7 +322,7 @@ export function LabelDialog({ open, onClose, label, onDeleted }: { open: boolean
           void save();
         }}
       >
-        <p className="text-dmd font-semibold">Edit label</p>
+        <p className="text-dmd font-semibold">Edit Label</p>
         <input
           autoFocus
           aria-label="Label name"

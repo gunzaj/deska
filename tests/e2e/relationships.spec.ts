@@ -29,7 +29,7 @@ test("one Relationships section, one menu with GitHub's four options and their k
   const panel = await openBug(page);
   const rel = panel.getByRole("region", { name: "Relationships" });
   await expect(rel).toContainText("None yet");
-  await rel.getByRole("button", { name: "Edit relationships" }).click();
+  await rel.getByRole("button", { name: "Edit Relationships" }).click();
   const options = page.getByRole("option");
   await expect(options).toHaveText([/Add parent\s*⌥⇧P/, /Mark as blocked by\s*BB/, /Mark as blocking\s*BX/, /Add relates to\s*BR/]);
   await context.close();
@@ -42,7 +42,7 @@ test("add a parent from the menu: the edit carries the old parent as base, and t
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const rel = panel.getByRole("region", { name: "Relationships" });
-  await rel.getByRole("button", { name: "Edit relationships" }).click();
+  await rel.getByRole("button", { name: "Edit Relationships" }).click();
   await page.getByRole("option", { name: /Add parent/ }).click();
   await page.getByPlaceholder(SEARCH).fill("#100");
   await page.getByRole("option", { name: /#100/ }).click();
@@ -106,7 +106,7 @@ for (const [mode, keys, heading] of [
 test("with writes off, the menu button says why and opens nothing", async ({ browser }) => {
   const { context, page } = await as(browser);
   const panel = await openBug(page);
-  const edit = panel.getByRole("region", { name: "Relationships" }).getByRole("button", { name: "Edit relationships" });
+  const edit = panel.getByRole("region", { name: "Relationships" }).getByRole("button", { name: "Edit Relationships" });
   await expect(edit).toHaveAttribute("aria-disabled", "true");
   await edit.click({ force: true });
   await expect(page.getByRole("option", { name: /Mark as blocked by/ })).toHaveCount(0);

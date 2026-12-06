@@ -2,7 +2,7 @@
 
 // Settings → Project and fields (SPEC D4, §2.4, §4.1): the repository and
 // project Deska reads, its pinned node ID, and the field mapping, which can
-// be changed at any time. "Reload fields" reads the project's fields from
+// be changed at any time. "Reload Fields" reads the project's fields from
 // GitHub again (renames show up, deleted fields say "Missing field — remap").
 import { useEffect, useState } from "react";
 import type { SetupState } from "@/lib/server/project-setup";
@@ -55,7 +55,7 @@ export function ProjectSettings() {
         {state?.canDiscover && t?.source === "settings" && (
           <button type="button" disabled={reloading} onClick={() => void reload()} data-setting="project-reload" className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
-            {reloading ? "Reloading…" : "Reload fields"}
+            {reloading ? "Reloading…" : "Reload Fields"}
           </button>
         )}
       </div>
@@ -92,7 +92,7 @@ export function ProjectSettings() {
               {changing ? (
                 <ProjectPicker
                   initial={t ?? null}
-                  saveLabel="Save project and fields"
+                  saveLabel="Save Project and Fields"
                   onDone={(s) => {
                     setChanging(false);
                     void apply(s);
@@ -100,7 +100,7 @@ export function ProjectSettings() {
                 />
               ) : (
                 <button type="button" onClick={() => setChanging(true)} className={buttonClass("outline", "md")}>
-                  Change project…
+                  Change Project…
                 </button>
               )}
             </div>
@@ -117,7 +117,7 @@ export function ProjectSettings() {
                   fields={state.fields}
                   initial={state.mapping ?? state.suggestion}
                   missing={state.missing}
-                  saveLabel="Save mapping"
+                  saveLabel="Save Mapping"
                   onSave={async (mapping) => {
                     const res = await fetch("/api/settings/mapping", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mapping) });
                     const body = await res.json();

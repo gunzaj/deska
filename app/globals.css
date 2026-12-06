@@ -30,6 +30,22 @@ body {
     outline: 2px solid var(--focus);
     outline-offset: 1px;
   }
+  /* Type (DESIGN-PASS-2 §9): a heading's lines are of even length, and a
+     paragraph does not end on a lone word. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  /* Native controls and the text cursor wear the accent, like everything else
+     that can be acted on. */
+  :root {
+    accent-color: var(--brand);
+    caret-color: var(--brand-text);
+  }
 }
 
 * {
@@ -162,6 +178,7 @@ html[data-input="keyboard"] .transition-colors,
   }
 }
 .anim-check-fill {
+  border-color: var(--check-c) !important;
   background-color: var(--check-c) !important;
   animation: deska-check-fill var(--dur-1) var(--ease-out);
 }
@@ -257,7 +274,7 @@ html[data-input="keyboard"] .transition-colors,
   0% {
     opacity: 0;
     transform: scale(calc(1 - 0.4 * var(--motion)));
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 45%, transparent);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 45%, transparent);
   }
   55% {
     transform: scale(calc(1 + 0.06 * var(--motion)));

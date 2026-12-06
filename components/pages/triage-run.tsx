@@ -35,9 +35,9 @@ import { primaryDimension, sprintOn } from "@/lib/client/explorer";
 function SnoozeDialog({ open, onClose, today, onPick }: { open: boolean; onClose: () => void; today: string; onPick: (until: string) => void }) {
   const [custom, setCustom] = useState("");
   return (
-    <Dialog open={open} onClose={onClose} label="Snooze until" width={380}>
+    <Dialog open={open} onClose={onClose} label="Snooze Until" width={380}>
       <div className="p-4">
-        <p className="text-dmd font-semibold">Snooze until…</p>
+        <p className="text-dmd font-semibold">Snooze Until…</p>
         <p className="mt-0.5 text-dxs text-faint">It leaves your triage queues until then. Only you see this; nothing changes on GitHub.</p>
         <div className="mt-3 grid grid-cols-2 gap-2">
           {snoozePresets(today).map((p) => (

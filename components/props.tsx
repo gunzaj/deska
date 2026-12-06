@@ -138,7 +138,7 @@ export function Chip({ children, color, title }: { children: ReactNode; color?: 
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted shadow-raised">
+    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted">
       {children}
     </kbd>
   );

@@ -93,7 +93,7 @@ describe("AI off or untested: nothing is spawned or sent", () => {
   });
 });
 
-describe("Test connection", () => {
+describe("Test Connection", () => {
   it("Claude Code: CLI missing, flag missing, not logged in, OK", async () => {
     const s: AiSettings = { ...DEFAULT_AI_SETTINGS, provider: "claude-code" };
     process.env.DESKA_LOGIN_PATH = "/nonexistent-deska-dir";

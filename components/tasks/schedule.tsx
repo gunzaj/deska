@@ -71,7 +71,7 @@ export function RepeatPicker({
         type="button"
         onClick={() => setOpen(true)}
         className={`${className} ${value ? "text-fg" : ""}`}
-        aria-label={value ? `Repeats ${value.text}` : "Set repeat"}
+        aria-label={value ? `Repeats ${value.text}` : "Set Repeat"}
         title={value ? `Repeats ${value.text}` : "Repeat"}
       >
         <Icon name="repeat" size={13} />

@@ -27,7 +27,7 @@ function AddTaskButton({ number, projectId }: { number: number; projectId: strin
         e.stopPropagation();
         openCompose({ links: [number], projectId });
       }}
-      className="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-dxs font-medium text-muted shadow-raised hover:text-fg group-hover/gh:inline-flex"
+      className="absolute right-3 top-1/2 hidden -translate-y-1/2 items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-dxs font-medium text-muted hover:text-fg group-hover/gh:inline-flex"
       aria-label={`Add task for #${number}`}
       title="Add a task for this to the project"
     >
@@ -61,7 +61,7 @@ function More({ shown, total, onMore }: { shown: number; total: number; onMore: 
   if (shown >= total) return null;
   return (
     <button type="button" onClick={onMore} className="w-full border-b border-line-soft px-4 py-2 text-left text-dsm text-muted hover:bg-hover active:bg-active hover:text-fg">
-      Show all {total}
+      Show All {total}
     </button>
   );
 }

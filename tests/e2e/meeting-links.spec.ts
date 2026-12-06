@@ -78,7 +78,7 @@ test("a meeting's popover adds a task for it, lists it with a checkbox, and the 
   await expect(dialog.locator('[data-meeting-chip="ev-review"]')).toContainText("Pricing review");
   const title = `Prepare the numbers ${Date.now()}`;
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
 
   // The task panel shows the meeting; the task has no date of its own.
   const link = page.locator('[data-meeting-link="ev-review"]');
@@ -132,7 +132,7 @@ test("@ in quick add and Link meeting in the task panel link the next meetings",
   await page.goto("/tasks");
   await page.getByRole("heading", { level: 1, name: "Inbox" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const input = dialog.getByRole("combobox", { name: "Task" });
   const title = `Agenda ${Date.now()}`;
   await input.fill(`${title} @stand`);
@@ -141,7 +141,7 @@ test("@ in quick add and Link meeting in the task panel link the next meetings",
   // The word becomes a chip; the title stays clean.
   await expect(input).toHaveValue(`${title} `);
   await expect(dialog.locator('[data-meeting-chip^="ev-standup"]')).toContainText("Standup");
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
 
   const panel = page.locator('[data-meeting-link^="ev-standup"]');
   await expect(panel).toContainText("Standup");

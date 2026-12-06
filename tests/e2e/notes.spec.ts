@@ -21,7 +21,7 @@ test("Release notes: closed issues grouped by Type, not-planned left out, copied
   const button = page.locator("[data-release-notes-button]");
   await expect(button).toBeVisible();
   await button.click();
-  const dialog = page.getByRole("dialog", { name: "Release notes" });
+  const dialog = page.getByRole("dialog", { name: "Release Notes" });
   const text = dialog.locator("[data-notes-text]");
   await expect(text).toContainText("# Release Sprint 23");
   await expect(text).toContainText("Epic: dashboard overhaul");

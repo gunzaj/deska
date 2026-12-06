@@ -26,8 +26,8 @@ test("T-7: a duplicate label name shows an alert in the dialog; a double Enter m
   const name = unique("waiting").replace(/ /g, "-");
   await page.goto("/tasks");
   const open = async () => {
-    await page.getByRole("button", { name: "New label" }).click();
-    return page.getByRole("dialog", { name: "New label" });
+    await page.getByRole("button", { name: "New Label" }).click();
+    return page.getByRole("dialog", { name: "New Label" });
   };
   let dialog = await open();
   await dialog.getByLabel("Label name").fill(name);

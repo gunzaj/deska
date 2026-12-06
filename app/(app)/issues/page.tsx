@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { AllIssuesPage } from "@/components/pages/lists";
 
-export const metadata = { title: "All issues" };
+export const metadata = { title: "All Issues" };
 
 export default function Page() {
   return (

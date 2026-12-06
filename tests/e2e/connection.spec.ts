@@ -199,7 +199,7 @@ test("Settings shows the owner, permissions, expiry and read-only status; discon
   const perms = page.getByRole("list", { name: "Detected permissions" });
   await expect(perms.locator('[data-permission="projects"]')).toContainText("Granted");
   await expect(perms.locator('[data-permission="issueTypes"]')).toContainText("Not granted (optional)");
-  await expect(page.getByRole("heading", { name: "Replace token" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Replace Token" })).toBeVisible();
 
   await page.getByRole("button", { name: "Disconnect GitHub…" }).click();
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();

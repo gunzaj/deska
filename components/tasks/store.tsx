@@ -549,7 +549,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       <ComposeContext.Provider value={composeValue}>
       {children}
-      <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete task" width={420}>
+      <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete Task" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">Complete its sub-tasks too?</p>
           <p className="mt-1 text-muted">
@@ -557,10 +557,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           </p>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => finish(false)} className={btn.outline}>
-              Only this task
+              Only This Task
             </button>
             <button type="button" autoFocus onClick={() => finish(true)} className={btn.primary}>
-              Complete all
+              Complete All
             </button>
           </div>
         </div>

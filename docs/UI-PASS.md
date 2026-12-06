@@ -58,6 +58,8 @@ Rules:
 - **Weights are three**: 400 body, 500 emphasis inside a row (titles, selected values), 600 headers and buttons. No 700.
 - The base `body` keeps `font-size: 13px; line-height: 1.45; letter-spacing: -0.04px` — that last one is Suite's and it stays.
 
+**Revised by design pass 2 (DP6, SPEC §4.12).** 11 and 12 px are too close to tell apart, so `text-d2xs` lost the jobs where text is read: relative times, dates and notes are `text-dxs` now. It stays only for key hints (`⌘K`), counts, avatar initials and axis labels. The same role has the same step everywhere: a Home row's title is `text-dsm`, like a list row's. An issue number is in the body font with `tabular-nums`, not monospace.
+
 Migration map for the sweep (mechanical, one commit): `8 / 9 / 9.24 / 10 / 10.5 → text-d2xs`, `11 / 11.5 / 12 → text-dxs`, `12.5 / 13 → text-dsm`, `13.5 / 14 / 15 → text-dmd`, `18 / 20 / 22 / 24 / 28 → text-dlg`. Where a value's *job* differs from its size (a 15 px card title, a 14 px panel title), pick the step by job, not by arithmetic.
 
 **Line-height belongs to the step.** Ten `leading-*` utilities had survived in components, so 11 / 12.5 / 13 px each rendered at more than one line-height. The sweep removed them and let the step carry it; a size change without its line-height reflows every list silently. **The gate lives at `tests/client/type-scale.test.ts`** (the old tree's `type-scale.spec.ts` did not come across): no arbitrary pixel size, no `leading-*` in components.
@@ -244,7 +246,7 @@ Measured today: card heights 89–156 px on `/board`, minimum ~89, six to nine c
 
 - **Height**: `--card-h-min` 88, no max; the card grows with labels and sub-issues. Two lines of title max, then truncate.
 - **Anatomy** (top to bottom, 10 px padding): line 1 — `#number` `text-d2xs` `text-muted` + priority icon; line 2 — title `text-dsm` 500, two lines; line 3 — assignee avatar 16 px + release/team pill `text-dxs`; line 4 (only when present) — labels, one row, `+N`.
-- **Hover**: `border-line-field-hover` + `shadow-raised` at `--dur-1`. No lift, no scale — a 2,300-issue board that moves under the pointer is a toy.
+- **Hover**: `border-line-field-hover` at `--dur-1`. No shadow (design pass 2, DP6: a card in the page has a border, never a shadow too), no lift, no scale — a 2,300-issue board that moves under the pointer is a toy.
 - **Dragging**: card rotates 1° (already), `shadow-modal`, `opacity: 0.9`, and the source column shows a 32 px dashed placeholder at the card's height so the column does not jump.
 - **Drop target**: the target column gets `ring-1 ring-brand-border` and a `bg-brand-soft` header, not a full-column tint.
 - **Empty column**: "No issues" `text-dxs text-muted` centred, 32 px tall, with the column's count `0` in the header. Keep the column: a missing column breaks the flow.

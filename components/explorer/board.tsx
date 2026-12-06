@@ -8,7 +8,7 @@
 // with no Release; dragging one onto the board plans it.
 //
 // Keyboard: focus a card, Space picks it up, ←/→ move between columns, Space
-// drops, Esc cancels. Enter still opens the card. "Move to…" is in the card's
+// drops, Esc cancels. Enter still opens the card. "Move To…" is in the card's
 // context menu (right click, or the context-menu key / Shift+F10).
 import {
   DndContext,
@@ -92,7 +92,7 @@ function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardFie
   );
 }
 
-const CARD = "rounded-lg border bg-surface p-2.5 shadow-raised transition-colors";
+const CARD = "rounded-lg border bg-surface p-2.5 transition-colors";
 /** How long a dropped card is looked for in its new column before the glide is given up. */
 const LANDING_WAIT_MS = 500;
 
@@ -202,7 +202,7 @@ export function BoardLayout({
   dropRelease?: string | null;
   /** The issue open in the side panel (improvement 1). */
   peeked?: number | null;
-  /** Cards shown per column after "Show more". The explorer owns it, so j/k reach the cards shown. */
+  /** Cards shown per column after "Show More". The explorer owns it, so j/k reach the cards shown. */
   limits: Readonly<Record<string, number>>;
   setLimits: (update: (l: Readonly<Record<string, number>>) => Record<string, number>) => void;
 }) {

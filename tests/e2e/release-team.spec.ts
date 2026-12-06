@@ -104,7 +104,7 @@ async function expectNumbers(page: Page, want: { rows: number; done: string; rem
   if (want.filtered) await expect(page.locator("[data-sprint-filtered]")).toContainText(want.filtered);
   else await expect(page.locator("[data-sprint-filtered]")).toHaveCount(0);
   await page.locator("[data-release-notes-button]").click();
-  const dialog = page.getByRole("dialog", { name: "Release notes" });
+  const dialog = page.getByRole("dialog", { name: "Release Notes" });
   await expect(dialog).toContainText(`${want.notes} issue${want.notes === 1 ? "" : "s"} closed`);
   await page.keyboard.press("Escape");
 }

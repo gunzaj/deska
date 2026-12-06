@@ -69,7 +69,7 @@ export function CalendarPanel(props: CalendarPanelProps) {
       // A later feed or the next day may render fine: try again on its own.
       resetKeys={[props.feed.data, props.today]}
       fallback={(retry) => (
-        <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state="failed" className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
+        <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state="failed" className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
           <PanelError onRetry={retry} />
         </section>
       )}
@@ -123,7 +123,7 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
 
   const title = dayLabel(day, today);
   return (
-    <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state={connected ? "connected" : denied ? "denied" : unavailable ? "unavailable" : "not-connected"} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface shadow-raised">
+    <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state={connected ? "connected" : denied ? "denied" : unavailable ? "unavailable" : "not-connected"} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex min-h-10 items-center gap-2 border-b border-line px-4 py-1.5">
         <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
         <span className="min-w-0 truncate text-dxs text-faint" data-calendar-date>
@@ -169,7 +169,7 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
         <div className="space-y-2 px-4 py-4 text-dsm" data-calendar-error>
           <p className="font-medium">Couldn’t read your calendar</p>
           <button type="button" className={btn.outline} onClick={feed.refresh}>
-            Try again
+            Try Again
           </button>
         </div>
       ) : !connected && (feed.loading || !data) ? (
@@ -179,7 +179,7 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
           <p className="font-medium">See your meetings here</p>
           <p className="text-muted">Read the calendars already in Calendar.app. Nothing is uploaded.</p>
           <button type="button" className={btn.outline} onClick={() => void connect()} disabled={busy} data-calendar-connect>
-            {busy ? "Connecting…" : "Connect calendars"}
+            {busy ? "Connecting…" : "Connect Calendars"}
           </button>
           {note && <p className="text-critical">{note}</p>}
         </div>

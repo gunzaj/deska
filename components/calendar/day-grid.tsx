@@ -129,10 +129,10 @@ function EventBlock({
         <TaskMarker tasks={tasks} />
       </span>
       {over ? (
-        <span className="block truncate text-d2xs font-medium text-fg">Link to this meeting</span>
+        <span className="block truncate text-dxs font-medium text-fg">Link to this meeting</span>
       ) : (
         height >= 30 && (
-          <span className="block truncate text-d2xs text-muted">
+          <span className="block truncate text-dxs text-muted">
             {minutesToHhmm(startMin)}–{minutesToHhmm(endMin)}
           </span>
         )
@@ -155,7 +155,7 @@ function AllDayEvent({ event, tasks, planning, onOpen }: { event: CalendarEventV
       <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ backgroundColor: blockStyle(event).borderLeftColor }} />
       <span className="truncate">{event.title}</span>
       <TaskMarker tasks={tasks} />
-      <span className={`shrink-0 text-d2xs text-faint ${tasks?.length ? "" : "ml-auto"}`}>{over ? "Link" : "All day"}</span>
+      <span className={`shrink-0 text-dxs text-faint ${tasks?.length ? "" : "ml-auto"}`}>{over ? "Link" : "All day"}</span>
     </button>
   );
 }
@@ -238,7 +238,7 @@ function TaskBlock({
       </span>
       <span className="-ml-1 min-w-0 flex-1 pt-px">
         <span className={`block truncate font-medium ${done ? "text-faint line-through" : ""}`}>{task.title}</span>
-        {height >= 30 && <span className="block truncate text-d2xs tabular-nums text-muted">{range}</span>}
+        {height >= 30 && <span className="block truncate text-dxs tabular-nums text-muted">{range}</span>}
       </span>
       {!done && (
         <span
@@ -408,7 +408,7 @@ export function CalendarDayGrid({
                 <button type="button" onClick={() => planning.open(task)} className="-ml-1 min-w-0 flex-1 truncate py-0.5 text-left">
                   {task.title}
                 </button>
-                <span className="ml-auto shrink-0 text-d2xs text-faint">No time</span>
+                <span className="ml-auto shrink-0 text-dxs text-faint">No time</span>
               </li>
             ))}
         </ul>
@@ -418,7 +418,7 @@ export function CalendarDayGrid({
         <div
           data-calendar-all-day
           data-calendar-drop-all-day
-          className={`absolute inset-x-0 -top-7 z-20 grid h-6 place-items-center rounded border border-dashed text-d2xs ${overBand ? "border-[var(--brand-border)] bg-hover text-fg" : "border-line bg-surface text-faint"}`}
+          className={`absolute inset-x-0 -top-7 z-20 grid h-6 place-items-center rounded border border-dashed text-dxs ${overBand ? "border-[var(--brand-border)] bg-hover text-fg" : "border-line bg-surface text-faint"}`}
           {...bandDrop}
         >
           Drop here for no set time
@@ -463,7 +463,7 @@ export function CalendarDayGrid({
             <div
               aria-hidden
               data-calendar-drop-preview={minutesToHhmm(slot)}
-              className="pointer-events-none absolute inset-x-0 z-20 overflow-hidden rounded-md border border-dashed border-[var(--brand-border)] bg-hover px-1.5 text-d2xs tabular-nums text-fg"
+              className="pointer-events-none absolute inset-x-0 z-20 overflow-hidden rounded-md border border-dashed border-[var(--brand-border)] bg-hover px-1.5 text-dxs tabular-nums text-fg"
               style={{ top: (slot - layout.windowStart) * px, height: Math.max(18, Math.min(ghostLength, DAY_MINUTES - slot) * px - 1) }}
             >
               {minutesToHhmm(slot)}–{minutesToHhmm(Math.min(DAY_MINUTES, slot + ghostLength))}

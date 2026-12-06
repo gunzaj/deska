@@ -39,8 +39,8 @@ function menusFor(meta: ClientMeta): { id: Menu; label: string; icon: IconName }
     { id: "priority", label: "Priority", icon: "flag" },
     ...meta.dimensions.filter((d) => !d.missing).map((d) => ({ id: d.key, label: d.name, icon: "users" as IconName })),
     ...(sprintOn(meta) ? [{ id: "release" as Menu, label: "Release", icon: "calendar" as IconName }] : []),
-    { id: "label+", label: "Add label", icon: "tag" },
-    { id: "label-", label: "Remove label", icon: "tag" },
+    { id: "label+", label: "Add Label", icon: "tag" },
+    { id: "label-", label: "Remove Label", icon: "tag" },
     { id: "assign", label: "Assign", icon: "user" },
     { id: "unassign", label: "Unassign", icon: "user" },
   ];
@@ -137,7 +137,7 @@ export function BulkBar({
       toast({
         kind: "error",
         message: lateText(what, lateFailed.map((f) => ({ number: f.item.number, error: f.error })), saved),
-        action: { label: "Show failed", run: () => onShowFailed(lateFailed.map((f) => f.item.nodeId)) },
+        action: { label: "Show Failed", run: () => onShowFailed(lateFailed.map((f) => f.item.nodeId)) },
         duration: 20_000,
       });
     });
@@ -176,7 +176,7 @@ export function BulkBar({
     toast({
       kind: "error",
       message: `${what}: ${issues.length - failed.length} of ${issues.length} done${queued ? ` (${queued} still saving to GitHub)` : ""}, ${failed.length} failed (${list}${failed.length > 5 ? ", …" : ""})`,
-      action: { label: "Show failed", run: () => onShowFailed(failed.map((i) => i.nodeId)) },
+      action: { label: "Show Failed", run: () => onShowFailed(failed.map((i) => i.nodeId)) },
       duration: 20_000,
     });
     late.close();
@@ -203,7 +203,7 @@ export function BulkBar({
 
   return (
     <>
-      <div role="toolbar" aria-label="Bulk edit" className="anim-fade absolute inset-x-3 bottom-3 z-20 mx-auto flex max-w-max flex-wrap items-center gap-1 rounded-xl border border-line bg-popover px-2 py-1.5 shadow-modal">
+      <div role="toolbar" aria-label="Bulk Edit" className="anim-fade absolute inset-x-3 bottom-3 z-20 mx-auto flex max-w-max flex-wrap items-center gap-1 rounded-xl bg-popover px-2 py-1.5 shadow-modal">
         <span className="px-1.5 text-dsm font-semibold tabular-nums">{progress ? `${progress.done} / ${progress.total}` : `${selected.length} selected`}</span>
         {progress ? (
           <Spinner label="Applying" className="mx-1" />
@@ -214,7 +214,7 @@ export function BulkBar({
             </button>
           ))
         )}
-        <button type="button" onClick={onClear} aria-label="Clear selection" title="Clear selection (Esc)" className={btn.icon} disabled={!!progress}>
+        <button type="button" onClick={onClear} aria-label="Clear Selection" title="Clear Selection (Esc)" className={btn.icon} disabled={!!progress}>
           <Icon name="x" size={14} />
         </button>
       </div>
@@ -231,7 +231,7 @@ export function BulkBar({
           />
         )}
       </Popover>
-      <Dialog open={confirm != null} onClose={() => setConfirm(null)} label="Confirm bulk edit" width={420}>
+      <Dialog open={confirm != null} onClose={() => setConfirm(null)} label="Confirm Bulk Edit" width={420}>
         {confirm && (
           <div className="p-4">
             <p className="text-dmd font-semibold">{confirm.text}</p>

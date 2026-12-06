@@ -42,7 +42,7 @@ const TOKEN_ICON: Record<TokenKind, IconName> = {
 
 /**
  * Quick add (SPEC §12.4) from inside the app: the sidebar's +, `Q`, the palette
- * and "Add to tasks". The form is the same one the floating window shows.
+ * and "Add to Tasks". The form is the same one the floating window shows.
  */
 export function ComposeTask() {
   const { composeOpen, composePrefill } = useComposeState();
@@ -53,7 +53,7 @@ export function ComposeTask() {
   const issues = useMemo(() => ({ list: data.issues, byNumber }), [data.issues, byNumber]);
   const parent = composePrefill.parentId ? tasks.find((t) => t.id === composePrefill.parentId) : null;
   return (
-    <Dialog open={composeOpen} onClose={closeCompose} label="New task" width={600} instant>
+    <Dialog open={composeOpen} onClose={closeCompose} label="New Task" width={600} instant>
       <ComposeForm
         projects={projects}
         labels={labels}
@@ -85,7 +85,7 @@ export type ComposeClock = { today: string; now: string; tz: string };
  *
  * `issues` enables `#1234` links (the floating window has no issue data);
  * `onCreate` saves and gives the new task's id, or null when it failed;
- * `onCreated` runs after a save that closes the form ("Add another" keeps it open).
+ * `onCreated` runs after a save that closes the form ("Add Another" keeps it open).
  */
 export function ComposeForm({
   projects,
@@ -202,7 +202,7 @@ export function ComposeForm({
         id: `#${i.number}`,
         label: i.title,
         insert: `#${i.number}`,
-        icon: <span className="font-mono text-dxs text-faint">#{i.number}</span>,
+        icon: <span className="text-dxs tabular-nums text-faint">#{i.number}</span>,
         hint: i.state === "closed" ? "closed" : undefined,
       }));
       // A number query lists issues by number; a text query keeps the search ranking.
@@ -217,8 +217,8 @@ export function ComposeForm({
     }
     if (trigger === "@") {
       // Only meetings that match: `@` stays ordinary text otherwise (an
-      // address, a name), and "Link meeting" says why the calendar is out of reach.
-      // A task with all the meetings it can link is offered no more ("Link meeting" says so).
+      // address, a name), and "Link Meeting" says why the calendar is out of reach.
+      // A task with all the meetings it can link is offered no more ("Link Meeting" says so).
       if (meetingChoices.state !== "ready" || meetings.length >= MEETINGS_MAX) return [];
       const events = meetingChoices.events;
       return meetingItems(events, meetings, tz, new Date(), q).map((it) => ({
@@ -402,16 +402,16 @@ export function ComposeForm({
           data-ai-assist
         >
           <Icon name="zap" size={13} />
-          AI assist
+          AI Assist
         </button>
         <button type="button" onClick={onCancel} className={btn.ghost}>
           Cancel
         </button>
         <button type="button" disabled={!canSubmit || busy} onClick={() => void submit(true)} className={btn.outline}>
-          Add another
+          Add Another
         </button>
         <button type="submit" disabled={!canSubmit || busy} className={btn.primary}>
-          Add task
+          Add Task
         </button>
       </div>
     </form>

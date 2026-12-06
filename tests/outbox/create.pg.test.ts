@@ -102,7 +102,7 @@ describe("creating an issue (W3)", async () => {
       viewer: "alice",
       token: TOKEN,
       store: await getStore(),
-      body: { title: "New issue" },
+      body: { title: "New Issue" },
       deps: (done) => ({ client, doneStatusOptionId: done, recordStep: (id, step, result) => saveStep(id, step, result), refresh: (id) => refreshIssue(TOKEN, id) }),
     });
     // The form reads these: the reason, and the issue that exists, so it does
@@ -129,7 +129,7 @@ describe("creating an issue (W3)", async () => {
     const client = fake();
     const r = await submit(
       {
-        title: "New issue",
+        title: "New Issue",
         body: "From the form",
         typeId: "IT_acme_feature",
         milestoneId: "M_1",
@@ -159,7 +159,7 @@ describe("creating an issue (W3)", async () => {
 
   it("a failure part-way resumes without creating a second issue", async () => {
     const failing = fake({ failAdd: true });
-    const first = await submit({ title: "New issue", fields: [{ field: "priority", next: "b0000003" }] }, failing);
+    const first = await submit({ title: "New Issue", fields: [{ field: "priority", next: "b0000003" }] }, failing);
     expect(first.status).toBe(202);
     expect(first.body.entry).toMatchObject({ status: "pending", step: "create-issue", result: { nodeId: "I_created", number: 999 } });
     expect(failing.calls).toEqual(["create", "add-project"]);
@@ -183,7 +183,7 @@ describe("creating an issue (W3)", async () => {
       viewer: "alice",
       token: TOKEN,
       store: await getStore(),
-      body: { title: "New issue" },
+      body: { title: "New Issue" },
       deps: (done) => ({
         client,
         doneStatusOptionId: done,
@@ -203,7 +203,7 @@ describe("creating an issue (W3)", async () => {
       lost.calls.push("create");
       throw Object.assign(new Error("timeout"), { status: 500 });
     };
-    const first = await submit({ title: "New issue" }, lost);
+    const first = await submit({ title: "New Issue" }, lost);
     expect(first.status).toBe(202);
     expect(first.body.entry).toMatchObject({ status: "pending", result: null });
 
@@ -229,7 +229,7 @@ describe("creating an issue (W3)", async () => {
     lost.createIssue = async () => {
       throw Object.assign(new Error("reset"), { status: 0 });
     };
-    await submit({ title: "New issue" }, lost);
+    await submit({ title: "New Issue" }, lost);
     const second = Object.assign(fake(), { findCreatedIssue: async () => null });
     await getDb().execute(sql`UPDATE outbox SET next_attempt_at = now() - interval '1 second'`);
     const { processed } = await drainOutbox(async () => ({ client: second, doneStatusOptionId: "a0000006", recordStep: (id, step, result) => saveStep(id, step, result) }));
@@ -242,7 +242,7 @@ describe("creating an issue (W3)", async () => {
     lost.createIssue = async () => {
       throw Object.assign(new Error("502"), { status: 502 });
     };
-    await submit({ title: "New issue" }, lost);
+    await submit({ title: "New Issue" }, lost);
     const second = fake();
     await getDb().execute(sql`UPDATE outbox SET next_attempt_at = now() - interval '1 second'`);
     const { processed } = await drainOutbox(async () => ({ client: second, doneStatusOptionId: "a0000006" }));
@@ -269,7 +269,7 @@ describe("creating an issue (W3)", async () => {
 
   it("the re-read puts the created issue in the cache once", async () => {
     const client = fake();
-    const r = await submit({ title: "New issue" }, client);
+    const r = await submit({ title: "New Issue" }, client);
     expect(r.status).toBe(201);
     await refreshIssue(TOKEN, "I_created");
     const snapshot = await readSnapshot();

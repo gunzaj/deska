@@ -104,7 +104,7 @@ export function AppProvider({ viewer, listPrefs = {}, children }: { viewer: stri
   const [etag, setEtag] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // The mount load and the "Try again" button can overlap: only the newest wins.
+  // The mount load and the "Try Again" button can overlap: only the newest wins.
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
     const my = ++loadSeq.current;

@@ -124,7 +124,7 @@ export function CreateIssue() {
 
   const writesOff = !meta.writeMode;
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="Create issue" width={560}>
+    <Dialog open={open} onClose={() => setOpen(false)} label="Create Issue" width={560}>
       {open && (
         <form
           className="space-y-3 p-4"
@@ -134,7 +134,7 @@ export function CreateIssue() {
             if (!writesOff && form.title.trim() && !saving) void submit();
           }}
         >
-          <p className="text-dmd font-semibold">New issue</p>
+          <p className="text-dmd font-semibold">New Issue</p>
           {writesOff && (
             <p role="note" className="text-dsm text-muted">
               {meta.editOffReason ?? EDITING_OFF}: creating an issue is off. You can fill the form; Create stays disabled.
@@ -232,7 +232,7 @@ export function CreateIssue() {
               Cancel
             </button>
             <button type="submit" className={btn.outline} disabled={writesOff || saving || !form.title.trim()} title={writesOff ? (meta.editOffReason ?? EDITING_OFF) : undefined} data-create-submit>
-              {saving ? "Creating…" : "Create issue"}
+              {saving ? "Creating…" : "Create Issue"}
             </button>
           </div>
         </form>

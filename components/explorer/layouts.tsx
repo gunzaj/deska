@@ -71,7 +71,7 @@ function GroupHeader({ group, collapsed, onToggle }: { group: Group; collapsed: 
       <span className="truncate">{group.label}</span>
       <span className="font-normal tabular-nums text-faint">{group.rows.length}</span>
       {group.field === "release" && group.key === meta.currentReleaseId && (
-        <span className="rounded-full bg-brand-soft px-1.5 text-d2xs font-semibold text-brand-text">Current</span>
+        <span className="rounded-full bg-brand-soft px-1.5 text-dxs font-semibold text-brand-text">Current</span>
       )}
     </button>
   );

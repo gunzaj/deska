@@ -69,7 +69,7 @@ test("a page outside the app shell never becomes a tab; + opens the home page wi
   // + on the start page (Home): the new tab shows the same URL, and still gets its own history.
   await page.getByRole("link", { name: "Home", exact: true }).first().click();
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByRole("button", { name: "New tab" }).click();
+  await page.getByRole("button", { name: "New Tab" }).click();
   await expect(tabs(page)).toHaveCount(3);
   const fresh = tabs(page).and(page.locator('[aria-selected="true"]'));
   await expect(fresh).toContainText("Home");
@@ -207,7 +207,7 @@ test("a tab can be pinned: it sits leftmost, has no close button, and refuses to
 
   // The right-click menu unpins it, back among the normal tabs.
   await pinned.click({ button: "right" });
-  await page.getByRole("dialog", { name: "Tab actions" }).getByRole("button", { name: "Unpin tab" }).click();
+  await page.getByRole("dialog", { name: "Tab actions" }).getByRole("button", { name: "Unpin Tab" }).click();
   await expect(tabs(page).nth(0)).not.toHaveAttribute("data-pinned", "");
   await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(0);
   await expect(pinned.getByRole("button", { name: /^Close / })).toHaveCount(1);

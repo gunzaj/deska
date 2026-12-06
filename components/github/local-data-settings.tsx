@@ -119,7 +119,7 @@ export function LocalDataSettings() {
             )}
             <button type="button" disabled={busy} onClick={() => void run(async () => (await post("/api/local-data/backup"), "Backup saved."))} className={button}>
               <Icon name="save" size={13} />
-              Back up now
+              Back Up Now
             </button>
 
             <div data-setting="data-mirror" className="space-y-2 pt-3" data-mirror>
@@ -149,11 +149,11 @@ export function LocalDataSettings() {
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" disabled={busy} onClick={() => void folder("chooseBackupFolder")} className={button}>
                     <Icon name="plus" size={13} />
-                    {health?.mirrorDir ? "Change folder…" : "Choose folder…"}
+                    {health?.mirrorDir ? "Change Folder…" : "Choose Folder…"}
                   </button>
                   {health?.mirrorDir && (
                     <button type="button" disabled={busy} onClick={() => void folder("clearBackupFolder")} className={plain}>
-                      Stop copying
+                      Stop Copying
                     </button>
                   )}
                 </div>
@@ -198,7 +198,7 @@ export function LocalDataSettings() {
           <div className="flex items-center gap-2">
             <button type="button" disabled={busy} onClick={() => void run(async () => (await post("/api/local-data/reset-cache"), "Cache reset. Importing from GitHub again…"), () => window.location.assign("/importing"))} className={danger}>
               <Icon name="refresh" size={13} />
-              Reset cache
+              Reset Cache
             </button>
             <button type="button" onClick={() => setStep(null)} className={plain}>
               Cancel
@@ -207,7 +207,7 @@ export function LocalDataSettings() {
         ) : (
           <button type="button" disabled={busy} onClick={() => setStep("cache")} className={button}>
             <Icon name="refresh" size={13} />
-            Reset GitHub cache…
+            Reset GitHub Cache…
           </button>
         )}
       </div>
@@ -216,7 +216,7 @@ export function LocalDataSettings() {
         <h3 className="text-dsm font-semibold">Reset everything</h3>
         <p className="text-dsm text-muted">Deletes all local data and the cache and starts onboarding again. A backup is taken first. The GitHub token stays until you disconnect it.</p>
         {step === "all-1" ? (
-          <div className="space-y-2" role="group" aria-label="Confirm reset">
+          <div className="space-y-2" role="group" aria-label="Confirm Reset">
             <p className="text-dsm font-medium">This deletes every task, project, label, saved view, snooze and watch on this Mac.</p>
             <div className="flex items-center gap-2">
               <button type="button" onClick={() => setStep("all-2")} className={danger}>
@@ -228,7 +228,7 @@ export function LocalDataSettings() {
             </div>
           </div>
         ) : step === "all-2" ? (
-          <div className="space-y-2" role="group" aria-label="Confirm reset again">
+          <div className="space-y-2" role="group" aria-label="Confirm Reset Again">
             <p className="text-dsm font-medium">Last chance. Reset everything now?</p>
             <div className="flex items-center gap-2">
               <button
@@ -238,7 +238,7 @@ export function LocalDataSettings() {
                 className={danger}
               >
                 <Icon name="trash" size={13} />
-                Yes, reset everything
+                Yes, Reset Everything
               </button>
               <button type="button" onClick={() => setStep(null)} className={plain}>
                 Cancel
@@ -248,7 +248,7 @@ export function LocalDataSettings() {
         ) : (
           <button type="button" disabled={busy} onClick={() => setStep("all-1")} className={button}>
             <Icon name="trash" size={13} />
-            Reset everything…
+            Reset Everything…
           </button>
         )}
       </div>

@@ -212,10 +212,10 @@ export function TabsProvider({ saved, persist, children }: { saved: unknown; per
 
 const PAGE_TITLES: Record<string, string> = {
   "/home": "Home",
-  "/my": "My issues",
+  "/my": "My Issues",
   "/triage": "Triage",
   "/watching": "Watching",
-  "/issues": "All issues",
+  "/issues": "All Issues",
   "/backlog": "Backlog",
   "/board": "Board",
   "/releases": "Releases",
@@ -415,7 +415,7 @@ function Strip({ store }: { store: Store }) {
           // the page icons differ, so it still says which page it is.
           const compact = isPinned && !issue;
           const cls = on
-            ? "border border-line bg-surface text-fg shadow-raised"
+            ? "border border-line bg-surface text-fg"
             : isPinned
               ? "border border-line-soft bg-surface text-muted hover:bg-hover active:bg-active hover:text-fg"
               : "border border-transparent text-muted hover:bg-hover active:bg-active hover:text-fg";
@@ -478,7 +478,7 @@ function Strip({ store }: { store: Store }) {
                     type="button"
                     tabIndex={-1}
                     aria-label={`Unpin ${text}`}
-                    title="Unpin tab"
+                    title="Unpin Tab"
                     onClick={(e) => {
                       e.stopPropagation();
                       store.unpin(t.id);
@@ -493,7 +493,7 @@ function Strip({ store }: { store: Store }) {
                       type="button"
                       tabIndex={-1}
                       aria-label={`Pin ${text}`}
-                      title="Pin tab"
+                      title="Pin Tab"
                       onClick={(e) => {
                         e.stopPropagation();
                         store.pin(t.id);
@@ -506,7 +506,7 @@ function Strip({ store }: { store: Store }) {
                       type="button"
                       tabIndex={-1}
                       aria-label={`Close ${text}`}
-                      title="Close tab (⌘W)"
+                      title="Close Tab (⌘W)"
                       onClick={(e) => {
                         e.stopPropagation();
                         store.close(t.id);
@@ -530,8 +530,8 @@ function Strip({ store }: { store: Store }) {
       {many && (
       <button
         type="button"
-        aria-label="New tab"
-        title="New tab"
+        aria-label="New Tab"
+        title="New Tab"
         onClick={() => store.open(home, true)}
         className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hover active:bg-active hover:text-fg"
       >
@@ -552,7 +552,7 @@ function Strip({ store }: { store: Store }) {
               className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm hover:bg-hover"
             >
               <Icon name={menued.pinned ? "pinOff" : "pin"} size={13} className="text-faint" />
-              {menued.pinned ? "Unpin tab" : "Pin tab"}
+              {menued.pinned ? "Unpin Tab" : "Pin Tab"}
             </button>
           </div>
         )}

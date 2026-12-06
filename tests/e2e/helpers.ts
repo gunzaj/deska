@@ -26,7 +26,7 @@ export async function as(browser: Browser, login = "alice", options: BrowserCont
  * Type into the Task field of the quick-add window (/quick-add).
  *
  * The page is server-rendered, and React empties a field that was filled
- * before it hydrated: the form then holds no title, "Add task" and the AI
+ * before it hydrated: the form then holds no title, "Add Task" and the AI
  * button stay disabled, and Enter does nothing. The AI button is enabled once
  * the form holds the text, so fill until it is.
  */

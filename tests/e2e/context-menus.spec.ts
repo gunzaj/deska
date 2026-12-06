@@ -51,7 +51,7 @@ test("right-click an issue row: the row becomes the focused one and its menu run
 
   await item(page, /^Add to Tasks/).click();
   await expect(menu(page)).toHaveCount(0);
-  const compose = page.getByRole("dialog", { name: "New task" });
+  const compose = page.getByRole("dialog", { name: "New Task" });
   await expect(compose).toContainText("#101");
   await page.keyboard.press("Escape");
   await expect(compose).toHaveCount(0);
@@ -76,7 +76,7 @@ test("with three rows ticked the menu is for all three; a right-click on another
   await writesOn(page, { extraIssues: 1 });
   await page.goto("/issues");
   for (const n of [100, 101, 102]) await page.getByRole("checkbox", { name: `Select #${n}`, exact: true }).check();
-  const bar = page.getByRole("toolbar", { name: "Bulk edit" });
+  const bar = page.getByRole("toolbar", { name: "Bulk Edit" });
   await expect(bar).toContainText("3 selected");
 
   await rightClick(page.locator('[data-issue="101"]'));
@@ -186,7 +186,7 @@ test("a sidebar page's menu: Open in New Tab, Favorites, and Hide from Sidebar w
   // Customize Sidebar lists what is hidden, with the way back.
   await nav.locator('[data-nav-item="/issues"]').click({ button: "right" });
   await item(page, "Customize Sidebar…").click();
-  const dialog = page.getByRole("dialog", { name: "Customize sidebar" });
+  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
   await expect(dialog.getByRole("list", { name: "Hidden pages" }).getByRole("listitem")).toHaveText([/Epics/]);
   await dialog.getByRole("button", { name: "Show Epics" }).click();
   await expect(epics).toBeVisible();
@@ -268,7 +268,7 @@ test("text dropped on Inbox opens Quick Add with it; nothing is created until it
     data.setData("text/plain", `  ${text}\nsecond line `);
     for (const type of ["dragover", "drop"]) el.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
   }, text);
-  const compose = page.getByRole("dialog", { name: "New task" });
+  const compose = page.getByRole("dialog", { name: "New Task" });
   await expect(compose.getByRole("combobox", { name: "Task" })).toHaveValue(`${text} second line`);
   expect(await count()).toBe(0);
   await page.keyboard.press("Escape");

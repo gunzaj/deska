@@ -25,6 +25,9 @@ const PRIORITY_COLOR: Record<Priority, string> = {
   4: "var(--fg-faint)",
 };
 
+/** A completed check, whatever the task's priority was. */
+const DONE_COLOR = "var(--ok)";
+
 export function priorityLabel(p: Priority): string {
   const o = PRIORITIES.find((x) => x.value === p)!;
   return `${o.short} ${o.label}`;
@@ -69,7 +72,8 @@ export function TaskCheck({
       <span
         // The fill is a colour fade in --dur-1, with no overshoot.
         className="grid size-[18px] place-items-center rounded-full border-[1.6px] transition-colors"
-        style={{ borderColor: c, background: done ? c : `color-mix(in srgb, ${c} ${priority === 4 ? 0 : 10}%, transparent)`, ["--check-c" as string]: c }}
+        // Open, the circle wears its priority; done, it is the one "done" green (DESIGN-PASS-2 §9).
+        style={{ borderColor: done ? DONE_COLOR : c, background: done ? DONE_COLOR : `color-mix(in srgb, ${c} ${priority === 4 ? 0 : 10}%, transparent)`, ["--check-c" as string]: DONE_COLOR }}
       >
         <Icon
           name="check"
@@ -186,7 +190,7 @@ export function DueInput({
   const { date, time, recurrence } = value;
   const label = date ? dueLabel(date, day) : null;
   const late = label?.tone === "today" && time != null && time < (now ?? clock.now);
-  const name = label ? `Due date: ${label.text}${time ? ` ${time}` : ""}${recurrence ? `, repeats ${recurrence.text}` : ""}` : "Set due date";
+  const name = label ? `Due date: ${label.text}${time ? ` ${time}` : ""}${recurrence ? `, repeats ${recurrence.text}` : ""}` : "Set Due Date";
   /** Saves a choice that closes the scheduler; the day already chosen saves nothing. */
   const set = (patch: Partial<Due>) => {
     if (Object.keys(patch).length) onChange(patch);
@@ -218,7 +222,7 @@ export function DueInput({
         )}
       </button>
       {date && (
-        <button type="button" onClick={clear} className={btn.icon} aria-label="Clear due date" title="Clear due date">
+        <button type="button" onClick={clear} className={btn.icon} aria-label="Clear Due Date" title="Clear Due Date">
           <Icon name="x" size={13} />
         </button>
       )}

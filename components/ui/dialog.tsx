@@ -61,7 +61,7 @@ export function Dialog({
         aria-modal={closing ? undefined : "true"}
         aria-label={closing ? undefined : label}
         tabIndex={-1}
-        className={`${closing ? "anim-pop-out" : instant ? "" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl border border-line bg-popover shadow-modal outline-none`}
+        className={`${closing ? "anim-pop-out" : instant ? "" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl bg-popover shadow-modal outline-none`}
         style={{ maxWidth: width }}
       >
         {closing ? null : children}

@@ -26,7 +26,7 @@ test("new filters round-trip through the URL and Clear all removes them", async 
     await expect(page.getByRole("button", { name: "Remove Author filter" })).toBeVisible();
 
     // Every new filter is offered in "+ Filter".
-    await page.getByRole("button", { name: "Add filter" }).click();
+    await page.getByRole("button", { name: "Add Filter" }).click();
     // The picker is a combobox over a named dialog, with the active row announced.
     const picker = page.getByRole("dialog", { name: "Options" });
     await expect(picker).toBeVisible();
@@ -55,7 +55,7 @@ test("empty names the active filters and offers Clear filters", async ({ browser
     await expect(empty).toContainText("No issues match these filters");
     await expect(empty).toContainText("Author includes any of nobody-here");
     await expect(empty).toContainText("In project is Yes");
-    await empty.getByRole("button", { name: "Clear filters" }).click();
+    await empty.getByRole("button", { name: "Clear Filters" }).click();
     await expect(page.locator("[data-list-state]")).toHaveCount(0);
     await expect(rows(page).first()).toBeVisible();
   } finally {
@@ -94,7 +94,7 @@ test("with cached issues, a filter that matches nothing is the empty state even 
     const empty = page.locator("[data-list-state=empty]");
     await expect(empty).toContainText("No issues match these filters");
     await expect(page.locator("[data-list-state=error]")).toHaveCount(0);
-    await empty.getByRole("button", { name: "Clear filters" }).click();
+    await empty.getByRole("button", { name: "Clear Filters" }).click();
     await expect(rows(page).first()).toBeVisible();
   } finally {
     await context.close();
@@ -182,7 +182,7 @@ test("No type, Has type and a type value replace each other", async ({ browser }
     const type = (data.meta.issueTypes as { id: string; name: string }[]).find((t) => issues.some((i) => i.ty === t.id))!;
     const chips = page.getByRole("button", { name: "Remove Type filter" });
     const pick = async (name: RegExp) => {
-      await page.getByRole("button", { name: "Add filter" }).click();
+      await page.getByRole("button", { name: "Add Filter" }).click();
       await page.getByRole("option", { name: /^Type/ }).click();
       await page.getByRole("option", { name }).click();
     };

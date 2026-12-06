@@ -86,7 +86,7 @@ export function TaskCompletedPage() {
                       disabled={!it.undoable}
                       onClick={() => void reopen(it)}
                       aria-label={`Take back the ${it.occurrence} occurrence of "${it.task.title}"`}
-                      title={it.undoable ? "Take this occurrence back" : "A later occurrence replaced it"}
+                      title={it.undoable ? "Take This Occurrence Back" : "A later occurrence replaced it"}
                       className="grid size-[18px] shrink-0 place-items-center rounded-full border-[1.6px] border-line bg-hover text-faint disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <Icon name="repeat" size={10} />

@@ -343,7 +343,7 @@ describe("What needs me (H2)", () => {
     expect(out.total).toBe(6);
     expect(out.rows[0]).toMatchObject({ watchKey: "issue:I_100", line: { label: "Status", text: "📋 To do → 🚧 In progress" } });
     expect(out.rows[1]!.line).toMatchObject({ label: "Priority", text: "Low → High" });
-    // "Mark all seen" covers every watch that has something new.
+    // "Mark All Seen" covers every watch that has something new.
     expect(out.watchKeys).toEqual(["issue:I_100", "view:v1"]);
     expect(model(data).changes).toEqual({ rows: [], total: 0, watchKeys: [] });
   });

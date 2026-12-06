@@ -41,7 +41,7 @@ export function GithubSettings() {
         {status && status.state !== "preview" && (
           <button type="button" disabled={checking} onClick={() => void recheck()} data-setting="github-check" className="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-dsm font-medium hover:bg-hover active:bg-active disabled:opacity-60">
             <Icon name="refresh" size={12} />
-            {checking ? "Checking…" : "Check again"}
+            {checking ? "Checking…" : "Check Again"}
           </button>
         )}
       </div>
@@ -71,13 +71,13 @@ export function GithubSettings() {
 
       {desktop && (
         <div data-setting="github-token" className="space-y-2 border-t border-line pt-5">
-          <h3 className="text-dsm font-semibold">{viaCli ? "Paste a token instead" : "Replace token"}</h3>
+          <h3 className="text-dsm font-semibold">{viaCli ? "Paste a Token Instead" : "Replace Token"}</h3>
           <p className="text-dsm text-muted">
             {viaCli
               ? "A pasted token replaces the GitHub CLI login as the source. \"GitHub writes\" turns off, as after any token change. Your tasks and the cached GitHub data stay."
               : "A new token replaces the stored one. Your tasks and the cached GitHub data stay."}
           </p>
-          <TokenForm submitLabel={viaCli ? "Use this token" : "Replace"} onChecked={(s) => afterSwitch(s?.login)} />
+          <TokenForm submitLabel={viaCli ? "Use This Token" : "Replace"} onChecked={(s) => afterSwitch(s?.login)} />
           <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-dsm font-medium text-brand-text hover:underline">
             {showGuide ? "Hide" : "How to create it"}
           </button>

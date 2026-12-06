@@ -359,7 +359,7 @@ test("Settings → Calendar lists the calendars and saves each change", async ({
 
   await section.getByRole("button", { name: "Disconnect" }).click();
   await expect.poll(() => patches).toContainEqual({ enabled: false, calendarIds: [] });
-  await expect(section.getByRole("button", { name: "Connect calendars" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Connect Calendars" })).toBeVisible();
   await context.close();
 });
 
@@ -382,7 +382,7 @@ test("a first read that fails says so and offers to try again (§3.3)", async ({
   const panel = page.locator('[data-home-panel="calendar"]');
   await expect(panel.locator("[data-calendar-error]")).toContainText("Couldn’t read your calendar");
   fail = false;
-  await panel.getByRole("button", { name: "Try again" }).click();
+  await panel.getByRole("button", { name: "Try Again" }).click();
   await expect(panel).toContainText("Standup");
   await context.close();
 });
@@ -394,7 +394,7 @@ test("Settings → Calendar offers to connect again when macOS forgot the permis
   );
   await page.goto("/settings/calendar");
   const section = page.locator("[data-calendar-settings]");
-  await expect(section.getByRole("button", { name: "Connect calendars" })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Connect Calendars" })).toBeVisible();
   await expect(section).toContainText("after an update");
   await context.close();
 });

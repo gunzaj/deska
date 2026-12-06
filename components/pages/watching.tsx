@@ -64,7 +64,7 @@ function Row({ w }: { w: WatchItem }) {
   const issue = w.kind === "issue" ? byNodeId.get(w.targetId) : undefined;
   const view = w.kind === "view" ? views.find((v) => v.id === w.targetId) : undefined;
   return (
-    <li className="overflow-hidden rounded-xl border border-line bg-surface shadow-raised" data-watch={watchKey(w.kind, w.targetId)}>
+    <li className="overflow-hidden rounded-xl border border-line bg-surface" data-watch={watchKey(w.kind, w.targetId)}>
       <div className="flex items-center gap-2 px-4 py-2.5">
         <Icon name={w.kind === "view" ? "eye" : "circleDot"} size={14} className="text-faint" />
         {w.kind === "issue" ? (
@@ -87,11 +87,11 @@ function Row({ w }: { w: WatchItem }) {
         </span>
         {list.length > 0 && (
           <button type="button" className={btn.ghost} onClick={() => void markSeen(w.kind, w.targetId)}>
-            Mark as seen
+            Mark as Seen
           </button>
         )}
-        <button type="button" className={btn.ghost} onClick={() => void toggle(w.kind, w.targetId)} aria-label="Stop watching">
-          Stop watching
+        <button type="button" className={btn.ghost} onClick={() => void toggle(w.kind, w.targetId)} aria-label="Stop Watching">
+          Stop Watching
         </button>
       </div>
       {list.length > 0 && <ChangeList changes={list} />}

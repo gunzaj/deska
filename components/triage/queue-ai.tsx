@@ -1,6 +1,6 @@
 "use client";
 
-// "Suggest for this queue" (SPEC §4.9, AI1): asks the model for a triage
+// "Suggest for This Queue" (SPEC §4.9, AI1): asks the model for a triage
 // suggestion for every issue of the queue shown, one job each. A batch shows its
 // count and confirms above 20 items; it runs one job at a time and can be
 // cancelled. Nothing changes on GitHub: the suggestions wait in the issue panels.
@@ -137,7 +137,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
     setMessage(`Cancelled after ${done} of ${jobs.size}.`);
   }, [done, jobs]);
 
-  const title = `Suggest for this queue`;
+  const title = "Suggest for This Queue";
   return (
     <>
       <button type="button" onClick={() => void open()} className={btn.outline} disabled={numbers.length === 0} title={numbers.length ? "Ask the model for one suggestion per issue" : "This queue is empty"} data-ai-queue>
@@ -214,7 +214,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
               </p>
               <button type="button" onClick={() => void cancel()} className={btn.outline} data-ai-queue-cancel>
                 <Icon name="x" size={13} />
-                Cancel batch
+                Cancel Batch
               </button>
             </div>
           )}

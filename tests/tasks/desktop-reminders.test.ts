@@ -116,7 +116,7 @@ describe("the menu bar icon's list (DESIGN-PASS-2 §7.3)", () => {
     await make({ title: "At two", dueDate: "2026-10-12", dueTime: "14:00" });
     await make({ title: "Late", dueDate: "2026-10-09", dueTime: "09:00" });
     await make({ title: "Tomorrow", dueDate: "2026-10-13" });
-    await make({ title: "No date" });
+    await make({ title: "No Date" });
     const done = await make({ title: "Done", dueDate: "2026-10-12" });
     await updateTask(LOCAL_OWNER, done.id, { completed: true });
     const s = await todaySummary(new Date(), "UTC");

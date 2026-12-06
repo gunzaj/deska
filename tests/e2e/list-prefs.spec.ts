@@ -25,7 +25,7 @@ test("My issues opens with the filters and display options the viewer saved", as
     await page.keyboard.press("Escape");
     await expect(page.getByRole("table")).toBeVisible();
 
-    // A modified built-in page offers Save, not "Save view": Save keeps this page's defaults.
+    // A modified built-in page offers Save, not "Save View": Save keeps this page's defaults.
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page).toHaveURL(/\/my$/);
 
@@ -63,7 +63,7 @@ test("Reset to default forgets a page's saved defaults", async ({ browser }) => 
     await page.goto("/epics");
     await expect(page.getByRole("table")).toBeVisible();
     await page.getByRole("button", { name: "List options" }).click();
-    await page.getByRole("option", { name: "Reset to default" }).click();
+    await page.getByRole("option", { name: "Reset to Default" }).click();
 
     await expect(page.getByRole("table")).toHaveCount(0);
     const { lists } = (await (await page.request.get("/api/me/list-prefs")).json()) as { lists: Lists };

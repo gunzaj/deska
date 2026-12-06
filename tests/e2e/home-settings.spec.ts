@@ -18,7 +18,7 @@ test("Start page: My issues makes Deska open on My issues; Today on Today; Home 
   await done;
   await page.goto("/");
   await expect(page).toHaveURL(/\/my$/);
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
 
   await page.goto("/settings/general");
   await expect(page.getByLabel("Start page")).toHaveValue("my");

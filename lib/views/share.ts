@@ -23,10 +23,10 @@ export function decodeView(text: string): DecodeResult {
   try {
     raw = JSON.parse(text.trim());
   } catch {
-    return { ok: false, error: "That isn't a Deska view. Copy one with “Copy view”." };
+    return { ok: false, error: "That isn't a Deska view. Copy one with “Copy View”." };
   }
   const o = raw as { kind?: unknown; v?: unknown; view?: unknown } | null;
-  if (!o || typeof o !== "object" || o.kind !== KIND) return { ok: false, error: "That isn't a Deska view. Copy one with “Copy view”." };
+  if (!o || typeof o !== "object" || o.kind !== KIND) return { ok: false, error: "That isn't a Deska view. Copy one with “Copy View”." };
   if (o.v !== VERSION) return { ok: false, error: "This view comes from a different version of Deska." };
   const parsed = viewSchema.safeParse({ ...(o.view as object), id: "import" });
   if (!parsed.success) return { ok: false, error: "This view is damaged or uses fields this version doesn't know." };

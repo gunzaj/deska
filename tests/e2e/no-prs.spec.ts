@@ -32,7 +32,7 @@ test("no pull request nav, palette entry or text", async ({ browser }) => {
   expect(await page.locator("body").innerText()).not.toMatch(PR_TEXT);
 
   const input = await openPalette(page);
-  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  const dialog = page.getByRole("dialog", { name: "Command Palette" });
   expect(await dialog.innerText()).not.toMatch(PR_TEXT);
   for (const q of ["pull", "PR", "#103"]) {
     await input.fill(q);

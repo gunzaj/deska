@@ -357,7 +357,7 @@ export function TidyInbox() {
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-tidy-retry>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
             </div>
           )}
@@ -413,7 +413,7 @@ export function TidyInbox() {
               </p>
               <button type="button" onClick={() => void cancel()} className={btn.outline} data-ai-tidy-cancel>
                 <Icon name="x" size={13} />
-                Cancel batch
+                Cancel Batch
               </button>
             </div>
           )}
@@ -476,7 +476,7 @@ export function TidyInbox() {
                         {!proposal.suggestion.fresh && (
                           <button type="button" onClick={() => void rerun(proposal.taskId)} className={btn.ghost} data-ai-tidy-rerun>
                             <Icon name="refresh" size={13} />
-                            Run again
+                            Run Again
                           </button>
                         )}
                       </div>
@@ -497,7 +497,7 @@ export function TidyInbox() {
             <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
               <button type="button" onClick={() => void acceptAll()} className={btn.outline} data-ai-tidy-accept-all>
                 <Icon name="check" size={13} />
-                Accept all
+                Accept All
               </button>
               <button type="button" onClick={close} className={btn.ghost}>
                 Close

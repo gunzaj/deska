@@ -143,9 +143,9 @@ describe("motion in the components", () => {
   });
 
   it("opens the palette, Quick Add and the shortcuts sheet with no animation", () => {
-    expect(read("components/app/palette.tsx")).toMatch(/<Dialog .*label="Command palette".* instant>/);
-    expect(read("components/tasks/compose.tsx")).toMatch(/<Dialog .*label="New task".* instant>/);
-    expect(read("components/app/shortcuts.tsx")).toMatch(/<Dialog .*label="Keyboard shortcuts".* instant>/);
+    expect(read("components/app/palette.tsx")).toMatch(/<Dialog .*label="Command Palette".* instant>/);
+    expect(read("components/tasks/compose.tsx")).toMatch(/<Dialog .*label="New Task".* instant>/);
+    expect(read("components/app/shortcuts.tsx")).toMatch(/<Dialog .*label="Keyboard Shortcuts".* instant>/);
   });
 
   it("marks the focused row, so its highlight is never a fade", () => {

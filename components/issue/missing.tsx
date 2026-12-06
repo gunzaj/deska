@@ -80,7 +80,7 @@ export function MissingIssue({ number, onClose }: { number: number; onClose?: ()
             RETRYABLE.has(reason) ? (
               <button type="button" onClick={retry} data-issue-lookup-retry className={btn.outline}>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
             ) : undefined
           }

@@ -142,14 +142,14 @@ export function HomePage() {
         <>
           {aiReady && <PlanMyDay />}
           {!tasksOnly && (
-            <button type="button" onClick={() => openCreateIssue()} disabled={writeOff} title={writeOff ? (meta.editOffReason ?? EDITING_OFF) : "Create issue"} aria-label="Create issue" className={btn.outline} data-home-create-issue>
+            <button type="button" onClick={() => openCreateIssue()} disabled={writeOff} title={writeOff ? (meta.editOffReason ?? EDITING_OFF) : "Create Issue"} aria-label="Create Issue" className={btn.outline} data-home-create-issue>
               <Icon name="plus" size={13} />
-              <span className="hidden sm:inline">Create issue</span>
+              <span className="hidden sm:inline">Create Issue</span>
             </button>
           )}
-          <button type="button" onClick={() => openCompose()} className={btn.primary} aria-label="Add task">
+          <button type="button" onClick={() => openCompose()} className={btn.primary} aria-label="Add Task">
             <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">Add task</span>
+            <span className="hidden sm:inline">Add Task</span>
             <span className="hidden md:inline">
               <Kbd>Q</Kbd>
             </span>
@@ -160,7 +160,7 @@ export function HomePage() {
             className={`${btn.icon} ${editing ? "bg-active text-fg" : ""}`}
             aria-label="Customize Home"
             aria-pressed={editing}
-            title={editing ? "Done customizing Home" : "Customize Home"}
+            title={editing ? "Done Customizing Home" : "Customize Home"}
           >
             <Icon name="sliders" size={14} />
           </button>
@@ -201,7 +201,7 @@ export function HomePage() {
         </div>
 
         {editing && (
-          <div data-home-edit-toolbar className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2 shadow-raised">
+          <div data-home-edit-toolbar className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-surface px-3 py-2">
             <span className="flex items-center gap-1.5 text-dsm font-semibold">
               <Icon name="sliders" size={14} />
               Customize Home

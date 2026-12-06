@@ -65,7 +65,7 @@ export function PanelError({ onRetry, onClose }: { onRetry: () => void; onClose?
         hint="The rest of Deska keeps working."
         action={
           <button type="button" onClick={onRetry} className={btn.outline}>
-            Try again
+            Try Again
           </button>
         }
       />

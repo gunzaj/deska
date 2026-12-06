@@ -50,7 +50,7 @@ export function GeneralSettings() {
           >
             <option value="home">Home</option>
             {/* My issues needs GitHub: not offered in tasks-only mode. */}
-            {!tasksOnly && <option value="my">My issues</option>}
+            {!tasksOnly && <option value="my">My Issues</option>}
             <option value="today">Today</option>
           </select>
         </label>

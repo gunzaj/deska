@@ -23,7 +23,7 @@ export function StatusBanners() {
   if (expired) {
     return (
       <div className="fixed inset-0 z-[60] grid place-items-center bg-underlay p-6">
-        <div role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" className="max-w-sm rounded-xl border border-line bg-surface p-5 text-center shadow-modal">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" className="max-w-sm rounded-xl bg-surface p-5 text-center shadow-modal">
           <p id="session-expired-title" className="text-dmd font-semibold">
             GitHub is disconnected
           </p>

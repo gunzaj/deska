@@ -25,7 +25,7 @@ export function TimeField({
   disabled,
   size = "sm",
   className = "w-[5.25rem]",
-  placeholder = "Add time",
+  placeholder = "Add Time",
 }: {
   value: string | null;
   onChange: (t: string | null) => void;
@@ -131,7 +131,7 @@ export function TimeField({
                 }}
                 className="h-6 rounded-md px-1.5 text-dxs font-medium text-muted hover:bg-hover hover:text-fg"
               >
-                No time
+                No Time
               </button>
             )}
           </div>

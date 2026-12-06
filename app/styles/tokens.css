@@ -44,7 +44,9 @@
   --brand-border: light-dark(#36ab66, #45b374); /* borderBrand */
   --selection-inactive: light-dark(#1f2c4724, #ffffff24); /* a selection while Deska is not the key window: grey in every colour theme (window.css) */
   --brand-dark: light-dark(#062d16, #142e22); /* surfaceFillBrandDark */
-  --ok: light-dark(#1f8a4c, #4cc38a); /* done and success, as a fill: the sprint bar, a completed check. Never an action (that is --brand) and never a zero count */
+  --ok: light-dark(#1f8a4c, #4cc38a); /* done and success, as a fill: the sprint bar, a completed check, "Synced". Never an action (that is --brand) and never a zero count */
+  --ok-text: light-dark(#17663a, #6fd6a4); /* the same, as text on a surface or on --ok-soft */
+  --ok-soft: light-dark(#1f8a4c24, #4cc38a29); /* the tint behind it */
   --critical: light-dark(#82262c, #fea9af); /* contentCritical */
   --critical-on: light-dark(#ffffff, #2a1417); /* text on a solid critical fill */
   --critical-surface: light-dark(#fbe9ea, #3a2529); /* a solid tint for error banners and toasts */
@@ -121,6 +123,8 @@
   --color-brand-border: var(--brand-border);
   --color-brand-dark: var(--brand-dark);
   --color-ok: var(--ok);
+  --color-ok-text: var(--ok-text);
+  --color-ok-soft: var(--ok-soft);
   --color-critical: var(--critical);
   --color-critical-on: var(--critical-on);
   --color-critical-surface: var(--critical-surface);

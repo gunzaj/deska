@@ -25,7 +25,7 @@ const POLL_MS = 1_000;
 
 /** The dot for one step: done, in progress (animated only on a fresh start), or still to do. */
 function dotClass(step: ImportStepState, failed: boolean): string {
-  if (step === "done") return "bg-brand";
+  if (step === "done") return "bg-ok";
   if (step === "active") return failed ? "bg-warning" : "animate-pulse bg-brand-border";
   if (step === "active-idle") return failed ? "bg-warning" : "bg-brand-border";
   return "bg-faint";
@@ -100,7 +100,7 @@ export function ImportProgress() {
 
   return (
     <main className="min-h-dvh overflow-auto p-6">
-      <div className="mx-auto w-full max-w-xl rounded-xl border border-line bg-surface p-8 shadow-modal">
+      <div className="mx-auto w-full max-w-xl rounded-xl border border-line bg-surface p-8">
         <Logo size={36} />
         <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">First import</p>
         <h1 className="mt-1 text-dlg font-medium tracking-tight">Importing from GitHub</h1>
@@ -157,7 +157,7 @@ export function ImportProgress() {
             carries the words instead. */}
         {view?.progress === "items" && view.state !== "failed" && p?.itemsTotal ? (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-hover">
-            <div className="h-full bg-brand" style={{ width: `${Math.min(100, Math.round((p.items / p.itemsTotal) * 100))}%` }} />
+            <div className="h-full bg-ok" style={{ width: `${Math.min(100, Math.round((p.items / p.itemsTotal) * 100))}%` }} />
           </div>
         ) : null}
 
@@ -217,7 +217,7 @@ function ImportProblem({
           </a>
         ) : (
           <button type="button" disabled={retrying} onClick={onRetry} className={buttonClass("outline", "md")}>
-            {retrying ? "Trying…" : "Try again"}
+            {retrying ? "Trying…" : "Try Again"}
           </button>
         )}
       </div>

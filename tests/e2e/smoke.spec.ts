@@ -24,7 +24,7 @@ test("backlog lists open issues without a release and searches by #number", asyn
 test("filter chips narrow the list and survive a reload", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/issues");
-  await page.getByRole("button", { name: "Add filter" }).click();
+  await page.getByRole("button", { name: "Add Filter" }).click();
   await page.getByRole("option", { name: "Type" }).click();
   await page.getByRole("option", { name: /Bug/ }).click();
   await page.keyboard.press("Escape");
@@ -92,7 +92,7 @@ test("command palette finds an issue by number and opens it", async ({ browser }
   const { context, page } = await as(browser);
   await page.goto("/my");
   // Issues load after first paint; the palette mounts with them.
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   // The shortcut listener attaches after hydration; retry until the palette opens.
   await expect(async () => {
     await page.keyboard.press("ControlOrMeta+k");
@@ -109,12 +109,12 @@ test("command palette finds an issue by number and opens it", async ({ browser }
 test("g then b jumps to the backlog, ? shows shortcuts", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await page.getByRole("heading", { name: "My issues" }).click();
+  await page.getByRole("heading", { name: "My Issues" }).click();
   await page.keyboard.press("g");
   await page.keyboard.press("b");
   await expect(page).toHaveURL(/\/backlog$/);
   await page.keyboard.press("Shift+?");
-  await expect(page.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Keyboard Shortcuts" })).toBeVisible();
   await context.close();
 });
 

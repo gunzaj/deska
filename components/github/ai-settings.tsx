@@ -321,11 +321,11 @@ export function AiSettingsSection() {
                   <div className="flex max-w-md gap-2">
                     <input id="ai-key" type="password" autoComplete="off" spellCheck={false} autoCapitalize="off" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} placeholder={keyStatus?.stored ? "A key is saved" : "none"} className={`${field} flex-1 font-mono`} />
                     <button type="button" disabled={busy || !keyInput.trim()} onClick={() => void keyAction("set")} className={button}>
-                      Save key
+                      Save Key
                     </button>
                     {keyStatus?.stored && (
                       <button type="button" disabled={busy} onClick={() => void keyAction("clear")} className={button}>
-                        Remove key
+                        Remove Key
                       </button>
                     )}
                   </div>
@@ -439,11 +439,11 @@ export function AiSettingsSection() {
                       className={`${field} flex-1 font-mono`}
                     />
                     <button type="button" disabled={busy || !transcribeKeyInput.trim()} onClick={() => void transcribeKeyAction("set")} className={button}>
-                      Save key
+                      Save Key
                     </button>
                     {transcribeKeyStatus?.stored && (
                       <button type="button" disabled={busy} onClick={() => void transcribeKeyAction("clear")} className={button}>
-                        Remove key
+                        Remove Key
                       </button>
                     )}
                   </div>
@@ -471,7 +471,7 @@ export function AiSettingsSection() {
                 className={`${field} flex-1 font-mono`}
               />
               <button type="button" disabled={busy} onClick={() => void checkTranscribe()} className={button} data-ai-transcribe-check>
-                {busy ? "Working…" : "Check server"}
+                {busy ? "Working…" : "Check Server"}
               </button>
             </div>
             <p className="text-dxs text-faint">
@@ -488,7 +488,7 @@ export function AiSettingsSection() {
         {provider !== "off" && (
           <>
             <button type="button" disabled={busy} onClick={() => void test()} className={button} data-ai-test>
-              {busy ? "Working…" : "Test connection"}
+              {busy ? "Working…" : "Test Connection"}
             </button>
             <span className="text-dsm text-muted" data-ai-verified>
               {view?.verified && !dirty ? "Tested. AI assist is on." : "Not tested. Nothing is sent until the test passes."}

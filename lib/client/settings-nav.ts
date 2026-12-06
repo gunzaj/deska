@@ -62,26 +62,26 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 
   // GitHub
   { id: "github-signin", page: "github", label: "Sign-in source", description: "The token Deska uses, who owns it and what it can do.", keywords: "account auth owner scopes expiry connection" },
-  { id: "github-check", page: "github", label: "Check connection", description: "Ask GitHub again whether the token works.", keywords: "recheck refresh status" },
+  { id: "github-check", page: "github", label: "Check Connection", description: "Ask GitHub again whether the token works.", keywords: "recheck refresh status" },
   { id: "github-cli", page: "github", label: "Use GitHub CLI login", description: "Sign in with the GitHub CLI instead of a pasted token.", keywords: "gh command line oauth" },
-  { id: "github-token", page: "github", label: "Replace token", description: "Paste a new token, or switch from the CLI login to a token.", keywords: "paste personal access pat guide create" },
+  { id: "github-token", page: "github", label: "Replace Token", description: "Paste a new token, or switch from the CLI login to a token.", keywords: "paste personal access pat guide create" },
   { id: "github-disconnect", page: "github", label: "Disconnect GitHub", description: "Delete the token from this Mac. Cached data and tasks stay.", keywords: "sign out logout remove" },
   { id: "github-writes", page: "github", label: "GitHub writes", description: "Write changes you make in Deska back to GitHub.", keywords: "read only edit write mode sync" },
   { id: "github-close-status", page: "github", label: "Done Status for closing", description: "The Status option a close sets on the project.", keywords: "done closed column close issue" },
 
   // Project
   { id: "project-target", page: "project", label: "Repository and project", description: "What Deska reads, with the pinned node ID.", keywords: "org project number repo" },
-  { id: "project-change", page: "project", label: "Change project", description: "Pick another repository and project.", keywords: "switch repo repository" },
+  { id: "project-change", page: "project", label: "Change Project", description: "Pick another repository and project.", keywords: "switch repo repository" },
   { id: "project-fields", page: "project", label: "Field mapping", description: "Which project field is Status, Priority, Sprint and the rest.", keywords: "status priority sprint dimension map fields" },
-  { id: "project-reload", page: "project", label: "Reload fields", description: "Read the project's fields from GitHub again.", keywords: "refresh rename missing remap" },
+  { id: "project-reload", page: "project", label: "Reload Fields", description: "Read the project's fields from GitHub again.", keywords: "refresh rename missing remap" },
 
   // Calendar
-  { id: "calendar-connect", page: "calendar", label: "Connect calendars", description: "Let Deska read the calendars in Calendar.app.", keywords: "macos permission access google icloud exchange" },
+  { id: "calendar-connect", page: "calendar", label: "Connect Calendars", description: "Let Deska read the calendars in Calendar.app.", keywords: "macos permission access google icloud exchange" },
   { id: "calendar-show", page: "calendar", label: "Calendars to show", description: "Which calendars appear next to your tasks.", keywords: "hide show accounts subscribed" },
   { id: "calendar-hide-declined", page: "calendar", label: "Hide declined events", description: "Leave out meetings you said no to.", keywords: "declined no rsvp" },
   { id: "calendar-week-start", page: "calendar", label: "Week starts on", description: "Monday or Sunday in the planner and calendar.", keywords: "monday sunday week first day" },
   { id: "calendar-working-hours", page: "calendar", label: "Working hours", description: "The range the day grid opens on.", keywords: "start end day work hours" },
-  { id: "calendar-disconnect", page: "calendar", label: "Disconnect calendars", description: "Stop reading calendars. macOS permission stays.", keywords: "turn off remove" },
+  { id: "calendar-disconnect", page: "calendar", label: "Disconnect Calendars", description: "Stop reading calendars. macOS permission stays.", keywords: "turn off remove" },
 
   // AI
   { id: "ai-provider", page: "ai", label: "AI provider", description: "Claude Code, an OpenAI-compatible endpoint, or off.", keywords: "claude openai local ollama model assistant" },
@@ -91,7 +91,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "ai-key", page: "ai", label: "API key", description: "The key for the endpoint, kept in the macOS keychain.", keywords: "token secret password openai" },
   { id: "ai-timeout", page: "ai", label: "Timeout", description: "How long Deska waits for an answer.", keywords: "seconds limit wait" },
   { id: "ai-extra", page: "ai", label: "Extra instructions", description: "Text added to every prompt.", keywords: "prompt conventions labels context" },
-  { id: "ai-test", page: "ai", label: "Test connection", description: "Check the provider before AI assist turns on.", keywords: "verify save test" },
+  { id: "ai-test", page: "ai", label: "Test Connection", description: "Check the provider before AI assist turns on.", keywords: "verify save test" },
   { id: "ai-transcription", page: "ai", label: "Transcription (Ramble)", description: "How a voice note is turned into text.", keywords: "ramble voice audio whisper local dictation" },
   { id: "ai-sends", page: "ai", label: "What is sent, per feature", description: "Exactly what each AI feature sends, and what is never sent.", keywords: "privacy data sent features" },
 
@@ -111,7 +111,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "data-export", page: "data", label: "Export", description: "Write all local data to a JSON file.", keywords: "download file json transfer" },
   { id: "data-import", page: "data", label: "Import", description: "Merge a Deska export back in.", keywords: "upload restore merge json" },
   { id: "data-reset-cache", page: "data", label: "Reset GitHub cache", description: "Delete the copied GitHub data and import it again.", keywords: "clear cache reimport refresh" },
-  { id: "data-reset-all", page: "data", label: "Reset everything", description: "Delete all local data and start onboarding again.", keywords: "wipe delete factory start over" },
+  { id: "data-reset-all", page: "data", label: "Reset Everything", description: "Delete all local data and start onboarding again.", keywords: "wipe delete factory start over" },
 ];
 
 const PAGE_BY_ID = new Map(SETTINGS_PAGES.map((p) => [p.id, p]));

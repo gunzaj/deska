@@ -261,7 +261,7 @@ export async function launch(
 export async function chooseProject(win: Page, origin: string, title: string, beforeSave?: () => Promise<void>) {
   await expect(win.getByRole("heading", { name: "Choose your project" })).toBeVisible({ timeout: 60_000 });
   await win.getByLabel("Repository", { exact: true }).fill("acme/widgets");
-  await win.getByRole("button", { name: "Find projects" }).click();
+  await win.getByRole("button", { name: "Find Projects" }).click();
   await win.getByRole("radio", { name: new RegExp(`^${title}`) }).check();
   await expect(win.locator("[data-mapping-form]")).toBeVisible({ timeout: 30_000 });
   await beforeSave?.();
