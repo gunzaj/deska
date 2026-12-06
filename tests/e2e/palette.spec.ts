@@ -160,7 +160,7 @@ test("the palette never copies a local address: no copy action on a page, the Gi
 
   for (const where of ["/issues/102", "/my?issue=102"]) {
     await page.goto(where);
-    await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Bug: crash on start" })).toBeVisible();
     input = await openPalette(page);
     await input.fill("copy link");
     await page.getByRole("option", { name: "Copy link to #102" }).click();

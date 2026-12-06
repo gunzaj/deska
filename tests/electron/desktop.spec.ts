@@ -299,8 +299,9 @@ test.describe("desktop app", () => {
       // "/" opens Home in tasks-only mode too (HOME-SPEC H-A), with only the task parts.
       await session.win.goto(`${session.origin}/`);
       await session.win.waitForURL(`${session.origin}/home`, { timeout: 60_000 });
-      await expect(session.win.locator("[data-home-tile]")).toHaveCount(1, { timeout: 60_000 });
-      await expect(session.win.locator('[data-home-tile="due"]')).toBeVisible();
+      // No task yet, and no issues in this mode: the summary line is the date and "Nothing due today".
+      await expect(session.win.locator("[data-home-summary-nothing]")).toHaveText("Nothing due today", { timeout: 60_000 });
+      await expect(session.win.locator("[data-home-count]")).toHaveCount(0);
       await expect(session.win.locator("[data-home-panel]")).toHaveCount(2);
       await expect(session.win.locator('[data-home-panel="work"]')).toBeVisible();
       // CALENDAR-SPEC §3.6: the Calendar panel works in tasks-only mode too.

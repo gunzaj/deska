@@ -299,7 +299,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       taskIn: where,
       run: () => openTask(t.id),
     }));
-    const cmds = commands.filter((c) => matchesCommand(c.label, c.keywords ?? "", query)).slice(0, 10);
+    // The open issue's own actions are found by typing too ("copy link"), first.
+    const cmds = [...targetActions, ...commands].filter((c) => matchesCommand(c.label, c.keywords ?? "", query)).slice(0, 10);
     const searchAll: Item = {
       id: "search-all",
       section: "Issues",

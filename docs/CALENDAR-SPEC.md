@@ -95,7 +95,7 @@ If added, it is a second provider behind the same `events` shape: `https` only, 
 - Today's **timed tasks** (from C2 on) show in the same grid, styled as tasks (checkbox, priority colour), not as events.
 - Clicking an event opens a small popover: title, time, calendar, location, number of attendees, "Join" (allowlisted meeting link, **[Default C-G]**) and "Open in Calendar". Nothing is editable.
 - "Open planner" links to `/planner` (C2). Arrows step to tomorrow and back.
-- The Header context line (`HOME-SPEC.md` §3.3) gains "N meetings today" when the calendar is on.
+- ~~The Header context line (`HOME-SPEC.md` §3.3) gains "N meetings today" when the calendar is on.~~ Superseded by design pass 2 (DP1, SPEC §4.10): the meetings are counted in the panel only.
 - Not connected: the panel shows one line, "See your meetings here", and "Connect calendars". Hidden for good from the panel's ⋯ menu (Customize Home).
 
 ### 3.3 Refresh

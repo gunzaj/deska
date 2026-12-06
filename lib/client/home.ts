@@ -2,7 +2,6 @@
 // tasks and GitHub work. Pure: the page only renders what this returns, and
 // every number here comes from the definition its own page uses, so a tile can
 // never disagree with the page it opens.
-import { dueCount } from "../tasks/counts";
 import { addDays } from "../tasks/dates";
 import { compareTasks, type Task, type TaskProject } from "../tasks/model";
 import type { FieldChange } from "../sync/changes";
@@ -49,43 +48,27 @@ export type HomeInput = {
   tasksOnly: boolean;
   /** Triage snoozes: node ID → first day back. */
   snoozes?: ReadonlyMap<string, string>;
-  /** The watchlist store's unseen count and changes per watch key. */
-  watch?: { unseen: number; changes: Readonly<Record<string, readonly FieldChange[]>> };
+  /** The watchlist store's changes per watch key. */
+  watch?: { changes: Readonly<Record<string, readonly FieldChange[]>> };
   /** Issues put into the current sprint after it started (`useScopeAdded`). */
   scopeAdded?: { ids: readonly string[]; loaded: boolean };
-  /** Today's meetings, when calendar reading is on (CALENDAR-SPEC §3.2): the context line says how many. */
-  calendar?: { connected: boolean; meetings: number };
 };
 
-export type HomeTileId = "due" | "mine" | "triage" | "watching" | "sprint";
-export type HomeTile = {
-  id: HomeTileId;
-  label: string;
-  value: string;
-  sub: string;
-  /** Needs action: the tile and its line are drawn in the critical colour. */
-  critical?: boolean;
-  /** Nothing wrong here: the sub line is drawn in the brand colour. */
-  good?: boolean;
+/** One part of Home's summary line (SPEC §4.10): a count that is not zero, linked to the page that owns it. */
+export type HomeSummaryId = "due" | "overdue" | "triage" | "sprint";
+export type HomeSummaryPart = {
+  id: HomeSummaryId;
+  text: string;
   href: string;
+  /** Overdue: drawn in the critical colour with a clock, the one coloured part of the line. */
+  critical?: boolean;
 };
+/** What the line says when no task is due or overdue and nothing waits in triage. */
+export const SUMMARY_NOTHING = "Nothing due today";
 
-/**
- * The number inside a tile's value, for drawing it as it changes: `50%` gives
- * `{ n: 50, suffix: "%" }`, `—` gives null (nothing to count).
- */
-export function tileNumber(value: string): { n: number; prefix: string; suffix: string } | null {
-  const m = /^(\D*)(\d+)(.*)$/.exec(value);
-  return m ? { prefix: m[1]!, n: Number(m[2]), suffix: m[3]! } : null;
-}
-
-/** The value at point `t` (0–1) between two tile values; `to` when either is not a number. */
-export function tweenValue(from: string, to: string, t: number): string {
-  const a = tileNumber(from);
-  const b = tileNumber(to);
-  if (!a || !b || a.prefix !== b.prefix || a.suffix !== b.suffix) return to;
-  // A count goes up and down one at a time; 12.7 is not a count.
-  return `${b.prefix}${Math.round(a.n + (b.n - a.n) * Math.min(1, Math.max(0, t)))}${b.suffix}`;
+/** True when the line has no count to show, so it reads `SUMMARY_NOTHING` (the sprint part is not a count of things to do). */
+export function summaryIsQuiet(summary: readonly HomeSummaryPart[]): boolean {
+  return !summary.some((p) => p.id !== "sprint");
 }
 
 export type HomeTabId = "today" | "sprint" | "upcoming";
@@ -122,9 +105,8 @@ export type HomeChange = { watchKey: string; issueNodeId: string; observedAt: st
 export type HomeEpic = { issue: ClientIssue; progress: Exclude<SubProgress, { kind: "none" }> };
 
 export type HomeModel = {
-  /** "Sprint 23 ends in 4 days · 3 issues need triage"; "" when neither part applies. */
-  context: string;
-  tiles: HomeTile[];
+  /** The line under the greeting: each fact once, each a link. A zero count is left out. */
+  summary: HomeSummaryPart[];
   tabs: HomeTab[];
   /** Null: no Sprint field mapped (or tasks-only), so the panel is hidden. */
   sprint: HomeSprint | null;
@@ -141,6 +123,18 @@ const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
 export function greeting(now: string): string {
   const hour = Number(now.slice(0, 2));
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
+/** The first name of a GitHub profile name ("Alice Example" → "Alice"); null when there is none. */
+export function firstName(name: string | null | undefined): string | null {
+  const first = (name ?? "").trim().split(/\s+/)[0] ?? "";
+  return first || null;
+}
+
+/** "Good morning, Alice". Null when the name is unknown: Home then opens with the summary line, not with half a greeting. */
+export function greetingLine(now: string, name: string | null | undefined): string | null {
+  const first = firstName(name);
+  return first ? `${greeting(now)}, ${first}` : null;
 }
 
 /** "Wednesday 25 November" for a YYYY-MM-DD date. */
@@ -167,12 +161,6 @@ export function upcomingTasks(tasks: readonly Task[], projects: HomeInput["proje
   return liveTasks(tasks, projects)
     .filter((t) => t.dueDate != null && t.dueDate > today && t.dueDate <= last)
     .sort(compareTasks);
-}
-
-/** Open issues assigned to the viewer: the sidebar's My issues count. */
-export function myOpenIssues(issues: readonly ClientIssue[], viewer: string): ClientIssue[] {
-  const me = viewer.toLowerCase();
-  return issues.filter((i) => i.state === "open" && i.assignees.some((a) => a.toLowerCase() === me));
 }
 
 /** The sprint page's URL showing only the viewer's open issues ("View all" of the This sprint tab). */
@@ -303,29 +291,15 @@ export function homeModel(input: HomeInput): HomeModel {
   const overdue = due.filter((t) => t.dueDate! < today).length;
   const upcoming = upcomingTasks(tasks, projects, today);
 
-  const tiles: HomeTile[] = [
-    {
-      id: "due",
-      label: "Tasks due today",
-      // The sidebar's Today count and the Dock badge: the one definition.
-      value: String(dueCount(tasks, projects, today)),
-      sub: overdue ? `${overdue} overdue` : "Nothing overdue",
-      critical: overdue > 0,
-      good: overdue === 0,
-      href: "/tasks/today",
-    },
-  ];
+  // Due today and overdue are the two halves of the Today page's set, so they add up to the sidebar's Today count and the Dock badge.
+  const summary: HomeSummaryPart[] = [];
+  const dueToday = due.length - overdue;
+  if (dueToday) summary.push({ id: "due", text: `${dueToday} due today`, href: "/tasks/today" });
+  if (overdue) summary.push({ id: "overdue", text: `${overdue} overdue`, href: "/tasks/today", critical: true });
   const todayTab: HomeTab = { id: "today", kind: "tasks", label: "Today", ...tab(due), href: "/tasks/today", empty: "Nothing due today" };
   const upcomingTab: HomeTab = { id: "upcoming", kind: "tasks", label: "Upcoming", ...tab(upcoming), href: "/tasks/upcoming", empty: "Nothing due this week" };
-  // "3 meetings today", only while calendar reading is on (CALENDAR-SPEC §3.2).
-  const meetingLine = input.calendar?.connected ? `${input.calendar.meetings} meeting${input.calendar.meetings === 1 ? "" : "s"} today` : "";
-  // The greeting's one line of summary (UI pass §5) opens with what is due.
-  const dueLine = due.length ? `${due.length} task${due.length === 1 ? "" : "s"} due` : "";
 
-  if (tasksOnly) {
-    const context = [dueLine, meetingLine].filter(Boolean).join(" · ");
-    return { context, tiles, tabs: [todayTab, upcomingTab], sprint: null, attention: null, changes: null, epics: null };
-  }
+  if (tasksOnly) return { summary, tabs: [todayTab, upcomingTab], sprint: null, attention: null, changes: null, epics: null };
 
   const meta = metaOn(data.meta, today);
   const onDay: ClientData = meta === data.meta ? data : { ...data, meta };
@@ -334,23 +308,14 @@ export function homeModel(input: HomeInput): HomeModel {
   const current = sprints ? (meta.releases.find((r) => r.id === meta.currentReleaseId) ?? null) : null;
   const next = sprints ? (meta.releases.find((r) => r.id === meta.nextReleaseId) ?? null) : null;
 
-  const mine = myOpenIssues(data.issues, meta.viewer);
   const queues = triageTabs(meta);
   const needs = queueRows(queues[0]!, onDay, snoozes, scope, queues[0]!.defaults.sort);
-  const newThisWeek = queueRows(queues[1]!, onDay, snoozes, scope).length;
-  const unseen = input.watch?.unseen ?? 0;
-
-  tiles.push(
-    { id: "mine", label: "My open issues", value: String(mine.length), sub: current ? `${mine.filter((i) => i.releaseId === current.id).length} in ${current.title}` : "", href: "/my" },
-    { id: "triage", label: "Needs triage", value: String(needs.length), sub: `${newThisWeek} new this week`, critical: needs.length > 0, good: needs.length === 0, href: "/triage" },
-    { id: "watching", label: "Watching", value: String(unseen), sub: unseen ? "Unseen changes" : "Nothing new", good: unseen === 0, href: "/watching" },
-  );
+  // The Triage page's Needs triage count. Neutral: a queue is not an error.
+  if (needs.length) summary.push({ id: "triage", text: `${needs.length} to triage`, href: "/triage" });
 
   const tabs: HomeTab[] = [todayTab];
   let sprint: HomeSprint | null = null;
   let epics: HomeEpic[] | null = null;
-  const context: string[] = [];
-  if (dueLine) context.push(dueLine);
   if (sprints && current) {
     const all = data.issues.filter((i) => i.releaseId === current.id);
     // The panel follows the default team scope, like the sprint page [Default H-B].
@@ -359,31 +324,22 @@ export function homeModel(input: HomeInput): HomeModel {
     const panel = sprintPanel(input, meta, current, scoped, all);
     sprint = panel;
     epics = sprintEpics(scoped);
-    tiles.push({
-      id: "sprint",
-      label: current.title,
-      value: panel.stats.pct == null ? "—" : `${panel.stats.pct}%`,
-      sub: `${panel.stats.done} / ${panel.stats.counted} done · ${days(panel.daysLeft)} left`,
-      href: panel.href,
-    });
+    // The sprint page's own numbers: done of counted, and the days left.
+    summary.push({ id: "sprint", text: `${current.title}: ${panel.stats.counted ? `${panel.stats.done} of ${panel.stats.counted} done, ` : ""}${days(panel.daysLeft)} left`, href: panel.href });
     // What the linked sprint page lists under "assigned to me, open": the scope applies there too.
     const mineInSprint = runExplorer(scoped, [ME, OPEN], [], meta).sort(byStatusThenPriority);
     tabs.push({ id: "sprint", kind: "issues", label: "This sprint", ...tab(mineInSprint), href: mySprintHref(current.id), empty: `Nothing assigned to you in ${current.title}` });
-    context.push(`${current.title} ends in ${days(panel.daysLeft)}`);
   } else if (sprints) {
     sprint = { kind: "none", next };
   }
   tabs.push(upcomingTab);
-  if (needs.length) context.push(`${needs.length} issue${needs.length === 1 ? "" : "s"} need${needs.length === 1 ? "s" : ""} triage`);
-  if (meetingLine) context.push(meetingLine);
 
   return {
-    context: context.join(" · "),
-    tiles,
+    summary,
     tabs,
     sprint,
     attention: attention(needs, onDay, meta),
-    changes: watchedChanges(input.watch ?? { unseen: 0, changes: {} }, meta),
+    changes: watchedChanges(input.watch ?? { changes: {} }, meta),
     epics,
   };
 }

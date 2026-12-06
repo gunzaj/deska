@@ -93,7 +93,8 @@ test("Home shows today's meetings in order, the all-day band, the next line and 
   await expect(panel.locator("[data-calendar-all-day]")).toContainText("Company offsite");
   await expect(panel.locator("[data-calendar-timed]")).toHaveText([/Design review/, /Pairing/]);
   await expect(panel.locator("[data-calendar-next]")).toContainText("Next: Design review in");
-  await expect(page.locator("[data-home-context]")).toContainText("2 meetings today");
+  // The meetings are said once, in their panel: the summary line does not count them again.
+  await expect(page.locator("[data-home-summary]")).not.toContainText("meeting");
   await context.close();
 });
 

@@ -150,7 +150,7 @@ function TaskRowView({
         <button
           type="button"
           data-peek-title
-          className={`block w-fit max-w-full truncate text-left text-dmd ${done ? "text-faint line-through" : ""}`}
+          className={`block w-fit max-w-full truncate text-left text-dsm ${done ? "text-faint line-through" : ""}`}
           onClick={(e) => {
             e.stopPropagation();
             openTask(task.id);

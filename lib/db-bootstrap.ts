@@ -7,28 +7,31 @@
 import { sql } from "drizzle-orm";
 import { dbDir, ensureMigrated, getDb } from "@/db";
 import { backupBeforeMigration } from "./backup/files";
-import { demoSnapshot } from "./demo/generate";
+import { demoSnapshot, stressSnapshot } from "./demo/generate";
 import { fixtureSnapshot } from "./demo/fixtures";
 import { altFixtureSnapshot } from "./demo/fixtures-alt";
 import { initialImport } from "./sync/initial";
 import { withLockedSyncKv } from "./sync/runtime";
 import { PostgresStore } from "./sync/store-postgres";
 
-export type DemoSeed = "demo" | "fixtures" | "alt" | "alt-no-sprint";
+export const DEMO_SEEDS = ["demo", "fixtures", "alt", "alt-no-sprint", "stress"] as const;
+export type DemoSeed = (typeof DEMO_SEEDS)[number];
 
 /**
  * `DESKA_DEMO_SEED`: `demo` (the rich dataset), `fixtures` (the small test
- * set), or `alt` / `alt-no-sprint` (the test set on a project with
- * differently named fields, with or without an iteration field; D4).
+ * set), `alt` / `alt-no-sprint` (the test set on a project with differently
+ * named fields, with or without an iteration field; D4), or `stress` (the
+ * worst-case set a layout is checked against; design pass 2, DP1).
  */
 export function demoSeed(env: Record<string, string | undefined> = process.env): DemoSeed | null {
   const v = env.DESKA_DEMO_SEED?.trim();
-  return v === "demo" || v === "fixtures" || v === "alt" || v === "alt-no-sprint" ? v : null;
+  return (DEMO_SEEDS as readonly string[]).includes(v ?? "") ? (v as DemoSeed) : null;
 }
 
 /** The snapshot a demo seed imports. */
 export function seedSnapshot(seed: DemoSeed) {
   if (seed === "alt" || seed === "alt-no-sprint") return altFixtureSnapshot({ sprint: seed === "alt" });
+  if (seed === "stress") return stressSnapshot();
   return seed === "fixtures" ? fixtureSnapshot() : demoSnapshot();
 }
 

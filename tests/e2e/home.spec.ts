@@ -1,10 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { as } from "./helpers";
 
-// HOME-SPEC §3 and §4: the Home page on the fixture project. The task store
-// and the watchlist are shared by every spec on this server, so counts are
-// compared with the sidebar's (the same store, read at the same moment) and
-// the watchlist is answered here.
+// HOME-SPEC §3 and §4, and design pass 2 (DP1): the Home page on the fixture
+// project. The task store and the watchlist are shared by every spec on this
+// server, so counts are compared with the sidebar's (the same store, read at
+// the same moment) and the watchlist is answered here.
 
 const unique = (s: string) => `${s} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const SPRINT = "e0000023";
@@ -12,24 +12,41 @@ const SPRINT = "e0000023";
 async function openHome(page: Page) {
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  await expect(page.locator("[data-home-tile]").first()).toBeVisible();
+  await expect(page.locator('[data-home-count="sprint"]')).toBeVisible();
 }
 
-const tileValue = (page: Page, id: string) => page.locator(`[data-home-tile="${id}"] [data-tile-value]`).innerText();
+/** A count on the summary line; a part that is not there is a zero (zero counts are left out). */
+async function summaryCount(page: Page, id: "due" | "overdue" | "triage"): Promise<number> {
+  const part = page.locator(`[data-home-count="${id}"]`);
+  return (await part.count()) ? Number.parseInt(await part.innerText(), 10) : 0;
+}
+/** A local day as YYYY-MM-DD, `offset` days from the browser's today. */
+const localDay = (page: Page, offset = 0) =>
+  page.evaluate((days) => {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return d.toLocaleDateString("en-CA");
+  }, offset);
 /** The count the sidebar shows next to a link ("" when it shows none, which means 0). */
 async function sidebarCount(page: Page, name: string): Promise<string> {
   const text = await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name, exact: false }).first().innerText();
   return text.replace(name, "").replace(/\D/g, "") || "0";
 }
 
-test("Deska opens on Home, with a greeting, the sprint and what needs triage", async ({ browser }) => {
+test("Deska opens on Home, with one line that says the date, what needs triage and the sprint", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/");
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByRole("heading", { name: "Home", level: 1 })).toBeVisible();
-  await expect(page.locator("[data-home-greeting]")).toHaveText(/^Good (morning|afternoon|evening)$/);
-  await expect(page.locator("[data-home-context]")).toContainText(/Sprint 23 ends in \d+ days?/);
-  await expect(page.locator("[data-home-context]")).toContainText(/need(s)? triage/);
+  // No GitHub profile name here: no greeting, and the header's title is the page's one h1.
+  await expect(page.locator("[data-home-greeting]")).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  const today = await page.evaluate(() => new Date().toLocaleDateString("en-US", { weekday: "long" }));
+  await expect(page.locator("[data-home-summary]")).toContainText(today);
+  await expect(page.locator('[data-home-count="sprint"]')).toHaveText(/^Sprint 23: \d+ of \d+ done, \d+ days? left$/);
+  await expect(page.locator('[data-home-count="triage"]')).toHaveText(/^\d+ to triage$/);
+  // The tile row is gone: each fact is on the line once.
+  await expect(page.locator("[data-home-tiles], [data-home-tile], [data-home-context]")).toHaveCount(0);
   // Home is the first link of the sidebar and marked as the current page.
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav.getByRole("link").first()).toHaveText("Home");
@@ -39,30 +56,96 @@ test("Deska opens on Home, with a greeting, the sprint and what needs triage", a
 
 for (const t of [
   { id: "due", url: /\/tasks\/today$/ },
-  { id: "mine", url: /\/my$/ },
+  { id: "overdue", url: /\/tasks\/today$/ },
   { id: "triage", url: /\/triage$/ },
-  { id: "watching", url: /\/watching$/ },
   { id: "sprint", url: new RegExp(`/releases/${SPRINT}$`) },
 ]) {
-  test(`the "${t.id}" tile opens its page`, async ({ browser }) => {
+  test(`the "${t.id}" count on the summary line is a link to its page`, async ({ browser }) => {
     const { context, page } = await as(browser);
+    await page.goto("/home");
+    // A task due today and one overdue, so both counts are on the line.
+    for (const offset of [0, -400]) {
+      expect((await page.request.post("/api/tasks", { data: { title: unique("Home count"), dueDate: await localDay(page, offset) } })).status()).toBe(201);
+    }
     await openHome(page);
-    await page.locator(`[data-home-tile="${t.id}"]`).click();
+    const link = page.locator("[data-home-summary]").getByRole("link").and(page.locator(`[data-home-count="${t.id}"]`));
+    await expect(link).toBeVisible();
+    // A real link: the keyboard reaches it and Enter follows it.
+    await link.focus();
+    await expect(link).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page).toHaveURL(t.url);
     await context.close();
   });
 }
 
-test("the tiles show the numbers of the pages they open", async ({ browser }) => {
+test("a zero count is left out; with nothing due and nothing to triage the line reads \"Nothing due today\"", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  // The task store is shared by every spec on this server, so the list is answered here: first empty, then one task.
+  type TaskList = { tasks: { title: string }[]; projects: unknown[]; labels: unknown[]; sections: unknown[] };
+  let list: TaskList = { tasks: [], projects: [], labels: [], sections: [] };
+  await page.route("**/api/tasks", (route) => (route.request().method() === "GET" ? route.fulfill({ json: list }) : route.fallback()));
+  // Everything is snoozed for this viewer, so nothing needs triage. Answered here too: nothing is written.
+  const data = (await (await page.request.get("/api/data")).json()) as { issues: { id: string }[] };
+  await page.route("**/api/triage/snoozes", (route) =>
+    route.request().method() === "GET" ? route.fulfill({ json: { snoozes: data.issues.map((i) => ({ nodeId: i.id, until: "2999-01-01" })) } }) : route.fallback(),
+  );
+  await openHome(page);
+  const line = page.locator("[data-home-summary]");
+  await expect(line.locator("[data-home-summary-nothing]")).toHaveText("Nothing due today");
+  await expect(line.locator('[data-home-count="due"], [data-home-count="overdue"], [data-home-count="triage"]')).toHaveCount(0);
+  // No "0" anywhere before the sprint.
+  expect((await line.innerText()).split("Sprint")[0]).not.toMatch(/\d+ (due|overdue|to triage)/);
+
+  // One overdue task: that count appears (in the critical colour, with its glyph), the others stay out.
+  const late = unique("Late");
+  expect((await page.request.post("/api/tasks", { data: { title: late, dueDate: await localDay(page, -3) } })).status()).toBe(201);
+  const real = (await (await page.request.get("/api/tasks")).json()) as TaskList;
+  list = { ...real, tasks: real.tasks.filter((t) => t.title === late) };
+  expect(list.tasks).toHaveLength(1);
+  await page.reload();
+  const overdue = line.locator('[data-home-count="overdue"]');
+  await expect(overdue).toHaveText("1 overdue");
+  await expect(overdue.locator("svg")).toHaveCount(1);
+  const colours = await page.evaluate(() => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--critical)";
+    document.body.append(probe);
+    const critical = getComputedStyle(probe).color;
+    probe.remove();
+    const of = (id: string) => getComputedStyle(document.querySelector(`[data-home-count="${id}"]`)!).color;
+    return { critical, overdue: of("overdue"), sprint: of("sprint") };
+  });
+  expect(colours.overdue).toBe(colours.critical);
+  expect(colours.sprint).not.toBe(colours.critical);
+  await expect(line.locator('[data-home-count="due"], [data-home-count="triage"], [data-home-summary-nothing]')).toHaveCount(0);
+  await context.close();
+});
+
+test("a greeting with the first name when GitHub knows it; it is then the page's one h1", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.route("**/api/connection*", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), name: "Alice Example" } });
+  });
+  await page.goto("/home");
+  const greeting = page.locator("[data-home-greeting]");
+  await expect(greeting).toHaveText(/^Good (morning|afternoon|evening), Alice$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/, Alice$/);
+  await context.close();
+});
+
+test("the summary line shows the numbers of the pages it opens", async ({ browser }) => {
   const { context, page } = await as(browser);
   await openHome(page);
   // The sidebar counts are what My issues, Triage and Today list.
   await expect(async () => {
-    expect(await tileValue(page, "mine")).toBe(await sidebarCount(page, "My issues"));
-    expect(await tileValue(page, "triage")).toBe(await sidebarCount(page, "Triage"));
-    expect(await tileValue(page, "due")).toBe(await sidebarCount(page, "Today"));
+    expect(String(await summaryCount(page, "triage"))).toBe(await sidebarCount(page, "Triage"));
+    // Due today and overdue are the two halves of what Today lists.
+    expect(String((await summaryCount(page, "due")) + (await summaryCount(page, "overdue")))).toBe(await sidebarCount(page, "Today"));
   }).toPass();
-  // The sprint tile and panel agree with the sprint page's header.
+  // The line and the Sprint panel agree with the sprint page's header.
   // "X / Y" without the percentage that follows it in its own element.
   const doneOf = (selector: string) =>
     page.locator(selector).evaluate((el) => {
@@ -71,7 +154,12 @@ test("the tiles show the numbers of the pages they open", async ({ browser }) =>
       return (copy.textContent ?? "").replace(/\s+/g, " ").trim();
     });
   const done = await doneOf("[data-home-sprint-done]");
-  await expect(page.locator('[data-home-tile="sprint"] [data-tile-sub]')).toContainText(`${done} done`);
+  await expect(page.locator('[data-home-count="sprint"]')).toContainText(`${done.replace(" / ", " of ")} done`);
+  // "N days left" is said on the line and in the Sprint section, not a third time in the panel's header.
+  const daysLeft = await page.locator("[data-home-days-left]").innerText();
+  await expect(page.locator("[data-home-days-left]")).toHaveCount(1);
+  await expect(page.locator('[data-home-count="sprint"]')).toContainText(daysLeft);
+  await expect(page.locator('[data-home-panel="sprint"] header')).not.toContainText("left");
   await page.locator('[data-home-panel="sprint"]').getByRole("link", { name: "Open sprint" }).click();
   await expect(page).toHaveURL(new RegExp(`/releases/${SPRINT}$`));
   await expect.poll(() => doneOf("[data-sprint-done]")).toBe(done);
@@ -97,6 +185,37 @@ test("My work: the tabs switch, the choice is remembered, and an issue row opens
   await context.close();
 });
 
+test("a Home row is the same row as on Tasks: the same height and the same 13 px title", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Same row");
+  await page.goto("/home");
+  // Overdue and top priority, so it is among the first rows on both pages.
+  const created = await page.request.post("/api/tasks", { data: { title, dueDate: await localDay(page, -500), priority: 1 } });
+  expect(created.status()).toBe(201);
+  const measure = async () => {
+    const row = page.locator("[data-task-row]").filter({ hasText: title });
+    await expect(row).toBeVisible();
+    return row.evaluate((el, text) => {
+      const label = [...el.querySelectorAll("*")].find((n) => n.childElementCount === 0 && n.textContent === text)!;
+      return { height: Math.round(el.getBoundingClientRect().height), font: getComputedStyle(label).fontSize };
+    }, title);
+  };
+  await openHome(page);
+  const panel = page.locator('[data-home-panel="work"]');
+  await panel.getByRole("tab", { name: /Today/ }).click();
+  const onHome = await measure();
+  expect(onHome.font).toBe("13px");
+  // An issue row on Home is set in the same size.
+  await panel.getByRole("tab", { name: /This sprint/ }).click();
+  const issue = panel.locator('[data-home-issue="100"]');
+  await expect(issue).toBeVisible();
+  expect(await issue.getByText("Epic: dashboard overhaul").evaluate((el) => getComputedStyle(el).fontSize)).toBe("13px");
+
+  await page.goto("/tasks/today");
+  expect(await measure()).toEqual(onHome);
+  await context.close();
+});
+
 test("My work tabs move with the arrow keys and keep one tab in the tab order", async ({ browser }) => {
   const { context, page } = await as(browser);
   await openHome(page);
@@ -113,7 +232,7 @@ test("My work tabs move with the arrow keys and keep one tab in the tab order", 
   await context.close();
 });
 
-test("completing a task on Home updates the tile and the sidebar; Undo restores it", async ({ browser }) => {
+test("completing a task on Home updates the summary line and the sidebar; Undo restores it", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Home task");
   await page.goto("/home");
@@ -129,10 +248,10 @@ test("completing a task on Home updates the tile and the sidebar; Undo restores 
   await expect(row).toBeVisible();
   // A linked task shows the issue's number on its row.
   await expect(row.locator('[data-tab-issue="101"]')).toContainText("#101");
-  await expect(page.locator('[data-home-tile="due"] [data-tile-sub]')).toContainText("overdue");
+  await expect(page.locator('[data-home-count="overdue"]')).toHaveText(/^\d+ overdue$/);
   const agree = () =>
     expect(async () => {
-      expect(await tileValue(page, "due")).toBe(await sidebarCount(page, "Today"));
+      expect(String((await summaryCount(page, "due")) + (await summaryCount(page, "overdue")))).toBe(await sidebarCount(page, "Today"));
     }).toPass();
   await agree();
 
@@ -220,14 +339,20 @@ test("What changed shows the unseen watched changes; Mark all seen clears them",
   await expect(line).toContainText("#102");
   await expect(line).toContainText("Status:");
   await expect(line).toContainText("→");
-  await expect(page.locator('[data-home-tile="watching"] [data-tile-value]')).toHaveText("1");
-  await expect(page.locator('[data-home-tile="watching"] [data-tile-sub]')).toHaveText("Unseen changes");
 
   await panel.locator("[data-home-mark-seen]").click();
-  await expect(panel).toContainText("Nothing new in the issues you watch.");
-  await expect(page.locator('[data-home-tile="watching"] [data-tile-value]')).toHaveText("0");
+  // Empty, the panel is one line: why it is empty and one action.
+  const empty = panel.locator("[data-home-empty]");
+  await expect(empty).toHaveCount(1);
+  await expect(empty).toContainText("Nothing new in the issues you watch.");
+  await expect(empty.getByRole("link").or(empty.getByRole("button"))).toHaveText(["Watch an Issue"]);
+  // The action sits beside the text, not under it: one row (two lines of text at most in a narrow panel).
+  const [text, action] = await Promise.all([empty.getByText("Nothing new in the issues you watch.").boundingBox(), empty.getByRole("link").boundingBox()]);
+  expect(action!.x).toBeGreaterThanOrEqual(text!.x + text!.width - 1);
+  expect((await empty.boundingBox())!.height).toBeLessThanOrEqual(60);
+  await expect(empty.locator("img, [data-empty-art]")).toHaveCount(0);
   expect(seen).toEqual([{ kind: "issue", targetId: issue.id }]);
-  await panel.getByRole("link", { name: "Watching" }).click();
+  await panel.getByRole("link", { name: "Watching", exact: true }).click();
   await expect(page).toHaveURL(/\/watching$/);
   await context.close();
 });

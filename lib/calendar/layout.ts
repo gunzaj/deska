@@ -126,7 +126,7 @@ export function meetingsOn(events: readonly CalendarEventView[], day: string, tz
   return events.filter((e) => (!hideDeclined || e.myStatus !== "declined") && eventOnDay(e, day, tz));
 }
 
-/** "N meetings today": timed meetings only, the Home context line (§3.2). */
+/** "N meetings today": timed meetings only, as the Meetings panel counts them (§3.2). */
 export function countMeetings(events: readonly CalendarEventView[], day: string, tz: string): number {
   return meetingsOn(events, day, tz, false).filter((e) => !e.allDay).length;
 }

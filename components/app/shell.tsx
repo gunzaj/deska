@@ -132,6 +132,7 @@ function SampleBanner() {
 /** Standard page frame: header row (title + actions), optional toolbar, scrolling body. */
 export function Page({
   title,
+  titleAs: Title = "h1",
   icon,
   actions,
   toolbar,
@@ -139,6 +140,8 @@ export function Page({
   children,
 }: {
   title: ReactNode;
+  /** `div` when the page's content carries its own h1 (Home's greeting): one h1 per page. */
+  titleAs?: "h1" | "div";
   icon?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
@@ -150,7 +153,7 @@ export function Page({
     <>
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
         {icon && <span className="text-faint">{icon}</span>}
-        <h1 className="min-w-0 flex-1 truncate text-dmd font-semibold">{title}</h1>
+        <Title className="min-w-0 flex-1 truncate text-dmd font-semibold">{title}</Title>
         {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </header>
       {summary}

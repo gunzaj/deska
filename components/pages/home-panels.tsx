@@ -4,9 +4,9 @@
 // attention, changes. They only render what `homeModel` decided; the page
 // shell in home.tsx arranges them.
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { formatDate, lastDay, longAgo, plainName } from "@/lib/client/format";
-import { RISK_LABEL, sprintFill, tweenValue, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId, type HomeTile } from "@/lib/client/home";
+import { RISK_LABEL, sprintFill, type HomeModel, type HomeSprint, type HomeTab, type HomeTabId } from "@/lib/client/home";
 import type { HomePanel } from "@/lib/tasks/model";
 import { progressText } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
@@ -14,7 +14,7 @@ import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
 import { useAppData } from "../app/provider";
 import { DefaultScopeChip } from "../app/default-scope-chip";
-import { EmptyHint, StatusIcon } from "../props";
+import { Kbd, StatusIcon } from "../props";
 import { Icon } from "../icons";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
 import { useToday } from "../tasks/notifications";
@@ -50,59 +50,17 @@ export function MoreLink({ href, children, homeViewAll = false }: { href: string
   );
 }
 
+/**
+ * An empty panel is one line: a glyph, why it is empty, and one action (with
+ * its shortcut when it has one). No illustration, no block of white space.
+ */
 export const Empty = ({ children, icon = "check", action }: { children: ReactNode; icon?: Parameters<typeof Icon>[0]["name"]; action?: ReactNode }) => (
-  <div data-home-empty>
-    <EmptyHint size="sm" icon={icon} title={children} action={action} />
+  <div data-home-empty className="flex min-h-11 items-center gap-2 px-4 py-2 text-dsm text-muted">
+    <Icon name={icon} size={14} className="shrink-0 text-faint" />
+    <span className="min-w-0 flex-1">{children}</span>
+    {action && <span className="shrink-0">{action}</span>}
   </div>
 );
-
-/**
- * The value as it is drawn: when the model's number changes, count to it in
- * about half a second instead of swapping the digit. A value that is not a
- * number (`—`) simply swaps.
- */
-function useCountedValue(value: string): string {
-  const [shown, setShown] = useState(value);
-  const previous = useRef(value);
-  useEffect(() => {
-    const from = previous.current;
-    previous.current = value;
-    if (from === value) return;
-    if (typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setShown(value);
-      return;
-    }
-    const start = performance.now();
-    let raf = 0;
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / 450);
-      setShown(tweenValue(from, value, 1 - (1 - t) ** 3));
-      if (t < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return shown;
-}
-
-export function Tile({ tile }: { tile: HomeTile }) {
-  const shown = useCountedValue(tile.value);
-  return (
-    <Link
-      href={tile.href}
-      data-home-tile={tile.id}
-      className={`min-w-0 rounded-card border px-3.5 py-3 shadow-raised transition-colors ${tile.critical ? "border-critical-soft bg-critical-surface hover:border-critical-soft/80 active:bg-active" : "border-line bg-surface hover:border-line-field hover:bg-hover active:bg-active"}`}
-    >
-      <p className="truncate text-dxs font-medium text-muted">{tile.label}</p>
-      <p className={`mt-1 text-dlg font-medium tracking-tight tabular-nums ${tile.critical ? "text-critical" : ""}`} data-tile-value>
-        {shown}
-      </p>
-      <p className={`mt-1.5 text-dxs ${tile.critical ? "text-critical" : tile.good ? "text-brand-text" : "text-faint"}`} data-tile-sub>
-        {tile.sub || " "}
-      </p>
-    </Link>
-  );
-}
 
 /** An issue row as on lists: number, title, Status, Priority. Opens the side panel. With a `note` (why the row is here) the Status shows as its icon only. */
 export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode }) {
@@ -110,10 +68,10 @@ export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode
   const open = useOpenIssue();
   return (
     <li className="border-b border-line-soft last:border-b-0">
-      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-10 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover active:bg-active">
+      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover active:bg-active">
         {cells.status(issue)}
         <span className="shrink-0">{cells.id(issue)}</span>
-        <span className="min-w-0 flex-1 truncate text-dmd">{issue.title}</span>
+        <span className="min-w-0 flex-1 truncate text-dsm">{issue.title}</span>
         {note}
         {!note && issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
         <span className="shrink-0">{cells.priority(issue)}</span>
@@ -202,11 +160,12 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
             action={
               tab.kind === "tasks" ? (
                 <button type="button" className={btn.ghost} onClick={() => openCompose()}>
-                  Add a task
+                  Add Task
+                  <Kbd>Q</Kbd>
                 </button>
               ) : (
                 <Link href={tab.href} className={btn.ghost}>
-                  View all
+                  View All
                 </Link>
               )
             }
@@ -267,8 +226,9 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
       id="sprint"
       title={release.title}
       meta={
+        // The dates only: the days left are on the summary line and beside the done count below, not a third time here.
         <>
-          {formatDate(release.startDate)} – {formatDate(lastDay(release.endDate))} · <span data-home-days-left>{sprint.daysLeft} day{sprint.daysLeft === 1 ? "" : "s"} left</span>
+          {formatDate(release.startDate)} – {formatDate(lastDay(release.endDate))}
         </>
       }
       action={
@@ -284,7 +244,9 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
             {stats.done} / {stats.counted}
             {stats.pct != null && <span className="ml-2 text-dmd text-muted">{stats.pct}%</span>}
           </p>
-          <p className="text-dxs text-muted">done</p>
+          <p className="text-dxs text-muted">
+            done · <span data-home-days-left>{sprint.daysLeft} day{sprint.daysLeft === 1 ? "" : "s"} left</span>
+          </p>
           {stats.pct === 100 && (
             <span data-sprint-complete className="anim-celebrate inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-dxs font-semibold text-brand-text">
               <Icon name="check" size={12} />
@@ -352,16 +314,8 @@ export function Attention({ rows }: { rows: NonNullable<HomeModel["attention"]> 
       }
     >
       {rows.length === 0 ? (
-        <Empty
-          icon="circleCheck"
-          action={
-            <Link href="/triage" className={btn.ghost}>
-              Open triage
-            </Link>
-          }
-        >
-          Nothing needs you right now.
-        </Empty>
+        // The header already links to Triage: the empty line does not say it again.
+        <Empty icon="circleCheck">Nothing needs you right now.</Empty>
       ) : (
         <ul>
           {rows.map((r) => (
@@ -398,7 +352,7 @@ export function Changes({ changes }: { changes: NonNullable<HomeModel["changes"]
           icon="star"
           action={
             <Link href="/watching" className={btn.ghost}>
-              Watch an issue
+              Watch an Issue
             </Link>
           }
         >
@@ -453,16 +407,7 @@ export function Epics({ rows }: { rows: NonNullable<HomeModel["epics"]> }) {
       }
     >
       {rows.length === 0 ? (
-        <Empty
-          icon="epic"
-          action={
-            <Link href="/epics" className={btn.ghost}>
-              All epics
-            </Link>
-          }
-        >
-          No epics in this sprint.
-        </Empty>
+        <Empty icon="epic">No epics in this sprint.</Empty>
       ) : (
         <ul>
           {rows.map(({ issue, progress }) => (

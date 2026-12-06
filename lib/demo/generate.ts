@@ -359,3 +359,143 @@ export function demoSnapshot(now = new Date()): FullSnapshot {
   cache = { key, snapshot };
   return snapshot;
 }
+
+// ---------------------------------------------------------------------------
+// The worst-case dataset (DESIGN-PASS-2 §4): the data a layout breaks on.
+// `DESKA_DEMO_SEED=stress` (or `DEMO_DATASET=stress`) selects it.
+// ---------------------------------------------------------------------------
+
+export const STRESS_ISSUES = 1200;
+export const STRESS_TITLE_MAX = 240;
+/** The most labels one issue carries. */
+export const STRESS_LABELS_MAX = 12;
+
+/** Three people whose avatars show the same two letters, then the demo team. */
+const STRESS_USERS = [
+  { githubId: "U_s0", login: "alice", avatarUrl: null },
+  { githubId: "U_s1", login: "alba-demo", avatarUrl: null },
+  { githubId: "U_s2", login: "alvin-demo", avatarUrl: null },
+  ...USERS,
+];
+/** Assigned to exactly one issue, and to none. */
+const STRESS_ONE_ISSUE_USER = "omi-demo";
+const STRESS_NO_ISSUE_USER = "zeke-demo";
+
+const STRESS_LABELS = [
+  ...LABELS,
+  { id: "LA_s_once", name: "used once", color: "5319e7", description: "" },
+  { id: "LA_s_never", name: "never used", color: "ededed", description: "" },
+];
+
+const RTL_TITLES = [
+  "תיקון כפתור השמירה במסך ההגדרות",
+  "הוספת סינון לפי תאריך ברשימת ההזמנות",
+  "إصلاح خطأ في صفحة تسجيل الدخول",
+  "إضافة خيار التصدير إلى جدول البيانات",
+];
+
+/** `text` repeated and cut to exactly `length` characters, never ending in a space. */
+function titleOfLength(text: string, length: number): string {
+  let out = text;
+  while (out.length < length) out += ` · ${text}`;
+  out = out.slice(0, length);
+  return out.endsWith(" ") ? `${out.slice(0, -1)}.` : out;
+}
+
+/**
+ * 1,200 issues that cover the edges: titles of every length from 1 to 240
+ * (every tenth right-to-left); issues with 0, 1 and 12 labels; a status, a
+ * sprint, a team, a label and a person with no issue, and one of each with
+ * exactly one; a parent with one sub-issue; a current sprint with nothing
+ * done; and three people with the same initials, all three on some issues.
+ */
+export function stressSnapshot(now = new Date()): FullSnapshot {
+  const rand = rng(20261206);
+  const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+  const key = now.toISOString().slice(0, 10);
+  const today = Date.parse(`${key}T12:00:00Z`);
+  const base = fixtureSnapshot(now);
+  const RELEASES = releases(now);
+  const sprint = (title: string) => RELEASES.find((r) => r.title === title)!.id;
+  const current = sprint("Sprint 24");
+  const past = [sprint("Sprint 21"), sprint("Sprint 22"), sprint("Sprint 23")];
+  const status = (name: string) => STATUS.find((s) => s.name.includes(name))!.id;
+  // "In QA" has no issue and "Blocked" has one: the bulk never draws them.
+  const openStatuses = [status("To do"), status("In progress"), status("In review"), status("Ready for QA")];
+  // The last two teams are kept for "exactly one" (DevOps) and "none" (QA).
+  const teams = TEAM.slice(0, 8);
+  const sameInitials = STRESS_USERS.slice(0, 3).map((u) => u.githubId);
+  const assignable = STRESS_USERS.filter((u) => u.login !== STRESS_ONE_ISSUE_USER && u.login !== STRESS_NO_ISSUE_USER).map((u) => u.githubId);
+  const everyoneLabels = LABELS.map((l) => l.id);
+  const sources = AREAS.flatMap((a) => a.titles);
+
+  const issues: SnapshotIssue[] = [];
+  const items: SnapshotProjectItem[] = [];
+  const FIRST = 20000;
+  for (let n = 0; n < STRESS_ISSUES; n++) {
+    const number = FIRST + n;
+    const nodeId = `I_stress_${number}`;
+    const length = (n % STRESS_TITLE_MAX) + 1;
+    const title = titleOfLength(n % 10 === 9 ? RTL_TITLES[Math.floor(n / 10) % RTL_TITLES.length]! : sources[n % sources.length]!, length);
+    const area = AREAS[n % AREAS.length]!;
+    const ageDays = 1 + rand() * 300;
+    const created = today - ageDays * DAY;
+    const updated = Math.min(today, created + rand() * ageDays * DAY);
+    // n = 0 is the one issue of everything that has exactly one; n = 1 is a parent with one sub-issue, n = 2.
+    const only = n === 0;
+    const closed = !only && n > 2 && n % 3 === 0;
+    const labelIds = only
+      ? ["LA_s_once"]
+      : n % 7 === 0
+        ? []
+        : n % 7 === 1
+          ? everyoneLabels.slice(n % 8, (n % 8) + STRESS_LABELS_MAX)
+          : n % 7 === 2
+            ? [pick(everyoneLabels)]
+            : [...new Set([pick(everyoneLabels), pick(everyoneLabels), pick(everyoneLabels)])];
+    const assigneeIds = only
+      ? [STRESS_USERS.find((u) => u.login === STRESS_ONE_ISSUE_USER)!.githubId]
+      : n % 5 === 0
+        ? []
+        : n % 5 === 1
+          ? sameInitials
+          : n % 5 === 2
+            ? [sameInitials[0]!]
+            : [pick(assignable)];
+    issues.push({
+      nodeId, number, title, body: body(rand, title, area.area), state: closed ? "closed" : "open",
+      stateReason: closed ? "completed" : null,
+      typeId: n % 4 === 0 ? "IT_acme_bug" : n % 4 === 1 ? "IT_acme_task" : n % 4 === 2 ? "IT_acme_feature" : null,
+      milestoneId: null, parentNodeId: n === 2 ? `I_stress_${FIRST + 1}` : null, authorLogin: pick(STRESS_USERS).login,
+      url: `https://github.com/${DEMO_REPO}/issues/${number}`,
+      createdAt: new Date(created).toISOString(), updatedAt: new Date(updated).toISOString(),
+      closedAt: closed ? new Date(updated).toISOString() : null, labelIds, assigneeIds,
+    });
+
+    // Every eleventh issue is not on the project at all: Triage has rows.
+    if (!only && n % 11 === 10) continue;
+    // Nothing closed is in the current sprint, so it shows "0 of N done".
+    const releaseIter = only ? sprint("Sprint 26") : closed ? pick(past) : n % 4 === 0 ? null : n % 4 === 1 ? current : n % 4 === 2 ? sprint("Sprint 25") : pick(past);
+    const statusOpt = only ? status("Blocked") : closed ? status("Done") : n % 13 === 12 ? null : pick(openStatuses);
+    const priorityOpt = n % 6 === 5 ? null : PRIORITY[n % 3]!.id;
+    const team = only ? TEAM[8]!.id : n % 9 === 8 ? null : teams[n % teams.length]!.id;
+    items.push(projectItem({ itemId: `PVTI_stress_${number}`, issueNodeId: nodeId, statusOpt, priorityOpt, releaseIter }, ITEM_FIELDS, { [TEAM_FIELD]: team, [PLATFORM_FIELD]: PLATFORM[n % PLATFORM.length]!.id }));
+  }
+
+  return {
+    projectId: base.projectId,
+    fields: [
+      { id: "PVTSSF_acme_status", name: "Status", dataType: "SINGLE_SELECT", options: STATUS },
+      { id: "PVTSSF_acme_platform", name: "Platform", dataType: "SINGLE_SELECT", options: PLATFORM },
+      { id: "PVTSSF_acme_team", name: "Team", dataType: "SINGLE_SELECT", options: TEAM },
+      { id: "PVTSSF_acme_priority", name: "Priority", dataType: "SINGLE_SELECT", options: PRIORITY },
+      { id: "PVTIF_acme_release", name: "Release", dataType: "ITERATION", iterations: RELEASES },
+    ],
+    issueTypes: base.issueTypes,
+    labels: STRESS_LABELS,
+    milestones: [],
+    ghUsers: STRESS_USERS,
+    issues: withSubSummaries(issues),
+    projectItems: items,
+  };
+}
