@@ -7,7 +7,6 @@ import { labelNameOf } from "@/lib/client/task-optimistic";
 import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { EmptyHint } from "../props";
-import { Dialog } from "../ui/dialog";
 import { ErrorBoundary, PanelError } from "../ui/error-boundary";
 import { btn } from "../ui/popover";
 import { Skeleton } from "../ui/skeleton";
@@ -20,7 +19,7 @@ import { RemindersEditor } from "./schedule";
 import { useToday } from "./notifications";
 import { LabelPicker, ProjectPicker } from "./organize";
 import { SectionPicker } from "./sections";
-import { closeTask, openTask, TASK_PARAM } from "./open-task";
+import { closeTask, openTask, PICK_DATE_EVENT, TASK_PARAM } from "./open-task";
 import { useTasks } from "./store";
 import { usePanelFocus } from "../app/panel-focus";
 import { usePresence } from "../ui/presence";
@@ -198,7 +197,6 @@ function TaskBody({
   const [title, setTitle] = useState(() => getTaskDraft(task.id, "title") ?? task.title);
   const [desc, setDesc] = useState(() => getTaskDraft(task.id, "description") ?? task.description);
   const [editingDesc, setEditingDesc] = useState(() => desc !== task.description);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const titleEl = useRef<HTMLTextAreaElement>(null);
   const descEl = useRef<HTMLTextAreaElement>(null);
   const { tasks, labels, sections, toggleComplete } = useTasks();
@@ -284,7 +282,14 @@ function TaskBody({
             <Icon name="check" size={13} /> Complete forever
           </button>
         )}
-        <button type="button" onClick={() => setConfirmDelete(true)} className={btn.icon} aria-label="Delete task" title="Delete task">
+        <button
+          type="button"
+          // No question first: the toast offers Undo, and so does Edit › Undo after it.
+          onClick={() => void remove(task.id).then((ok) => ok && closeTask())}
+          className={btn.icon}
+          aria-label="Delete task"
+          title="Delete task"
+        >
           <Icon name="trash" size={14} />
         </button>
       </PanelTop>
@@ -386,6 +391,7 @@ function TaskBody({
                 today={today}
                 now={now}
                 done={done}
+                openOn={PICK_DATE_EVENT}
                 onChange={(p) =>
                   void update(task.id, {
                     ...(p.date !== undefined ? { dueDate: p.date } : {}),
@@ -432,32 +438,6 @@ function TaskBody({
 
         <TaskComments taskId={task.id} />
       </div>
-
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} label="Delete task" width={400}>
-        <div className="p-4">
-          <p className="text-dmd font-semibold">Delete this task?</p>
-          <p className="mt-1 text-muted">
-            “{task.title}” will be removed.
-          </p>
-          <div className="mt-4 flex justify-end gap-1.5">
-            <button type="button" onClick={() => setConfirmDelete(false)} className={btn.outline}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmDelete(false);
-                void remove(task.id).then((ok) => {
-                  if (ok) closeTask();
-                });
-              }}
-              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-dsm font-semibold text-white hover:opacity-90"
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      </Dialog>
     </>
   );
 }

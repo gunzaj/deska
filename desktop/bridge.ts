@@ -1,6 +1,7 @@
 // The preload bridge (SPEC §2.2): the only thing the renderer can reach in the
 // main process. Token entry, notifications and app info,
 // nothing else. Types only; preload.ts and main.ts implement it.
+import type { MenuCommand, MenuState } from "./menu-state";
 
 export type AppInfo = { name: string; version: string; platform: string };
 
@@ -186,6 +187,23 @@ export interface DeskaBridge {
     recheck(): Promise<GithubAuthStatus>;
   };
   /**
+   * The menu bar (DESIGN-PASS-2 §5.2). The page says what applies right now
+   * (focus, selection, the write gate) and the menu follows; a menu item asks
+   * the page to run a command. Absent in builds before design pass 2.
+   */
+  menu?: {
+    /** Push the state the menu's enabled, checked and named items depend on. Main checks every field. */
+    setState(state: MenuState): Promise<void>;
+    /** A menu item was chosen. Returns an unsubscribe. */
+    onCommand(listener: (command: MenuCommand, arg?: string) => void): () => void;
+  };
+  /**
+   * Whether this window is the key window (§5.1): false while another app or
+   * window is in front, so selections go grey as they do in every Mac app.
+   * Returns an unsubscribe. Absent in builds before design pass 2.
+   */
+  onWindowActive?(listener: (active: boolean) => void): () => void;
+  /**
    * Calendar access (CALENDAR-SPEC §6). Only the permission and one macOS
    * hand-over cross the bridge: no event, calendar name or meeting link. The
    * page reads events from the server route. Absent in builds before C1.
@@ -233,10 +251,13 @@ export const CHANNELS = {
   calendarOpenSettings: "deska:calendar-open-settings",
   quickAddClose: "deska:quick-add-close",
   quickAddResize: "deska:quick-add-resize",
+  menuState: "deska:menu-state",
   /** main → renderer */
   openTask: "deska:open-task",
   calendarChanged: "deska:calendar-changed",
   historyStep: "deska:history-step",
+  menuCommand: "deska:menu-command",
+  windowActive: "deska:window-active",
 } as const;
 
 /** What asked for a Back/Forward step from the main process. */

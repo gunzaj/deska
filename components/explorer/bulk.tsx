@@ -5,7 +5,7 @@
 // user's edits serially anyway), with progress "12 / 80" and a summary toast
 // that can filter the list to the issues that failed. Over 50 issues asks
 // first, stating the count and the change (SPEC §5).
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import { bulkConfirmText, bulkEdit, describeChange, lateTally, lateText, queuedText, type BulkChange, type BulkSetField } from "@/lib/client/bulk";
 import { dimensionOf, sprintOn } from "@/lib/client/explorer";
@@ -22,6 +22,13 @@ import { PickList, Popover, btn, type PickItem } from "../ui/popover";
 import { useToast } from "../ui/toast";
 
 const NONE = "__none";
+
+/** The Issue menu acting on the ticked rows: open one of the bar's menus, or make a choice in one. */
+export const BULK_EVENT = "deska:bulk";
+export type BulkRequest = { menu: "status" | "priority" | "release" | "assign"; choose?: string };
+export function requestBulk(detail: BulkRequest) {
+  window.dispatchEvent(new CustomEvent<BulkRequest>(BULK_EVENT, { detail }));
+}
 
 type Menu = "status" | "priority" | "release" | "label+" | "label-" | "assign" | "unassign" | DimKey;
 
@@ -181,6 +188,18 @@ export function BulkBar({
     if (text) setConfirm({ change, issues, text });
     else void run(change, issues);
   };
+
+  const onRequest = useRef<(r: BulkRequest) => void>(() => {});
+  onRequest.current = (r) => {
+    if (progress || !MENUS.some((m) => m.id === r.menu)) return;
+    if (r.choose) apply(changeFor(r.menu, r.choose));
+    else setMenu(r.menu);
+  };
+  useEffect(() => {
+    const on = (e: Event) => onRequest.current((e as CustomEvent<BulkRequest>).detail);
+    window.addEventListener(BULK_EVENT, on);
+    return () => window.removeEventListener(BULK_EVENT, on);
+  }, []);
 
   return (
     <>

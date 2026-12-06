@@ -7,10 +7,22 @@
 // open (then Esc is theirs) and focus isn't inside the toasts.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { isAway, ToastClock } from "@/lib/client/toast-clock";
+import { undoStack } from "@/lib/client/undo-stack";
 
 export type ToastInput = {
   message: string;
-  action?: { label: string; run: () => void | Promise<void> };
+  action?: {
+    label: string;
+    run: () => void | Promise<void>;
+    /**
+     * For an Undo: what was done, as Edit › Undo names it ("Complete Task").
+     * The action then also goes on the window's undo stack, so ⌘Z undoes it
+     * after the toast is gone, and never twice.
+     */
+    name?: string;
+    /** Does it again after an undo (Edit › Redo). Plain writes only: no toast of its own. */
+    redo?: () => void | Promise<void>;
+  };
   /**
    * What the toast is about, opened by clicking its message ("Created #12."
    * opens the issue). `issue` lets a ⌘-click open it in a tab instead.
@@ -21,7 +33,7 @@ export type ToastInput = {
   duration?: number;
 };
 
-type Shown = ToastInput & { id: number; ms: number };
+type Shown = ToastInput & { id: number; ms: number; undoId?: number };
 
 type ToastCtx = { toast: (t: ToastInput) => number; dismiss: (id: number) => void };
 
@@ -72,8 +84,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     (input: ToastInput) => {
       const id = ++seq.current;
       const ms = input.duration ?? (input.kind === "error" ? 10_000 : 6_000);
+      const undoId = input.action?.name ? undoStack().push({ name: input.action.name, undo: input.action.run, redo: input.action.redo }) : undefined;
       setList((prev) => {
-        const next = [...prev, { ...input, id, ms }];
+        const next = [...prev, { ...input, id, ms, undoId }];
         // Oldest go first when more than three pile up.
         for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) clock.remove(old.id);
         return next.slice(-MAX_TOASTS);
@@ -100,6 +113,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   }, [dismiss]);
 
   useEffect(() => () => clock.clear(), [clock]);
+
+  // Undone from the Edit menu or with ⌘Z while its toast is still up: the toast has nothing left to offer.
+  useEffect(
+    () =>
+      undoStack().subscribe(() => {
+        for (const t of listRef.current) if (t.undoId !== undefined && !undoStack().has(t.undoId)) dismiss(t.id);
+      }),
+    [dismiss],
+  );
 
   const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
   const info = list.filter((t) => t.kind !== "error");
@@ -205,7 +227,9 @@ function ToastItem({
             type="button"
             onClick={() => {
               dismiss(t.id);
-              void t.action!.run();
+              // Through the stack when it is there, so the same action is not undone again by ⌘Z.
+              if (t.undoId !== undefined) void undoStack().undoById(t.undoId);
+              else void t.action!.run();
             }}
             className="shrink-0 rounded-md px-2 py-0.5 font-semibold text-brand-text hover:bg-hover active:bg-active"
           >

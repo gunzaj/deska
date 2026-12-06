@@ -148,6 +148,7 @@ export const IssueRow = memo(function IssueRow({
       data-row-key={key}
       data-peek-row
       data-peeked={peeked ? "" : undefined}
+      data-picked={picked ? "" : undefined}
       onClick={(e) => {
         if (selection?.click(issue, e, key)) return;
         onOpen(issue);
@@ -156,7 +157,7 @@ export const IssueRow = memo(function IssueRow({
       onFocus={() => onFocus(key)}
       className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
     >
-      {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
+      {focused && <span aria-hidden data-focus-bar className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
       {selection && <SelectBox issue={issue} rowKey={key} selection={selection} />}
       {has("priority") && c.priority(issue)}
       {has("id") && <span className="w-[3.75rem] shrink-0" data-tab-title>{c.id(issue)}</span>}
@@ -489,6 +490,7 @@ export function TableLayout({
               data-row-key={key}
               data-peek-row
               data-peeked={i.number === peeked ? "" : undefined}
+              data-picked={picked ? "" : undefined}
               onClick={(e) => {
                 if (selection?.click(i, e, key)) return;
                 onOpen(i);
@@ -497,7 +499,7 @@ export function TableLayout({
               className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
               style={{ top: idx * ROW_H, height: ROW_H }}
             >
-              {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
+              {focused && <span aria-hidden data-focus-bar className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
               {selection && (
                 <div role="cell" className="flex w-8 shrink-0 items-center justify-end">
                   <SelectBox issue={i} rowKey={key} selection={selection} />

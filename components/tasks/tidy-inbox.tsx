@@ -267,7 +267,7 @@ export function TidyInbox() {
       if (!res) return; // the store's error banner says why
       setRemoved((prev) => new Set(prev).add(task.id));
       markOutcome(suggestion.id, "accepted");
-      toast({ message: `Tidied “${task.title}”`, action: { label: "Undo", run: () => void update(task.id, undoPatchOf(task, patch, labels)) } });
+      toast({ message: `Tidied “${task.title}”`, action: { label: "Undo", name: "Tidy Task", run: () => void update(task.id, undoPatchOf(task, patch, labels)) } });
     },
     [markOutcome, patchOf, update, labels, toast],
   );
@@ -296,6 +296,7 @@ export function TidyInbox() {
       message: `Tidied ${applied.length} task${applied.length === 1 ? "" : "s"}`,
       action: {
         label: "Undo",
+        name: "Tidy Inbox",
         run: async () => {
           for (const { task, patch } of applied) await update(task.id, undoPatchOf(task, patch, labels));
         },

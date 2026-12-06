@@ -4,6 +4,7 @@ import { BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell, type 
 import { AI_KEY, CHANNELS, CLASSIC_TOKEN, FINE_GRAINED_TOKEN, type DesktopPrefs, type DesktopState, type GithubAuthStatus } from "./bridge";
 import type { CalendarHelper } from "./calendar";
 import type { GhRead } from "./gh";
+import { parseMenuState, type MenuState } from "./menu-state";
 import { parsePrefsPatch } from "./prefs";
 import type { SecretStore } from "./secrets";
 import type { Server } from "./server-process";
@@ -23,6 +24,9 @@ export type IpcDeps = {
   applyAppIcon: () => void;
   backupFolderProblem: (dir: string) => string | null;
   quickWindow: () => BrowserWindow | null;
+  mainWindow: () => BrowserWindow | null;
+  /** The main window's page said what applies now: the menu bar follows. */
+  setMenuState: (state: MenuState) => void;
   calendar: () => CalendarHelper | null;
   tokenStore: SecretStore;
   aiKeyStore: SecretStore;
@@ -163,6 +167,12 @@ export function registerIpc(d: IpcDeps): void {
   ipcMain.handle(CHANNELS.quickAddClose, (e) => {
     const quick = d.quickWindow();
     if (d.fromApp(e) && quick && !quick.isDestroyed() && e.sender === quick.webContents) quick.close();
+  });
+  // The menu bar follows the main window only: the quick-add window has no say in it.
+  ipcMain.handle(CHANNELS.menuState, (e, raw: unknown) => {
+    const main = d.mainWindow();
+    if (!d.fromApp(e) || !main || main.isDestroyed() || e.sender !== main.webContents) return;
+    d.setMenuState(parseMenuState(raw));
   });
   ipcMain.handle(CHANNELS.quickAddResize, (e, height: unknown) => {
     const quick = d.quickWindow();

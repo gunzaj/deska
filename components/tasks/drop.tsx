@@ -36,7 +36,7 @@ export function useTaskDrop(target: DropTarget) {
       const out = dropOutcome(task, names, target, today);
       if (!out) return;
       const res = await update(task.id, out.patch);
-      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", run: () => void update(task.id, out.undo) } });
+      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(task.id, out.undo), redo: () => void update(task.id, out.patch) } });
     },
   };
   return { over, handlers };

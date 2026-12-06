@@ -1,0 +1,85 @@
+/*
+ * The window (DESIGN-PASS-2 §5.1): what changes while Deska is not the key
+ * window, and the title bar the Mac app draws itself. Imported last and
+ * outside any layer, so these win over the utilities on the same elements.
+ */
+
+/* Not the key window: selections and the focused-row bar go grey, sidebar icons go neutral, as in every Mac app. */
+html[data-window-active="false"] ::selection {
+  background: var(--selection-inactive);
+}
+
+html[data-window-active="false"] :is([data-peeked], [data-picked]) {
+  background: var(--selection-inactive) !important;
+}
+
+html[data-window-active="false"] [data-focus-bar] {
+  background: var(--fg-faint);
+}
+
+html[data-window-active="false"] [data-app-sidebar] svg {
+  color: var(--fg-faint);
+}
+
+/*
+ * The Mac window. `data-desktop="mac"` is on <html> from the first byte (the
+ * app's own server renders it), so the frame never jumps after load. The
+ * window has a hidden title bar and the sidebar material behind the page:
+ * - the sidebar is see-through over it and runs to the top of the window,
+ *   with room for the traffic lights;
+ * - the content fills the rest, opaque, with no card around it;
+ * - the top 52 px (sidebar top and tab strip) drags the window; controls in it do not.
+ */
+html[data-desktop="mac"] {
+  --titlebar-h: 52px;
+  --traffic-lights-w: 84px;
+  --material-sidebar: transparent; /* solid again under Reduce Transparency: accessibility.css */
+  --tab-strip-h: var(--titlebar-h) !important; /* the side panels start below the strip */
+}
+
+html[data-desktop="mac"]:has([data-app-shell]) body {
+  background: var(--material-sidebar);
+}
+
+html[data-desktop="mac"] [data-window-drag] {
+  -webkit-app-region: drag;
+}
+
+html[data-desktop="mac"] [data-window-drag] :is(button, a, input, select, textarea, [role="tab"], [role="button"], [draggable="true"]) {
+  -webkit-app-region: no-drag;
+}
+
+html[data-desktop="mac"] [data-titlebar-space] {
+  display: block;
+  height: var(--titlebar-h);
+}
+
+html[data-desktop="mac"] [data-app-content] {
+  padding: 0;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+
+html[data-desktop="mac"] [data-app-content] > main {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html[data-desktop="mac"] [data-tab-strip] {
+  display: flex;
+  height: var(--titlebar-h);
+  align-items: center;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+/* Without the sidebar the traffic lights sit over the content's top row: it starts after them. */
+html[data-desktop="mac"] [data-app-shell][data-sidebar="hidden"] [data-app-content] {
+  border-left: 0;
+}
+
+html[data-desktop="mac"] [data-app-shell][data-sidebar="hidden"] [data-tab-strip],
+html[data-desktop="mac"] [data-mobile-bar] {
+  padding-left: var(--traffic-lights-w);
+}

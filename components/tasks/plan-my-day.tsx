@@ -185,7 +185,7 @@ export function PlanMyDay() {
       markOutcome(plan?.id ?? null, "accepted");
       const undo: PatchTaskInput = { dueDate: task.dueDate, dueTime: task.dueTime, ...(task.dueTz ? { tz: task.dueTz } : {}) };
       const label = dueLabel(next.dueDate, today).text;
-      toast({ message: `Moved “${task.title}” to ${label}${next.dueTime ? ` ${next.dueTime}` : ""}`, action: { label: "Undo", run: () => void update(task.id, undo) } });
+      toast({ message: `Moved “${task.title}” to ${label}${next.dueTime ? ` ${next.dueTime}` : ""}`, action: { label: "Undo", name: "Reschedule Task", run: () => void update(task.id, undo), redo: () => void update(task.id, patch) } });
     },
     [plan, markOutcome, update, toast, today, tz],
   );
@@ -196,7 +196,7 @@ export function PlanMyDay() {
       const created = await create({ title: row.title, links: [row.number] });
       if (!created) return; // the store's error banner says why
       markOutcome(plan?.id ?? null, "accepted");
-      toast({ message: `Added “${row.title}” to tasks`, action: { label: "Undo", run: () => void remove(created.id) } });
+      toast({ message: `Added “${row.title}” to tasks`, action: { label: "Undo", name: "Add to Tasks", run: () => void remove(created.id) } });
     },
     [create, markOutcome, plan, remove, toast],
   );

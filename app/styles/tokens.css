@@ -42,6 +42,7 @@
   --brand-text: light-dark(#1e5736, #83e7af); /* contentBrand */
   --brand-soft: light-dark(#60e19833, #0fbd5924); /* elementFillBrandSofter */
   --brand-border: light-dark(#36ab66, #45b374); /* borderBrand */
+  --selection-inactive: light-dark(#1f2c4724, #ffffff24); /* a selection while Deska is not the key window: grey in every colour theme (window.css) */
   --brand-dark: light-dark(#062d16, #142e22); /* surfaceFillBrandDark */
   --ok: light-dark(#1f8a4c, #4cc38a); /* done and success, as a fill: the sprint bar, a completed check. Never an action (that is --brand) and never a zero count */
   --critical: light-dark(#82262c, #fea9af); /* contentCritical */

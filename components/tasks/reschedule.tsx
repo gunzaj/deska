@@ -27,7 +27,7 @@ export function RescheduleChip({ task, today, now }: { task: Task & { dueDate: s
     const out = reschedule(task, date, today, tz);
     if (!out) return;
     const res = await update(task.id, out.patch);
-    if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", run: () => void update(task.id, out.undo) } });
+    if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", name: "Reschedule Task", run: () => void update(task.id, out.undo), redo: () => void update(task.id, out.patch) } });
   };
 
   return (

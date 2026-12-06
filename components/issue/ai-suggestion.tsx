@@ -27,6 +27,15 @@ import { useToast } from "../ui/toast";
 /** The free key in triage mode (SPEC §4.9, AI1): asks for a suggestion for the issue on screen. */
 export const AI_TRIAGE_EVENT = "deska:ai-triage";
 
+/** A suggestion asked for by issue number, kept for a moment in case that issue's section is not on screen yet. */
+let wanted: { number: number; at: number } | null = null;
+const WANTED_MS = 5000;
+/** Ask for a suggestion on this issue: now when its section is loaded, else as soon as it is (Issue › Suggest Labels and Priority). */
+export function requestAiTriage(number: number) {
+  wanted = { number, at: Date.now() };
+  window.dispatchEvent(new CustomEvent(AI_TRIAGE_EVENT, { detail: { number } }));
+}
+
 type Suggestion = {
   /** The `ai_results` id, null without a database (demo and tests). */
   id: string | null;
@@ -119,11 +128,25 @@ export function IssueAiSuggestion({ number }: { number: number }) {
   // The free key in triage mode asks the same thing as the button (AI1).
   const runRef = useRef(run);
   runRef.current = run;
+  const loaded = view != null;
   useEffect(() => {
-    const onRun = () => void runRef.current();
+    const onRun = (e: Event) => {
+      // Triage mode's free key asks whichever issue is shown; the menu asks for one by number.
+      const asked = (e as CustomEvent<{ number?: number } | null>).detail?.number;
+      if (asked != null) {
+        if (asked !== number || !loaded) return;
+        wanted = null;
+      }
+      void runRef.current();
+    };
     window.addEventListener(AI_TRIAGE_EVENT, onRun);
+    // Asked for while this section was still loading.
+    if (loaded && wanted?.number === number && Date.now() - wanted.at < WANTED_MS) {
+      wanted = null;
+      void runRef.current();
+    }
     return () => window.removeEventListener(AI_TRIAGE_EVENT, onRun);
-  }, []);
+  }, [number, loaded]);
 
   const fromJob: Suggestion | null =
     job?.state === "done" && job.result != null

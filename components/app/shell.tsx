@@ -16,6 +16,7 @@ import { DefaultScopeProvider } from "./team-scope";
 import { NotificationsProvider } from "../tasks/notifications";
 import { TasksProvider } from "../tasks/store";
 import { useAppData } from "./provider";
+import { CommandCenter } from "./commands";
 import { CommandPalette } from "./palette";
 import { PanelDismiss } from "./panel-dismiss";
 import { GlobalShortcuts } from "./shortcuts";
@@ -31,6 +32,8 @@ import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
  */
 export function AppShell({ children, savedTabs = null, persistTabs = false }: { children: ReactNode; savedTabs?: unknown; persistTabs?: boolean }) {
   const [drawer, setDrawer] = useState(false);
+  // View › Hide Sidebar (⌃⌘S). Kept for this window's life; DP4 remembers it across launches.
+  const [sidebarShown, setSidebarShown] = useState(true);
   const path = usePathname();
   const tasksOnly = useTasksOnly();
   useEffect(() => setDrawer(false), [path]);
@@ -44,17 +47,21 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
             <SnoozeProvider>
             <DefaultScopeProvider>
             <WatchProvider>
-            <div className="flex h-dvh overflow-hidden">
-              <aside className="hidden w-[232px] shrink-0 md:block">
-                <Sidebar />
+            <div className="flex h-dvh overflow-hidden" data-app-shell data-sidebar={sidebarShown ? "shown" : "hidden"}>
+              <aside className={`hidden w-[232px] shrink-0 flex-col ${sidebarShown ? "md:flex" : ""}`} data-app-sidebar>
+                {/* The Mac window's title bar runs through here: room for the traffic lights, and a place to drag the window by. */}
+                <div aria-hidden data-titlebar-space data-window-drag className="hidden shrink-0" />
+                <div className="min-h-0 flex-1">
+                  <Sidebar />
+                </div>
               </aside>
 
               <MobileDrawer open={drawer} onClose={() => setDrawer(false)}>
                 <Sidebar onNavigate={() => setDrawer(false)} />
               </MobileDrawer>
 
-              <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-                <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
+              <div className={`flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 ${sidebarShown ? "" : "md:pl-2"}`} data-app-content>
+                <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden" data-mobile-bar data-window-drag>
                   <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
                     <Icon name="sidebar" size={16} />
                   </button>
@@ -74,6 +81,7 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
                 <IssuePeek />
                 <TaskPeek />
                 <PanelDismiss />
+                <CommandCenter sidebarShown={sidebarShown} onToggleSidebar={() => setSidebarShown((s) => !s)} />
               </Suspense>
               <ComposeTask />
               <CreateIssue />

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dueLabel, type DueTone } from "@/lib/tasks/dates";
 import { PRIORITIES, type Priority, type Recurrence } from "@/lib/tasks/model";
 import { Icon } from "../icons";
@@ -166,9 +166,12 @@ export function DueInput({
   today,
   now,
   done,
+  openOn,
 }: {
   value: Due;
   onChange: (patch: Partial<Due>) => void;
+  /** A window event that opens the scheduler (the task panel: Task › Schedule › Pick Date…). */
+  openOn?: string;
   /** The viewer's day and time, where the caller has its own clock; else the shared one. */
   today?: string;
   now?: string;
@@ -178,6 +181,12 @@ export function DueInput({
   const day = today ?? clock.today;
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!openOn) return;
+    const show = () => setOpen(true);
+    window.addEventListener(openOn, show);
+    return () => window.removeEventListener(openOn, show);
+  }, [openOn]);
   const { date, time, recurrence } = value;
   const label = date ? dueLabel(date, day) : null;
   const late = label?.tone === "today" && time != null && time < (now ?? clock.now);

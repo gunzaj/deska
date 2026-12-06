@@ -113,7 +113,7 @@ function TriageWalk() {
     if (!issue) return;
     setSnoozing(false);
     void snooze(issue.nodeId, until);
-    toast({ message: `Snoozed #${issue.number} until ${formatDate(until)}`, action: { label: "Undo", run: () => void unsnooze(issue.nodeId) } });
+    toast({ message: `Snoozed #${issue.number} until ${formatDate(until)}`, action: { label: "Undo", name: "Snooze Issue", run: () => void unsnooze(issue.nodeId) } });
     go(1);
   };
 

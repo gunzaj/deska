@@ -47,7 +47,6 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   // Delete from the panel.
   await row.getByRole("button", { name: title, exact: true }).click();
   await panel.getByRole("button", { name: "Delete task" }).click();
-  await page.getByRole("dialog", { name: "Delete task" }).getByRole("button", { name: "Delete" }).click();
   await expect(row).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(title)).toHaveCount(0);

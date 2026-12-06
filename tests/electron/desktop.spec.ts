@@ -33,21 +33,14 @@ test.describe("desktop app", () => {
     );
 
   /**
-   * Closes every window; the app keeps running (SPEC §4.6). Playwright's Electron driver
-   * (not the app: an empty Electron app with a no-op `window-all-closed` does the same)
-   * lets the process exit a few seconds after the last window closed, so no test waits
-   * with zero windows; the "no window" case is checked by hand (Maintainer to-do).
+   * Closes the main window as the red button does. It is hidden, not destroyed
+   * (design pass 2, §5.1), so the app keeps a window and Playwright's driver
+   * keeps the process: tabs, scroll and panels are there when it comes back.
    */
-  const closeAllWindows = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()));
-
-  /** Opens the main window again, as a Dock click does. */
-  async function reopen(app: ElectronApplication): Promise<Page> {
-    const next = app.waitForEvent("window");
-    await app.evaluate(({ app: a }) => a.emit("activate"));
-    const page = await next;
-    await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\//, { timeout: 60_000 });
-    return page;
-  }
+  const closeMainWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isAlwaysOnTop()).forEach((w) => w.close()));
+  /** The main window: its page's id and whether it is on screen. */
+  const mainWindows = (app: ElectronApplication) =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => !w.isAlwaysOnTop()).map((w) => ({ contents: w.webContents.id, visible: w.isVisible() })));
 
   test("D12: the global shortcut opens the floating quick add; Enter saves and closes, Esc closes", async () => {
     const { app, win, origin } = await launch(userData, github);
@@ -87,18 +80,17 @@ test.describe("desktop app", () => {
     }
   });
 
-  test("D12: launching Deska again with no window open brings one back (second-instance)", async () => {
+  test("D12: launching Deska again with the window closed brings it back (second-instance)", async () => {
     const { app, win, origin } = await launch(userData, github);
     try {
       await connect(win, origin);
-      await closeAllWindows(app);
-      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 15_000 }).toBe(0);
+      const [before] = await mainWindows(app);
+      await closeMainWindow(app);
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: false }]);
       // What macOS sends when the app is launched a second time.
-      const next = app.waitForEvent("window");
       await app.evaluate(({ app: a }) => a.emit("second-instance"));
-      const page = await next;
-      await page.waitForURL(/^http:\/\/127\.0\.0\.1:\d+\//, { timeout: 60_000 });
-      expect((await api(page, "GET", "/api/tasks")).status).toBe(200);
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: true }]);
+      expect((await api(win, "GET", "/api/tasks")).status).toBe(200);
     } finally {
       await app.close();
     }
@@ -238,15 +230,67 @@ test.describe("desktop app", () => {
     }
   });
 
-  test("D12: closing the window keeps Deska running; the Dock click brings a window back", async () => {
+  test("closing the window hides it and keeps Deska running; the Dock click and ⌘0 bring the same window back as it was", async () => {
     const { app, win, origin } = await launch(userData, github);
     try {
       await connect(win, origin);
-      await closeAllWindows(app);
-      await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), { timeout: 15_000 }).toBe(0);
-      // The server is still answering: main talks to it, the window is gone.
-      const page = await reopen(app);
-      expect((await api(page, "GET", "/api/tasks")).status).toBe(200);
+      // Something to find again: a second tab, on Today.
+      await win.goto(`${origin}/tasks/today`);
+      const [before] = await mainWindows(app);
+      await closeMainWindow(app);
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: false }]);
+      // The server is still answering, and the page was not thrown away.
+      expect((await api(win, "GET", "/api/tasks")).status).toBe(200);
+
+      // A Dock click.
+      await app.evaluate(({ app: a }) => a.emit("activate"));
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: true }]);
+      expect(win.url()).toBe(`${origin}/tasks/today`);
+
+      // ⌘W on the last tab is the page's window.close(): hidden again, the same page.
+      await win.evaluate(() => window.close());
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: false }]);
+      // Window › Deska (⌘0).
+      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("show-window")!.click());
+      await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: true }]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the window says when it is not the key window, and the page greys its selection", async () => {
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      const emit = (event: "blur" | "focus") => app.evaluate(({ BrowserWindow }, name) => BrowserWindow.getAllWindows().find((w) => !w.isAlwaysOnTop())!.emit(name), event);
+      await emit("blur");
+      await expect(win.locator("html")).toHaveAttribute("data-window-active", "false");
+      await emit("focus");
+      await expect(win.locator("html")).toHaveAttribute("data-window-active", "true");
+    } finally {
+      await app.close();
+    }
+  });
+
+  test("the menu bar has every menu, follows what is focused, and a menu item runs in the page", async () => {
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      const menu = <T>(read: string) => app.evaluate(({ Menu }, body) => new Function("menu", `return ${body}`)(Menu.getApplicationMenu()) as T, read);
+      expect(await menu<string[]>("menu.items.map((i) => i.label)")).toEqual(["Deska", "File", "Edit", "View", "Go", "Issue", "Task", "Window", "Help"]);
+      // A packaged build has no Reload; this is a staged dev build, so only the role list is checked in the unit test.
+      await win.goto(`${origin}/issues`);
+      await expect(win.getByText("Bug: crash on start")).toBeVisible({ timeout: 60_000 });
+      // Nothing focused: the Issue menu is greyed.
+      await expect.poll(() => menu<boolean>('menu.getMenuItemById("issue.open").enabled')).toBe(false);
+      await win.locator("body").press("j");
+      await expect.poll(() => menu<boolean>('menu.getMenuItemById("issue.open").enabled')).toBe(true);
+      // This build never writes to GitHub: the write items stay greyed.
+      expect(await menu<boolean>('menu.getMenuItemById("issue.assign").enabled')).toBe(false);
+
+      // Go › Today runs in the page.
+      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("go:today")!.click());
+      await win.waitForURL(`${origin}/tasks/today`, { timeout: 30_000 });
     } finally {
       await app.close();
     }

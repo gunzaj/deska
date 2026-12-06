@@ -124,7 +124,7 @@ function TaskList({ def }: { def: ViewDef }) {
     if (!moved) return;
     const undo: PatchTaskInput = { position: moved.position, ...(patch.sectionId !== undefined ? { sectionId: moved.sectionId } : {}) };
     void update(moved.id, patch).then((res) => {
-      if (res) toast({ message: `Moved “${moved.title}”`, action: { label: "Undo", run: () => void update(moved.id, undo) } });
+      if (res) toast({ message: `Moved “${moved.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(moved.id, undo), redo: () => void update(moved.id, patch) } });
     });
   };
 
@@ -174,7 +174,7 @@ function TaskList({ def }: { def: ViewDef }) {
     const beyond = list[i + 2 * dir];
     const position = beyond ? (target.position + beyond.position) / 2 : target.position + dir;
     void update(t.id, { position }).then((res) => {
-      if (res) toast({ message: `Moved “${t.title}”`, action: { label: "Undo", run: () => void update(t.id, { position: t.position }) } });
+      if (res) toast({ message: `Moved “${t.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(t.id, { position: t.position }), redo: () => void update(t.id, { position }) } });
     });
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(t.id)}"]`)?.focus());
   };

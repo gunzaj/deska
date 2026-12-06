@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./styles/themes.css";
 @import "./styles/accessibility.css";
+@import "./styles/window.css";
 
 html,
 body {

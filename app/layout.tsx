@@ -1,6 +1,7 @@
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
+import { WindowActive } from "@/components/app/window-active";
 import { readColorTheme, readTheme } from "@/lib/settings";
 
 export const metadata: Metadata = {
@@ -21,9 +22,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // relaunch (the window's origin, and with it localStorage, changes each time).
   await connection();
   const [theme, colorTheme] = await Promise.all([readTheme(), readColorTheme()]);
+  // The Mac app draws its own title bar (DESIGN-PASS-2 §5.1). Its pages come from
+  // the app's own server on the same machine, so the server knows the frame.
+  const desktop = process.env.DESKA_DESKTOP === "1" && process.platform === "darwin" ? "mac" : undefined;
   return (
-    <html lang="en" data-theme={theme === "system" ? undefined : theme} data-color-theme={colorTheme === "default" ? undefined : colorTheme}>
-      <body>{children}</body>
+    <html lang="en" data-theme={theme === "system" ? undefined : theme} data-color-theme={colorTheme === "default" ? undefined : colorTheme} data-desktop={desktop}>
+      <body>
+        <WindowActive />
+        {children}
+      </body>
     </html>
   );
 }

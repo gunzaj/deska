@@ -345,6 +345,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         message: recurring ? `Completed “${task.title}”, next on ${res.task.dueDate}` : `Completed “${task.title}”`,
         action: {
           label: "Undo",
+          name: "Complete Task",
+          // A plain task can be completed again; a repeating one moved on, and a cascade asked a question.
+          ...(!recurring && cascade === undefined ? { redo: () => void update(task.id, { completed: true }) } : {}),
           run: async () => {
             if (recurring) {
               if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
@@ -391,7 +394,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const ok = await send<{ ok: true }>(`/api/tasks/${id}`, { method: "DELETE" }, "delete task");
       // Put back only what was removed, keeping anything that changed meanwhile.
       if (!ok) setTasks((prev) => [...prev, ...gone.filter((g) => !prev.some((t) => t.id === g.id))]);
-      else toast({ message: `Deleted “${title}”`, action: { label: "Undo", run: () => void restore(id) } });
+      else toast({ message: `Deleted “${title}”`, action: { label: "Undo", name: "Delete Task", run: () => void restore(id) } });
       return Boolean(ok);
     },
     [send, toast, restore],

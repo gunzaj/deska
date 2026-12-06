@@ -75,6 +75,7 @@ import { DefaultScopeChip, useDefaultScopeApplies } from "../app/default-scope-c
 import { useDefaultScope } from "../app/team-scope";
 import { useNarrow } from "../app/use-narrow";
 import { openPicker } from "../issue/field-picker";
+import { setListTarget } from "@/lib/client/command-target";
 import { useToast } from "../ui/toast";
 import { SaveViewDialog } from "./save-view-dialog";
 import { useListKeyboard } from "./use-list-keyboard";
@@ -253,6 +254,13 @@ export function Explorer({
   const searchRef = useRef<HTMLInputElement>(null);
   const open = useCallback((i: ClientIssue) => openIssue(i.number), [openIssue]);
 
+  // What the menu bar and the ⌘ shortcuts act on (DESIGN-PASS-2 §5.2).
+  const focusedIssue = useMemo(() => order.find((r) => r.key === focusedKey)?.issue ?? null, [order, focusedKey]);
+  useEffect(() => {
+    setListTarget({ focused: focusedIssue, selected: selectable ? selectedIssues : [] });
+  }, [focusedIssue, selectable, selectedIssues]);
+  useEffect(() => () => setListTarget(null), []);
+
   useListKeyboard({
     order,
     focusedKey,
@@ -414,6 +422,7 @@ export function Explorer({
           }}
           placeholder="Search title or #number"
           aria-label="Search issues"
+          data-list-search
           className="min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
         />
         {q ? (

@@ -366,7 +366,7 @@ function Strip({ store }: { store: Store }) {
   };
 
   return (
-    <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip>
+    <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip data-window-drag>
       <HistoryButtons store={store} s={s} />
       {many && (
       <div

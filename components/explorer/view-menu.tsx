@@ -134,6 +134,7 @@ export function ViewActions({
             message: `Deleted view “${view.name}”`,
             action: {
               label: "Undo",
+              name: "Delete View",
               run: async () => {
                 if (await restoreView(view.id)) router.push(`/views/${view.id}`);
               },

@@ -15,6 +15,7 @@ import { moveHomePanel, type HomePanel, type HomeSize } from "@/lib/tasks/model"
 import { useConnection } from "../app/connection";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
+import { useAiReady } from "../ai/use-ai-ready";
 import { useTasksOnly } from "../app/tasks-only";
 import { useDefaultScope } from "../app/team-scope";
 import { Icon } from "../icons";
@@ -37,22 +38,6 @@ const SPAN: Record<HomeSize, string> = {
   wide: "min-[900px]:col-span-8",
   full: "min-[900px]:col-span-12",
 };
-
-/** Whether AI may run: "Plan my day" is hidden while it is off. A local read; nothing is sent to a model. */
-function useAiReady(): boolean {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch("/api/ai/status", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<{ ready: boolean }>) : null))
-      .then((s) => live && setReady(Boolean(s?.ready)))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, []);
-  return ready;
-}
 
 export function HomePage() {
   const router = useRouter();

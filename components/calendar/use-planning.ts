@@ -75,7 +75,7 @@ export function usePlanning({ day, tz, today, onDay }: { day: string; tz: string
       if (!out) return false;
       const res = await update(task.id, out.patch);
       // The toast is a polite live region: it is also what a screen reader hears.
-      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", run: () => void update(task.id, out.undo) } });
+      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", name: "Plan Task", run: () => void update(task.id, out.undo), redo: () => void update(task.id, out.patch) } });
       return Boolean(res);
     },
     [update, toast],
@@ -122,7 +122,7 @@ export function usePlanning({ day, tz, today, onDay }: { day: string; tz: string
       }
       const before: MeetingRef[] = task.meetings.map(({ removed: _r, ...m }) => m);
       void update(task.id, { meetings: [...before, meetingRefOf(event)] }).then((res) => {
-        if (res) toast({ message: `Linked “${task.title}” to ${title}`, action: { label: "Undo", run: () => void update(task.id, { meetings: before }) } });
+        if (res) toast({ message: `Linked “${task.title}” to ${title}`, action: { label: "Undo", name: "Link to Meeting", run: () => void update(task.id, { meetings: before }) } });
       });
     },
     toggle: (task) => void toggleComplete(task),

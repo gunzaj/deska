@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, Notification, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
@@ -15,6 +15,7 @@ import { aboutDetails, parseBuildInfo, RELEASES_URL, type BuildInfo } from "./ab
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { textContextMenu } from "./context-menu";
 import { menuTemplate } from "./menu";
+import { DEFAULT_MENU_STATE, isMenuCommand, parseCommandArg, type Appearance, type MenuCommand, type MenuState } from "./menu-state";
 import { classifyUrl, historyStepOf, opensExternally, requestAllowed } from "./navigation";
 import { parseDesktopPrefs } from "./prefs";
 import { actionRequest } from "./reminder-notification";
@@ -24,6 +25,7 @@ import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
 import { startServerProcess, waitForServer, type Server } from "./server-process";
+import { parseAppearance, windowChrome } from "./window-chrome";
 import { MIN_WINDOW_SIZE, nextWindowState, parseWindowState, placeWindow } from "./window-state";
 
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
@@ -51,6 +53,8 @@ let earlyActivation = false;
 let launchSecret = "";
 let mainWindow: BrowserWindow | null = null;
 let quitting = false;
+/** Quit was asked for (⌘Q, the Dock, a shutdown): from here a window's close really closes it. */
+let appQuitting = false;
 
 function log(msg: string) {
   console.log(`deska: ${msg}`);
@@ -110,8 +114,83 @@ function historyStep(dir: 1 | -1, from: HistoryStepSource) {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(CHANNELS.historyStep, dir, from);
 }
 
+// --- the menu bar (DESIGN-PASS-2 §5.2) ----------------------------------------
+
+/** What the main window's page last said applies: the menu's enabled, checked and named items. */
+let menuState: MenuState = DEFAULT_MENU_STATE;
+/** A command chosen while there was no window: it runs once the new window's page is listening. */
+let pendingCommand: { command: MenuCommand; arg?: string } | null = null;
+const HELP_URLS = { guide: "https://github.com/gunzaj/deska#readme", releases: RELEASES_URL, report: "https://github.com/gunzaj/deska/issues/new" } as const;
+
+/** Ask the main window's page to run a command, bringing the window up first. */
+function runInPage(command: MenuCommand, arg?: string) {
+  if (!server || !booted || !isMenuCommand(command)) return;
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    pendingCommand = { command, arg: parseCommandArg(arg) };
+    createWindow(server.origin);
+    return;
+  }
+  showMainWindow();
+  mainWindow.webContents.send(CHANNELS.menuCommand, command, parseCommandArg(arg));
+}
+
 function installMenu() {
-  Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ appName: app.name, isPackaged: app.isPackaged, showAbout, historyStep: (dir) => historyStep(dir, "menu") })));
+  Menu.setApplicationMenu(
+    Menu.buildFromTemplate(
+      menuTemplate({
+        appName: app.name,
+        isPackaged: app.isPackaged,
+        state: menuState,
+        quickAddShortcut: shortcutActive ? prefs.shortcut : "",
+        showAbout,
+        historyStep: (dir) => historyStep(dir, "menu"),
+        run: runInPage,
+        quickAdd: openQuickAdd,
+        showWindow: () => showMainWindow(),
+        showBackups: () => void shell.openPath(path.join(app.getPath("userData"), DEV ? "backups-dev" : "backups")),
+        openHelp: (page) => void shell.openExternal(HELP_URLS[page]),
+      }),
+    ),
+  );
+}
+
+/** Focus moves from row to row many times a second: the menu is rebuilt once things settle. */
+let menuTimer: NodeJS.Timeout | null = null;
+function scheduleMenu() {
+  if (menuTimer) return;
+  menuTimer = setTimeout(() => {
+    menuTimer = null;
+    installMenu();
+  }, 40);
+}
+
+// The appearance chosen in the app (View › Appearance), kept in its own small
+// file so the next launch opens in it: main has no database to read it from.
+const appearanceFile = () => path.join(app.getPath("userData"), "appearance.json");
+let appearance: Appearance = "system";
+
+/** Native menus, alerts, the title bar and the sidebar material follow the app's own Light/Dark setting. */
+function applyAppearance(next: Appearance, save: boolean) {
+  appearance = next;
+  nativeTheme.themeSource = next;
+  if (!save) return;
+  try {
+    writeAtomic(appearanceFile(), JSON.stringify({ appearance: next }));
+  } catch (e) {
+    log(`could not save the appearance: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+function setMenuState(next: MenuState) {
+  menuState = next;
+  if (next.appearance !== appearance) applyAppearance(next.appearance, true);
+  scheduleMenu();
+  // The page pushes its state once its command listener is in place.
+  if (pendingCommand && mainWindow && !mainWindow.isDestroyed()) {
+    const { command, arg } = pendingCommand;
+    pendingCommand = null;
+    mainWindow.webContents.send(CHANNELS.menuCommand, command, arg);
+  }
 }
 
 /**
@@ -324,6 +403,7 @@ function createWindow(origin: string, pathname = "/") {
     minHeight: MIN_WINDOW_SIZE.height,
     title: "Deska",
     show: false,
+    ...windowChrome(appearance, nativeTheme.shouldUseDarkColors, process.platform),
     webPreferences: webPreferences(),
   });
   if (place.maximized) win.maximize();
@@ -331,6 +411,22 @@ function createWindow(origin: string, pathname = "/") {
   rememberWindow(win);
   lockDown(win.webContents, origin);
   win.once("ready-to-show", () => win.show());
+  // The red button and ⌘W on the last tab hide the window instead of destroying
+  // it: tabs, scroll positions and open panels are as they were when the Dock
+  // icon or ⌘0 brings it back. Quit still quits.
+  win.on("close", (e) => {
+    if (appQuitting || quitting) return;
+    e.preventDefault();
+    hideWindow(win);
+  });
+  // Selections go grey while another app or window is in front (§5.1).
+  const sendActive = (active: boolean) => {
+    if (!win.isDestroyed()) win.webContents.send(CHANNELS.windowActive, active);
+  };
+  win.on("focus", () => sendActive(true));
+  win.on("blur", () => sendActive(false));
+  // A page that loads while another app is in front starts out inactive.
+  win.webContents.on("did-finish-load", () => sendActive(win.isFocused()));
   // A mouse's Back/Forward buttons that the page never sees as button presses.
   win.on("swipe", (_e, direction) => {
     const dir = historyStepOf("swipe", direction);
@@ -343,10 +439,21 @@ function createWindow(origin: string, pathname = "/") {
     historyStep(dir, "gesture");
   });
   win.on("closed", () => {
-    if (mainWindow === win) mainWindow = null;
+    if (mainWindow !== win) return;
+    mainWindow = null;
+    // Nothing is focused in a window that is gone: the menu goes back to its greyed state.
+    menuState = { ...DEFAULT_MENU_STATE, appearance };
+    scheduleMenu();
   });
   void win.loadURL(`${origin}${pathname}`);
   mainWindow = win;
+}
+
+/** Hides a window. A full-screen window leaves full screen first: hidden as it is, it would leave an empty Space behind. */
+function hideWindow(win: BrowserWindow) {
+  if (!win.isFullScreen()) return win.hide();
+  win.once("leave-full-screen", () => win.hide());
+  win.setFullScreen(false);
 }
 
 // --- desktop settings (SPEC §2.4, §4.6) ----------------------------------------
@@ -525,12 +632,19 @@ function registerIpc() {
     },
     savePrefs,
     desktopState,
-    registerShortcut,
+    // File › Quick Add Task… shows the shortcut: the menu follows a change of it.
+    registerShortcut: () => {
+      const ok = registerShortcut();
+      scheduleMenu();
+      return ok;
+    },
     applyBadge,
     applyLoginItem,
     applyAppIcon,
     backupFolderProblem,
     quickWindow: () => quickWindow,
+    mainWindow: () => mainWindow,
+    setMenuState,
     calendar: () => calendar,
     tokenStore,
     aiKeyStore,
@@ -643,6 +757,7 @@ async function boot() {
   // Opened by "launch at login": stay in the background; the Dock icon opens a window.
   if (earlyActivation || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
   registerShortcut();
+  installMenu();
   applyBadge();
   applyLoginItem();
 }
@@ -673,7 +788,8 @@ app.on("activate", () => {
     earlyActivation = true;
     return;
   }
-  if (!mainWindow && server) createWindow(server.origin);
+  // A Dock click: the hidden window comes back as it was; with none, a new one opens.
+  showMainWindow();
 });
 
 app.on("second-instance", () => {
@@ -687,6 +803,7 @@ app.on("second-instance", () => {
 });
 
 app.on("before-quit", (e) => {
+  appQuitting = true;
   if (quitting || !server) return;
   // Let the server close the database cleanly before the app exits.
   quitting = true;
@@ -713,6 +830,8 @@ app.on("will-quit", () => {
 void app.whenReady().then(async () => {
   if (!primaryInstance) return;
   prefs = loadPrefs();
+  // Before any window or menu: they open in the appearance last chosen in the app.
+  applyAppearance(parseAppearance(readJsonOrQuarantine(appearanceFile())), false);
   applyAppIcon();
   installMenu();
   registerIpc();

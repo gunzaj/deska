@@ -19,6 +19,9 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["⌘", "K"], "Command palette: search issues, pages, actions"],
       [["?"], "Show keyboard shortcuts"],
       [["Q"], "Quick add a task"],
+      [["⌘", "Z"], "Undo the last action (⌘ ⇧ Z does it again)"],
+      [["⌘", "F"], "Search this list"],
+      [["⌃", "⌘", "S"], "Show or hide the sidebar"],
       [["Esc"], "Close dialog / clear search"],
     ],
   },
@@ -41,6 +44,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["⌘", "click"], "Open an issue or page in a background tab (also middle-click)"],
       [["⌘", "⇧", "click"], "Open in a new tab and switch to it"],
+      [["⌘", "T"], "New tab (desktop app)"],
       [["⌘", "W"], "Close tab"],
       [["⌘", "⇧", "T"], "Reopen closed tab"],
       [["⌘", "1", "–", "9"], "Go to tab"],
@@ -51,6 +55,20 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
   {
     title: "Issue lists",
     keys: ISSUE_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]),
+  },
+  {
+    // The Issue menu's shortcuts: they act on the ticked rows, else the open issue, else the focused row.
+    title: "Focused, selected or open issue",
+    keys: [
+      [["⌘", "↵"], "Open in a new tab"],
+      [["⌘", "⇧", "O"], "Open on GitHub"],
+      [["⌘", "⇧", "A"], "Add to Tasks"],
+      [["⌘", "⇧", "M"], "Move to sprint"],
+      [["⌘", "⌥", "C"], "Copy link"],
+      [["⌘", "⇧", "C"], "Copy number"],
+      [["⌘", "⇧", "W"], "Watch, or stop watching"],
+      [["⌘", "⇧", "I"], "Suggest labels and priority (when AI assist is on)"],
+    ],
   },
   {
     title: "Open issue: relationships",
@@ -75,7 +93,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
   },
   {
     title: "Task lists",
-    keys: TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]),
+    keys: [...TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]), [["⌘", "↵"], "Complete the focused or open task"], [["⌘", "⌫"], "Delete the focused or open task (Undo brings it back)"]],
   },
 ];
 

@@ -252,6 +252,7 @@ function AskAnswer({
       open: { title: "Open the task", run: () => openSaved(created.id) },
       action: {
         label: "Undo",
+        name: "Save Answer to Task",
         run: async () => {
           if (await remove(created.id)) setSavedTask(null);
         },
@@ -298,6 +299,7 @@ function AskAnswer({
       open: { title: "Open the checklist", run: () => openSaved(id) },
       action: {
         label: "Undo",
+        name: "Save Checklist",
         // Deleting the parent takes its sub-tasks with it.
         run: async () => {
           if (await remove(id)) setSavedChecklist(null);
