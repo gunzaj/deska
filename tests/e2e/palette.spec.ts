@@ -149,24 +149,27 @@ test("⌘K Customize Home works from another page", async ({ browser }) => {
   await context.close();
 });
 
-test("the palette never copies a local address: no copy action on a page, the GitHub address on an issue", async ({ browser }) => {
+test("the palette never copies a local address: a deska:// link on a page, the GitHub or the Deska link on an issue", async ({ browser }) => {
   const { context, page } = await as(browser, "alice", { permissions: ["clipboard-read", "clipboard-write"] });
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
   await page.goto("/tasks");
   let input = await openPalette(page);
   await input.fill("copy link");
-  // The window's own address is 127.0.0.1 on a port that changes at every launch.
-  await expect(page.getByRole("option", { name: /^Search all issues for/ })).toBeVisible();
-  await expect(page.getByRole("option", { name: /^copy (github )?link/i })).toHaveCount(0);
-  await page.keyboard.press("Escape");
+  // The window's own address is 127.0.0.1 on a port that changes at every launch; the link that lasts is deska:// (DP7).
+  await expect(page.getByRole("option", { name: /^Copy (GitHub|Deska) Link/ })).toHaveCount(0);
+  await page.getByRole("option", { name: "Copy Link to This Page", exact: true }).click();
+  await expect.poll(copied).toBe("deska://page/tasks");
 
   for (const where of ["/issues/102", "/my?issue=102"]) {
     await page.goto(where);
     await expect(page.getByRole("heading", { name: "Bug: crash on start" })).toBeVisible();
-    input = await openPalette(page);
-    await input.fill("copy link");
-    await page.getByRole("option", { name: "Copy link to #102" }).click();
-    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe("https://github.com/acme/widgets/issues/102");
-    await page.evaluate(() => navigator.clipboard.writeText(""));
+    for (const [name, link] of [["Copy GitHub Link to #102", "https://github.com/acme/widgets/issues/102"], ["Copy Deska Link to #102", "deska://issue/102"]]) {
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      input = await openPalette(page);
+      await input.fill("copy link");
+      await page.getByRole("option", { name, exact: true }).click();
+      await expect.poll(copied).toBe(link);
+    }
   }
   await context.close();
 });
