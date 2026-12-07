@@ -18,6 +18,7 @@ describe("parseMenuState", () => {
       task: { done: true },
       tabs: { count: 4, canReopen: true },
       sidebarShown: false,
+      sidebarCollapsed: true,
       appearance: "dark" as const,
       undo: "Complete Task",
       redo: null,

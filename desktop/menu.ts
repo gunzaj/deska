@@ -140,6 +140,8 @@ export function menuTemplate(d: MenuDeps): Item[] {
       label: "View",
       submenu: [
         item(s.sidebarShown ? "Hide Sidebar" : "Show Sidebar", "sidebar.toggle"),
+        // A hidden sidebar comes back as the rail, so the item still says what it will do.
+        item(s.sidebarShown && s.sidebarCollapsed ? "Expand Sidebar" : "Collapse Sidebar to Icons", "sidebar.collapse"),
         item("Customize Sidebar…", "sidebar.customize"),
         SEP,
         { label: "Appearance", submenu: [appearance("system", "System"), appearance("light", "Light"), appearance("dark", "Dark")] },

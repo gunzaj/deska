@@ -220,6 +220,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       ...COLOR_THEMES.filter((t) => t.id !== colorTheme).map(
         (t): Item => ({ id: `act:color-theme:${t.id}`, section: "Actions", label: `Accent: ${t.label}`, keywords: "theme colour color colors palette appearance", icon: ico("sun"), run: () => setColorTheme(t.id) }),
       ),
+      { id: "act:sidebar-rail", section: "Actions", label: "Collapse or Expand Sidebar", keywords: "icons only rail narrow wide navigation", icon: ico("sidebar"), run: () => runCommand("sidebar.collapse") },
+      { id: "act:sidebar-hide", section: "Actions", label: "Hide or Show Sidebar", keywords: "navigation full width", icon: ico("sidebar"), run: () => runCommand("sidebar.toggle") },
       { id: "act:sidebar", section: "Actions", label: "Customize Sidebar…", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
       { id: "act:task", section: "Actions", label: "New Task", keywords: "add new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },

@@ -43,7 +43,7 @@ describe("the menu bar", () => {
     expect(labels(t, "Deska")).toEqual(["About Deska", "Check for Updates…", "―", "Settings…", "―", "services", "―", "hide", "hideOthers", "unhide", "―", "quit"]);
     expect(labels(t, "File")).toEqual(["New Task", "New Issue…", "Quick Add Task…", "―", "New Tab", "Close Tab", "Reopen Closed Tab", "―", "Export…", "Import…", "―", "Show Backups in Finder"]);
     expect(labels(t, "Edit")).toEqual(["Undo", "Redo", "―", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "―", "Copy Link to This Page", "―", "Find", "Find in Deska…", "―", "Spelling and Grammar", "Substitutions", "Speech"]);
-    expect(labels(t, "View")).toEqual(["Hide Sidebar", "Customize Sidebar…", "―", "Appearance", "―", "togglefullscreen"]);
+    expect(labels(t, "View")).toEqual(["Hide Sidebar", "Collapse Sidebar to Icons", "Customize Sidebar…", "―", "Appearance", "―", "togglefullscreen"]);
     expect(labels(t, "Go")).toEqual(["Back", "Forward", "―", "Home", "Today", "Inbox", "Upcoming", "―", "My Issues", "Triage", "Backlog", "Board", "Current Release", "Epics", "Views", "Insights", "―", "Previous Tab", "Next Tab"]);
     expect(labels(t, "Issue")).toEqual(["Open", "Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Set Priority", "Set Status", "Move to Sprint…", "―", "Copy Deska Link", "Copy GitHub Link", "Copy Number", "Watch", "―", "Close Issue…", "Suggest Labels and Priority"]);
     expect(labels(t, "Task")).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Copy Link", "―", "Delete"]);
@@ -150,6 +150,11 @@ describe("the menu bar", () => {
   it("View follows the window: the sidebar's label and the appearance that is on", () => {
     expect(item(withState({ sidebarShown: true }), "sidebar.toggle").label).toBe("Hide Sidebar");
     expect(item(withState({ sidebarShown: false }), "sidebar.toggle").label).toBe("Show Sidebar");
+    // Full or icons only (⌥⌘S). A hidden sidebar comes back as the rail, so the item says Collapse then too.
+    expect(item(withState({ sidebarCollapsed: false }), "sidebar.collapse").label).toBe("Collapse Sidebar to Icons");
+    expect(item(withState({ sidebarCollapsed: true }), "sidebar.collapse").label).toBe("Expand Sidebar");
+    expect(item(withState({ sidebarShown: false, sidebarCollapsed: true }), "sidebar.collapse").label).toBe("Collapse Sidebar to Icons");
+    expect(item(withState({}), "sidebar.collapse").accelerator).toBe("Alt+CmdOrCtrl+S");
     const t = withState({ appearance: "dark" });
     expect(["system", "light", "dark"].map((a) => [item(t, `appearance.set:${a}`).type, item(t, `appearance.set:${a}`).checked])).toEqual([["radio", false], ["radio", false], ["radio", true]]);
   });

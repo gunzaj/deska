@@ -16,6 +16,7 @@ describe("shortcutsFor", () => {
     expect(commands(press("KeyZ", { metaKey: true }))).toEqual(["undo"]);
     expect(commands(press("KeyZ", { metaKey: true, shiftKey: true }))).toEqual(["redo"]);
     expect(commands(press("KeyS", { metaKey: true, ctrlKey: true }))).toEqual(["sidebar.toggle"]);
+    expect(commands(press("KeyS", { metaKey: true, altKey: true }))).toEqual(["sidebar.collapse"]);
   });
 
   it("⌘↩ is two commands: the caller picks by what is focused", () => {

@@ -23,12 +23,14 @@ import { CommandPalette } from "./palette";
 import { PanelDismiss } from "./panel-dismiss";
 import { GlobalShortcuts } from "./shortcuts";
 import { Sidebar } from "./sidebar";
+import { SidebarEdge } from "./sidebar-edge";
 import { StatusBanners } from "./status-banner";
 import { ConnectionBanner, ConnectionProvider } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
 import { WindowTools } from "./window-tools";
 import { initUiState, parseUiState, setUiState, uiState } from "@/lib/client/ui-state";
+import { STANDARD_SIZE, shownWidth, type SidebarSize } from "@/lib/client/sidebar-size";
 import { MainWindowLinks, SettingsWindowLinks, SettingsWindowProvider } from "./settings-window";
 
 /**
@@ -55,9 +57,31 @@ export function AppShell({
   const [drawer, setDrawer] = useState(false);
   // View › Hide Sidebar (⌃⌘S), remembered across launches. The server draws it shown or hidden as saved; a browser reads its own storage once it is up.
   const [sidebarShown, setSidebarShown] = useState(() => !(savedUi != null && parseUiState(savedUi).sidebarHidden));
+  // Its width, and whether it is the rail (icons only): dragged by its edge, View › Collapse Sidebar to Icons (⌥⌘S), kept the same way.
+  const [sidebarSize, setSidebarSize] = useState<SidebarSize>(() => {
+    if (savedUi == null) return STANDARD_SIZE;
+    const saved = parseUiState(savedUi);
+    return { collapsed: saved.sidebarCollapsed, width: saved.sidebarWidth };
+  });
   useEffect(() => {
-    if (savedUi == null && uiState().sidebarHidden) setSidebarShown(false);
+    if (savedUi != null) return;
+    const stored = uiState();
+    if (stored.sidebarHidden) setSidebarShown(false);
+    if (stored.sidebarCollapsed || stored.sidebarWidth != null) setSidebarSize({ collapsed: stored.sidebarCollapsed, width: stored.sidebarWidth });
   }, [savedUi]);
+  /** `done` is false while the edge is still being dragged: drawn, not saved yet. */
+  const resizeSidebar = (next: SidebarSize, done: boolean) => {
+    setSidebarSize(next);
+    if (done) setUiState({ sidebarCollapsed: next.collapsed, sidebarWidth: next.width });
+  };
+  /** Full or icons only. From a hidden sidebar it comes back as the rail: that is what was asked for. */
+  const toggleRail = () => {
+    const collapsed = sidebarShown ? !sidebarSize.collapsed : true;
+    setSidebarSize({ ...sidebarSize, collapsed });
+    setUiState(sidebarShown ? { sidebarCollapsed: collapsed } : { sidebarCollapsed: collapsed, sidebarHidden: false });
+    if (!sidebarShown) setSidebarShown(true);
+  };
+  const rail = sidebarSize.collapsed;
   const toggleSidebar = () =>
     setSidebarShown((shown) => {
       setUiState({ sidebarHidden: shown });
@@ -80,12 +104,13 @@ export function AppShell({
             <WatchProvider>
             <ContextMenuProvider>
             <div className="flex h-dvh overflow-hidden" data-app-shell data-sidebar={sidebarShown ? "shown" : "hidden"}>
-              <aside className={`hidden w-[232px] shrink-0 flex-col ${sidebarShown ? "md:flex" : ""}`} data-app-sidebar>
+              <aside className={`relative hidden shrink-0 flex-col ${sidebarShown ? "md:flex" : ""}`} style={{ width: shownWidth(sidebarSize) }} data-app-sidebar data-sidebar-size={rail ? "rail" : "full"}>
                 {/* The Mac window's title bar runs through here: room for the traffic lights, and a place to drag the window by. */}
                 <div aria-hidden data-titlebar-space data-window-drag className="hidden shrink-0" />
                 <div className="min-h-0 flex-1">
-                  <Sidebar />
+                  <Sidebar rail={rail} onToggleRail={toggleRail} />
                 </div>
+                <SidebarEdge size={sidebarSize} onChange={resizeSidebar} />
               </aside>
 
               <MobileDrawer open={drawer} onClose={() => setDrawer(false)}>
@@ -122,7 +147,7 @@ export function AppShell({
                 <IssuePeek />
                 <TaskPeek />
                 <PanelDismiss />
-                <CommandCenter sidebarShown={sidebarShown} onToggleSidebar={toggleSidebar} />
+                <CommandCenter sidebarShown={sidebarShown} sidebarCollapsed={rail} onToggleSidebar={toggleSidebar} onToggleRail={toggleRail} />
                 <MainWindowLinks />
               </Suspense>
               <ComposeTask />

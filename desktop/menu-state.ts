@@ -27,6 +27,7 @@ export const MENU_COMMANDS = [
   "settings.open",
   // View
   "sidebar.toggle",
+  "sidebar.collapse",
   "sidebar.customize",
   "appearance.set",
   // Go
@@ -124,6 +125,8 @@ export type MenuState = {
   /** Tabs: Close Tab hides the window when one is left; Reopen needs a closed one. */
   tabs: { count: number; canReopen: boolean };
   sidebarShown: boolean;
+  /** The sidebar is the rail (icons only). */
+  sidebarCollapsed: boolean;
   appearance: Appearance;
   /** What Undo and Redo would do ("Complete Task"), or null when there is nothing. */
   undo: string | null;
@@ -148,6 +151,7 @@ export const DEFAULT_MENU_STATE: MenuState = {
   task: null,
   tabs: { count: 1, canReopen: false },
   sidebarShown: true,
+  sidebarCollapsed: false,
   appearance: "system",
   undo: null,
   redo: null,
@@ -207,6 +211,7 @@ export function parseMenuState(raw: unknown): MenuState {
     task: task ? { done: task.done === true } : null,
     tabs: { count: count(tabs.count, 1), canReopen: tabs.canReopen === true },
     sidebarShown: r.sidebarShown !== false,
+    sidebarCollapsed: r.sidebarCollapsed === true,
     appearance: (APPEARANCES as readonly unknown[]).includes(r.appearance) ? (r.appearance as Appearance) : "system",
     undo: label(r.undo),
     redo: label(r.redo),
@@ -250,6 +255,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { command: "find", accelerator: "CmdOrCtrl+F", owner: "page" },
   { command: "palette.open", accelerator: "CmdOrCtrl+K", owner: "page" },
   { command: "sidebar.toggle", accelerator: "Ctrl+Cmd+S", owner: "page" },
+  { command: "sidebar.collapse", accelerator: "Alt+CmdOrCtrl+S", owner: "page" },
   { command: "issue.open", accelerator: "Enter", owner: "list" },
   { command: "issue.openTab", accelerator: "CmdOrCtrl+Enter", owner: "page" },
   { command: "issue.github", accelerator: "Shift+CmdOrCtrl+O", owner: "page" },

@@ -16,12 +16,15 @@ function fakeStorage() {
 
 describe("parseUiState", () => {
   it("keeps what is well formed", () => {
-    const s = { recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true };
+    const s = { recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true, sidebarCollapsed: true, sidebarWidth: 300 };
     expect(parseUiState(s)).toEqual(s);
   });
 
   it("replaces each wrong field with its default", () => {
-    expect(parseUiState({ recent: "101", settingsPage: "../x", homeTab: 5, sidebarHidden: "yes" })).toEqual(DEFAULT_UI_STATE);
+    expect(parseUiState({ recent: "101", settingsPage: "../x", homeTab: 5, sidebarHidden: "yes", sidebarCollapsed: 1, sidebarWidth: "300" })).toEqual(DEFAULT_UI_STATE);
+    // A width outside the limits is pulled inside them; the standard width is stored as none.
+    expect(parseUiState({ sidebarWidth: 5000 }).sidebarWidth).toBe(420);
+    expect(parseUiState({ sidebarWidth: 232 }).sidebarWidth).toBeNull();
     for (const raw of [null, undefined, "x", 5, []]) expect(parseUiState(raw)).toEqual(DEFAULT_UI_STATE);
   });
 
@@ -61,7 +64,7 @@ describe("in the desktop app", () => {
 
   it("starts from what the server stored", () => {
     initUiState({ recent: [101], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true });
-    expect(uiState()).toEqual({ recent: [101], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true });
+    expect(uiState()).toEqual({ recent: [101], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true, sidebarCollapsed: false, sidebarWidth: null });
   });
 
   it("a change shows at once and is saved in one request shortly after", async () => {
@@ -109,7 +112,15 @@ describe("in a browser", () => {
     expect(uiState()).toEqual(DEFAULT_UI_STATE);
     setUiState({ recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true }, send as never);
     expect(send).not.toHaveBeenCalled();
-    expect(uiState()).toEqual({ recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true });
+    expect(uiState()).toEqual({ recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true, sidebarCollapsed: false, sidebarWidth: null });
+    // The sidebar's width and its rail, under keys of their own; the standard width takes its key away.
+    setUiState({ sidebarCollapsed: true, sidebarWidth: 300 });
+    expect(uiState()).toMatchObject({ sidebarCollapsed: true, sidebarWidth: 300 });
+    expect(storage.map.get("deska.sidebar.collapsed")).toBe("1");
+    expect(storage.map.get("deska.sidebar.width")).toBe("300");
+    setUiState({ sidebarCollapsed: false, sidebarWidth: null });
+    expect(uiState()).toMatchObject({ sidebarCollapsed: false, sidebarWidth: null });
+    expect(storage.map.has("deska.sidebar.width")).toBe(false);
     // The keys the app used before, so nothing a browser remembered is lost.
     expect(storage.map.get("deska-recent")).toBe("[101,5]");
     expect(storage.map.get("deska.home.tab")).toBe("upcoming");

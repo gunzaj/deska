@@ -63,6 +63,9 @@ const NavDndContext = createContext<{
   pick: (item: NavItem, pick: RowMenuPick) => void;
 } | null>(null);
 
+/** The sidebar as a rail: icons only, a row's name in its tooltip. */
+const RailContext = createContext(false);
+
 function useNavDnd() {
   const c = useContext(NavDndContext);
   if (!c) throw new Error("sidebar row outside the sidebar");
@@ -85,6 +88,8 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
   const favorite = list === "favorites";
   const labelId = useId();
   const showMenu = useContextMenu();
+  const rail = useContext(RailContext);
+  const count = item.count ?? 0;
   const isProject = item.drop?.kind === "project";
   // An item moves inside its own list, into Favorites, or from Favorites back to its section.
   const accepts = (e: DragEvent) => Boolean(dnd.drag) && isNavDrag(e) && (favorite || list === dnd.drag!.home);
@@ -126,7 +131,9 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         aria-current={active ? "page" : undefined}
         {...(item.drop ? drop.handlers : {})}
         data-drop-target={item.drop?.kind}
-        className={`flex h-7 items-center gap-2 rounded-md px-2 text-dsm font-medium transition-colors ${
+        // The rail has no room for the name: it is the tooltip, with the count.
+        title={rail ? (count > 0 ? `${item.label} (${count.toLocaleString()})` : item.label) : undefined}
+        className={`flex h-7 items-center rounded-md text-dsm font-medium transition-colors ${rail ? "justify-center" : "gap-2 px-2"} ${
           active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"
         } ${item.drop && drop.over ? "ring-2 ring-brand-border bg-brand-soft" : ""} ${dnd.drag?.key === item.key ? "opacity-50" : ""}`}
       >
@@ -135,13 +142,13 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         ) : (
           <span className="grid size-[15px] shrink-0 place-items-center">{item.dot}</span>
         )}
-        <span id={labelId} className="min-w-0 flex-1 truncate">{item.label}</span>
+        <span id={labelId} className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
         {/* The star takes the count's place while the row is hovered. */}
-        {item.count != null && item.count > 0 && (
-          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{item.count.toLocaleString()}</span>
+        {count > 0 && !rail && (
+          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{count.toLocaleString()}</span>
         )}
       </Link>
-      <button
+      {!rail && <button
         type="button"
         onClick={() => dnd.toggle(item.key)}
         aria-pressed={favorite}
@@ -153,7 +160,7 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         className="absolute right-1 top-1 grid size-5 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg focus-visible:opacity-100 group-hover/row:opacity-100"
       >
         <Icon name="star" size={12} fill={favorite ? "currentColor" : "none"} />
-      </button>
+      </button>}
     </div>
   );
 }
@@ -202,6 +209,14 @@ function ArchivedLink({ href, label, color, onNavigate }: { href: string; label:
 /** A sidebar section (Favorites, Tasks, Projects, Labels, GitHub, Views, the dimension): a collapsible heading and its rows. */
 function Section({ title, children, action, first }: { title: string; children: React.ReactNode; action?: React.ReactNode; first?: boolean }) {
   const [open, setOpen] = useState(true);
+  const rail = useContext(RailContext);
+  // The rail has no headings and nothing to fold: a line between the groups.
+  if (rail)
+    return (
+      <div className="mt-2 space-y-px border-t border-line pt-2 first:mt-0 first:border-t-0 first:pt-0" role="group" aria-label={title} data-sidebar-section={title}>
+        {children}
+      </div>
+    );
   return (
     <div className={first ? "" : "mt-3"} role="group" aria-label={title} data-sidebar-section={title}>
       <div className="group flex h-6 items-center px-2">
@@ -226,7 +241,17 @@ function Section({ title, children, action, first }: { title: string; children: 
   );
 }
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function Sidebar({
+  onNavigate,
+  rail = false,
+  onToggleRail,
+}: {
+  onNavigate?: () => void;
+  /** Icons only: Favorites and the pages that have an icon. Projects, labels and the dimension's options are a coloured dot each, so they wait for the full sidebar. */
+  rail?: boolean;
+  /** The header's button: full, or icons only. Absent in the narrow screen's drawer. */
+  onToggleRail?: () => void;
+}) {
   const tasksOnly = useTasksOnly();
   const { data, viewer } = useAppData();
   const { views, taskViews } = useAppViews();
@@ -312,14 +337,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // The GitHub pages need GitHub data: in tasks-only mode they are not shown, starred or not.
   const items = tasksOnly ? taskItems : [...githubItems, ...taskItems];
   const lists = arrangeSidebar(items, layout);
-  const rows = (id: SidebarSection) => lists.sections[id] ?? [];
+  const allRows = (id: SidebarSection) => lists.sections[id] ?? [];
+  const rows = (id: SidebarSection) => (rail ? allRows(id).filter((i) => i.icon) : allRows(id));
 
   // Everything a stored key can still point at, shown now or not (the other mode's pages, archived projects).
   const known = new Set([...taskItems, ...githubItems].map((i) => i.key).concat(projects.map((p) => projectKey(p.id))));
   const exists = (key: string) => known.has(key);
   const shown = () => ({
     favorites: lists.favorites.map((i) => i.key),
-    sections: Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, rows(id).map((i) => i.key)])) as Record<SidebarSection, string[]>,
+    sections: Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, allRows(id).map((i) => i.key)])) as Record<SidebarSection, string[]>,
   });
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<DropAt | null>(null);
@@ -418,17 +444,34 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col px-2.5 pb-2.5 pt-3">
-      <div className="flex items-center gap-2 px-1.5">
-        <Logo size={22} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-dmd font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
-            {tasksOnly ? "Deska" : meta.projectTitle || "Deska"}
-          </p>
-          <p className="truncate text-dxs text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
-            {tasksOnly ? "Tasks" : meta.repo}
-          </p>
-        </div>
+    <RailContext.Provider value={rail}>
+    <div className="flex h-full flex-col px-2.5 pb-2.5 pt-3" data-sidebar-rail={rail ? "" : undefined}>
+      <div className={rail ? "flex flex-col items-center gap-2" : "flex items-center gap-2 px-1.5"}>
+        <span title={rail ? (tasksOnly ? "Deska" : `${meta.projectTitle || "Deska"} · ${meta.repo}`) : undefined} className="shrink-0">
+          <Logo size={22} />
+        </span>
+        {!rail && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-dmd font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
+              {tasksOnly ? "Deska" : meta.projectTitle || "Deska"}
+            </p>
+            <p className="truncate text-dxs text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
+              {tasksOnly ? "Tasks" : meta.repo}
+            </p>
+          </div>
+        )}
+        {onToggleRail && (
+          <button
+            type="button"
+            onClick={onToggleRail}
+            aria-label={rail ? "Expand Sidebar" : "Collapse Sidebar to Icons"}
+            title={`${rail ? "Expand Sidebar" : "Collapse Sidebar to Icons"} (⌥⌘S)`}
+            data-sidebar-rail-button
+            className="grid size-6 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-fg active:bg-active"
+          >
+            <Icon name="sidebar" size={14} />
+          </button>
+        )}
       </div>
 
       <nav
@@ -440,14 +483,17 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         }}
       >
         <NavDndContext.Provider value={dnd}>
-          <Section title="Favorites" first>
-            <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
-              {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
-            </NavList>
-          </Section>
+          {/* The rail shows what has rows to show: no hints, no empty groups. */}
+          {(!rail || lists.favorites.length > 0) && (
+            <Section title="Favorites" first>
+              <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
+                {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
+              </NavList>
+            </Section>
+          )}
 
           {/* The sections in the viewer's own order (Customize). The GitHub ones need GitHub data. */}
-          {sections.filter((x) => !x.hidden && !(tasksOnly && GITHUB_SECTIONS.includes(x.id))).map((x) => blocks[x.id])}
+          {sections.filter((x) => !x.hidden && !(tasksOnly && GITHUB_SECTIONS.includes(x.id)) && (!rail || rows(x.id).length > 0)).map((x) => blocks[x.id])}
         </NavDndContext.Provider>
         <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} hiddenItems={hiddenItems} onShowItem={(key) => void saveHiddenItems(setItemHidden(layout, key, false, exists))} />
         <ProjectDialog open={renameProject != null} onClose={() => setRenameProject(null)} project={projects.find((p) => p.id === renameProject)} />
@@ -456,12 +502,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="mt-2 space-y-1.5 border-t border-line pt-2.5">
         {tasksOnly ? (
-          <Link href="/onboarding" onClick={onNavigate} className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <Link href="/onboarding" onClick={onNavigate} title={rail ? "Connect GitHub" : undefined} className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}>
             <Icon name="plus" size={13} className="text-faint" />
-            <span className="min-w-0 flex-1 truncate">Connect GitHub</span>
+            <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Connect GitHub</span>
           </Link>
         ) : (
-          <SyncChip demo={meta.demo} />
+          <SyncChip demo={meta.demo} rail={rail} />
         )}
         <Link
           href="/settings"
@@ -474,13 +520,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             // The desktop app opens its Settings window; a browser goes to the page last open.
             openSettings(settingsHomePath(uiState().settingsPage));
           }}
-          className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
+          title={rail ? "Settings" : undefined}
+          className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}
         >
           <Icon name="sliders" size={13} className="text-faint" />
-          <span className="min-w-0 flex-1 truncate">Settings</span>
+          <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Settings</span>
         </Link>
       </div>
     </div>
+    </RailContext.Provider>
   );
 }
 
@@ -488,19 +536,38 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
  * The sync chip in its own component: the poll ticks every 30 s, and only this
  * line should re-render then, not the sections and their rows.
  */
-function SyncChip({ demo }: { demo: boolean }) {
+function SyncChip({ demo, rail }: { demo: boolean; rail: boolean }) {
   const { sync, syncNow } = useAppSync();
   // Offline or a refused token: the rows are the cached ones, as of the last sync (§3.3).
   const connectionState = useConnection().status?.state;
   const stale = !demo && (connectionState === "offline" || connectionState === "invalid");
   const syncWarn = demo || sync.needsInitialImport ? null : syncWarning(sync);
+  const line = sync.busy
+    ? "Syncing…"
+    : sync.error
+      ? "Sync failed"
+      : sync.notice
+        ? sync.notice
+        : sync.rateLimited
+          ? "Rate limited"
+          : demo
+            ? "Demo data"
+            : sync.needsInitialImport
+              ? "Importing…"
+              : stale
+                ? `Stale · synced ${longAgo(sync.lastSync)}`
+                : syncWarn === "failing"
+                  ? "Sync failing"
+                  : `Synced ${longAgo(sync.lastSync)}`;
   return (
     <button
       type="button"
       onClick={() => void syncNow()}
       disabled={sync.busy}
       title={
-        sync.error ??
+        // The rail shows the dot alone: its line is said here first.
+        (rail ? `${line}. ` : "") +
+        (sync.error ??
         sync.notice ??
         (sync.needsInitialImport && !demo
           ? "The first import from GitHub hasn't finished"
@@ -508,11 +575,11 @@ function SyncChip({ demo }: { demo: boolean }) {
             ? `Showing cached data from ${sync.lastSync ? new Date(sync.lastSync).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "the last sync"}`
             : syncWarn
               ? syncWarningTitle(sync)
-              : "Sync Now")
+              : "Sync Now"))
       }
       data-sync-chip
       data-sync-stale={stale ? "" : undefined}
-      className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active"
+      className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active ${rail ? "justify-center" : "gap-2 px-2"}`}
     >
       <span
         aria-hidden
@@ -520,26 +587,8 @@ function SyncChip({ demo }: { demo: boolean }) {
           sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-ok" : "bg-faint"
         }`}
       />
-      <span className="min-w-0 flex-1 truncate">
-        {sync.busy
-          ? "Syncing…"
-          : sync.error
-            ? "Sync failed"
-            : sync.notice
-              ? sync.notice
-              : sync.rateLimited
-                ? "Rate limited"
-                : demo
-                  ? "Demo data"
-                  : sync.needsInitialImport
-                    ? "Importing…"
-                    : stale
-                      ? `Stale · synced ${longAgo(sync.lastSync)}`
-                      : syncWarn === "failing"
-                        ? "Sync failing"
-                        : `Synced ${longAgo(sync.lastSync)}`}
-      </span>
-      <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />
+      <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{line}</span>
+      {!rail && <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />}
     </button>
   );
 }

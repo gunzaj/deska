@@ -7,7 +7,7 @@ import { as } from "./helpers";
 
 const unique = (s: string) => `${s} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-type MenuState = { issue: { count: number } | null; task: { done: boolean } | null; undo: string | null; redo: string | null; sidebarShown: boolean; editing: boolean };
+type MenuState = { issue: { count: number } | null; task: { done: boolean } | null; undo: string | null; redo: string | null; sidebarShown: boolean; sidebarCollapsed: boolean; editing: boolean };
 
 /**
  * The menu half of the desktop bridge, as the preload script exposes it: the
@@ -79,6 +79,13 @@ test("Go, Hide Sidebar and Keyboard Shortcuts are commands: from the menu bar, o
   // The same command from the page itself (what a context menu sends).
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "sidebar.toggle" } })));
   await expect(sidebar).toBeVisible();
+  // View › Collapse Sidebar to Icons: the menu hears which of the two it is, for its label.
+  await expect.poll(async () => (await menu.state())?.sidebarCollapsed).toBe(false);
+  await menu.command("sidebar.collapse");
+  await expect(sidebar).toHaveAttribute("data-sidebar-size", "rail");
+  await expect.poll(async () => (await menu.state())?.sidebarCollapsed).toBe(true);
+  await menu.command("sidebar.collapse");
+  await expect(sidebar).toHaveAttribute("data-sidebar-size", "full");
 
   await menu.command("go", "today");
   await expect(page).toHaveURL(/\/tasks\/today$/);

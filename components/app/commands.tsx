@@ -55,7 +55,18 @@ function isTextField(el: EventTarget | null): boolean {
   return !!e && (e.tagName === "INPUT" || e.tagName === "TEXTAREA" || e.tagName === "SELECT" || e.isContentEditable === true);
 }
 
-export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown: boolean; onToggleSidebar: () => void }) {
+export function CommandCenter({
+  sidebarShown,
+  sidebarCollapsed,
+  onToggleSidebar,
+  onToggleRail,
+}: {
+  sidebarShown: boolean;
+  /** The sidebar is the rail: icons only. */
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
+  onToggleRail: () => void;
+}) {
   const router = useRouter();
   const path = usePathname();
   const params = useSearchParams();
@@ -245,6 +256,9 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
         return;
       case "sidebar.toggle":
         onToggleSidebar();
+        return;
+      case "sidebar.collapse":
+        onToggleRail();
         return;
       case "sidebar.customize":
         window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT));
@@ -462,6 +476,7 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
     task: shownTask ? { done: Boolean(shownTask.completedAt) } : null,
     tabs: { count: tabsState?.tabs.length ?? 1, canReopen: (tabsState?.closed.length ?? 0) > 0 },
     sidebarShown,
+    sidebarCollapsed,
     appearance: theme,
     undo: undoName,
     redo: redoName,

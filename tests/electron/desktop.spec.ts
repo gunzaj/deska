@@ -483,6 +483,32 @@ test.describe("desktop app", () => {
     }
   });
 
+  test("the sidebar as a rail: the menu says Expand Sidebar, the traffic lights fit inside it, and a relaunch draws it so", async () => {
+    const first = await launch(userData, github);
+    try {
+      await connect(first.win, first.origin);
+      const saved = first.win.waitForResponse((r) => r.url().endsWith("/api/settings/ui-state") && r.request().postData()?.includes("sidebarCollapsed") === true, { timeout: 30_000 });
+      await first.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("sidebar.collapse")!.click());
+      expect((await saved).status()).toBe(200);
+      const sidebar = first.win.locator("[data-app-sidebar]");
+      await expect(sidebar).toHaveAttribute("data-sidebar-size", "rail");
+      // The traffic lights start 18 px in and are 52 px wide (desktop/window-chrome.ts).
+      expect((await sidebar.boundingBox())!.width).toBeGreaterThanOrEqual(18 + 52);
+      await expect.poll(() => first.app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("sidebar.collapse")!.label)).toBe("Expand Sidebar");
+    } finally {
+      await first.app.close();
+    }
+
+    const second = await launch(userData, github);
+    try {
+      await second.win.goto(`${second.origin}/issues`);
+      await expect(second.win.getByText("Bug: crash on start")).toBeVisible({ timeout: 60_000 });
+      await expect(second.win.locator("[data-app-sidebar]")).toHaveAttribute("data-sidebar-size", "rail");
+    } finally {
+      await second.app.close();
+    }
+  });
+
   test("tasks only: skipping GitHub opens the tasks app, tasks work with no token, it survives a restart, and connecting later switches it off", async () => {
     // No seed, no env target, no token: a first launch that never connects GitHub.
     let session = await launch(userData, github, { seed: "", envTarget: false });
