@@ -27,7 +27,7 @@ import { parseDesktopPrefs } from "./prefs";
 import { actionRequest, reminderOptions, todayInFront } from "./reminder-notification";
 import { secretStore } from "./secrets";
 import { installPermissions } from "./permissions";
-import { accentWatcher, type AccentWatcher } from "./accent";
+import { accentWatcher, checkUntilSettled, type AccentWatcher } from "./accent";
 import { iconFile, iconVariant } from "./app-icon";
 import { LINK_SCHEME, linkInArgv, parseDeepLink, type DeepLink } from "./deep-link";
 import { autoCheck, checkForUpdate, EMPTY_UPDATE_STATE, MOVE_SHEET, parseUpdateState, sheetLink, shouldOfferMove, updateSheet, type FetchJson, type UpdateAnswer, type UpdateState } from "./update";
@@ -973,9 +973,11 @@ function watchAccent() {
     },
   );
   accent = watcher;
-  if (process.platform === "darwin") systemPreferences.subscribeNotification("AppleColorPreferencesChangedNotification", () => watcher.check());
+  if (process.platform === "darwin") systemPreferences.subscribeNotification("AppleColorPreferencesChangedNotification", () => checkUntilSettled(watcher));
+  // The accent is changed in another app (System Settings): coming back to Deska reads it again, whatever was missed.
+  app.on("browser-window-focus", () => watcher.check());
   nativeTheme.on("updated", () => {
-    watcher.check();
+    checkUntilSettled(watcher);
     // The Deska icon has a dark drawing.
     applyAppIcon();
   });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ACCENT_TOKENS, accentTokens, parseAccent } from "@/lib/accent";
 import { isColorTheme, type ColorTheme } from "@/lib/themes";
 
@@ -74,6 +74,24 @@ export function saveTheme(body: ThemeBody, send: typeof fetch = (...a) => fetch(
 const save = (body: ThemeBody) => void saveTheme(body);
 
 /**
+ * The desktop app's windows (the main one, Settings) each have their own page.
+ * The one where the appearance or the colour is picked tells the others on
+ * this channel, so they change with it instead of at the next launch.
+ */
+export const THEME_CHANGED = "deska:theme-changed";
+
+export type ThemeMessage = { theme: Theme } | { colorTheme: ColorTheme };
+
+/** What another window said, or null for anything that is not one of the two messages. */
+export function parseThemeMessage(raw: unknown): ThemeMessage | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const m = raw as { theme?: unknown; colorTheme?: unknown };
+  if (m.theme === "system" || m.theme === "light" || m.theme === "dark") return { theme: m.theme };
+  if (isColorTheme(m.colorTheme)) return { colorTheme: m.colorTheme };
+  return null;
+}
+
+/**
  * The appearance (system, light, dark) and the colour theme, stored in the
  * app's settings (ADR-001): `localStorage` is emptied on every launch because
  * the window's port changes. A change shows at once; the save runs in the
@@ -83,10 +101,13 @@ export function useTheme() {
   const [theme, setThemeState] = useState<Theme>(renderedTheme);
   const [colorTheme, setColorThemeState] = useState<ColorTheme>(renderedColorTheme);
 
+  const others = useRef<BroadcastChannel | null>(null);
+
   const setTheme = useCallback((t: Theme) => {
     setThemeState(t);
     apply("data-theme", t === "system" ? null : t);
     save({ theme: t });
+    others.current?.postMessage({ theme: t } satisfies ThemeMessage);
   }, []);
 
   const [macAccent, setMacAccent] = useState<string | null>(renderedMacAccent);
@@ -97,9 +118,33 @@ export function useTheme() {
       apply("data-color-theme", t === "default" ? null : t);
       applyMacAccent(document.documentElement, t === "mac", macAccent);
       save({ colorTheme: t });
+      others.current?.postMessage({ colorTheme: t } satisfies ThemeMessage);
     },
     [macAccent],
   );
+
+  // Another window of the app changed it: draw it here too. It is already saved.
+  useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const ch = new BroadcastChannel(THEME_CHANGED);
+    others.current = ch;
+    ch.onmessage = (e: MessageEvent) => {
+      const m = parseThemeMessage(e.data);
+      if (!m) return;
+      if ("theme" in m) {
+        setThemeState(m.theme);
+        apply("data-theme", m.theme === "system" ? null : m.theme);
+      } else {
+        setColorThemeState(m.colorTheme);
+        apply("data-color-theme", m.colorTheme === "default" ? null : m.colorTheme);
+        applyMacAccent(document.documentElement, m.colorTheme === "mac", renderedMacAccent());
+      }
+    };
+    return () => {
+      others.current = null;
+      ch.close();
+    };
+  }, []);
 
   // The desktop app knows the Mac's accent and says when it changes (System
   // Settings › Appearance). A new one is drawn at once and saved, so the next

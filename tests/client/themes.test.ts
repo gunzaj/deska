@@ -4,7 +4,7 @@
 // the stylesheet and the list in lib/themes.ts must name the same themes.
 import { describe, expect, it } from "vitest";
 import { COLOR_THEME_IDS, COLOR_THEMES, isColorTheme, storedColorTheme } from "@/lib/themes";
-import { saveTheme } from "@/components/app/use-theme";
+import { parseThemeMessage, saveTheme } from "@/components/app/use-theme";
 import { baseTokens, contrast, hex, over, readCss, themeBlocks } from "./css-tokens";
 
 const read = readCss;
@@ -134,5 +134,20 @@ describe("the theme picker", () => {
     void saveTheme({ theme: "dark" }, send);
     await saveTheme({ theme: "light" }, send);
     expect(arrived).toEqual(['{"theme":"light"}']);
+  });
+});
+
+// The desktop app's Settings is its own window: it tells the others what was picked.
+describe("what one window tells the others", () => {
+  it("is an appearance or a colour theme the app knows", () => {
+    expect(parseThemeMessage({ theme: "dark" })).toEqual({ theme: "dark" });
+    expect(parseThemeMessage({ theme: "system" })).toEqual({ theme: "system" });
+    for (const id of COLOR_THEME_IDS) expect(parseThemeMessage({ colorTheme: id })).toEqual({ colorTheme: id });
+  });
+
+  it("is nothing for anything else", () => {
+    for (const raw of [null, undefined, "dark", 3, [], {}, { theme: "sepia" }, { colorTheme: "no-such-theme" }, { colorTheme: 1 }, { macAccent: "#ff0000" }]) {
+      expect(parseThemeMessage(raw), JSON.stringify(raw)).toBeNull();
+    }
   });
 });

@@ -102,6 +102,38 @@ test("My default filters lists and Insights by default; the chip switches it off
   }
 });
 
+// The desktop app's Settings is its own window (D-09) with its own page: what
+// is picked there shows in the main window at once, not at the next launch.
+test("the appearance and the colour picked in one window show in the app's other windows at once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const other = await context.newPage();
+  try {
+    await other.goto("/my");
+    await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
+    // Retried as one step: either page may not have hydrated at the first click.
+    await expect(async () => {
+      await page.getByRole("radio", { name: "Deska", exact: true }).click();
+      await page.getByRole("radio", { name: "Amber" }).click();
+      await expect(other.locator("html")).toHaveAttribute("data-color-theme", "amber", { timeout: 1_500 });
+    }).toPass();
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
+    const brand = (p: typeof page) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
+    expect(await brand(other)).toBe(await brand(page));
+
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await expect(other.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.getByRole("radio", { name: "System" }).click();
+    await expect(other.locator("html")).not.toHaveAttribute("data-theme", /./);
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
+    await expect(other.locator("html")).not.toHaveAttribute("data-color-theme", /./);
+  } finally {
+    await reset(page);
+    await context.close();
+  }
+});
+
 // DESIGN-PASS-2 D-02: "Mac Accent" follows the accent colour of System Settings.
 // The desktop app reports the colour; the page derives its tokens, saves the
 // colour, and the server then draws the next page in it.

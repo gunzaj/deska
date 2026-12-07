@@ -41,3 +41,21 @@ export function accentWatcher(read: () => unknown, onChange: (accent: string | n
     },
   };
 }
+
+/**
+ * When macOS says the accent changed, AppKit hears the same notice and may not
+ * have the new colour yet: a read made at once can still be the old one, and
+ * the change is then missed for good. Read now, and again shortly after.
+ */
+export const ACCENT_SETTLE_MS = [0, 200, 1000];
+
+export function checkUntilSettled(
+  watcher: Pick<AccentWatcher, "check">,
+  later: (run: () => void, ms: number) => unknown = setTimeout,
+  delays: readonly number[] = ACCENT_SETTLE_MS,
+): void {
+  for (const ms of delays) {
+    if (ms <= 0) watcher.check();
+    else later(() => watcher.check(), ms);
+  }
+}

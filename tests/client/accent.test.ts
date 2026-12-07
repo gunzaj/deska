@@ -3,7 +3,7 @@
 // draws at 4.5:1, in light and in dark.
 import { describe, expect, it } from "vitest";
 import { ACCENT_GROUNDS, ACCENT_TOKENS, accentStyle, accentTokens, parseAccent } from "@/lib/accent";
-import { accentHex, accentWatcher } from "@/desktop/accent";
+import { ACCENT_SETTLE_MS, accentHex, accentWatcher, checkUntilSettled } from "@/desktop/accent";
 import { baseTokens, contrast, declarations, hex, MODES, over } from "./css-tokens";
 
 const BASE = baseTokens();
@@ -109,5 +109,24 @@ describe("the desktop's accent watcher", () => {
     w.check();
     expect(heard).toEqual(["#bf5af2"]);
     expect(w.current()).toBe("#bf5af2");
+  });
+
+  it("reads again shortly after the system's notice: the first read can still be the old colour", () => {
+    let system = "0A84FFFF";
+    const heard: (string | null)[] = [];
+    const w = accentWatcher(
+      () => system,
+      (a) => heard.push(a),
+    );
+    const waiting: { run: () => void; ms: number }[] = [];
+    // The notice arrives before the system has the new colour.
+    checkUntilSettled(w, (run, ms) => waiting.push({ run, ms }));
+    expect(heard).toEqual([]);
+    expect(waiting.map((t) => t.ms)).toEqual(ACCENT_SETTLE_MS.filter((ms) => ms > 0));
+    expect(waiting.length).toBeGreaterThan(0);
+    system = "FF375FFF";
+    for (const t of waiting) t.run();
+    // Heard once, however many reads followed.
+    expect(heard).toEqual(["#ff375f"]);
   });
 });
