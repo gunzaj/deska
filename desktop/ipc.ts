@@ -1,5 +1,6 @@
 // Every channel the page may call. The handlers decide what the bridge does;
 // main decides what the app is, so all of that comes in through `IpcDeps`.
+import type { UpdateAnswer } from "./update";
 import { BrowserWindow, dialog, ipcMain, Notification, safeStorage, shell, type IpcMainInvokeEvent } from "electron";
 import { AI_KEY, CHANNELS, CLASSIC_TOKEN, FINE_GRAINED_TOKEN, type DesktopPrefs, type DesktopState, type GithubAuthStatus } from "./bridge";
 import type { CalendarHelper } from "./calendar";
@@ -37,6 +38,10 @@ export type IpcDeps = {
   openInMain: (path: unknown) => void;
   reveal: (what: unknown) => void;
   testNotification: () => boolean;
+  /** Check for Updates…, asked from this window: the sheet opens on it. */
+  checkForUpdates: (e: IpcMainInvokeEvent) => Promise<UpdateAnswer>;
+  /** The automatic check was just turned on: look now rather than tomorrow. */
+  autoUpdateCheck: () => void;
   /** The main window's page said what applies now: the menu bar follows. */
   setMenuState: (state: MenuState) => void;
   /** The Mac's accent colour as `#rrggbb`, or null (D-02). */
@@ -161,6 +166,7 @@ export function registerIpc(d: IpcDeps): void {
     d.applyLoginItem();
     if (d.prefs().appIcon !== before.appIcon) d.applyAppIcon();
     if (d.prefs().menuBarIcon !== before.menuBarIcon) d.applyTray();
+    if (d.prefs().autoUpdateCheck && !before.autoUpdateCheck) d.autoUpdateCheck();
     return { state: d.desktopState(), error };
   });
   /** Applies a new second backup folder ("" = none): stored, then handed to the server, which copies to it. */
@@ -187,6 +193,7 @@ export function registerIpc(d: IpcDeps): void {
     if (d.fromApp(e) && quick && !quick.isDestroyed() && e.sender === quick.webContents) d.hideQuickAdd();
   });
   ipcMain.handle(CHANNELS.desktopTestNotification, (e) => (d.fromApp(e) ? d.testNotification() : false));
+  ipcMain.handle(CHANNELS.desktopCheckUpdates, (e) => (d.fromApp(e) ? d.checkForUpdates(e) : null));
   ipcMain.handle(CHANNELS.desktopReveal, (e, what: unknown) => {
     if (d.fromApp(e)) d.reveal(what);
   });

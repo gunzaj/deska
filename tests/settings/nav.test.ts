@@ -88,10 +88,11 @@ describe("settings search", () => {
   });
 
   it("does not list a whole page because of the page's own words", () => {
-    // "Version" is a word only the General page carries: its settings must not
+    // "Version" is one of the General page's own words: its settings must not
     // all match it, and the page name itself is not part of an entry's text.
+    // The one setting that is about versions (Updates, on Desktop) does match.
     expect(SETTINGS_PAGES.find((p) => p.id === "general")!.keywords).toContain("version");
-    expect(labels("version")).toEqual([]);
+    expect(labels("version")).toEqual(["desktop-updates"]);
     // A setting's own words still match.
     expect(labels("calendars")).toContain("calendar-show");
   });

@@ -110,6 +110,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "desktop-menu-bar", page: "desktop", label: "Show Deska in the menu bar", description: "An icon with today's count, first tasks, Quick Add and Sync Now.", keywords: "menu bar icon tray status item" },
   { id: "desktop-backups", page: "desktop", label: "Backups", description: "Show the daily backups in Finder.", keywords: "backup finder folder restore" },
   { id: "desktop-login", page: "desktop", label: "Open Deska when I log in", description: "Start in the background so sync and reminders keep running.", keywords: "launch at login startup" },
+  { id: "desktop-updates", page: "desktop", label: "Updates", description: "Check for a new version. Nothing is downloaded or installed for you.", keywords: "update version release check for updates automatic new latest" },
   { id: "desktop-icon", page: "desktop", label: "App icon", description: "The icon in the Dock and the app switcher.", keywords: "icon green coral dark tinted appearance" },
 
   // Data

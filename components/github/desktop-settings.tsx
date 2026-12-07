@@ -6,6 +6,7 @@
 // nothing.
 import { useEffect, useState } from "react";
 import { APP_ICONS, DEFAULT_APP_ICON, type DesktopPrefs, type DesktopState } from "@/desktop/bridge";
+import type { UpdateAnswer } from "@/desktop/update";
 import { acceleratorFromKey, prettyAccelerator } from "@/lib/client/accelerator";
 import { buttonClass } from "../ui/button";
 
@@ -16,6 +17,8 @@ export function DesktopSettings() {
   const [state, setState] = useState<DesktopState | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [update, setUpdate] = useState<UpdateAnswer | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     const bridge = window.deska?.desktop;
@@ -42,6 +45,19 @@ export function DesktopSettings() {
       if (r.error) setMessage({ kind: "error", text: r.error });
     } catch (e) {
       setMessage({ kind: "error", text: e instanceof Error ? e.message : "Could not save." });
+    }
+  };
+
+  const checkForUpdates = async () => {
+    setChecking(true);
+    try {
+      // Main shows the answer in a sheet; this line keeps it on the page afterwards.
+      const answer = await window.deska?.desktop.checkForUpdates?.();
+      if (answer) setUpdate(answer);
+    } catch {
+      setUpdate({ kind: "error", current: "", message: "Couldn't check for updates. Try again." });
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -133,6 +149,26 @@ export function DesktopSettings() {
             </button>
           </div>
         )}
+        <div data-setting="desktop-updates" className="space-y-3 border-t border-line pt-3">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Updates</p>
+              <p role="status" data-update-status className={`text-dxs ${update?.kind === "error" ? "text-critical" : "text-muted"}`}>
+                {update ? updateLine(update) : "Deska tells you when a new version is out. Nothing is downloaded or installed for you."}
+              </p>
+            </div>
+            <button type="button" disabled={checking} onClick={() => void checkForUpdates()} className={buttonClass({ variant: "outline", size: "sm" })}>
+              Check for Updates…
+            </button>
+          </div>
+          <Toggle
+            setting="desktop-auto-update"
+            label="Check for updates automatically"
+            hint="At most once a day, by asking GitHub for Deska's latest release. While this is off, Deska never asks."
+            checked={prefs.autoUpdateCheck === true}
+            onChange={(v) => void change({ autoUpdateCheck: v })}
+          />
+        </div>
         <div data-setting="desktop-backups" className="flex items-center gap-3 border-t border-line pt-3">
           <div className="min-w-0 flex-1">
             <p className="font-medium">Backups</p>
@@ -177,6 +213,13 @@ export function DesktopSettings() {
       </div>
     </section>
   );
+}
+
+/** The last answer of Check for Updates, in one line. */
+function updateLine(answer: UpdateAnswer): string {
+  if (answer.kind === "available") return `Deska ${answer.release.version} is available. You have ${answer.current}.`;
+  if (answer.kind === "current") return `Deska ${answer.current} is the latest version.`;
+  return answer.message;
 }
 
 function Toggle({ setting, label, hint, checked, disabled, onChange }: { setting: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {

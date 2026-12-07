@@ -1,6 +1,7 @@
 // The preload bridge (SPEC §2.2): the only thing the renderer can reach in the
 // main process. Token entry, notifications and app info,
 // nothing else. Types only; preload.ts and main.ts implement it.
+import type { UpdateAnswer } from "./update";
 import type { MenuCommand, MenuState } from "./menu-state";
 import type { RowMenuItem, RowMenuPick } from "./row-menus";
 
@@ -84,6 +85,8 @@ export type DesktopPrefs = {
   appIcon: AppIconId;
   /** An icon in the menu bar with today's count and tasks (DESIGN-PASS-2 D-10). Off until turned on. */
   menuBarIcon: boolean;
+  /** Look for a new version by itself, at most once a day (DESIGN-PASS-2 §11). Off until turned on: off means no request at all. */
+  autoUpdateCheck: boolean;
 };
 
 /**
@@ -112,7 +115,7 @@ export type SettablePrefs = Omit<DesktopPrefs, "backupFolder" | "githubAuthSourc
 
 export const DEFAULT_SHORTCUT = "Control+Alt+Space";
 
-export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON, menuBarIcon: false };
+export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON, menuBarIcon: false, autoUpdateCheck: false };
 
 /** What Settings shows: the prefs plus whether the shortcut is registered right now. */
 export type DesktopState = {
@@ -157,6 +160,11 @@ export interface DeskaBridge {
     testNotification?(): Promise<boolean>;
     /** Opens System Settings at Notifications, Login Items, or the backups folder in Finder. */
     reveal?(what: "notifications" | "login-items" | "backups"): Promise<void>;
+    /**
+     * Check for Updates… (DESIGN-PASS-2 §11): asks GitHub for the latest release, shows the
+     * answer in a sheet (Download opens the release page; nothing is installed) and resolves with it.
+     */
+    checkForUpdates?(): Promise<UpdateAnswer>;
   };
   /**
    * Settings is its own window in the desktop app (DESIGN-PASS-2 D-09). `open`
@@ -312,6 +320,7 @@ export const CHANNELS = {
   quickAddResize: "deska:quick-add-resize",
   desktopTestNotification: "deska:desktop-test-notification",
   desktopReveal: "deska:desktop-reveal",
+  desktopCheckUpdates: "deska:desktop-check-updates",
   settingsOpen: "deska:settings-open",
   settingsResize: "deska:settings-resize",
   settingsOpenInMain: "deska:settings-open-in-main",

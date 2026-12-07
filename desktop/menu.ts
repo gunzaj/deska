@@ -19,6 +19,8 @@ export type MenuDeps = {
   /** The global quick-add shortcut as an Electron accelerator; "" when none is set or another app holds it. */
   quickAddShortcut: string;
   showAbout: () => void;
+  /** Check for Updates… (DESIGN-PASS-2 §11): main asks GitHub and shows the answer. */
+  checkForUpdates: () => void;
   /** Back (-1) or Forward (1) in the active tab. */
   historyStep: (dir: 1 | -1) => void;
   /** Ask the page to run a command (the window is shown first when it was hidden). */
@@ -79,6 +81,7 @@ export function menuTemplate(d: MenuDeps): Item[] {
       label: d.appName,
       submenu: [
         { label: `About ${d.appName}`, click: d.showAbout },
+        { label: "Check for Updates…", id: "updates.check", click: d.checkForUpdates },
         SEP,
         item("Settings…", "settings.open"),
         SEP,

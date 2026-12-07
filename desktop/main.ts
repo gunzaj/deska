@@ -30,6 +30,7 @@ import { installPermissions } from "./permissions";
 import { accentWatcher, type AccentWatcher } from "./accent";
 import { iconFile, iconVariant } from "./app-icon";
 import { LINK_SCHEME, linkInArgv, parseDeepLink, type DeepLink } from "./deep-link";
+import { autoCheck, checkForUpdate, EMPTY_UPDATE_STATE, MOVE_SHEET, parseUpdateState, sheetLink, shouldOfferMove, updateSheet, type FetchJson, type UpdateAnswer, type UpdateState } from "./update";
 import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
@@ -193,6 +194,7 @@ function installMenu() {
         state: menuState,
         quickAddShortcut: shortcutActive ? prefs.shortcut : "",
         showAbout,
+        checkForUpdates: () => void checkForUpdates(BrowserWindow.getFocusedWindow()),
         historyStep: (dir) => historyStep(dir, "menu"),
         run: runInPage,
         quickAdd: openQuickAdd,
@@ -791,6 +793,103 @@ function testNotification(): boolean {
   return true;
 }
 
+// --- updates (DESIGN-PASS-2 §11, Stage A): Deska tells, it never installs --------
+
+const updateStateFile = () => path.join(app.getPath("userData"), "update-state.json");
+let updateState: UpdateState = EMPTY_UPDATE_STATE;
+
+function saveUpdateState(next: UpdateState) {
+  updateState = next;
+  try {
+    writeAtomic(updateStateFile(), JSON.stringify(next));
+  } catch (err) {
+    logError(err);
+  }
+}
+
+/** Tests hand in GitHub's answer and the button to press; only with a throwaway profile. */
+const testRelease = () => (process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_RELEASE : undefined);
+const testUpdateAnswer = () => (process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_UPDATE_ANSWER : undefined);
+
+/** One unauthenticated GET to GitHub's public API: no token, no cookies, ten seconds at most. */
+const fetchRelease: FetchJson = async (url) => {
+  const canned = testRelease();
+  if (canned !== undefined) {
+    if (canned === "offline") throw new Error("offline");
+    return { status: 200, json: JSON.parse(canned) as unknown };
+  }
+  const res = await fetch(url, { headers: { accept: "application/vnd.github+json", "user-agent": "Deska" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
+  return { status: res.status, json: res.status === 200 ? ((await res.json()) as unknown) : null };
+};
+
+/** The answer as a sheet on `parent` (or alone when no window is open). Download opens the release page in the browser. */
+async function showUpdateSheet(answer: UpdateAnswer, parent?: BrowserWindow | null) {
+  const sheet = updateSheet(answer);
+  // The version, never the notes.
+  log(`deska: update check: ${sheet.message}`);
+  const forced = testUpdateAnswer();
+  const options = { type: "info" as const, ...sheet };
+  const win = parent && !parent.isDestroyed() ? parent : null;
+  const response = forced !== undefined ? Number(forced) : (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response;
+  const link = sheetLink(answer, response);
+  if (!link) return;
+  log(`deska: update check: opening ${link}`);
+  if (forced === undefined) void shell.openExternal(link);
+}
+
+let checkingForUpdates: Promise<UpdateAnswer> | null = null;
+
+/** Check for Updates…: always answers, in a sheet. Two clicks share one request. */
+function checkForUpdates(parent?: BrowserWindow | null): Promise<UpdateAnswer> {
+  checkingForUpdates ??= (async () => {
+    try {
+      const answer = await checkForUpdate(app.getVersion(), fetchRelease);
+      if (answer.kind === "available") saveUpdateState({ ...updateState, toldVersion: answer.release.version });
+      await showUpdateSheet(answer, parent);
+      return answer;
+    } finally {
+      checkingForUpdates = null;
+    }
+  })();
+  return checkingForUpdates;
+}
+
+/**
+ * The automatic check: only when it is on, at most once a day, and only while
+ * the window is on screen (a sheet must not appear over another app). It
+ * speaks up once per new version; a failure and "up to date" are silent.
+ */
+async function autoUpdateCheck() {
+  if (!prefs.autoUpdateCheck || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+  const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: updateState, now: Date.now(), fetchJson: fetchRelease });
+  if (out.state !== updateState) saveUpdateState(out.state);
+  if (out.tell) await showUpdateSheet(out.tell, mainWindow);
+}
+
+/**
+ * First launch from a disk image or Downloads: offer to move to Applications,
+ * once. True when the app is moving (it starts again from there).
+ */
+async function offerMoveToApplications(): Promise<boolean> {
+  const inApplications = process.platform === "darwin" && app.isPackaged ? app.isInApplicationsFolder() : true;
+  if (!shouldOfferMove({ platform: process.platform, packaged: app.isPackaged, inApplications, state: updateState })) return false;
+  // Remembered before asking: whatever happens next, the question is not asked twice.
+  saveUpdateState({ ...updateState, moveOffered: true });
+  const { response } = await dialog.showMessageBox({ type: "question", message: MOVE_SHEET.message, detail: MOVE_SHEET.detail, buttons: [...MOVE_SHEET.buttons], defaultId: MOVE_SHEET.defaultId, cancelId: MOVE_SHEET.cancelId });
+  if (response !== 0) return false;
+  try {
+    return app.moveToApplicationsFolder({
+      conflictHandler: (conflict) =>
+        conflict === "exists" &&
+        dialog.showMessageBoxSync({ type: "question", message: "Deska is already in the Applications folder", detail: "Replace that copy with this one?", buttons: ["Replace", "Cancel"], defaultId: 0, cancelId: 1 }) === 0,
+    });
+  } catch (err) {
+    logError(err);
+    dialog.showMessageBoxSync({ type: "warning", message: "Deska couldn't be moved", detail: "Quit Deska, then drag it into the Applications folder in Finder.", buttons: ["OK"] });
+    return false;
+  }
+}
+
 // --- deska:// links (DESIGN-PASS-2 §10) ----------------------------------------
 
 /** A link that arrived before the app could show anything: followed once it can. */
@@ -913,6 +1012,8 @@ function registerIpc() {
     openInMain,
     reveal,
     testNotification,
+    checkForUpdates: (e) => checkForUpdates(BrowserWindow.fromWebContents(e.sender)),
+    autoUpdateCheck: () => void autoUpdateCheck(),
     setMenuState,
     accent: () => accent?.current() ?? null,
     showRowMenu,
@@ -1035,6 +1136,9 @@ async function boot() {
   // Opened by "launch at login": stay in the background; the Dock icon opens a window.
   else if (earlyActivation || first || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
   if (first?.kind === "add") followLink(first);
+  // With the automatic check on: soon after the window is up, then looked at hourly (it runs at most once a day).
+  setTimeout(() => void autoUpdateCheck(), 30_000);
+  setInterval(() => void autoUpdateCheck(), 60 * 60 * 1000);
   registerShortcut();
   installMenu();
   applyBadge();
@@ -1122,6 +1226,9 @@ void app.whenReady().then(async () => {
   // Before any window or menu: they open in the appearance last chosen in the app.
   applyAppearance(parseAppearance(readJsonOrQuarantine(appearanceFile())), false);
   applyAppIcon();
+  updateState = parseUpdateState(readJsonOrQuarantine(updateStateFile()));
+  // Moving starts Deska again from Applications: nothing else is set up in this copy.
+  if (await offerMoveToApplications()) return;
   // The packaged app says in its Info.plist that `deska://` is its own (scripts/desktop.mjs); this covers Windows and Linux.
   if (app.isPackaged) app.setAsDefaultProtocolClient(LINK_SCHEME);
   app.setAboutPanelOptions(aboutPanelOptions(app.getVersion(), buildInfo()));

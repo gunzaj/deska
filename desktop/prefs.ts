@@ -34,6 +34,7 @@ export function parseDesktopPrefs(raw: unknown): DesktopPrefs {
     githubAuthSource: o.githubAuthSource === "gh" ? "gh" : d.githubAuthSource,
     appIcon: isAppIconId(o.appIcon) ? o.appIcon : d.appIcon,
     menuBarIcon: typeof o.menuBarIcon === "boolean" ? o.menuBarIcon : d.menuBarIcon,
+    autoUpdateCheck: typeof o.autoUpdateCheck === "boolean" ? o.autoUpdateCheck : d.autoUpdateCheck,
   };
 }
 
@@ -50,7 +51,7 @@ export function parsePrefsPatch(raw: unknown): { patch: Partial<SettablePrefs>; 
     if (typeof o.shortcut === "string" && validAccelerator(o.shortcut)) patch.shortcut = o.shortcut;
     else error = "That is not a usable shortcut. Use Control, Command or Alt with a key, e.g. Control+Alt+Space.";
   }
-  for (const k of ["notifications", "launchAtLogin", "dockBadge", "menuBarIcon"] as const) {
+  for (const k of ["notifications", "launchAtLogin", "dockBadge", "menuBarIcon", "autoUpdateCheck"] as const) {
     if (o[k] !== undefined && typeof o[k] === "boolean") patch[k] = o[k] as boolean;
   }
   if (o.appIcon !== undefined) {

@@ -18,7 +18,7 @@ describe("global shortcut accelerators (D12)", () => {
 
 describe("desktop prefs (D12)", () => {
   it("defaults: ⌃⌥Space, notifications and badge on, launch at login and the menu bar icon off", () => {
-    expect(parseDesktopPrefs(null)).toEqual({ shortcut: "Control+Alt+Space", notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: "deska", menuBarIcon: false });
+    expect(parseDesktopPrefs(null)).toEqual({ shortcut: "Control+Alt+Space", notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: "deska", menuBarIcon: false, autoUpdateCheck: false });
     expect(DEFAULT_DESKTOP_PREFS.launchAtLogin).toBe(false);
     expect(DEFAULT_DESKTOP_PREFS.menuBarIcon).toBe(false);
   });
@@ -33,6 +33,7 @@ describe("desktop prefs (D12)", () => {
       githubAuthSource: "token",
       appIcon: "deska",
       menuBarIcon: false,
+      autoUpdateCheck: false,
     });
   });
 
@@ -46,6 +47,14 @@ describe("desktop prefs (D12)", () => {
   it("the second backup folder must be an absolute path; anything else is no folder", () => {
     expect(parseDesktopPrefs({ backupFolder: "/Volumes/Backup/Deska" }).backupFolder).toBe("/Volumes/Backup/Deska");
     for (const bad of ["relative/dir", "~/Documents", 5, null, "/tmp/a\0b"]) expect(parseDesktopPrefs({ backupFolder: bad }).backupFolder, String(bad)).toBe("");
+  });
+
+  it("the automatic update check is off unless it says true", () => {
+    expect(DEFAULT_DESKTOP_PREFS.autoUpdateCheck).toBe(false);
+    expect(parseDesktopPrefs({ autoUpdateCheck: true }).autoUpdateCheck).toBe(true);
+    for (const bad of ["true", 1, null, {}]) expect(parseDesktopPrefs({ autoUpdateCheck: bad }).autoUpdateCheck, String(bad)).toBe(false);
+    expect(parsePrefsPatch({ autoUpdateCheck: true })).toEqual({ patch: { autoUpdateCheck: true }, error: null });
+    expect(parsePrefsPatch({ autoUpdateCheck: "yes" })).toEqual({ patch: {}, error: null });
   });
 
   it("the app icon is one of the offered icons, Deska green by default; the earlier icons stay", () => {

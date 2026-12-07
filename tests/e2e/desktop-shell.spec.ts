@@ -271,6 +271,66 @@ test("Settings › Desktop: the menu bar icon, a test notification, login approv
   await context.close();
 });
 
+// DESIGN-PASS-2 §11 (Stage A): a notify-only update check. The check itself runs in the desktop app (tests/desktop/update.test.ts).
+test("Settings › Desktop: Check for Updates keeps its answer on the page, and the automatic check is off until turned on", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.addInitScript(() => {
+    const w = window as unknown as { deska: unknown; __calls: { name: string; arg?: unknown }[] };
+    w.__calls = [];
+    const state = {
+      prefs: { shortcut: "Control+Alt+Space", notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: "deska", menuBarIcon: false, autoUpdateCheck: false },
+      shortcutActive: true,
+      notificationsSupported: true,
+      canLaunchAtLogin: true,
+    };
+    const answers = [
+      { kind: "available", current: "1.5.5", release: { version: "1.6.0", name: "Deska 1.6.0", notes: "• Links that last", url: "https://example.com/" } },
+      { kind: "current", current: "1.6.0" },
+      { kind: "error", current: "1.6.0", message: "Deska couldn't reach GitHub. Check your connection, then try again." },
+    ];
+    w.deska = {
+      desktop: {
+        get: async () => state,
+        set: async (patch: Record<string, unknown>) => {
+          w.__calls.push({ name: "set", arg: patch });
+          Object.assign(state.prefs, patch);
+          return { state: { ...state, prefs: { ...state.prefs } }, error: null };
+        },
+        checkForUpdates: async () => {
+          w.__calls.push({ name: "checkForUpdates" });
+          return answers.shift();
+        },
+      },
+    };
+  });
+  const calls = () => page.evaluate(() => (window as unknown as { __calls: Call[] }).__calls);
+  await page.goto("/settings/desktop");
+  const updates = page.locator('[data-setting="desktop-updates"]');
+  const status = updates.locator("[data-update-status]");
+  await expect(status).toHaveText("Deska tells you when a new version is out. Nothing is downloaded or installed for you.");
+
+  // Opening the page checked nothing, and the automatic check is off.
+  const auto = page.locator('[data-setting="desktop-auto-update"]').getByRole("checkbox");
+  await expect(auto).not.toBeChecked();
+  expect((await calls()).filter((c) => c.name === "checkForUpdates")).toHaveLength(0);
+
+  const check = updates.getByRole("button", { name: "Check for Updates…" });
+  await check.click();
+  await expect(status).toHaveText("Deska 1.6.0 is available. You have 1.5.5.");
+  await check.click();
+  await expect(status).toHaveText("Deska 1.6.0 is the latest version.");
+  await check.click();
+  await expect(status).toHaveText("Deska couldn't reach GitHub. Check your connection, then try again.");
+  await expect(status).toHaveClass(/text-critical/);
+  expect((await calls()).filter((c) => c.name === "checkForUpdates")).toHaveLength(3);
+
+  await auto.check();
+  await expect(auto).toBeChecked();
+  expect(await calls()).toContainEqual({ name: "set", arg: { autoUpdateCheck: true } });
+  await expect(page.locator('[data-setting="desktop-auto-update"]')).toContainText("While this is off, Deska never asks.");
+  await context.close();
+});
+
 test("a hidden sidebar is still hidden after a reload", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/issues");

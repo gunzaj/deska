@@ -17,6 +17,7 @@ const bridge: DeskaBridge = {
     clearBackupFolder: () => invoke("deska:backup-folder-clear"),
     testNotification: () => invoke("deska:desktop-test-notification"),
     reveal: (what) => invoke("deska:desktop-reveal", String(what)),
+    checkForUpdates: () => invoke("deska:desktop-check-updates"),
   },
   settings: {
     open: (path) => invoke("deska:settings-open", path === undefined ? undefined : String(path)),

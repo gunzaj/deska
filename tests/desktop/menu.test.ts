@@ -10,6 +10,7 @@ const deps = (over: Partial<MenuDeps> = {}): MenuDeps => ({
   state: DEFAULT_MENU_STATE,
   quickAddShortcut: "Control+Alt+Space",
   showAbout: () => {},
+  checkForUpdates: () => {},
   historyStep: () => {},
   run: () => {},
   quickAdd: () => {},
@@ -39,7 +40,7 @@ describe("the menu bar", () => {
 
   it("lists each menu's items in Title Case, with an ellipsis where a dialog opens", () => {
     const t = menuTemplate(deps());
-    expect(labels(t, "Deska")).toEqual(["About Deska", "―", "Settings…", "―", "services", "―", "hide", "hideOthers", "unhide", "―", "quit"]);
+    expect(labels(t, "Deska")).toEqual(["About Deska", "Check for Updates…", "―", "Settings…", "―", "services", "―", "hide", "hideOthers", "unhide", "―", "quit"]);
     expect(labels(t, "File")).toEqual(["New Task", "New Issue…", "Quick Add Task…", "―", "New Tab", "Close Tab", "Reopen Closed Tab", "―", "Export…", "Import…", "―", "Show Backups in Finder"]);
     expect(labels(t, "Edit")).toEqual(["Undo", "Redo", "―", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "―", "Copy Link to This Page", "―", "Find", "Find in Deska…", "―", "Spelling and Grammar", "Substitutions", "Speech"]);
     expect(labels(t, "View")).toEqual(["Hide Sidebar", "Customize Sidebar…", "―", "Appearance", "―", "togglefullscreen"]);

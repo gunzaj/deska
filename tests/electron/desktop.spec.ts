@@ -159,6 +159,33 @@ test.describe("desktop app", () => {
     }
   });
 
+  test("Check for Updates… tells about a newer release and installs nothing; the automatic check is off", async () => {
+    // GitHub's answer and the button pressed are handed in: the test makes no request and opens no browser.
+    const release = { tag_name: "v99.0.0", name: "Deska 99.0.0", html_url: "https://github.com/gunzaj/deska/releases/tag/v99.0.0", body: "## New\n\n- A thing", draft: false, prerelease: false };
+    const { app, win, origin, logs } = await launch(userData, github, { env: { DESKA_TEST_RELEASE: JSON.stringify(release), DESKA_TEST_UPDATE_ANSWER: "0" } });
+    try {
+      await connect(win, origin);
+      // Off until turned on, and nothing was asked at launch.
+      expect(await win.evaluate(() => window.deska!.desktop.get().then((s) => s.prefs.autoUpdateCheck))).toBe(false);
+      expect(logs()).not.toContain("update check:");
+
+      // The app menu's item is there, under About.
+      expect(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("updates.check")?.label)).toBe("Check for Updates…");
+      const answer = await win.evaluate(() => window.deska!.desktop.checkForUpdates!());
+      expect(answer).toMatchObject({ kind: "available", release: { version: "99.0.0", notes: "New\n\n• A thing" } });
+      // The sheet said so, and Download went to the release page: the log has the version, never the notes.
+      await expect.poll(() => logs().includes("update check: Deska 99.0.0 is available")).toBe(true);
+      expect(logs()).toContain("update check: opening https://github.com/gunzaj/deska/releases/tag/v99.0.0");
+      expect(logs()).not.toContain("A thing");
+      // Settings › Desktop keeps the answer on the page.
+      await win.goto(`${origin}/settings/desktop`);
+      await win.locator('[data-setting="desktop-updates"]').getByRole("button", { name: "Check for Updates…" }).click();
+      await expect(win.locator("[data-update-status]")).toHaveText(/^Deska 99\.0\.0 is available\. You have /, { timeout: 30_000 });
+    } finally {
+      await app.close();
+    }
+  });
+
   test("D12: Settings → Desktop changes the shortcut (and keeps the old one when the new is refused), the badge and survives a relaunch", async () => {
     const first = await launch(userData, github);
     try {
@@ -202,7 +229,7 @@ test.describe("desktop app", () => {
       await first.app.close();
     }
     // The prefs file keeps no secret and is read again on the next launch.
-    expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8"))).toEqual({ shortcut: "Control+Alt+K", notifications: true, launchAtLogin: false, dockBadge: false, backupFolder: "", githubAuthSource: "token", appIcon: "violet", menuBarIcon: false });
+    expect(JSON.parse(readFileSync(path.join(userData, "desktop-prefs.json"), "utf8"))).toEqual({ shortcut: "Control+Alt+K", notifications: true, launchAtLogin: false, dockBadge: false, backupFolder: "", githubAuthSource: "token", appIcon: "violet", menuBarIcon: false, autoUpdateCheck: false });
     const second = await launch(userData, github);
     try {
       expect(await second.app.evaluate(({ globalShortcut }) => globalShortcut.isRegistered("Control+Alt+K"))).toBe(true);
