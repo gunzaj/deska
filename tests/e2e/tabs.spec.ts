@@ -42,7 +42,7 @@ test("in an issue tab a plain click opens the child in the side panel over the p
   await page.locator("[data-sub-issue='101'] [data-tab-issue]").click();
   await expect(page).toHaveURL(/\/issues\/100\?issue=101$/);
   await expect(panel(page, 101)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Epic: dashboard overhaul" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Epic: dashboard overhaul" })).toBeVisible();
   // The parent trail in the panel does the same: the panel moves, the page stays.
   await panel(page, 101).getByRole("navigation", { name: "Parent issues" }).getByRole("button").click();
   await expect(page).toHaveURL(/\/issues\/100\?issue=100$/);

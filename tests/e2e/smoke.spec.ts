@@ -39,7 +39,7 @@ test("filter chips narrow the list and survive a reload", async ({ browser }) =>
 test("issue page shows fields and the parent epic", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/issues/101");
-  await expect(page.getByRole("heading", { level: 2, name: "Sub: dashboard widget" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sub: dashboard widget" })).toBeVisible();
   // The parent shows in the trail and in Relationships.
   await expect(page.getByRole("button", { name: /dashboard overhaul/ }).first()).toBeVisible();
   await expect(page.getByText("Sub-issues", { exact: true })).toHaveCount(0);

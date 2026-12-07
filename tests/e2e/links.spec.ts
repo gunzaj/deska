@@ -44,7 +44,8 @@ test("Copy Link to This Page copies a deska:// link: the page, its filters, an i
 
   // An issue's own page is the issue.
   await page.goto("/issues/101");
-  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Sub: dashboard widget" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await runFromPalette(page, "Copy Link to This Page");
   await expect.poll(() => copied(page)).toBe("deska://issue/101");
   await context.close();

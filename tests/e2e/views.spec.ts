@@ -50,8 +50,13 @@ test("New › New View opens the New View page; the saved view is listed under V
   await page.goto("/home");
   const views = page.getByRole("navigation", { name: "Main" }).locator('[data-sidebar-section="Views"]');
   await expect(views.getByRole("link", { name: "New View" })).toHaveCount(0);
-  await newMenu(page, "view");
-  await expect(page).toHaveURL(/\/views\/new$/);
+  // Under `next dev` the first push sometimes loses a request to a 404 (a page the dev
+  // server is building again) and the address stays put; opening the page directly never
+  // does. Choose the item again.
+  await expect(async () => {
+    if (!page.url().endsWith("/views/new")) await newMenu(page, "view");
+    await expect(page).toHaveURL(/\/views\/new$/, { timeout: 5_000 });
+  }).toPass();
   await expect(page.getByRole("heading", { name: "New View", level: 1 })).toBeVisible();
   await page.locator("main").getByRole("button", { name: "Save View" }).click();
   const dialog = page.getByRole("dialog", { name: "Save as View" });

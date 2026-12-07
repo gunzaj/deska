@@ -334,6 +334,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   // A video whose signed URL expired gets a new one; the next visit starts from that rendering.
   const media = useMediaRefresh<HTMLDivElement>(number, (fresh) => detailCache.set(number, { at: Date.now(), detail: fresh }));
 
+  const Title = mode === "page" ? "h1" : "h2";
   // Not cached (closed before the import window, usually): fetch it from GitHub.
   if (!issue) return <MissingIssue number={number} onClose={onClose} />;
 
@@ -413,7 +414,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       <div ref={media} className="min-h-0 flex-1 overflow-y-auto">
         <div className={`space-y-6 px-5 py-5 ${mode === "page" ? "mx-auto max-w-3xl md:px-8" : ""}`}>
           <header>
-            <h2 className="text-dlg font-semibold tracking-tight">{issue.title}</h2>
+            {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
+            <Title className="text-dlg font-semibold tracking-tight">{issue.title}</Title>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
               <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
               <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
