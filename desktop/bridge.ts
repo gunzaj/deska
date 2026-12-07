@@ -176,8 +176,10 @@ export interface DeskaBridge {
     /** Sets the window's content height (px), so an open suggestion list is not clipped. */
     resize(height: number): Promise<void>;
   };
-  /** A native notification asked to open this task. Returns an unsubscribe. */
+  /** A native notification, or a `deska://task/…` link, asked to open this task. Returns an unsubscribe. */
   onOpenTask(listener: (taskId: string) => void): () => void;
+  /** A `deska://issue/…` link asked to show this issue in the side panel (DESIGN-PASS-2 §10). Returns an unsubscribe. */
+  onOpenIssue?(listener: (number: number) => void): () => void;
   /** Main asks this window to go to a page of the app (a link followed in the Settings window). Returns an unsubscribe. */
   onNavigate?(listener: (path: string) => void): () => void;
   /**
@@ -318,6 +320,7 @@ export const CHANNELS = {
   accentGet: "deska:accent-get",
   /** main → renderer */
   openTask: "deska:open-task",
+  openIssue: "deska:open-issue",
   navigate: "deska:navigate",
   calendarChanged: "deska:calendar-changed",
   historyStep: "deska:history-step",

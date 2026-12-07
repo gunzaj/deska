@@ -34,6 +34,11 @@ const bridge: DeskaBridge = {
     ipcRenderer.on("deska:open-task", handler);
     return () => void ipcRenderer.removeListener("deska:open-task", handler);
   },
+  onOpenIssue: (listener) => {
+    const handler = (_e: unknown, n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && listener(n);
+    ipcRenderer.on("deska:open-issue", handler);
+    return () => void ipcRenderer.removeListener("deska:open-issue", handler);
+  },
   onHistoryStep: (listener) => {
     const handler = (_e: unknown, dir: unknown, from: unknown) => {
       if ((dir === 1 || dir === -1) && (from === "menu" || from === "gesture")) listener(dir, from);

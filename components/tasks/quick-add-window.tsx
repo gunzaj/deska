@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { keepsDraft } from "@/desktop/quick-add-panel";
 import { localTime, localToday } from "@/lib/tasks/dates";
 import type { Prefs, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
@@ -29,7 +29,9 @@ const close = () => void window.deska?.quickAdd?.close();
  * added is still there for ten minutes. It has no issue data, so `#1234` stays
  * text and there is no "Link Issue" button.
  */
-export function QuickAddWindow() {
+export function QuickAddWindow({ text = "" }: { text?: string }) {
+  // From a `deska://add` link (DESIGN-PASS-2 §10): the line is typed in, and Enter is still the user's.
+  const prefill = useMemo(() => (text ? { text } : undefined), [text]);
   const [projects, setProjects] = useState<TaskProject[]>([]);
   const [labels, setLabels] = useState<TaskLabel[]>([]);
   const [sections, setSections] = useState<TaskSection[]>([]);
@@ -145,6 +147,7 @@ export function QuickAddWindow() {
         <ComposeForm
           key={draft}
           footerHint="Deska stays in the background"
+          prefill={draft === 0 ? prefill : undefined}
           projects={projects}
           labels={labels}
           sections={sections}

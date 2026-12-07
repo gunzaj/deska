@@ -1,7 +1,8 @@
 // What a row is on the pasteboard and in a drag (DESIGN-PASS-2 §6): plain
-// text, the GitHub address, and an HTML link with the same text, so a paste
+// text, its address, and an HTML link with the same text, so a paste
 // into a chat, a doc or an address bar each gets the form it understands.
 // Several rows give one line each. Pure.
+import { taskLink } from "./deska-link";
 import type { ClientIssue } from "./types";
 
 export type RowClip = {
@@ -9,7 +10,7 @@ export type RowClip = {
   text: string;
   /** A link per row with the same text; rows without an address are plain text. */
   html: string;
-  /** The rows' addresses, for `text/uri-list`. Empty for tasks: they have no address until `deska://` links (DP7). */
+  /** The rows' addresses, for `text/uri-list`: an issue's GitHub address, a task's `deska://` link. */
   urls: string[];
 };
 
@@ -24,8 +25,13 @@ export function issueClip(issues: readonly Pick<ClientIssue, "number" | "title" 
   };
 }
 
-export function taskClip(tasks: readonly { title: string }[]): RowClip {
-  return { text: tasks.map((t) => t.title).join("\n"), html: tasks.map((t) => escapeHtml(t.title)).join("<br>"), urls: [] };
+/** A task is its title as text and a `deska://task/…` link that opens it again (DESIGN-PASS-2 §10). */
+export function taskClip(tasks: readonly { id: string; title: string }[]): RowClip {
+  return {
+    text: tasks.map((t) => t.title).join("\n"),
+    html: tasks.map((t) => `<a href="${escapeHtml(taskLink(t.id))}">${escapeHtml(t.title)}</a>`).join("<br>"),
+    urls: tasks.map((t) => taskLink(t.id)),
+  };
 }
 
 /** The minimum of DataTransfer this needs: a copy event's `clipboardData` and a drag's `dataTransfer` both have it. */

@@ -11,6 +11,7 @@ import { APPEARANCES, GO_PAGES, TASK_SCHEDULES, type Appearance, type MenuComman
 import { isSelection, issueTargets, listTarget, subscribeListTarget } from "@/lib/client/command-target";
 import { INBOX_OPTION } from "@/desktop/row-menus";
 import { COMMAND_EVENT, goPath, isGoPage, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn } from "@/lib/client/commands";
+import { issueLink, pageLink, taskLink } from "@/lib/client/deska-link";
 import { issueClip, taskClip, writeClip, type RowClip } from "@/lib/client/row-clipboard";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { sprintOn } from "@/lib/client/explorer";
@@ -71,6 +72,8 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
   const { isWatching, toggle: toggleWatch } = useWatchlist();
   const { toast } = useToast();
   const openIssue = useOpenIssue();
+  // A `deska://issue/…` link: main asks this window to show the issue in the side panel (DESIGN-PASS-2 §10).
+  useEffect(() => window.deska?.onOpenIssue?.((n) => openIssue(n)), [openIssue]);
   const openInTab = useOpenIssueInTab();
   const ai = useAiReady();
   const list = useSyncExternalStore(subscribeListTarget, listTarget, () => null);
@@ -295,8 +298,18 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
         return;
       }
       case "issue.copyLink":
-        if (targets.length) copy(targets.map((i) => i.url).join("\n"), several(targets.length, `Copied the link to #${targets[0]!.number}`, "links copied"));
+        if (targets.length) copy(targets.map((i) => i.url).join("\n"), several(targets.length, `Copied the GitHub link to #${targets[0]!.number}`, "GitHub links copied"));
         return;
+      case "issue.copyDeskaLink":
+        if (targets.length) copy(targets.map((i) => issueLink(i.number)).join("\n"), several(targets.length, `Copied the Deska link to #${targets[0]!.number}`, "Deska links copied"));
+        return;
+      case "page.copyLink": {
+        // The address in the window is 127.0.0.1 on a port that changes at every launch; this one lasts.
+        const link = pageLink(window.location.pathname, window.location.search);
+        if (link) copy(link, "Copied the link to this page");
+        else toast({ message: "This page has no link to copy." });
+        return;
+      }
       case "issue.copyNumber":
         if (targets.length) copy(targets.map((i) => `#${i.number}`).join(" "), several(targets.length, `Copied #${targets[0]!.number}`, "numbers copied"));
         return;
@@ -353,6 +366,9 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
       }
       case "task.copy":
         if (task) copyRows(taskClip([task]), `Copied “${task.title}”`);
+        return;
+      case "task.copyLink":
+        if (task) copy(taskLink(task.id), `Copied the link to “${task.title}”`);
         return;
       case "task.delete": {
         if (!task) return;

@@ -10,6 +10,7 @@ describe("shortcutsFor", () => {
     expect(commands(press("KeyT", { metaKey: true }))).toEqual(["tab.new"]);
     expect(commands(press("KeyO", { metaKey: true, shiftKey: true }))).toEqual(["issue.github"]);
     expect(commands(press("KeyC", { metaKey: true, altKey: true }))).toEqual(["issue.copyLink"]);
+    expect(commands(press("KeyC", { metaKey: true, ctrlKey: true }))).toEqual(["issue.copyDeskaLink"]);
     expect(commands(press("KeyC", { metaKey: true, shiftKey: true }))).toEqual(["issue.copyNumber"]);
     expect(commands(press("Backspace", { metaKey: true }))).toEqual(["task.delete"]);
     expect(commands(press("KeyZ", { metaKey: true }))).toEqual(["undo"]);

@@ -120,6 +120,45 @@ test.describe("desktop app", () => {
     }
   });
 
+  test("deska:// links: each form goes to its place, add only fills in Quick Add, and anything else is ignored", async () => {
+    const { app, win, origin, logs } = await launch(userData, github);
+    try {
+      await connect(win, origin);
+      const open = (url: string) => app.evaluate(({ app: a }, u) => void a.emit("open-url", { preventDefault() {} }, u), url);
+      const taskCount = async () => ((await (await win.request.get(`${origin}/api/tasks`)).json()).tasks as unknown[]).length;
+      const before = await taskCount();
+
+      await open("deska://page/triage");
+      await expect.poll(() => win.url(), { timeout: 30_000 }).toMatch(/\/triage$/);
+      await open("deska://issue/101");
+      await expect(win.getByRole("complementary", { name: "Issue #101" })).toBeVisible({ timeout: 30_000 });
+      expect(win.url()).toMatch(/\/triage\?issue=101$/);
+
+      // A task made here, then opened by its link.
+      const id: string = (await (await win.request.post(`${origin}/api/tasks`, { data: { title: "Linked from a note" } })).json()).task.id;
+      await open(`deska://task/${id}`);
+      await expect.poll(() => win.url(), { timeout: 30_000 }).toContain(`task=${id}`);
+
+      // Quick Add opens with the text typed in; the task list is as it was.
+      const quick = app.waitForEvent("window");
+      await open("deska://add?text=Call%20the%20bank%20tomorrow");
+      const q = await quick;
+      await q.waitForURL(/\/quick-add\?text=/, { timeout: 60_000 });
+      await expect(q.getByRole("combobox", { name: "Task" })).toHaveValue("Call the bank tomorrow");
+      expect(await taskCount()).toBe(before + 1);
+
+      // Not one of the forms: nothing moves, and the log says a link was ignored (never the link itself).
+      const at = win.url();
+      for (const bad of ["deska://delete/101", "deska://page/api/tasks", "deska://issue/101/close", "https://example.com/"]) await open(bad);
+      await expect.poll(() => logs().includes("ignored a link that is not a Deska link")).toBe(true);
+      expect(logs()).not.toContain("deska://delete");
+      expect(win.url()).toBe(at);
+      expect(await taskCount()).toBe(before + 1);
+    } finally {
+      await app.close();
+    }
+  });
+
   test("D12: Settings → Desktop changes the shortcut (and keeps the old one when the new is refused), the badge and survives a relaunch", async () => {
     const first = await launch(userData, github);
     try {

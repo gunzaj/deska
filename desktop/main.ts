@@ -29,6 +29,7 @@ import { secretStore } from "./secrets";
 import { installPermissions } from "./permissions";
 import { accentWatcher, type AccentWatcher } from "./accent";
 import { iconFile, iconVariant } from "./app-icon";
+import { LINK_SCHEME, linkInArgv, parseDeepLink, type DeepLink } from "./deep-link";
 import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
@@ -694,14 +695,17 @@ function hideQuickAdd() {
  * on. It takes the keyboard without bringing Deska forward, and hides on Esc,
  * on Add and when another window is clicked.
  */
-function openQuickAdd() {
+function openQuickAdd(text?: string) {
   if (!server || !booted) return;
   const place = (win: BrowserWindow) => {
     const { x, y } = centreOn(screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea);
     win.setPosition(x, y);
   };
+  // From a `deska://add` link: the form opens with the text typed in. Nothing is saved until Enter.
+  const page = `${server.origin}/quick-add${text ? `?text=${encodeURIComponent(text)}` : ""}`;
   if (quickWindow && !quickWindow.isDestroyed()) {
     if (!quickWindow.isVisible()) place(quickWindow);
+    if (text) void quickWindow.loadURL(page);
     quickWindow.show();
     quickWindow.focus();
     return;
@@ -725,7 +729,7 @@ function openQuickAdd() {
   win.on("closed", () => {
     if (quickWindow === win) quickWindow = null;
   });
-  void win.loadURL(`${server.origin}/quick-add`);
+  void win.loadURL(page);
   quickWindow = win;
 }
 
@@ -785,6 +789,40 @@ function testNotification(): boolean {
   if (!Notification.isSupported()) return false;
   new Notification(reminderOptions({ notificationId: "test", taskId: "test", title: "This is a test reminder", context: "Due today · Sample project" })).show();
   return true;
+}
+
+// --- deska:// links (DESIGN-PASS-2 §10) ----------------------------------------
+
+/** A link that arrived before the app could show anything: followed once it can. */
+let pendingLink: DeepLink | null = null;
+
+/** Show an issue: in the side panel of the window that is open, or on its own page in a new one. */
+function showIssue(number: number) {
+  if (!server || !booted) return;
+  if (!mainWindow || mainWindow.isDestroyed()) return createWindow(server.origin, `/issues/${number}`);
+  showMainWindow();
+  mainWindow.webContents.send(CHANNELS.openIssue, number);
+}
+
+/** Go where a link points. Every case shows something; none of them changes anything. */
+function followLink(link: DeepLink) {
+  if (!server || !booted) {
+    pendingLink = link;
+    return;
+  }
+  if (link.kind === "add") return openQuickAdd(link.text);
+  if (link.kind === "task") return showMainWindow(link.id);
+  if (link.kind === "issue") return showIssue(link.number);
+  if (link.path.startsWith("/settings")) return openSettings(link.path);
+  openInMain(link.path);
+}
+
+/** A link from macOS (`open-url`) or from a second launch. Anything that is not one of the forms is ignored and logged. */
+function openLink(raw: unknown) {
+  const link = parseDeepLink(raw);
+  if (link) return followLink(link);
+  // Not the link itself: it may carry someone's text.
+  log(`deska: ignored a link that is not a Deska link (${typeof raw === "string" ? raw.length : 0} characters)`);
 }
 
 // --- reminders as native notifications (SPEC §4.6) ----------------------------
@@ -990,8 +1028,13 @@ async function boot() {
   await transcribeKeyReady;
   await offerRecovery(s.origin, secret, quitNow);
   booted = true;
+  // A link started the app: go straight there (Quick Add still gets the window behind it).
+  const first = pendingLink;
+  pendingLink = null;
+  if (first && first.kind !== "add") followLink(first);
   // Opened by "launch at login": stay in the background; the Dock icon opens a window.
-  if (earlyActivation || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
+  else if (earlyActivation || first || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
+  if (first?.kind === "add") followLink(first);
   registerShortcut();
   installMenu();
   applyBadge();
@@ -1029,7 +1072,10 @@ app.on("activate", () => {
   showMainWindow();
 });
 
-app.on("second-instance", () => {
+app.on("second-instance", (_e, argv) => {
+  // A link handed to a second launch (Windows, Linux) is followed here.
+  const link = linkInArgv(argv);
+  if (link) return openLink(link);
   // Launching Deska again while it runs: bring up a window, also when the
   // last one was closed (the app keeps running without one, SPEC §4.6).
   if (!booted) {
@@ -1037,6 +1083,12 @@ app.on("second-instance", () => {
     return;
   }
   showMainWindow();
+});
+
+// macOS hands a `deska://` link to the running app, or starts the app with it (before it is ready).
+app.on("open-url", (e, url) => {
+  e.preventDefault();
+  openLink(url);
 });
 
 app.on("before-quit", (e) => {
@@ -1057,7 +1109,7 @@ app.on("before-quit", (e) => {
   s.send({ type: "stop" });
 });
 
-app.on("deska:quick-add" as never, openQuickAdd);
+app.on("deska:quick-add" as never, () => openQuickAdd());
 app.on("deska:reminder-action" as never, ((item: ReminderItem, action: ReminderAction) => void runReminderAction(item, action)) as never);
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
@@ -1070,6 +1122,8 @@ void app.whenReady().then(async () => {
   // Before any window or menu: they open in the appearance last chosen in the app.
   applyAppearance(parseAppearance(readJsonOrQuarantine(appearanceFile())), false);
   applyAppIcon();
+  // The packaged app says in its Info.plist that `deska://` is its own (scripts/desktop.mjs); this covers Windows and Linux.
+  if (app.isPackaged) app.setAsDefaultProtocolClient(LINK_SCHEME);
   app.setAboutPanelOptions(aboutPanelOptions(app.getVersion(), buildInfo()));
   installMenu();
   registerIpc();

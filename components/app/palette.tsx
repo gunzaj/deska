@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { runCommand } from "@/lib/client/commands";
+import { issueLink } from "@/lib/client/deska-link";
 import { encodeState, primaryDimension, sprintOn } from "@/lib/client/explorer";
 import { SETTINGS_PAGES } from "@/lib/client/settings-nav";
 import { plainName } from "@/lib/client/format";
@@ -222,6 +224,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
       { id: "act:task", section: "Actions", label: "New Task", keywords: "add new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
       { id: "act:help", section: "Actions", label: "Keyboard Shortcuts", keywords: "help keys hotkeys", icon: ico("keyboard"), hint: <Kbd>?</Kbd>, run: () => window.dispatchEvent(new CustomEvent(HELP_EVENT)) },
+      { id: "act:pagelink", section: "Actions", label: "Copy Link to This Page", keywords: "share url deska link address", icon: ico("link"), run: () => runCommand("page.copyLink") },
       { id: "act:newissue", section: "Actions", label: "New Issue…", keywords: "create new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
       {
         id: "act:github",
@@ -254,8 +257,9 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     const section = "This issue";
     return [
       { id: "tgt:task", section, label: `Add #${target.n} to Tasks`, keywords: "task todo", icon: ico("plus"), run: () => openCompose({ links: [target.n] }) },
-      // The GitHub address, never the window's own: that is 127.0.0.1 on a port that changes at every launch.
-      { id: "tgt:copy", section, label: `Copy Link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
+      // Two addresses, never the window's own (127.0.0.1 on a port that changes at every launch): one opens Deska again, one is for everybody else.
+      { id: "tgt:deska", section, label: `Copy Deska Link to #${target.n}`, keywords: "share url deska link", icon: ico("link"), run: () => void navigator.clipboard?.writeText(issueLink(target.n)) },
+      { id: "tgt:copy", section, label: `Copy GitHub Link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
       { id: "tgt:gh", section, label: `Open #${target.n} on GitHub`, keywords: "external", icon: ico("external"), run: () => { if (!data.meta.demo) window.open(url, "_blank", "noopener"); } },
     ];
   }, [target, byNumber, openCompose, data.meta.demo]);

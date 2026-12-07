@@ -27,18 +27,24 @@ describe("a row on the pasteboard (DESIGN-PASS-2 §6)", () => {
     );
   });
 
-  it("a task has no address yet: its title as text and as HTML", () => {
-    expect(taskClip([{ title: "Call <the> bank" }])).toEqual({ text: "Call <the> bank", html: "Call &lt;the&gt; bank", urls: [] });
+  it("a task is its title, and a deska:// link that opens it again (DESIGN-PASS-2 §10)", () => {
+    expect(taskClip([{ id: "0b9c2d5e-7a41-4c3b-9f6e-1d2a3b4c5d6e", title: "Call <the> bank" }])).toEqual({
+      text: "Call <the> bank",
+      html: '<a href="deska://task/0b9c2d5e-7a41-4c3b-9f6e-1d2a3b4c5d6e">Call &lt;the&gt; bank</a>',
+      urls: ["deska://task/0b9c2d5e-7a41-4c3b-9f6e-1d2a3b4c5d6e"],
+    });
   });
 
-  it("writes all three formats, and no address list when there is none", () => {
+  it("writes all three formats, for an issue and for a task", () => {
     const issue = transfer();
     writeClip(issue, issueClip([A, B]));
     expect(Object.keys(issue.data).sort()).toEqual(["text/html", "text/plain", "text/uri-list"]);
     expect(issue.data["text/uri-list"]).toBe("https://github.com/acme/widgets/issues/412\r\nhttps://github.com/acme/widgets/issues/7");
     const task = transfer();
-    writeClip(task, taskClip([{ title: "Call the bank" }]));
-    expect(Object.keys(task.data).sort()).toEqual(["text/html", "text/plain"]);
+    writeClip(task, taskClip([{ id: "0b9c2d5e-7a41-4c3b-9f6e-1d2a3b4c5d6e", title: "Call the bank" }]));
+    expect(Object.keys(task.data).sort()).toEqual(["text/html", "text/plain", "text/uri-list"]);
+    expect(task.data["text/plain"]).toBe("Call the bank");
+    expect(task.data["text/uri-list"]).toBe("deska://task/0b9c2d5e-7a41-4c3b-9f6e-1d2a3b4c5d6e");
   });
 });
 

@@ -200,6 +200,8 @@ function build() {
       // The calendar helper (CALENDAR-SPEC §2.2): Contents/Resources/deska-calendar.
       { from: path.join(root, "desktop", "build", "calendar", "deska-calendar"), to: "deska-calendar" },
     ],
+    // deska:// links (DESIGN-PASS-2 §10): CFBundleURLTypes in Info.plist, as desktop/deep-link.ts names it.
+    protocols: [{ name: "Deska Link", schemes: ["deska"] }],
     asar: true,
     npmRebuild: false,
     nodeGypRebuild: false,

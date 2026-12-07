@@ -41,11 +41,11 @@ describe("the menu bar", () => {
     const t = menuTemplate(deps());
     expect(labels(t, "Deska")).toEqual(["About Deska", "―", "Settings…", "―", "services", "―", "hide", "hideOthers", "unhide", "―", "quit"]);
     expect(labels(t, "File")).toEqual(["New Task", "New Issue…", "Quick Add Task…", "―", "New Tab", "Close Tab", "Reopen Closed Tab", "―", "Export…", "Import…", "―", "Show Backups in Finder"]);
-    expect(labels(t, "Edit")).toEqual(["Undo", "Redo", "―", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "―", "Find", "Find in Deska…", "―", "Spelling and Grammar", "Substitutions", "Speech"]);
+    expect(labels(t, "Edit")).toEqual(["Undo", "Redo", "―", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "―", "Copy Link to This Page", "―", "Find", "Find in Deska…", "―", "Spelling and Grammar", "Substitutions", "Speech"]);
     expect(labels(t, "View")).toEqual(["Hide Sidebar", "Customize Sidebar…", "―", "Appearance", "―", "togglefullscreen"]);
     expect(labels(t, "Go")).toEqual(["Back", "Forward", "―", "Home", "Today", "Inbox", "Upcoming", "―", "My Issues", "Triage", "Backlog", "Board", "Current Release", "Epics", "Views", "Insights", "―", "Previous Tab", "Next Tab"]);
-    expect(labels(t, "Issue")).toEqual(["Open", "Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Set Priority", "Set Status", "Move to Sprint…", "―", "Copy Link", "Copy Number", "Watch", "―", "Close Issue…", "Suggest Labels and Priority"]);
-    expect(labels(t, "Task")).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Delete"]);
+    expect(labels(t, "Issue")).toEqual(["Open", "Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Set Priority", "Set Status", "Move to Sprint…", "―", "Copy Deska Link", "Copy GitHub Link", "Copy Number", "Watch", "―", "Close Issue…", "Suggest Labels and Priority"]);
+    expect(labels(t, "Task")).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Copy Link", "―", "Delete"]);
     expect(labels(t, "Window")).toEqual(["minimize", "zoom", "―", "Deska", "―", "front"]);
     expect(labels(t, "Help")).toEqual(["Deska Help", "Keyboard Shortcuts", "Release Notes", "―", "Report a Problem…"]);
   });
@@ -74,7 +74,7 @@ describe("the menu bar", () => {
     const none = withState({ issue: null, writes: true, ai: true, sprints: true, ...OPTIONS });
     const one = withState({ issue: ISSUE, writes: true, ai: true, sprints: true, ...OPTIONS });
     expect(labels(none, "Issue")).toEqual(labels(one, "Issue"));
-    for (const id of ["issue.open", "issue.openTab", "issue.github", "issue.addTask", "issue.assign", "issue.priority", "issue.status", "issue.sprint", "issue.copyLink", "issue.copyNumber", "issue.watch", "issue.close", "issue.suggest"]) {
+    for (const id of ["issue.open", "issue.openTab", "issue.github", "issue.addTask", "issue.assign", "issue.priority", "issue.status", "issue.sprint", "issue.copyDeskaLink", "issue.copyLink", "issue.copyNumber", "issue.watch", "issue.close", "issue.suggest"]) {
       expect(item(none, id).enabled, id).toBe(false);
       expect(item(one, id).enabled, id).toBe(true);
     }
@@ -83,7 +83,7 @@ describe("the menu bar", () => {
   it("a selection greys what acts on one issue; a project without a Sprint field greys Move to Sprint", () => {
     const many = withState({ issue: { count: 3, watched: false, open: true }, writes: true, ai: true, sprints: true, ...OPTIONS });
     for (const id of ["issue.open", "issue.close", "issue.suggest"]) expect(item(many, id).enabled, id).toBe(false);
-    for (const id of ["issue.openTab", "issue.addTask", "issue.assign", "issue.priority", "issue.sprint", "issue.copyLink", "issue.watch"]) expect(item(many, id).enabled, id).toBe(true);
+    for (const id of ["issue.openTab", "issue.addTask", "issue.assign", "issue.priority", "issue.sprint", "issue.copyDeskaLink", "issue.copyLink", "issue.watch"]) expect(item(many, id).enabled, id).toBe(true);
     expect(item(withState({ issue: ISSUE, writes: true, sprints: false }), "issue.sprint").enabled).toBe(false);
   });
 
@@ -91,7 +91,7 @@ describe("the menu bar", () => {
     const off = withState({ issue: ISSUE, writes: false, sprints: true, ...OPTIONS });
     for (const id of ["issue.assign", "issue.priority", "issue.status", "issue.sprint", "issue.close", "issue.new"]) expect(item(off, id).enabled, id).toBe(false);
     // Reading, copying, watching and local tasks do not write to GitHub.
-    for (const id of ["issue.open", "issue.github", "issue.addTask", "issue.copyLink", "issue.watch"]) expect(item(off, id).enabled, id).toBe(true);
+    for (const id of ["issue.open", "issue.github", "issue.addTask", "issue.copyDeskaLink", "issue.copyLink", "issue.watch"]) expect(item(off, id).enabled, id).toBe(true);
     expect(item(withState({ issue: ISSUE, writes: true }), "issue.new").enabled).toBe(true);
   });
 

@@ -16,7 +16,7 @@ export const isSeparator = (i: RowMenuItem): i is { separator: true } => "separa
 /** Task › Move to Project › Inbox: a task without a project. */
 export const INBOX_OPTION = "inbox";
 
-/** One or several: "Copy Link" for one row, "Copy Links" for the selection. */
+/** One or several: "Copy GitHub Link" for one row, "Copy GitHub Links" for the selection. */
 const plural = (count: number, one: string, many: string) => (count > 1 ? many : one);
 
 export type IssueRowContext = {
@@ -46,7 +46,8 @@ export function issueRowMenu(c: IssueRowContext): RowMenuItem[] {
     { label: "Move to Sprint…", command: "issue.sprint", enabled: c.writes && c.sprints },
     ...(c.movable ? [{ label: "Move to Column…", command: "issue.move", enabled: c.writes && n === 1 } satisfies RowMenuEntry] : []),
     SEP,
-    { label: plural(n, "Copy Link", "Copy Links"), command: "issue.copyLink" },
+    { label: plural(n, "Copy Deska Link", "Copy Deska Links"), command: "issue.copyDeskaLink" },
+    { label: plural(n, "Copy GitHub Link", "Copy GitHub Links"), command: "issue.copyLink" },
     { label: c.watched ? "Stop Watching" : "Watch", command: "issue.watch" },
   ];
 }
@@ -62,6 +63,7 @@ export function taskRowMenu(c: TaskRowContext): RowMenuItem[] {
     { label: "Move to Project", command: "task.project", enabled: c.projects.length > 0, submenu: c.projects.map((p) => ({ label: p.name, command: "task.project", arg: p.id, ...(p.id === current && { checked: true }) })) },
     SEP,
     { label: "Copy", command: "task.copy" },
+    { label: "Copy Link", command: "task.copyLink" },
     SEP,
     { label: "Delete", command: "task.delete" },
   ];

@@ -38,7 +38,7 @@ test("right-click an issue row: the row becomes the focused one and its menu run
   await rightClick(row);
   await expect(menu(page)).toBeVisible();
   await expect(row).toHaveAttribute("aria-current", "true");
-  await expect(items(page)).toHaveText(["Open in New Tab", "Open on GitHub", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "Copy Link", "Watch"]);
+  await expect(items(page)).toHaveText(["Open in New Tab", "Open on GitHub", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "Copy Deska Link", "Copy GitHub Link", "Watch"]);
   // The shortcut is beside the item, as in the menu bar.
   await expect(item(page, /^Open on GitHub/)).toContainText(/⇧⌘O|Ctrl\+Shift\+O/);
   // Writes are off on this server: what writes to GitHub is greyed, not hidden.
@@ -82,7 +82,8 @@ test("with three rows ticked the menu is for all three; a right-click on another
   await rightClick(page.locator('[data-issue="101"]'));
   await expect(menu(page)).toHaveAccessibleName("3 issues");
   await expect(item(page, /^Open in New Tabs/)).toBeVisible();
-  await expect(item(page, /^Copy Links/)).toBeVisible();
+  await expect(item(page, /^Copy Deska Links/)).toBeVisible();
+  await expect(item(page, /^Copy GitHub Links/)).toBeVisible();
   await item(page, /^Open in New Tabs/).click();
   // The page being read, and one background tab for each ticked issue.
   await expect(tabs(page)).toHaveCount(4);
@@ -122,7 +123,7 @@ test("a task row's menu: Schedule, Move to Project, Complete and Delete", async 
   const row = page.locator(`[data-task-row="${id}"]`);
   await expect(row).toBeVisible();
   await rightClick(row);
-  await expect(items(page)).toHaveText(["Complete", "Edit", "Schedule", "Move to Project", "Copy", "Delete"]);
+  await expect(items(page)).toHaveText(["Complete", "Edit", "Schedule", "Move to Project", "Copy", "Copy Link", "Delete"]);
 
   await item(page, "Schedule").click();
   await menu(page).getByRole("menuitem", { name: "Tomorrow" }).click();

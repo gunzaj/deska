@@ -22,6 +22,7 @@ export const MENU_COMMANDS = [
   "redo",
   "find",
   "palette.open",
+  "page.copyLink",
   // Deska
   "settings.open",
   // View
@@ -41,6 +42,7 @@ export const MENU_COMMANDS = [
   "issue.priority",
   "issue.status",
   "issue.sprint",
+  "issue.copyDeskaLink",
   "issue.copyLink",
   "issue.copyNumber",
   "issue.watch",
@@ -51,6 +53,7 @@ export const MENU_COMMANDS = [
   "task.edit",
   "task.schedule",
   "task.project",
+  "task.copyLink",
   "task.delete",
   // Help
   "help.shortcuts",
@@ -254,6 +257,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { command: "issue.assign", accelerator: "A", owner: "list" },
   { command: "issue.sprint", accelerator: "Shift+CmdOrCtrl+M", owner: "page" },
   { command: "issue.copyLink", accelerator: "Alt+CmdOrCtrl+C", owner: "page" },
+  { command: "issue.copyDeskaLink", accelerator: "Ctrl+Cmd+C", owner: "page" },
   { command: "issue.copyNumber", accelerator: "Shift+CmdOrCtrl+C", owner: "page" },
   { command: "issue.watch", accelerator: "Shift+CmdOrCtrl+W", owner: "page" },
   { command: "issue.suggest", accelerator: "Shift+CmdOrCtrl+I", owner: "page" },

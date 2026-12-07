@@ -18,7 +18,7 @@ const everyEntry = (items: RowMenuItem[]): RowMenuEntry[] => items.flatMap((i) =
 
 describe("right-click menus (DESIGN-PASS-2 §6)", () => {
   it("an issue row", () => {
-    expect(labels(issue())).toEqual(["Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "―", "Copy Link", "Watch"]);
+    expect(labels(issue())).toEqual(["Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "―", "Copy Deska Link", "Copy GitHub Link", "Watch"]);
     expect(entry(issue(), "issue.priority").submenu).toEqual([
       { label: "P0", command: "issue.priority", arg: "p0", enabled: true },
       { label: "P1", command: "issue.priority", arg: "p1", enabled: true },
@@ -26,7 +26,7 @@ describe("right-click menus (DESIGN-PASS-2 §6)", () => {
   });
 
   it("three selected rows: the labels say so", () => {
-    expect(labels(issue({ count: 3 }))).toEqual(["Open in New Tabs", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "―", "Copy Links", "Watch"]);
+    expect(labels(issue({ count: 3 }))).toEqual(["Open in New Tabs", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Priority", "Move to Sprint…", "―", "Copy Deska Links", "Copy GitHub Links", "Watch"]);
   });
 
   it("watched issues offer Stop Watching", () => {
@@ -38,7 +38,7 @@ describe("right-click menus (DESIGN-PASS-2 §6)", () => {
     expect(labels(off)).toEqual(labels(issue({ movable: true })));
     for (const c of ["issue.assign", "issue.priority", "issue.sprint", "issue.move"]) expect(entry(off, c).enabled, c).toBe(false);
     // Reading, copying, watching and local tasks do not write to GitHub.
-    for (const c of ["issue.openTab", "issue.github", "issue.addTask", "issue.copyLink", "issue.watch"]) expect(entry(off, c).enabled, c).not.toBe(false);
+    for (const c of ["issue.openTab", "issue.github", "issue.addTask", "issue.copyDeskaLink", "issue.copyLink", "issue.watch"]) expect(entry(off, c).enabled, c).not.toBe(false);
   });
 
   it("no Sprint field greys Move to Sprint; no Priority options greys Priority", () => {
@@ -54,7 +54,7 @@ describe("right-click menus (DESIGN-PASS-2 §6)", () => {
 
   it("a task row", () => {
     const menu = taskRowMenu({ done: false, projectId: "x", projects: [{ id: INBOX_OPTION, name: "Inbox" }, { id: "x", name: "Errands" }] });
-    expect(labels(menu)).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Copy", "―", "Delete"]);
+    expect(labels(menu)).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Copy", "Copy Link", "―", "Delete"]);
     expect(entry(menu, "task.schedule").submenu?.map((s) => [s.label, s.arg])).toEqual([["Today", "today"], ["Tomorrow", "tomorrow"], ["Next Week", "next-week"], ["Pick Date…", "pick"]]);
     // The project the task is in is ticked.
     expect(entry(menu, "task.project").submenu).toEqual([
