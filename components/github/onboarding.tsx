@@ -3,6 +3,7 @@
 // Onboarding (SPEC D3, D4, D15). Step 1: use the GitHub CLI's login or paste
 // a token, see who it belongs to and what it can read. Step 2: the repository and org project,
 // and which project field is Status, Priority, Sprint and the dimensions.
+import { problemText } from "@/lib/client/problem";
 import { useEffect, useState } from "react";
 import type { ConnectionStatus } from "@/lib/github/token-states";
 import type { SetupState } from "@/lib/server/project-setup";
@@ -18,7 +19,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   useEffect(() => {
-    loadSetup().then(setSetup, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    loadSetup().then(setSetup, (e: unknown) => setError(problemText(e)));
   }, []);
   return (
     <main className="min-h-dvh overflow-auto p-6">

@@ -286,17 +286,26 @@ test("G H and the palette open Home; Add task opens quick add", async ({ browser
   await page.getByRole("option", { name: /^Home/ }).first().click();
   await expect(page).toHaveURL(/\/home$/);
 
-  await page.locator("main").getByRole("button", { name: "Add Task" }).click();
+  // Home has no create button of its own: the window's New button is the one (DESIGN-PASS-2 §9).
+  await expect(page.locator("main").getByRole("button", { name: /Add Task|New Task|Create Issue/ })).toHaveCount(0);
+  await page.locator("[data-new-button]").click();
   await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
   await context.close();
 });
 
-test("Create issue is there with writes off, disabled with the reason", async ({ browser }) => {
+test("New Issue… is in the New menu with writes off, greyed with the reason", async ({ browser }) => {
   const { context, page } = await as(browser);
   await openHome(page);
-  const create = page.locator("[data-home-create-issue]");
-  await expect(create).toBeDisabled();
+  const create = page.locator('[data-new-item="issue"]');
+  await expect(async () => {
+    if (!(await create.isVisible())) await page.locator("[data-new-menu-button]").click();
+    await expect(create).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await expect(create).toHaveAttribute("aria-disabled", "true");
   await expect(create).toHaveAttribute("title", /off|Read-only/i);
+  // Greyed, not gone: a click does nothing.
+  await create.click({ force: true });
+  await expect(page.getByRole("dialog", { name: "New Issue" })).toHaveCount(0);
   await context.close();
 });
 

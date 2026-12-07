@@ -1,17 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { HELP_EVENT } from "./palette";
 import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { longAgo, plainName } from "@/lib/client/format";
 import { syncWarning, syncWarningTitle } from "@/lib/client/sync-health";
 import { Icon, Logo, type IconName } from "../icons";
-import { Kbd, OptionDot } from "../props";
+import { OptionDot } from "../props";
 import { useTriageCount } from "../triage/queues";
 import { useTasks } from "../tasks/store";
-import { RambleDialog } from "../tasks/ramble";
-import { SaveTaskViewDialog } from "../tasks/task-views";
 import { useTaskDrop } from "../tasks/drop";
 import type { DropTarget } from "@/lib/client/task-drop";
 import { arrangeSidebar, CURRENT_KEY, dropItem, NAV_DRAG_TYPE, setItemHidden, toggleFavorite, type SidebarList } from "@/lib/client/sidebar-items";
@@ -23,13 +20,13 @@ import { useTabs } from "./tabs";
 import { useWatchlist } from "../watch/store";
 import { useDefaultScope } from "./team-scope";
 import { primaryDimension, sprintOn } from "@/lib/client/explorer";
-import { UserMenu } from "./user-menu";
+import { useOpenSettings } from "./settings-window";
+import { settingsHomePath } from "@/lib/client/settings-nav";
+import { uiState } from "@/lib/client/ui-state";
 import { GITHUB_SECTIONS, SIDEBAR_SECTIONS, type SidebarSection } from "@/lib/tasks/model";
-import { ColorDot, NewLabelDialog, ProjectDialog } from "../tasks/organize";
+import { ColorDot, ProjectDialog } from "../tasks/organize";
 import { sidebarCounts } from "@/lib/tasks/counts";
-import { NotificationBell, useToday } from "../tasks/notifications";
-import { PALETTE_EVENT } from "./palette";
-import { openCreateIssue } from "../issue/create-issue";
+import { useToday } from "../tasks/notifications";
 import { useAppData, useAppSync, useAppViews } from "./provider";
 import { useConnection } from "./connection";
 import { useTasksOnly } from "./tasks-only";
@@ -78,10 +75,6 @@ const lowerHalf = (e: DragEvent) => {
   return e.clientY > r.top + r.height / 2;
 };
 const dropLine = "pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-[var(--brand-border)]";
-
-export function openPalette() {
-  window.dispatchEvent(new CustomEvent(PALETTE_EVENT));
-}
 
 /** A sidebar link: drag it to reorder its list or onto Favorites; the star adds it to Favorites or takes it out. */
 function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; onNavigate?: () => void }) {
@@ -255,12 +248,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return { mine, backlog };
   }, [issues, viewer, scope]);
 
-  const { tasks, projects, labels, openCompose } = useTasks();
+  const { tasks, projects, labels } = useTasks();
+  const openSettings = useOpenSettings();
   const { today } = useToday();
-  const [newProject, setNewProject] = useState(false);
-  const [newLabel, setNewLabel] = useState(false);
-  const [saveView, setSaveView] = useState(false);
-  const [ramble, setRamble] = useState(false);
   const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
   // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
   const layoutNow = useRef(layout);
@@ -381,39 +371,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return item ? [{ key, label: item.label }] : [];
   });
 
-  /** The Tasks heading carries the task actions. */
-  const taskActions = (
-    <>
-      <button type="button" onClick={() => setRamble(true)} title="Ramble: speak your tasks" aria-label="Ramble" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="mic" size={13} />
-      </button>
-      <button type="button" onClick={() => setSaveView(true)} title="Save View" aria-label="Save View" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="sliders" size={13} />
-      </button>
-      <button type="button" onClick={() => openCompose()} title="New Task" aria-label="New Task" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="plus" size={13} />
-      </button>
-    </>
-  );
-
   const blocks: Record<SidebarSection, React.ReactNode> = {
     tasks: (
-      <Section key="tasks" title="Tasks" action={taskActions}>
+      <Section key="tasks" title="Tasks">
         <NavList list="tasks" items={rows("tasks")} onNavigate={onNavigate} />
       </Section>
     ),
-    projects: (
-      <Section
-        key="projects"
-        title="Projects"
-        action={
-          <button type="button" onClick={() => setNewProject(true)} title="New Project" aria-label="New Project" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </button>
-        }
-      >
+    // A section with nothing in it is not shown (DESIGN-PASS-2 §9): New › New Project… and New Label… make the first one.
+    projects: projects.length > 0 && (
+      <Section key="projects" title="Projects">
         <NavList list="projects" items={rows("projects")} onNavigate={onNavigate} />
-        {projects.every((p) => p.archived) && <p className="px-2 py-1 text-dxs text-faint">No projects yet</p>}
         {projects.some((p) => p.archived) && (
           <details className="px-2 text-dxs text-faint">
             <summary className="cursor-pointer py-1 hover:text-muted">Archived</summary>
@@ -426,18 +393,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </Section>
     ),
-    labels: (
-      <Section
-        key="labels"
-        title="Labels"
-        action={
-          <button type="button" onClick={() => setNewLabel(true)} title="New Label" aria-label="New Label" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </button>
-        }
-      >
+    labels: labels.length > 0 && (
+      <Section key="labels" title="Labels">
         <NavList list="labels" items={rows("labels")} onNavigate={onNavigate} />
-        {labels.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No labels yet</p>}
       </Section>
     ),
     workspace: (
@@ -446,15 +404,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Section>
     ),
     views: (
-      <Section
-        key="views"
-        title="Views"
-        action={
-          <Link href="/views/new" onClick={onNavigate} title="New View" aria-label="New View" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </Link>
-        }
-      >
+      <Section key="views" title="Views">
         <NavList list="views" items={rows("views")} onNavigate={onNavigate} />
         {views.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No views yet</p>}
       </Section>
@@ -479,30 +429,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             {tasksOnly ? "Tasks" : meta.repo}
           </p>
         </div>
-        {!tasksOnly && (
-          <button
-            type="button"
-            onClick={() => openCreateIssue()}
-            title={meta.writeMode ? "New Issue" : (meta.editOffReason ?? "Editing is off for this deployment")}
-            aria-label="New Issue"
-            data-new-issue
-            className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
-          >
-            <Icon name="plus" size={15} />
-          </button>
-        )}
-        <NotificationBell />
       </div>
-
-      <button
-        type="button"
-        onClick={openPalette}
-        className="mt-3 flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-left text-muted transition-colors hover:border-line-field"
-      >
-        <Icon name="search" size={14} className="text-faint" />
-        <span className="flex-1">Search or jump to…</span>
-        <Kbd>⌘K</Kbd>
-      </button>
 
       <nav
         aria-label="Main"
@@ -522,10 +449,6 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           {/* The sections in the viewer's own order (Customize). The GitHub ones need GitHub data. */}
           {sections.filter((x) => !x.hidden && !(tasksOnly && GITHUB_SECTIONS.includes(x.id))).map((x) => blocks[x.id])}
         </NavDndContext.Provider>
-        <ProjectDialog open={newProject} onClose={() => setNewProject(false)} />
-        <NewLabelDialog open={newLabel} onClose={() => setNewLabel(false)} />
-        <SaveTaskViewDialog open={saveView} onClose={() => setSaveView(false)} />
-        <RambleDialog open={ramble} onClose={() => setRamble(false)} />
         <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} hiddenItems={hiddenItems} onShowItem={(key) => void saveHiddenItems(setItemHidden(layout, key, false, exists))} />
         <ProjectDialog open={renameProject != null} onClose={() => setRenameProject(null)} project={projects.find((p) => p.id === renameProject)} />
         {sectionFor && <SectionDialog open onClose={() => setSectionFor(null)} projectId={sectionFor} />}
@@ -540,17 +463,22 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ) : (
           <SyncChip demo={meta.demo} />
         )}
-        <div className="flex gap-1">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard Shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="keyboard" size={14} className="text-faint" />
-            <span className="truncate">Shortcuts</span>
-          </button>
-          <button type="button" onClick={() => setCustomize(true)} title="Customize Sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="sliders" size={14} className="text-faint" />
-            <span className="truncate">Customize</span>
-          </button>
-        </div>
-        <UserMenu />
+        <Link
+          href="/settings"
+          data-settings-link
+          onClick={(e) => {
+            onNavigate?.();
+            // A modified click opens /settings in a new tab, which redirects there itself.
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            // The desktop app opens its Settings window; a browser goes to the page last open.
+            openSettings(settingsHomePath(uiState().settingsPage));
+          }}
+          className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
+        >
+          <Icon name="sliders" size={13} className="text-faint" />
+          <span className="min-w-0 flex-1 truncate">Settings</span>
+        </Link>
       </div>
     </div>
   );

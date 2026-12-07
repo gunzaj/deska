@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { as as asUser } from "./helpers";
+import { as as asUser, newMenu } from "./helpers";
 
 // Copy view / Import view (SPEC §4.2, D7) through the UI, on the mocked server.
 
@@ -43,13 +43,14 @@ test("a copied view imports as a new view with the same filters and layout; ther
   await context.close();
 });
 
-// HOME-SPEC §2.1: the Views section has its own "+".
-test("the Views + in the sidebar opens New view; the saved view is listed under Views", async ({ browser }) => {
+// DESIGN-PASS-2 §9: the sidebar's "+" moved into the window's New menu.
+test("New › New View opens the New View page; the saved view is listed under Views", async ({ browser }) => {
   const { context, page } = await as(browser);
   const name = unique("Sidebar view");
   await page.goto("/home");
   const views = page.getByRole("navigation", { name: "Main" }).locator('[data-sidebar-section="Views"]');
-  await views.getByRole("link", { name: "New View" }).click();
+  await expect(views.getByRole("link", { name: "New View" })).toHaveCount(0);
+  await newMenu(page, "view");
   await expect(page).toHaveURL(/\/views\/new$/);
   await expect(page.getByRole("heading", { name: "New View", level: 1 })).toBeVisible();
   await page.locator("main").getByRole("button", { name: "Save View" }).click();

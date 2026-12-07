@@ -118,7 +118,7 @@ test("✨ on a typed line gives chips that only name the existing project and la
     await expect(chips).toContainText("P2 High");
     expect(sent).toContain(title);
 
-    await dialog.getByRole("button", { name: "Add Task" }).click();
+    await dialog.getByRole("button", { name: "Create Task" }).click();
     const panel = page.getByRole("complementary", { name: "Task" });
     await expect(panel.getByLabel("Title")).toHaveValue(`${title} (AI)`);
     const saved = await savedTask(page, `${title} (AI)`);
@@ -143,7 +143,7 @@ test("Enter without ✨ sends no AI request and saves the plain parse", async ({
     const dialog = page.getByRole("dialog", { name: "New Task" });
     const input = dialog.getByRole("combobox", { name: "Task" });
     await input.fill(`${title} tomorrow high`);
-    await dialog.getByRole("button", { name: "Add Task" }).click();
+    await dialog.getByRole("button", { name: "Create Task" }).click();
     const panel = page.getByRole("complementary", { name: "Task" });
     await expect(panel.getByLabel("Title")).toHaveValue(title);
     const saved = await savedTask(page, title);

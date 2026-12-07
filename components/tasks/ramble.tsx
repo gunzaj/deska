@@ -4,6 +4,7 @@
 // into tasks, review one editable row per task, then create them in one batch.
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
@@ -143,7 +144,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         }
       } catch (e) {
         if (s !== session.current) return;
-        setError(e instanceof Error ? e.message : String(e));
+        setError(problemText(e));
         setRows([fallbackRow(text)]);
         setPhase("review");
       }
@@ -178,7 +179,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       await parse(text);
     } catch (e) {
       if (s !== session.current) return;
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setPhase("ready");
     }
   }, [parse]);
@@ -322,7 +323,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       close();
     } catch (e) {
       if (s !== session.current) return;
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setPhase("review");
     }
   }

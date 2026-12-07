@@ -26,6 +26,7 @@ export const MENU_COMMANDS = [
   "settings.open",
   // View
   "sidebar.toggle",
+  "sidebar.customize",
   "appearance.set",
   // Go
   "go",
@@ -59,7 +60,6 @@ export const MENU_COMMANDS = [
   "page.openTab",
   "sidebar.favorite",
   "sidebar.hide",
-  "sidebar.customize",
   "project.rename",
   "project.addSection",
 ] as const;
@@ -69,7 +69,7 @@ export type MenuCommand = (typeof MENU_COMMANDS)[number];
  * the pointer: a sidebar item, a board card's column. A task's Copy is the menu
  * bar's Edit › Copy. Every other command is in a menu (the tests hold both to it).
  */
-export const ROW_ONLY_COMMANDS: readonly MenuCommand[] = ["issue.move", "task.copy", "page.openTab", "sidebar.favorite", "sidebar.hide", "sidebar.customize", "project.rename", "project.addSection"];
+export const ROW_ONLY_COMMANDS: readonly MenuCommand[] = ["issue.move", "task.copy", "page.openTab", "sidebar.favorite", "sidebar.hide", "project.rename", "project.addSection"];
 export const isMenuCommand = (v: unknown): v is MenuCommand => typeof v === "string" && (MENU_COMMANDS as readonly string[]).includes(v);
 
 /** The pages of the Go menu, in menu order. `issues: true` = hidden data in tasks-only mode, so the item is greyed there. */

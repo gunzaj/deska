@@ -101,6 +101,7 @@ export function Explorer({
   defaults,
   view,
   prefsKey,
+  newView = false,
   headerExtra,
   summary,
   hideIds,
@@ -116,6 +117,8 @@ export function Explorer({
   view?: View;
   /** A built-in page: its filters and display options are saved under this key (`my`, `epics`, `release`, `dimension:<id>`). */
   prefsKey?: string;
+  /** The New View page: "Save View…" stays in the header instead of the Display menu. */
+  newView?: boolean;
   headerExtra?: ReactNode;
   /** A band under the toolbar. A function gets the rows as filtered, so it can say what the filters did. */
   summary?: ReactNode | ((ctx: { rows: ClientIssue[]; filtered: boolean; filters: Filter[] }) => ReactNode);
@@ -128,7 +131,7 @@ export function Explorer({
 }) {
   const { data } = useAppData();
   const { status: connection } = useConnection();
-  const { sync } = useAppSync();
+  const { sync, syncNow } = useAppSync();
   const { upsertView, listPrefs, saveListPref, clearListPref } = useAppViews();
   const { toast } = useToast();
   const { openCompose } = useTasks();
@@ -176,6 +179,8 @@ export function Explorer({
   }, [pool, state.filters, state.sort, data.meta, onlyIds, base, teamScope.scope]);
   // Everything the user can still remove to see more: their filters and the "My default" value (§4.2).
   const defaultApplies = useDefaultScopeApplies(state.filters, base);
+  /** What "Clear All" would clear: the filters, and the search when there is one. */
+  const clearable = state.filters.length + (q ? 1 : 0);
   const clearAll = () => {
     setQ("");
     setState({ ...state, filters: [] });
@@ -397,7 +402,7 @@ export function Explorer({
         onReset={() => setState(saved)}
         onSave={saveCurrent}
         onOpenDialog={setDialog}
-        page={prefsKey ? { saved: pageSaved != null, onResetToDefault: () => void resetPage() } : undefined}
+        fresh={newView}
       />
     </>
   );
@@ -453,15 +458,16 @@ export function Explorer({
       <DefaultScopeChip filters={state.filters} base={base} />
       <FilterChips filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       <AddFilter filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
-      {state.filters.length > 0 && (
+      {/* One filter is cleared with its own ×: the button is for two or more things (DESIGN-PASS-2 §9). */}
+      {clearable >= 2 && (
         <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-dxs text-faint hover:text-fg" data-clear-all>
-          Clear all ({state.filters.length})
+          Clear All ({clearable})
         </button>
       )}
       <span className="ml-auto flex items-center gap-2">
         <AskList rows={rows} />
         <span className="text-dxs tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
-        <DisplayMenu state={state} onChange={setState} />
+        <DisplayMenu state={state} onChange={setState} onSaveAsView={view || newView ? undefined : () => setDialog("new")} onResetToDefault={prefsKey && pageSaved != null ? () => void resetPage() : undefined} />
       </span>
     </div>
   );
@@ -511,7 +517,7 @@ export function Explorer({
         ) : rows.length === 0 && data.issues.length === 0 && sync.needsInitialImport ? (
           // Nothing is cached yet because the first import is still running: not "no issues".
           <div data-list-state="loading" role="status">
-            <EmptyHint icon="clock" title="Importing issues from GitHub…" hint="They appear here as soon as the first import finishes." />
+            <EmptyHint pending icon="clock" title="Importing issues from GitHub…" hint="They appear here as soon as the first import finishes." />
           </div>
         ) : rows.length === 0 ? (
           <div data-list-state="empty">
@@ -536,7 +542,32 @@ export function Explorer({
                       Clear Filters
                     </button>
                   </div>
-                ) : undefined
+                ) : q ? (
+                  // Only the search hides the rows: taking it away is the way on.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ("");
+                      searchRef.current?.focus();
+                    }}
+                    className={buttonClass("outline", "md")}
+                    data-empty-clear-search
+                  >
+                    Clear Search
+                  </button>
+                ) : pool.length === 0 ? (
+                  // Nothing is cached for this page at all: asking GitHub again is the one thing to do.
+                  <button type="button" onClick={() => void syncNow()} disabled={sync.busy} className={buttonClass("outline", "md")} data-empty-sync>
+                    <Icon name="refresh" size={13} />
+                    Sync Now
+                  </button>
+                ) : (
+                  <Link href="/issues" className={buttonClass("outline", "md")} data-empty-all>
+                    All Issues
+                    <Kbd>G</Kbd>
+                    <Kbd>I</Kbd>
+                  </Link>
+                )
               }
             />
           </div>

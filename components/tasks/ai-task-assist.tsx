@@ -5,6 +5,8 @@
 // a typed line; "Tidy Inbox" shows the same chips per Inbox task. AI is only an
 // explicit action (the ✨ button): nothing is sent until /api/ai/status says AI may
 // run, and a suggestion is text until the user saves or accepts it.
+import { requestProblem } from "@/lib/client/problem";
+import { SuggestionMark } from "../ai/suggestion-mark";
 import { useCallback, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
 import type { TaskAssistSuggestion } from "@/lib/ai/task-assist";
@@ -30,6 +32,8 @@ export type TaskAssist = {
   phase: TaskAssistPhase;
   suggestion: TaskAssistSuggestion | null;
   resultId: string | null;
+  /** The provider and the model that wrote the suggestion. */
+  source: { provider: string | null; model: string | null } | null;
   error: TaskAssistProblem | null;
   /** Ask for a suggestion for one typed line; does nothing when AI may not run. */
   run: (text: string, clock: TaskAssistClock) => Promise<void>;
@@ -47,7 +51,7 @@ export type TaskAssist = {
 export async function aiCall(url: string, method: "GET" | "POST", body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, cache: "no-store", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -131,6 +135,8 @@ export function TaskAssistChips({
   onRemove,
   onDismiss,
   label = "AI suggestion",
+  provider,
+  model,
 }: {
   suggestion: TaskAssistSuggestion;
   choices: TaskAssistChoices;
@@ -139,13 +145,17 @@ export function TaskAssistChips({
   onRemove?: (field: TaskAssistField, id?: string) => void;
   onDismiss?: () => void;
   label?: string;
+  /** Who suggested it, for the mark's tooltip. */
+  provider?: string | null;
+  model?: string | null;
 }) {
   const chips = taskAssistChips(suggestion, choices).filter((c) => !hidden?.has(c.field));
   if (!chips.length) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5" aria-label={label} data-ai-chips>
+      <SuggestionMark provider={provider} model={model} />
       {chips.map((c) => (
-        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-line bg-surface pl-2 text-dxs text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
+        <span key={c.key} data-ai-chip={c.field} className={`inline-flex h-6 max-w-full items-center gap-1 rounded-full border border-dashed border-line-field pl-2 text-dxs text-muted ${onRemove ? "pr-0.5" : "pr-2"}`}>
           <Icon name={c.icon} size={12} className="text-faint" />
           <span className="truncate">{c.label}</span>
           {onRemove && (
@@ -172,6 +182,8 @@ export function TaskAssistChips({
 export function useTaskAssist(): TaskAssist {
   const [suggestion, setSuggestion] = useState<TaskAssistSuggestion | null>(null);
   const [resultId, setResultId] = useState<string | null>(null);
+  /** Which provider and model wrote it: the Suggestion mark names them. */
+  const [source, setSource] = useState<{ provider: string | null; model: string | null } | null>(null);
   /** The status route's reason: AI is not set up, so nothing was sent. */
   const [notReady, setNotReady] = useState<string | null>(null);
   const ai = useAiJob((j) => {
@@ -179,6 +191,7 @@ export function useTaskAssist(): TaskAssist {
     if (j.state === "done" && j.result != null) {
       setSuggestion(j.result as TaskAssistSuggestion);
       setResultId(j.resultId);
+      setSource({ provider: j.provider, model: j.model });
     }
   });
   const { busy, running, error: aiError, start: startJob, reset: resetJob } = ai;
@@ -193,6 +206,7 @@ export function useTaskAssist(): TaskAssist {
     resetJob();
     setSuggestion(null);
     setResultId(null);
+    setSource(null);
     setNotReady(null);
   }, [resetJob]);
 
@@ -231,5 +245,5 @@ export function useTaskAssist(): TaskAssist {
     setSuggestion((s) => (s ? removeTaskAssistField(s, field, id) : s));
   }, []);
 
-  return { phase, suggestion, resultId, error, run, cancel, reset, dismiss, removeField };
+  return { phase, suggestion, resultId, source, error, run, cancel, reset, dismiss, removeField };
 }

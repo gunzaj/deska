@@ -3,6 +3,7 @@
 // Settings → AI (SPEC §4.9): provider, model, effort, endpoint, API key,
 // timeout, extra instructions, what each feature sends, and Test connection. Off
 // by default; nothing leaves the Mac until the chosen provider passes the test.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiKeyStatus } from "../../desktop/bridge";
 import {
@@ -44,7 +45,7 @@ const CUSTOM = "__custom";
 async function call(url: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method: body === undefined && !url.endsWith("/test") ? "GET" : "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -80,7 +81,7 @@ export function AiSettingsSection() {
       setModelsError(typeof r.error === "string" ? r.error : null);
     } catch (e) {
       setModels([]);
-      setModelsError(e instanceof Error ? e.message : String(e));
+      setModelsError(problemText(e));
     } finally {
       setModelsLoading(false);
     }
@@ -99,7 +100,7 @@ export function AiSettingsSection() {
       if (v.settings.provider === "openai") void loadModels();
       else setModels([]);
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMessage({ kind: "error", text: problemText(e) });
     }
     setKeyStatus((await bridge?.status().catch(() => null)) ?? null);
     setTranscribeKeyStatus((await transcribeBridge?.status().catch(() => null)) ?? null);
@@ -115,7 +116,7 @@ export function AiSettingsSection() {
       const text = await fn();
       if (text) setMessage({ kind: "ok", text });
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMessage({ kind: "error", text: problemText(e) });
     } finally {
       setBusy(false);
     }

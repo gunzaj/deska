@@ -163,7 +163,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
               <Icon name="message" size={13} /> Reply on GitHub
             </a>
           ) : null}
-          <button type="submit" disabled={off || busy || !text.trim()} title={disabledReason ?? "Post this comment on GitHub (⌘↵)"} className={btn.primary}>
+          <button type="submit" disabled={off || busy || !text.trim()} title={disabledReason ?? "Post this comment on GitHub (⌘↵)"} className={btn.outline}>
             {busy && <Spinner label="Sending" on="brand" />}
             Comment
           </button>

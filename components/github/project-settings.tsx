@@ -4,6 +4,7 @@
 // project Deska reads, its pinned node ID, and the field mapping, which can
 // be changed at any time. "Reload Fields" reads the project's fields from
 // GitHub again (renames show up, deleted fields say "Missing field — remap").
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useEffect, useState } from "react";
 import type { SetupState } from "@/lib/server/project-setup";
 import { useAppData } from "../app/provider";
@@ -20,7 +21,7 @@ export function ProjectSettings() {
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    loadSetup().then(setState, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    loadSetup().then(setState, (e: unknown) => setError(problemText(e)));
   }, []);
 
   /** New state from the server; `restart` starts the form over (new fields), a plain save keeps it. */
@@ -36,10 +37,10 @@ export function ProjectSettings() {
     try {
       const res = await fetch("/api/settings/fields", { method: "POST" });
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+      if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
       await apply(body as SetupState);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
     } finally {
       setReloading(false);
     }
@@ -121,7 +122,7 @@ export function ProjectSettings() {
                   onSave={async (mapping) => {
                     const res = await fetch("/api/settings/mapping", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(mapping) });
                     const body = await res.json();
-                    if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+                    if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
                     await apply(body as SetupState, false);
                   }}
                 />

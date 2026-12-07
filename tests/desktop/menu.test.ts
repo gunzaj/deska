@@ -42,7 +42,7 @@ describe("the menu bar", () => {
     expect(labels(t, "Deska")).toEqual(["About Deska", "―", "Settings…", "―", "services", "―", "hide", "hideOthers", "unhide", "―", "quit"]);
     expect(labels(t, "File")).toEqual(["New Task", "New Issue…", "Quick Add Task…", "―", "New Tab", "Close Tab", "Reopen Closed Tab", "―", "Export…", "Import…", "―", "Show Backups in Finder"]);
     expect(labels(t, "Edit")).toEqual(["Undo", "Redo", "―", "cut", "copy", "paste", "pasteAndMatchStyle", "delete", "selectAll", "―", "Find", "Find in Deska…", "―", "Spelling and Grammar", "Substitutions", "Speech"]);
-    expect(labels(t, "View")).toEqual(["Hide Sidebar", "―", "Appearance", "―", "togglefullscreen"]);
+    expect(labels(t, "View")).toEqual(["Hide Sidebar", "Customize Sidebar…", "―", "Appearance", "―", "togglefullscreen"]);
     expect(labels(t, "Go")).toEqual(["Back", "Forward", "―", "Home", "Today", "Inbox", "Upcoming", "―", "My Issues", "Triage", "Backlog", "Board", "Current Release", "Epics", "Views", "Insights", "―", "Previous Tab", "Next Tab"]);
     expect(labels(t, "Issue")).toEqual(["Open", "Open in New Tab", "Open on GitHub", "―", "Add to Tasks", "Assign…", "Set Priority", "Set Status", "Move to Sprint…", "―", "Copy Link", "Copy Number", "Watch", "―", "Close Issue…", "Suggest Labels and Priority"]);
     expect(labels(t, "Task")).toEqual(["Complete", "Edit", "Schedule", "Move to Project", "―", "Delete"]);

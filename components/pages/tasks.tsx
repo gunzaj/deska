@@ -1,12 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, dueLabel } from "@/lib/tasks/dates";
 import { compareCompleted, compareTasks, type PatchTaskInput, type Task, type TaskSection } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
 import { Icon, type IconName } from "../icons";
-import { EmptyHint } from "../props";
+import { EmptyHint, Kbd } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
@@ -21,7 +22,7 @@ import { useTasksOnly } from "../app/tasks-only";
 import { taskViewMatches, taskViewPrefill, taskViewShowsSubtasks } from "@/lib/tasks/views";
 import { useToday } from "../tasks/notifications";
 import { PlanMyDay } from "../tasks/plan-my-day";
-import { useTasks, type ComposePrefill } from "../tasks/store";
+import { useComposeDefaults, useTasks, type ComposePrefill } from "../tasks/store";
 import { TidyInbox } from "../tasks/tidy-inbox";
 import { useToast } from "../ui/toast";
 import { GroupSection, subCounts, TaskRow } from "../tasks/task-row";
@@ -122,6 +123,8 @@ function TaskList({ def }: { def: ViewDef }) {
 
   const openCount = groups.reduce((n, g) => n + g.tasks.length, 0);
   const prefill = def.prefill?.(c) ?? {};
+  // The window's New button, `Q` and ⌘N start a task for this list.
+  useComposeDefaults(prefill);
 
   /** Move a dragged task: new position, and the section when it crossed into another group. Undo puts it back (U1). */
   const moveTask = (moved: Task | undefined, patch: PatchTaskInput) => {
@@ -228,10 +231,6 @@ function TaskList({ def }: { def: ViewDef }) {
             <Icon name="circleCheck" size={14} />
             <span className="hidden sm:inline">{showDone ? "Hide Completed" : "Show Completed"}</span>
           </button>
-          <button type="button" onClick={() => openCompose(prefill)} className={btn.primary} aria-label="New Task">
-            <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">New Task</span>
-          </button>
         </>
       }
     >
@@ -251,6 +250,7 @@ function TaskList({ def }: { def: ViewDef }) {
               <button type="button" onClick={() => openCompose(prefill)} className={btn.outline}>
                 <Icon name="plus" size={14} />
                 New Task
+                <Kbd>Q</Kbd>
               </button>
             }
           />
@@ -514,7 +514,7 @@ export function TaskProjectPage({ id }: { id: string }) {
           ),
         } : null), [project, id, placed, mine, updateProject, updateSection, openCompose, tasksOnly]);
   if (!project || !def) {
-    return loaded ? <EmptyHint icon="list" title="Project not found" hint="It doesn't exist, or it belongs to someone else." /> : <TaskListState loadingText="Loading…" />;
+    return loaded ? <EmptyHint icon="list" title="Project not found" hint="It doesn't exist, or it belongs to someone else." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} /> : <TaskListState loadingText="Loading…" />;
   }
   return (
     <>
@@ -546,7 +546,7 @@ export function TaskLabelPage({ id }: { id: string }) {
           ),
         } : null), [label, id]);
   if (!label || !def) {
-    return loaded ? <EmptyHint icon="tag" title="Label not found" hint="It was deleted, or it belongs to someone else." /> : <TaskListState loadingText="Loading…" />;
+    return loaded ? <EmptyHint icon="tag" title="Label not found" hint="It was deleted, or it belongs to someone else." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} /> : <TaskListState loadingText="Loading…" />;
   }
   return (
     <>
@@ -588,7 +588,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
     [view],
   );
   if (!view || !def) {
-    return <EmptyHint icon="sliders" title="View not found" hint="It was deleted, or it never existed." />;
+    return <EmptyHint icon="sliders" title="View not found" hint="It was deleted, or it never existed." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} />;
   }
   return (
     <>

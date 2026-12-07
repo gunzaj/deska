@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as, typeDue } from "./helpers";
+import { as, newMenu, typeDue } from "./helpers";
 
 // Tasks (SPEC §12, milestone T1) on the in-memory task store with mocked auth.
 // The store lives for the whole dev server, so every test uses unique titles.
@@ -17,7 +17,7 @@ test("create, edit, complete and delete a task", async ({ browser }) => {
   await typeDue(page, dialog, "2030-01-15");
   await dialog.getByRole("button", { name: /^Priority/ }).click();
   await page.getByRole("option", { name: /P2 · High/ }).click();
-  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
 
   // The new task opens in the side panel.
   const panel = page.getByRole("complementary", { name: "Task" });
@@ -125,7 +125,7 @@ test("add an issue to tasks from its panel; an empty title takes the issue title
   await section.getByRole("button", { name: "Add to Tasks" }).click();
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByLabel("Attached").getByText("#102")).toBeVisible();
-  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
 
   const panel = page.getByRole("complementary", { name: "Task" });
   await expect(panel.getByLabel("Title")).toHaveValue("Bug: crash on start");
@@ -187,7 +187,7 @@ test("projects, labels and Today: quick add files the task; archiving hides it f
   const { context, page } = await as(browser, "bob");
   const project = unique("Specs");
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New Project" }).click();
+  await newMenu(page, "project");
   await page.getByLabel("Project name").fill(project);
   await page.getByRole("button", { name: "Create Project" }).click();
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -305,7 +305,7 @@ test("repeat picker: a custom every-2-weeks-on-Tue-and-Fri rule moves the due da
   await expect(dialog.getByRole("button", { name: /^Due date:.*repeats every 2 weeks on tue, fri$/ })).toHaveAttribute("data-date", "2030-01-15");
   await page.keyboard.press("Escape");
   await expect(schedule).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
 
   const panel = page.getByRole("complementary", { name: "Task" });
   const due = panel.getByRole("button", { name: /^Due date:/ });
@@ -386,7 +386,7 @@ test("a failed save rolls the optimistic change back and says so", async ({ brow
   await page.getByRole("button", { name: "New Task" }).first().click();
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
   await page.keyboard.press("Escape");
   const row = page.getByRole("listitem").filter({ hasText: title });
   await expect(row).toBeVisible();
@@ -423,7 +423,7 @@ test("sections: add one, file tasks in it, collapse it (kept after reload), move
   await design.getByRole("button", { name: "Add task to Design" }).click();
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add Task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
   const panel = page.getByRole("complementary", { name: "Task" });
   await expect(panel.getByLabel("Title")).toHaveValue(title);
   await expect(panel.getByRole("button", { name: "Section: Design" })).toBeVisible();

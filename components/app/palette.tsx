@@ -168,8 +168,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       { id: "nav:completed", section: "Go to", label: "Completed Tasks", keywords: "todo done finished history", icon: ico("circleCheck"), run: go("/tasks/completed") },
       { id: "nav:all", section: "Go to", label: "All Issues", icon: ico("layers"), hint: <Kbd>G I</Kbd>, run: go("/issues") },
       { id: "nav:backlog", section: "Go to", label: "Backlog", icon: ico("list"), hint: <Kbd>G B</Kbd>, run: go("/backlog") },
-      ...(cur ? [{ id: "nav:cur", section: "Go to", label: `Current release · ${cur.title}`, keywords: "board sprint", icon: ico("calendar"), hint: <Kbd>G R</Kbd>, run: go(`/releases/${cur.id}`) }] : []),
-      ...(next ? [{ id: "nav:next", section: "Go to", label: `Next release · ${next.title}`, keywords: "upcoming", icon: ico("calendar"), run: go(`/releases/${next.id}`) }] : []),
+      ...(cur ? [{ id: "nav:cur", section: "Go to", label: `Current Release · ${cur.title}`, keywords: "board sprint", icon: ico("calendar"), hint: <Kbd>G R</Kbd>, run: go(`/releases/${cur.id}`) }] : []),
+      ...(next ? [{ id: "nav:next", section: "Go to", label: `Next Release · ${next.title}`, keywords: "upcoming", icon: ico("calendar"), run: go(`/releases/${next.id}`) }] : []),
       { id: "nav:plan", section: "Go to", label: "Release Planning", keywords: "plan carry-over load capacity next release", icon: ico("rocket"), run: go("/releases/plan") },
       { id: "nav:releases", section: "Go to", label: "Releases", keywords: "overview iterations sprints", icon: ico("rocket"), run: go("/releases") },
       { id: "nav:epics", section: "Go to", label: "Epics", keywords: "parent sub-issues", icon: ico("epic"), hint: <Kbd>G E</Kbd>, run: go("/epics") },
@@ -209,20 +209,20 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       {
         id: "act:theme",
         section: "Actions",
-        label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme",
+        label: theme === "dark" ? "Switch to Light Appearance" : "Switch to Dark Appearance",
         keywords: "theme appearance mode dark light",
         icon: ico(theme === "dark" ? "sun" : "moon"),
         run: () => setTheme(theme === "dark" ? "light" : "dark"),
       },
-      { id: "act:system", section: "Actions", label: "Use System Theme", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
+      { id: "act:system", section: "Actions", label: "Use System Appearance", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
       ...COLOR_THEMES.filter((t) => t.id !== colorTheme).map(
-        (t): Item => ({ id: `act:color-theme:${t.id}`, section: "Actions", label: `Theme: ${t.label}`, keywords: "theme colour color colors palette appearance", icon: ico("sun"), run: () => setColorTheme(t.id) }),
+        (t): Item => ({ id: `act:color-theme:${t.id}`, section: "Actions", label: `Accent: ${t.label}`, keywords: "theme colour color colors palette appearance", icon: ico("sun"), run: () => setColorTheme(t.id) }),
       ),
-      { id: "act:sidebar", section: "Actions", label: "Customize Sidebar", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
+      { id: "act:sidebar", section: "Actions", label: "Customize Sidebar…", keywords: "hide show reorder sections navigation", icon: ico("sliders"), run: () => window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT)) },
       { id: "act:home", section: "Actions", label: "Customize Home", keywords: "hide show reorder panels dashboard", icon: ico("sliders"), run: () => router.push("/home?customize=1") },
-      { id: "act:task", section: "Actions", label: "Add Task", keywords: "new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
+      { id: "act:task", section: "Actions", label: "New Task", keywords: "add new todo to-do create quick", icon: ico("plus"), hint: <Kbd>Q</Kbd>, run: () => openCompose() },
       { id: "act:help", section: "Actions", label: "Keyboard Shortcuts", keywords: "help keys hotkeys", icon: ico("keyboard"), hint: <Kbd>?</Kbd>, run: () => window.dispatchEvent(new CustomEvent(HELP_EVENT)) },
-      { id: "act:newissue", section: "Actions", label: "Create Issue", keywords: "new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
+      { id: "act:newissue", section: "Actions", label: "New Issue…", keywords: "create new issue file report bug", icon: ico("plus"), run: () => openCreateIssue() },
       {
         id: "act:github",
         section: "Actions",
@@ -253,9 +253,9 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     if (!url) return [];
     const section = "This issue";
     return [
-      { id: "tgt:task", section, label: `Add #${target.n} to tasks`, keywords: "task todo", icon: ico("plus"), run: () => openCompose({ links: [target.n] }) },
+      { id: "tgt:task", section, label: `Add #${target.n} to Tasks`, keywords: "task todo", icon: ico("plus"), run: () => openCompose({ links: [target.n] }) },
       // The GitHub address, never the window's own: that is 127.0.0.1 on a port that changes at every launch.
-      { id: "tgt:copy", section, label: `Copy link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
+      { id: "tgt:copy", section, label: `Copy Link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
       { id: "tgt:gh", section, label: `Open #${target.n} on GitHub`, keywords: "external", icon: ico("external"), run: () => { if (!data.meta.demo) window.open(url, "_blank", "noopener"); } },
     ];
   }, [target, byNumber, openCompose, data.meta.demo]);

@@ -9,7 +9,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { useCalendar } from "../calendar/use-calendar";
-import { EDITING_OFF } from "@/lib/client/edit";
 import { CUSTOMIZE_HOME_EVENT, greetingLine, homeModel, longDate, SUMMARY_NOTHING, summaryIsQuiet } from "@/lib/client/home";
 import { moveHomePanel, type HomePanel, type HomeSize } from "@/lib/tasks/model";
 import { useConnection } from "../app/connection";
@@ -19,8 +18,6 @@ import { useAiReady } from "../ai/use-ai-ready";
 import { useTasksOnly } from "../app/tasks-only";
 import { useDefaultScope } from "../app/team-scope";
 import { Icon } from "../icons";
-import { openCreateIssue } from "../issue/create-issue";
-import { Kbd } from "../props";
 import { useToday } from "../tasks/notifications";
 import { PlanMyDay } from "../tasks/plan-my-day";
 import { useTasks } from "../tasks/store";
@@ -45,7 +42,7 @@ export function HomePage() {
   const tasksOnly = useTasksOnly();
   const { data } = useAppData();
   const { meta } = data;
-  const { tasks, projects, openCompose, reload, loaded } = useTasks();
+  const { tasks, projects, reload, loaded } = useTasks();
   const { today, now, tz } = useToday();
   const feed = useCalendar(today, tz, () => void reload());
   const { scope } = useDefaultScope();
@@ -112,7 +109,6 @@ export function HomePage() {
   // mode, or the narrow panels hidden) it fills the row instead of leaving a gap.
   const noThird = !shown.some((p) => p.size === "third");
   const span = (size: HomeSize) => SPAN[size === "wide" && noThird ? "full" : size];
-  const writeOff = !meta.writeMode;
   // Panels pack by their real height: no hole under a short panel beside a tall one.
   const gridRef = useMasonry<HTMLDivElement>(shown.map((p) => p.id).join());
 
@@ -141,19 +137,6 @@ export function HomePage() {
       actions={
         <>
           {aiReady && <PlanMyDay />}
-          {!tasksOnly && (
-            <button type="button" onClick={() => openCreateIssue()} disabled={writeOff} title={writeOff ? (meta.editOffReason ?? EDITING_OFF) : "Create Issue"} aria-label="Create Issue" className={btn.outline} data-home-create-issue>
-              <Icon name="plus" size={13} />
-              <span className="hidden sm:inline">Create Issue</span>
-            </button>
-          )}
-          <button type="button" onClick={() => openCompose()} className={btn.primary} aria-label="Add Task">
-            <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">Add Task</span>
-            <span className="hidden md:inline">
-              <Kbd>Q</Kbd>
-            </span>
-          </button>
           <button
             type="button"
             onClick={() => setEditing((x) => !x)}

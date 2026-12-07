@@ -18,11 +18,14 @@ test("plain /settings opens General, then the page last opened", async ({ browse
   await page.goto("/settings");
   await expect(page).toHaveURL(/\/settings\/calendar$/);
 
-  // The menu's Settings item opens that same page, and Back leaves Settings
+  // The sidebar's Settings link opens that same page, and Back leaves Settings
   // instead of bouncing through the /settings redirect again.
   await page.goto("/home");
-  await page.locator("[data-user-menu]").first().click();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  const settings = page.locator("[data-app-sidebar]").getByRole("link", { name: "Settings", exact: true });
+  await expect(async () => {
+    if (!/\/settings\//.test(page.url())) await settings.click();
+    await expect(page).toHaveURL(/\/settings\/calendar$/, { timeout: 2_000 });
+  }).toPass();
   await expect(page).toHaveURL(/\/settings\/calendar$/);
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page).toHaveURL(/\/home$/);

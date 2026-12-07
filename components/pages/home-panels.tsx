@@ -151,7 +151,7 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
             action={
               tab.kind === "tasks" ? (
                 <button type="button" className={btn.ghost} onClick={() => openCompose()}>
-                  Add Task
+                  New Task
                   <Kbd>Q</Kbd>
                 </button>
               ) : (

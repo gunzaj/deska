@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu } from "./helpers";
 
 // Task fixes (FIX-SPEC group 5) that need a browser. Unique titles: the task store lives for the whole dev server.
 const unique = (s: string) => `${s} ${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -26,7 +26,7 @@ test("T-7: a duplicate label name shows an alert in the dialog; a double Enter m
   const name = unique("waiting").replace(/ /g, "-");
   await page.goto("/tasks");
   const open = async () => {
-    await page.getByRole("button", { name: "New Label" }).click();
+    await newMenu(page, "label");
     return page.getByRole("dialog", { name: "New Label" });
   };
   let dialog = await open();

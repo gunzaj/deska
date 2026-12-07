@@ -4,10 +4,10 @@
 // a search result can open the page and point at the thing it found.
 // Everything here is plain data, so it is testable without React.
 
-export type SettingsPageId = "general" | "github" | "project" | "calendar" | "ai" | "desktop" | "data";
+export type SettingsPageId = "general" | "appearance" | "github" | "project" | "calendar" | "ai" | "desktop" | "data";
 
 /** The icons a settings page may use (a subset of `IconName`, kept here to stay free of JSX). */
-export type SettingsPageIcon = "sliders" | "git" | "layers" | "calendar" | "zap" | "monitor" | "box";
+export type SettingsPageIcon = "sliders" | "sun" | "git" | "layers" | "calendar" | "zap" | "monitor" | "box";
 
 export type SettingsPage = {
   id: SettingsPageId;
@@ -44,6 +44,7 @@ const GENERAL: SettingsPage = {
 
 export const SETTINGS_PAGES: SettingsPage[] = [
   GENERAL,
+  { id: "appearance", label: "Appearance", path: "/settings/appearance", icon: "sun", keywords: "theme dark light mode colour color accent team default scope" },
   { id: "github", label: "GitHub", path: "/settings/github", icon: "git", keywords: "token sign in login cli writes closing disconnect connection repository" },
   { id: "project", label: "Project and fields", path: "/settings/project", icon: "layers", keywords: "repository project fields mapping status priority sprint dimension reload" },
   { id: "calendar", label: "Calendar", path: "/settings/calendar", icon: "calendar", keywords: "meetings events week working hours declined connect macos" },
@@ -57,8 +58,14 @@ export const SETTINGS_LAST_PAGE_KEY = "deska.settings.page";
 
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
   // General
+  { id: "account", page: "general", label: "Account", description: "The GitHub account Deska reads as.", keywords: "user login me signed in profile avatar" },
   { id: "time-zone", page: "general", label: "Time zone", description: "Dates, reminders and relative dates use this zone.", keywords: "clock timezone country region" },
   { id: "start-page", page: "general", label: "Start page", description: "The page Deska opens on.", keywords: "home startup launch my issues today" },
+
+  // Appearance
+  { id: "appearance-mode", page: "appearance", label: "Appearance", description: "System follows the Mac's light or dark setting.", keywords: "theme dark light mode night" },
+  { id: "appearance-accent", page: "appearance", label: "Accent colour", description: "The colour of links, the New button, selection and focus.", keywords: "theme color green blue brand tint" },
+  { id: "default-scope", page: "appearance", label: "My default", description: "Lists, triage, the backlog and Insights start filtered to this value.", keywords: "team dimension filter scope" },
 
   // GitHub
   { id: "github-signin", page: "github", label: "Sign-in source", description: "The token Deska uses, who owns it and what it can do.", keywords: "account auth owner scopes expiry connection" },

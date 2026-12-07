@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
@@ -150,7 +151,7 @@ export function ReleasePage({ id }: { id: string }) {
   if (!r) {
     return (
       <Page title="Release not found">
-        <EmptyHint icon="calendar" title="This release does not exist in the project" />
+        <EmptyHint icon="calendar" title="This release does not exist in the project" hint="Its iteration was removed from the project, or the link is old." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />
       </Page>
     );
   }
@@ -164,6 +165,11 @@ export function ReleasePage({ id }: { id: string }) {
             icon="alert"
             title={connection!.message ?? "Can't read this project from GitHub"}
             hint={problemHint(connection!) ?? "The sprint's issues can't be loaded, so nothing is shown for it."}
+            action={
+              <Link href="/settings/github" className={btn.outline}>
+                Open Settings
+              </Link>
+            }
           />
         </div>
       </Page>

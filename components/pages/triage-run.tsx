@@ -77,7 +77,7 @@ export function TriageRunPage() {
     return (
       <Page title="Triage">
         <div role="status" data-triage-loading>
-          <EmptyHint icon="clock" title="Preparing the queue…" />
+          <EmptyHint pending icon="clock" title="Preparing the queue…" />
         </div>
       </Page>
     );
@@ -194,13 +194,13 @@ function TriageWalk() {
       }
     >
       {ids.length === 0 ? (
-        <EmptyHint icon="circleCheck" title="Inbox zero" hint={`${tab.hint} Nothing here right now.`} action={<Link href={exitHref} className={btn.outline}>Back to triage</Link>} />
+        <EmptyHint icon="circleCheck" title="Inbox zero" hint={`${tab.hint} Nothing here right now.`} action={<Link href={exitHref} className={btn.outline}>Back to Triage</Link>} />
       ) : done ? (
-        <EmptyHint icon="circleCheck" title={`That was all ${ids.length}`} hint="Nothing left to look at in this queue." action={<Link href={exitHref} className={btn.primary} data-triage-finished>Back to triage</Link>} />
+        <EmptyHint icon="circleCheck" title={`That was all ${ids.length}`} hint="Nothing left to look at in this queue." action={<Link href={exitHref} className={btn.outline} data-triage-finished>Back to Triage</Link>} />
       ) : (
         <div className="flex h-full flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto" data-triage-issue={issue?.number}>
-            {issue ? <IssueDetailView key={issue.number} number={issue.number} mode="page" /> : <EmptyHint icon="search" title="This issue is no longer in the cache" hint="Skip to the next one." />}
+            {issue ? <IssueDetailView key={issue.number} number={issue.number} mode="page" /> : <EmptyHint icon="search" title="This issue is no longer in the cache" hint="It was closed or removed since the queue was made." action={<button type="button" onClick={() => go(1)} className={btn.outline}>Skip <Kbd>S</Kbd></button>} />}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-line px-4 py-2 text-dxs text-faint" aria-label="Triage keys">
             {snoozedNow && <span className="text-warning">Snoozed</span>}

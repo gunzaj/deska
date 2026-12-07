@@ -5,6 +5,8 @@
 // suggests: Accept writes to GitHub through the write gate (W1), so while writes
 // are off it is disabled with the reason. Nothing is sent until AI is on and
 // "Test Connection" passed; a changed issue marks the suggestion outdated.
+import { problemText, requestProblem } from "@/lib/client/problem";
+import { SuggestionMark } from "../ai/suggestion-mark";
 import Link from "next/link";
 import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -67,7 +69,7 @@ const FLAG: Record<TriageFlag["flag"], string> = { needs_info: "Needs info", pro
 async function call(url: string, method: "GET" | "POST", body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, cache: "no-store", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -109,7 +111,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     setView(null);
     setLoadError(null);
     load(ctrl.signal).catch((e) => {
-      if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : String(e));
+      if (!ctrl.signal.aborted) setLoadError(problemText(e));
     });
     return () => ctrl.abort();
   }, [load]);
@@ -159,7 +161,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     try {
       if (id) await call(`/api/ai/results/${id}/outcome`, "POST", { outcome: "dismissed" });
     } catch (e) {
-      toast({ message: e instanceof Error ? e.message : String(e) });
+      toast({ message: problemText(e) });
       return;
     }
     clear();
@@ -179,7 +181,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         const applied = (out.applied as string[] | undefined) ?? [];
         toast({ message: applied.length ? `Accepted: ${applied.join(", ")}.` : "Accepted; nothing had to change." });
       } catch (e) {
-        toast({ message: e instanceof Error ? e.message : String(e) });
+        toast({ message: problemText(e) });
       }
     },
     [clear, suggestion?.id, toast, refresh],
@@ -221,6 +223,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     <section aria-label="AI suggestion" data-ai-suggestion className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-dsm font-semibold text-muted">AI suggestion</h3>
+        {suggestion && <SuggestionMark provider={suggestion.provider} model={suggestion.model} />}
         {suggestion && !suggestion.fresh && (
           <span className="text-dxs font-medium text-warning" data-ai-outdated>
             Outdated · Run again

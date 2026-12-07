@@ -27,7 +27,7 @@ export function SprintGate({ title, children }: { title: string; children: React
             : "Sprints, the backlog and planning need an iteration field. Map one in Settings if the project has it."}
         </p>
         <Link href="/settings/project" className={`mt-4 ${buttonClass("outline", "md")}`}>
-          Field mapping
+          Field Mapping
         </Link>
       </div>
     </Page>

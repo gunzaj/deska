@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu, writesOn } from "./helpers";
 
 // U5: ⌘K finds tasks; the New issue button opens the create form (W3).
 
@@ -26,11 +26,12 @@ test("⌘K finds a task by title", async ({ browser }) => {
   await context.close();
 });
 
-test("the New issue button opens the create form", async ({ browser }) => {
+test("New › New Issue… opens the create form", async ({ browser }) => {
   const { context, page } = await as(browser);
+  await writesOn(page);
   await page.goto("/my");
-  await page.locator("[data-new-issue]").click();
-  const dialog = page.getByRole("dialog", { name: "Create Issue" });
+  await newMenu(page, "issue");
+  const dialog = page.getByRole("dialog", { name: "New Issue" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Title")).toBeVisible();
   await context.close();

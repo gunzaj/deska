@@ -213,7 +213,7 @@ function ImportProblem({
       <div className="mt-2 flex gap-2">
         {failure === "invalid" ? (
           <a href="/onboarding" className={buttonClass("primary", "md")}>
-            Replace token
+            Replace Token
           </a>
         ) : (
           <button type="button" disabled={retrying} onClick={onRetry} className={buttonClass("outline", "md")}>

@@ -119,14 +119,14 @@ test("the main window opens Settings in its own window, and shows the page that 
   await page.goto("/issues");
   await expect(page.locator('[data-issue="101"]')).toBeVisible();
 
-  // The user menu's Settings.
-  const menu = page.locator("[data-user-menu]").first();
+  // The sidebar's Settings link. Retried: a click before the page hydrated would follow the link instead.
+  const settings = page.locator("[data-app-sidebar]").getByRole("link", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
   await expect(async () => {
-    await menu.click();
-    await expect(page.getByRole("link", { name: "Settings", exact: true })).toBeVisible({ timeout: 1500 });
+    if (!/\/issues$/.test(page.url())) await page.goto("/issues");
+    await settings.click();
+    expect((await bridge.calls("open")).length).toBeGreaterThan(0);
   }).toPass();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await expect.poll(async () => (await bridge.calls("open")).length).toBe(1);
   expect(String((await bridge.calls("open"))[0])).toMatch(/^\/settings/);
   await expect(page).toHaveURL(/\/issues$/);
 

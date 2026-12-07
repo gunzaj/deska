@@ -47,7 +47,7 @@ test("selecting 51 and applying asks first; Cancel sends nothing", async ({ brow
   const sent = await editRoute(page, done);
   await page.goto("/issues");
   await expect(page.getByText("51 issues")).toBeVisible();
-  await page.getByRole("heading", { name: /Issues|All issues/ }).first().click();
+  await page.getByRole("heading", { name: /Issues|All Issues/ }).first().click();
   await page.keyboard.press("ControlOrMeta+a");
   const bar = page.getByRole("toolbar", { name: "Bulk Edit" });
   await expect(bar).toContainText("51 selected");

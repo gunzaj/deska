@@ -57,9 +57,9 @@ export function TriagePage() {
         <>
           <SnoozedList />
           <QueueAi label={tab.label} numbers={queue.map((i) => i.number)} />
-          <Link href={`/triage/run?tab=${tab.id}`} className={btn.primary} data-start-triage>
+          <Link href={`/triage/run?tab=${tab.id}`} className={btn.outline} data-start-triage>
             <Icon name="play" size={13} />
-            Start triage
+            Start Triage
           </Link>
         </>
       }

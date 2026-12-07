@@ -260,7 +260,7 @@ export function tasksByMeeting(tasks: readonly Task[]): Map<string, Task[]> {
   return out;
 }
 
-/** The meeting's tasks in its popover on Home, with checkboxes, and "Add Task" (§4.11). */
+/** The meeting's tasks in its popover on Home, with checkboxes, and "New Task" (§4.11). */
 export function MeetingTasks({ tasks, onToggle, onAdd, onOpen }: { tasks: readonly Task[]; onToggle: (t: Task) => void; onAdd: () => void; onOpen: () => void }) {
   const sorted = [...tasks].sort((a, b) => Number(Boolean(a.completedAt)) - Number(Boolean(b.completedAt)) || a.createdAt.localeCompare(b.createdAt));
   return (
@@ -288,7 +288,7 @@ export function MeetingTasks({ tasks, onToggle, onAdd, onOpen }: { tasks: readon
         </ul>
       )}
       <button type="button" className={btn.ghost} onClick={onAdd} data-meeting-add-task>
-        <Icon name="plus" size={12} /> Add Task
+        <Icon name="plus" size={12} /> New Task
       </button>
     </div>
   );

@@ -282,6 +282,8 @@ Screenshots: the before crops used for this document live in `deska-old` at `doc
 
 ## 12. Sidebar footer: the utility zone
 
+> **Replaced in design pass 2 (DP6, `docs/DESIGN-PASS-2.md` §9; SPEC §4.12 "The sidebar is for navigation").** The footer is now two rows and no buttons: the sync line, then a Settings row. Keyboard Shortcuts is in Help, `?` and the palette; Customize Sidebar… is in the View menu, the palette and a sidebar row's menu; the user menu's contents are Settings › Appearance and the account is Settings › General. New Issue and the bell left the header for the window's tools (top right). What follows is the earlier design, kept for its reasoning.
+
 Asked for by the owner on 2026-11-04, from a screenshot of the top row. Keyboard shortcuts (`data-help-button`) and Customize sidebar leave the header and join the footer. New issue (`+`) and the notification bell **stay in the header**: the bell carries unread state that has to be visible without opening anything, and `+` is the only action that leaves the app, so it belongs where the eye lands first.
 
 **Layout — one row, shared with sync.** The footer keeps its `border-t` and its order: divider → **sync row** → user menu. The two icon buttons go *inside* the sync row, after the sync text and its refresh glyph:

@@ -1,5 +1,6 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
 import { fetchPreloaded } from "@/lib/client/preload";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
@@ -46,9 +47,14 @@ type TasksCtx = {
   createLabel: (name: string, color: string, onError?: (message: string) => void) => Promise<TaskLabel | null>;
   updateLabel: (id: string, patch: Partial<Omit<TaskLabel, "id">>, onError?: (message: string) => void) => Promise<boolean>;
   deleteLabel: (id: string) => Promise<boolean>;
-  /** Both are stable; the compose dialog's own state is in `useComposeState` so opening it re-renders no task list. */
+  /**
+   * Both are stable; the compose dialog's own state is in `useComposeState` so opening it re-renders no task list.
+   * With no prefill it starts from what the page on screen says a new task there has (`useComposeDefaults`).
+   */
   openCompose: (prefill?: ComposePrefill) => void;
   closeCompose: () => void;
+  /** Where the page keeps what a new task made on it starts with. Read by `openCompose`, written by `useComposeDefaults`. */
+  composeDefaults: { current: ComposePrefill | null };
 };
 
 /** The compose dialog's state: only the dialog reads it (v5 3.10). */
@@ -67,6 +73,22 @@ export function useTasks(): TasksCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error("useTasks outside TasksProvider");
   return c;
+}
+
+/**
+ * What a new task made on this page starts with (its project, today's date).
+ * Quick Add opened with no prefill of its own reads it: the New button, `Q` and ⌘N.
+ */
+export function useComposeDefaults(prefill: ComposePrefill): void {
+  const { composeDefaults } = useTasks();
+  const key = JSON.stringify(prefill);
+  useEffect(() => {
+    const mine = JSON.parse(key) as ComposePrefill;
+    composeDefaults.current = mine;
+    return () => {
+      if (composeDefaults.current === mine) composeDefaults.current = null;
+    };
+  }, [key, composeDefaults]);
 }
 
 const REFRESH_MS = 60_000;
@@ -140,7 +162,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       setLoadError(null);
     } catch (e) {
       if (seq !== loadSeq.current) return;
-      const message = e instanceof Error ? e.message : String(e);
+      const message = problemText(e);
       // Before anything loaded, the list itself shows the failure; after that, a
       // failed refresh keeps the tasks on screen and reports it in the banner.
       if (loadedRef.current) setError(`Could not load tasks: ${message}`);
@@ -194,7 +216,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         return (await res.json()) as T;
       } catch (e) {
         // A dialog that shows the failure itself passes `onError`: the banner sits behind it.
-        const message = e instanceof Error ? e.message : String(e);
+        const message = problemText(e);
         if (onError) onError(message);
         else setError(`Could not ${what}: ${message}`);
         return null;
@@ -503,8 +525,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     [send],
   );
 
+  const composeDefaults = useRef<ComposePrefill | null>(null);
   const openCompose = useCallback((prefill?: ComposePrefill) => {
-    setComposePrefill(prefill ?? {});
+    setComposePrefill(prefill ?? composeDefaults.current ?? {});
     setComposeOpen(true);
   }, []);
   const closeCompose = useCallback(() => setComposeOpen(false), []);
@@ -535,6 +558,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       deleteLabel,
       openCompose,
       closeCompose,
+      composeDefaults,
     }),
     [tasks, projects, labels, sections, loaded, loadError, error, clearError, create, update, toggleComplete, remove, reload, createProject, updateProject, createSection, updateSection, deleteSection, createLabel, updateLabel, deleteLabel, openCompose, closeCompose],
   );

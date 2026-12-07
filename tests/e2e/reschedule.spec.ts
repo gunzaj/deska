@@ -68,7 +68,7 @@ test("the due date in the task panel: a quick date, a typed date and time, the t
   };
   await page.goto(`/tasks?task=${id}`);
   const panel = page.getByRole("complementary", { name: "Task" });
-  const due = panel.getByRole("button", { name: /^(Set due date|Due date:)/ });
+  const due = panel.getByRole("button", { name: /^(Set Due Date|Due date:)/ });
   const menu = page.getByRole("dialog", { name: "Schedule" });
   const box = menu.getByLabel("Type a date");
 

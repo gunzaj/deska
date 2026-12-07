@@ -27,6 +27,7 @@ import { StatusBanners } from "./status-banner";
 import { ConnectionBanner, ConnectionProvider } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
+import { WindowTools } from "./window-tools";
 import { initUiState, parseUiState, setUiState, uiState } from "@/lib/client/ui-state";
 import { MainWindowLinks, SettingsWindowLinks, SettingsWindowProvider } from "./settings-window";
 
@@ -92,14 +93,23 @@ export function AppShell({
               </MobileDrawer>
 
               <div className={`flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 ${sidebarShown ? "" : "md:pl-2"}`} data-app-content>
-                <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden" data-mobile-bar data-window-drag>
-                  <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
-                    <Icon name="sidebar" size={16} />
-                  </button>
-                  <Logo size={20} />
-                  <span className="font-semibold">Deska</span>
+                {/*
+                  The top of the window: the tabs, and at the right the window's tools (New, search, the bell).
+                  A narrow screen has the menu button and the tools in one row, and the tabs under it.
+                */}
+                <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto]" data-window-top>
+                  <div className="col-start-1 row-start-1 flex h-11 items-center gap-2 border-b border-line pl-3 md:hidden" data-mobile-bar data-window-drag>
+                    <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
+                      <Icon name="sidebar" size={16} />
+                    </button>
+                    <Logo size={20} />
+                    <span className="font-semibold">Deska</span>
+                  </div>
+                  <WindowTools className="col-start-2 row-start-1 h-11 border-b border-line pl-2 pr-3 md:h-9 md:items-end md:border-b-0 md:pb-1 md:pr-0" />
+                  <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-1 md:row-start-1">
+                    <TabStrip />
+                  </div>
                 </div>
-                <TabStrip />
                 <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-xl md:border md:border-line">
                   <StatusBanners />
                   {!tasksOnly && <ConnectionBanner />}

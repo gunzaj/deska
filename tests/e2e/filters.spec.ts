@@ -38,8 +38,14 @@ test("new filters round-trip through the URL and Clear all removes them", async 
     for (const label of ["Author", "In project", "Closed reason", "Sub-issue progress"]) await expect(page.getByRole("option", { name: new RegExp(`^${label}`) })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^Clear all/ }).click();
-    await expect(page.getByRole("button", { name: /^Clear all/ })).toHaveCount(0);
+    // One filter is removed on its own chip: "Clear All" is offered from two on (DESIGN-PASS-2 §9).
+    await expect(page.getByRole("button", { name: /^Clear All/ })).toHaveCount(0);
+    await page.getByLabel("Search issues").fill("a");
+    await expect(page.getByRole("button", { name: "Clear All (2)" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear All (2)" }).click();
+    await expect(page.getByRole("button", { name: /^Clear All/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove Author filter" })).toHaveCount(0);
+    await expect(page.getByLabel("Search issues")).toHaveValue("");
     await expect(rows(page)).toHaveCount(total);
   } finally {
     await context.close();

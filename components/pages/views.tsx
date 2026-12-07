@@ -12,7 +12,6 @@ import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
-import { buttonClass } from "../ui/button";
 
 export function ViewPage({ id }: { id: string }) {
   const { views } = useAppViews();
@@ -20,7 +19,7 @@ export function ViewPage({ id }: { id: string }) {
   if (!view) {
     return (
       <Page title="View not found">
-        <EmptyHint icon="eye" title="This view does not exist" action={<Link href="/views" className="text-brand-text underline">All Views</Link>} />
+        <EmptyHint icon="eye" title="This view does not exist" action={<Link href="/views" className={btn.outline}>All Views</Link>} />
       </Page>
     );
   }
@@ -29,7 +28,7 @@ export function ViewPage({ id }: { id: string }) {
 }
 
 export function NewViewPage() {
-  return <Explorer title="New View" icon={<Icon name="plus" size={15} />} defaults={PRESETS.blank} emptyHint="Add filters, then save the view." />;
+  return <Explorer title="New View" icon={<Icon name="plus" size={15} />} defaults={PRESETS.blank} emptyHint="Add filters, then save the view." newView />;
 }
 
 /** Paste a string made by “Copy View” (§4.2). It becomes a new local view; nothing is taken from the string but the view itself. */
@@ -106,8 +105,8 @@ export function ViewsIndexPage() {
           <button type="button" onClick={() => setImporting(true)} className={btn.ghost}>
             Import View
           </button>
-          <Link href="/views/new" className={buttonClass("primary", "sm")}>
-            <Icon name="plus" size={14} /> New view
+          <Link href="/views/new" className={btn.outline}>
+            <Icon name="plus" size={14} /> New View
           </Link>
         </>
       }

@@ -1,5 +1,6 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ClientData, ClientIssue, ClientOption, ClientRelease, DimKey, SingleSelectKey, WireData, WireIssue } from "@/lib/client/types";
 import { preloadAppFetches } from "@/lib/client/preload";
@@ -126,7 +127,7 @@ export function AppProvider({ viewer, listPrefs = {}, children }: { viewer: stri
       setViews(views);
       setTaskViews(taskViews);
     } catch (e) {
-      if (my === loadSeq.current) setLoadError(e instanceof Error ? e.message : String(e));
+      if (my === loadSeq.current) setLoadError(problemText(e));
     }
   }, [viewer]);
   useEffect(() => {

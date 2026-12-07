@@ -6,6 +6,8 @@
 // dismissed from the list. AI runs only when the user asks: opening the dialog
 // reads today's stored plan and what a new one would be built from, and nothing is
 // sent until "Plan My Day" is clicked. Nothing changes until an item is accepted.
+import { problemText } from "@/lib/client/problem";
+import { SuggestionMark } from "../ai/suggestion-mark";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import { AI_FEATURES } from "@/lib/ai/features";
@@ -28,7 +30,7 @@ import { useTasks } from "./store";
 type Phase = "closed" | "loading" | "ready" | "running" | "done";
 
 /** The plan on screen: a stored one, or the answer of the job the user just ran. */
-type ShownPlan = { id: string | null; result: PlanMyDaySuggestion; fresh: boolean };
+type ShownPlan = { id: string | null; result: PlanMyDaySuggestion; fresh: boolean; provider: string; model: string };
 
 /** A task row: an existing open task, with the new date the plan gives it (or null). */
 type TaskRow = {
@@ -56,7 +58,7 @@ type IssueRow = {
 
 type Row = TaskRow | IssueRow;
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errorText = (e: unknown) => (problemText(e));
 
 /** What a new plan is built from, as Settings → AI promises it (SPEC §4.9 "Minimal, visible input"). */
 const SENDS = AI_FEATURES.find((f) => f.id === "plan-my-day")?.sends ?? "Your open tasks and the issues assigned to you in the current sprint.";
@@ -140,9 +142,9 @@ export function PlanMyDay() {
   /** The plan on screen: the stored one, else the finished job's answer. */
   const plan = useMemo<ShownPlan | null>(() => {
     if (job?.state === "done" && job.result != null) {
-      return { id: job.resultId, result: job.result as PlanMyDaySuggestion, fresh: true };
+      return { id: job.resultId, result: job.result as PlanMyDaySuggestion, fresh: true, provider: job.provider ?? "", model: job.model ?? "" };
     }
-    if (view?.plan) return { id: view.plan.id, result: view.plan.result, fresh: view.plan.fresh };
+    if (view?.plan) return { id: view.plan.id, result: view.plan.result, fresh: view.plan.fresh, provider: view.plan.provider, model: view.plan.model };
     return null;
   }, [job, view]);
 
@@ -336,13 +338,14 @@ export function PlanMyDay() {
                   </button>
                 </p>
               )}
+              <SuggestionMark provider={plan.provider} model={plan.model} />
               <p className="text-dmd" data-ai-plan-summary>
                 {plan.result.summary}
               </p>
               {rows.length > 0 ? (
                 <ul aria-label="Today's plan" data-ai-plan-list className="max-h-[46vh] space-y-2 overflow-y-auto pr-0.5">
                   {rows.map((row) => (
-                    <li key={row.key} data-ai-plan-item={row.id} className="rounded-lg border border-line px-2.5 py-2">
+                    <li key={row.key} data-ai-plan-item={row.id} className="rounded-lg border border-dashed border-line-field px-2.5 py-2">
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-dsm font-medium" title={row.title}>

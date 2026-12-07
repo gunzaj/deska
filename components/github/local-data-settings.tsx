@@ -3,6 +3,7 @@
 // Settings → Local data (SPEC D8, §4.7): backups, export / import, and the two
 // resets. Everything here is about data on this Mac that GitHub does not have
 // (tasks, views, snoozes, watches, settings); none of it carries the token.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { importSummary } from "@/lib/client/import-summary";
@@ -25,7 +26,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyl
 async function post(url: string, body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -58,7 +59,7 @@ export function LocalDataSettings() {
       await load();
       after?.();
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMessage({ kind: "error", text: problemText(e) });
     } finally {
       setBusy(false);
     }

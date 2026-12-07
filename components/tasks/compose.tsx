@@ -313,7 +313,7 @@ export function ComposeForm({
         )}
         {ai && (
           <div className="mt-2">
-            <TaskAssistChips suggestion={ai} choices={aiChoices} hidden={fields.aiHidden} onRemove={assist.removeField} onDismiss={assist.dismiss} />
+            <TaskAssistChips suggestion={ai} choices={aiChoices} hidden={fields.aiHidden} onRemove={assist.removeField} onDismiss={assist.dismiss} provider={assist.source?.provider} model={assist.source?.model} />
           </div>
         )}
         {assist.error && (
@@ -411,7 +411,7 @@ export function ComposeForm({
           Add Another
         </button>
         <button type="submit" disabled={!canSubmit || busy} className={btn.primary}>
-          Add Task
+          Create Task
         </button>
       </div>
     </form>

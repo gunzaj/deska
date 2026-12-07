@@ -439,7 +439,7 @@ test.describe("desktop app", () => {
       await expect(compose.getByText("#1234")).toHaveCount(0);
       await expect(compose.getByRole("button", { name: "Link Issue" })).toHaveCount(0);
       await compose.getByRole("combobox", { name: "Task" }).fill("Call the plumber");
-      await compose.getByRole("button", { name: "Add Task" }).click();
+      await compose.getByRole("button", { name: "Create Task" }).click();
       const panel = win.getByRole("complementary", { name: "Task" });
       await expect(panel).toBeVisible({ timeout: 30_000 });
       await expect(panel.getByRole("button", { name: "Link Issue" })).toHaveCount(0);
@@ -469,7 +469,11 @@ test.describe("desktop app", () => {
       // CALENDAR-SPEC §3.6: the Calendar panel works in tasks-only mode too.
       await expect(session.win.locator('[data-home-panel="calendar"]')).toBeVisible();
       await expect(session.win.getByRole("tab")).toHaveText([/^Today/, /^Upcoming/]);
-      await expect(session.win.locator("[data-home-create-issue]")).toHaveCount(0);
+      // The New menu makes no issue here.
+      await session.win.locator("[data-new-menu-button]").click();
+      await expect(session.win.locator('[data-new-item="task"]')).toBeVisible();
+      await expect(session.win.locator('[data-new-item="issue"]')).toHaveCount(0);
+      await session.win.keyboard.press("Escape");
       // The sidebar: Home and the Tasks section; no issue lists and no GitHub section.
       const nav = session.win.getByRole("navigation", { name: "Main" });
       // (The test also has a task project called "Home": the first link is the page.)

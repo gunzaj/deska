@@ -35,6 +35,14 @@ describe("settings nav", () => {
     }
   });
 
+  it("has Appearance, with what the user menu held, and the account under General (DESIGN-PASS-2 \u00a79)", () => {
+    expect(SETTINGS_PAGES.map((p) => p.id).slice(0, 2)).toEqual(["general", "appearance"]);
+    const on = (page: string) => SETTINGS_ENTRIES.filter((e) => e.page === page).map((e) => e.id);
+    expect(on("appearance")).toEqual(["appearance-mode", "appearance-accent", "default-scope"]);
+    expect(on("general")).toContain("account");
+    expect(searchSettings("dark").some((m) => m.page.id === "appearance")).toBe(true);
+  });
+
   it("resolves a path to its page, and /settings itself to nothing", () => {
     expect(settingsPageForPath("/settings/calendar")?.id).toBe("calendar");
     expect(settingsPageForPath("/settings")).toBeNull();

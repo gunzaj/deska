@@ -5,6 +5,7 @@
 // "pending" until GitHub confirms it (the pending strip in the lists), and the
 // issue appears once after the job re-reads it. While writes are off the form is
 // visible with the reason and Create is disabled.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { rankChoices, refreshFrequentSoon } from "@/lib/client/frequent";
@@ -98,7 +99,7 @@ export function CreateIssue() {
           toast({ message: createdWithProblem(made, out?.entry?.error), open: opens(made) });
           return;
         }
-        throw new Error(out?.error ?? out?.entry?.error ?? `Request failed (${res.status})`);
+        throw new Error(out?.error ?? out?.entry?.error ?? requestProblem(res.status));
       }
       setOpen(false);
       if (form.labelIds.size || form.assigneeLogins.size) refreshFrequentSoon();
@@ -116,7 +117,7 @@ export function CreateIssue() {
         open: res.status === 201 && number ? opens(number) : undefined,
       });
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
     } finally {
       setSaving(false);
     }
@@ -124,7 +125,7 @@ export function CreateIssue() {
 
   const writesOff = !meta.writeMode;
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="Create Issue" width={560}>
+    <Dialog open={open} onClose={() => setOpen(false)} label="New Issue" width={560}>
       {open && (
         <form
           className="space-y-3 p-4"

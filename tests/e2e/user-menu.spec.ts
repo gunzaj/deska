@@ -5,12 +5,14 @@ import { as, resetSharedSettings } from "./helpers";
 test.beforeEach(({ request }) => resetSharedSettings(request));
 test.afterEach(({ request }) => resetSharedSettings(request));
 
-// The user menu: theme and "My default", a default value of a mapped dimension
-// (here the fixtures' Team field) that lists and Insights filter by (§4.1, §4.2).
+// Settings › Appearance (the user menu, until the sidebar became navigation only:
+// DESIGN-PASS-2 §9): light or dark, the accent colour and "My default", a default
+// value of a mapped dimension (here the fixtures' Team field) that lists and
+// Insights filter by (§4.1, §4.2).
 
 const reset = (page: Page) => page.request.patch("/api/me/prefs", { data: { defaultTeam: null } });
 
-test("My default filters lists and Insights by default; the chip switches it off; theme lives in the menu", async ({ browser }) => {
+test("My default filters lists and Insights by default; the chip switches it off; appearance and accent are in Settings", async ({ browser }) => {
   const { context, page } = await as(browser);
   try {
     const data = await (await page.request.get("/api/data")).json();
@@ -27,15 +29,13 @@ test("My default filters lists and Insights by default; the chip switches it off
     const before = await rows.count();
     await expect(page.locator("[data-team-scope-chip]")).toHaveCount(0);
 
-    // Open the menu, pick the team.
-    const menu = page.locator("[data-user-menu]").first();
+    // Pick the team in Settings › Appearance. Retried: a choice made before the page hydrated is not saved.
+    await page.goto("/settings/appearance");
     await expect(async () => {
-      await menu.click();
-      await expect(page.getByLabel("My default")).toBeVisible({ timeout: 1500 });
+      await page.getByLabel("My default").selectOption(team!.id);
+      await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam, { timeout: 2_000 }).toBe(team!.id);
     }).toPass();
-    await page.getByLabel("My default").selectOption(team!.id);
-    await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam).toBe(team!.id);
-    await page.keyboard.press("Escape");
+    await page.goto("/issues");
 
     // The list is filtered, with a chip to turn it off.
     await expect(page.locator("[data-team-scope-chip]")).toBeVisible();
@@ -59,23 +59,27 @@ test("My default filters lists and Insights by default; the chip switches it off
     await page.goto(`/issues?s=${s}`);
     await expect(page.locator("[data-team-scope-chip]")).toHaveCount(0);
 
-    // Theme is in the menu now.
-    await page.locator("[data-user-menu]").first().click();
+    // Light or dark is in Settings › Appearance, and nowhere in the sidebar.
+    await expect(page.locator("[data-user-menu]")).toHaveCount(0);
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Dark" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // Retried: a click before the page hydrated changes nothing.
+    await expect(async () => {
+      await page.getByRole("radio", { name: "Dark" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", { timeout: 1_500 });
+    }).toPass();
     // Stored in the app's settings (ADR-001), not localStorage: a fresh load renders it from the server.
     expect((await saved).status()).toBe(200);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.locator("[data-user-menu]").first().click();
     const back = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "System" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
     await back;
 
-    // The colour theme sits beside it: a swatch re-tints the page at once, is
+    // The accent colour sits beside it: a swatch re-tints the page at once, is
     // stored the same way, and Deska (the default) is the attribute being absent.
     const brand = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
     const defaultBrand = await brand();
@@ -86,7 +90,6 @@ test("My default filters lists and Insights by default; the chip switches it off
     expect((await themed).status()).toBe(200);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
-    await page.locator("[data-user-menu]").first().click();
     await expect(page.getByRole("radio", { name: "Amber" })).toHaveAttribute("aria-checked", "true");
     const plain = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "Deska" }).click();

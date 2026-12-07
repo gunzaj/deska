@@ -37,6 +37,7 @@ import { PEEK_PARAM, peekedIssue, useOpenIssue } from "./open-issue";
 import { HELP_EVENT, PALETTE_EVENT } from "./palette";
 import { useAppData, useAppTheme } from "./provider";
 import { useOpenSettings } from "./settings-window";
+import { CUSTOMIZE_SIDEBAR_EVENT } from "./sidebar-customize";
 import { useOpenIssueInTab, useTabs } from "./tabs";
 import { useTasksOnly } from "./tasks-only";
 
@@ -241,6 +242,9 @@ export function CommandCenter({ sidebarShown, onToggleSidebar }: { sidebarShown:
         return;
       case "sidebar.toggle":
         onToggleSidebar();
+        return;
+      case "sidebar.customize":
+        window.dispatchEvent(new CustomEvent(CUSTOMIZE_SIDEBAR_EVENT));
         return;
       case "appearance.set":
         if ((APPEARANCES as readonly string[]).includes(arg ?? "")) setTheme(arg as Appearance);

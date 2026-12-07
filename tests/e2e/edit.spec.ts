@@ -161,8 +161,8 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   // aria-disabled, not disabled: still focusable for the tooltip, so force the click.
   await pickers.first().click({ force: true });
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: /Close issue/ })).toHaveAttribute("title", "Editing is off for this deployment");
-  await panel.getByRole("button", { name: /Close issue/ }).click({ force: true });
+  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveAttribute("title", "Editing is off for this deployment");
+  await panel.getByRole("button", { name: /Close Issue/ }).click({ force: true });
   expect(sent).toEqual([]);
   await context.close();
 });

@@ -19,7 +19,7 @@ const BASE = "inline-flex shrink-0 items-center justify-center gap-1.5 whitespac
 
 const VARIANT: Record<ButtonVariant, string> = {
   primary: "bg-brand font-semibold text-brand-on hover:bg-brand-hover active:brightness-95",
-  outline: "border border-line bg-surface font-medium text-fg shadow-raised hover:bg-hover active:bg-active",
+  outline: "border border-line bg-surface font-medium text-fg hover:bg-hover active:bg-active",
   ghost: "font-medium text-muted hover:bg-hover hover:text-fg active:bg-active",
   danger: "bg-critical font-semibold text-critical-on hover:opacity-90 active:brightness-95",
   icon: "text-muted hover:bg-hover hover:text-fg active:bg-active",

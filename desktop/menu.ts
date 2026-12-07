@@ -135,6 +135,7 @@ export function menuTemplate(d: MenuDeps): Item[] {
       label: "View",
       submenu: [
         item(s.sidebarShown ? "Hide Sidebar" : "Show Sidebar", "sidebar.toggle"),
+        item("Customize Sidebar…", "sidebar.customize"),
         SEP,
         { label: "Appearance", submenu: [appearance("system", "System"), appearance("light", "Light"), appearance("dark", "Dark")] },
         SEP,

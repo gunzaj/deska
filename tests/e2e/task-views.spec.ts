@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu } from "./helpers";
 
 // Item 12: saved task views. The store lives for the whole dev server, so every
 // test uses a unique view and task title.
@@ -28,7 +28,7 @@ test("saving a task view puts it after Completed and opens it with its filters",
   const nav = page.getByRole("navigation", { name: "Main" });
   // The four built-in lists come first, then the saved views (none yet).
   await expect(nav.getByRole("link", { name: "Completed" })).toBeVisible();
-  await page.getByRole("button", { name: "Save View" }).click();
+  await newMenu(page, "task-view");
   const dialog = page.getByRole("dialog", { name: "Save View" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("View name").fill(name);

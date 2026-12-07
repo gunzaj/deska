@@ -17,14 +17,14 @@ test("Close sets state and the completed reason; Reopen sends the state only", a
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
-  const close = panel.getByRole("button", { name: /Close issue/ });
+  const close = panel.getByRole("button", { name: /Close Issue/ });
   await expect(close).toBeEnabled();
   await close.click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toMatchObject({ field: "state", base: "open", next: "closed" });
-  await expect(panel.getByRole("button", { name: /Reopen issue/ })).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Reopen Issue/ })).toBeVisible();
   // Reopen leaves Status alone: the request is the state only (W2).
-  await panel.getByRole("button", { name: /Reopen issue/ }).click();
+  await panel.getByRole("button", { name: /Reopen Issue/ }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ field: "state", base: "closed", next: "open" });
   await context.close();
@@ -45,7 +45,7 @@ test("until a Done Status is chosen, Close is disabled with the reason", async (
   });
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
-  const close = panel.getByRole("button", { name: /Close issue/ });
+  const close = panel.getByRole("button", { name: /Close Issue/ });
   await expect(close).toHaveAttribute("aria-disabled", "true");
   await expect(close).toHaveAttribute("title", reason);
   await close.click({ force: true });

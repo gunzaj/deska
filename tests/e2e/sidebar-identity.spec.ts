@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, customizeSidebar } from "./helpers";
 
 async function withProjectTitle(page: Page, projectTitle: string) {
   await page.route("**/api/data", async (route) => {
@@ -56,15 +56,25 @@ test("the sidebar is Favorites, then the sections in their default order", async
   await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect.poll(() => nav.getByRole("link").evaluateAll((els) => els.slice(0, 4).map((e) => (e.textContent ?? "").replace(/[\d,]+$/, "")))).toEqual(["Home", "Triage", "My Issues", "Watching"]);
-  await expect.poll(() => nav.getByRole("heading", { level: 2 }).allInnerTexts()).toEqual(["Favorites", "Tasks", "Projects", "Labels", "GitHub", "Views", "Team"]);
+  // Projects and Labels show only while they hold something (the store is shared by the specs on this server), in this place.
+  await expect.poll(async () => (await nav.getByRole("heading", { level: 2 }).allInnerTexts()).filter((h) => h !== "Projects" && h !== "Labels")).toEqual(["Favorites", "Tasks", "GitHub", "Views", "Team"]);
   await expect(nav.getByText("Workspace")).toHaveCount(0);
 
   const tasks = nav.locator('[data-sidebar-section="Tasks"]');
   for (const name of ["Inbox", "Today", "Upcoming", "Completed"]) await expect(tasks.getByRole("link", { name, exact: false }).first()).toBeVisible();
-  // The Tasks heading carries the task actions; Projects and Labels have their own "+".
-  for (const name of ["Ramble", "Save View", "New Task"]) await expect(tasks.getByRole("button", { name, exact: true })).toBeVisible();
-  await expect(nav.locator('[data-sidebar-section="Projects"]').getByRole("button", { name: "New Project", exact: true })).toBeVisible();
-  await expect(nav.locator('[data-sidebar-section="Labels"]').getByRole("button", { name: "New Label", exact: true })).toBeVisible();
+  // The sidebar is for navigation (DESIGN-PASS-2 §9): its only buttons fold a section or star a page.
+  // What used to sit here is in the window's tools and the New menu.
+  const sidebar = page.locator("[data-app-sidebar]");
+  for (const name of ["Ramble", "Save View", "New Task", "New Project", "New Label", "New Issue", "Notifications", "Shortcuts", "Customize"]) await expect(sidebar.getByRole("button", { name })).toHaveCount(0);
+  await expect(sidebar.locator("[data-user-menu]")).toHaveCount(0);
+  await expect(sidebar.getByRole("link", { name: "Settings" })).toBeVisible();
+  const tools = page.locator("[data-window-tools]");
+  await expect(tools.getByRole("button", { name: "New Task" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: "Search" })).toBeVisible();
+  await expect(tools.getByRole("button", { name: /^Notifications/ })).toBeVisible();
+  await tools.locator("[data-new-menu-button]").click();
+  await expect(page.getByRole("menu", { name: "New" }).getByRole("menuitem")).toHaveText(["New TaskQ", "New Issue…", "Ramble…", "New Project…", "New Label…", "New Task View…", "New View"]);
+  await page.keyboard.press("Escape");
   await expect(tasks.getByRole("link", { name: "All Issues" })).toHaveCount(0);
   // A section folds to its heading: its rows leave the accessibility tree and
   // Tab order, and the heading says so.
@@ -88,9 +98,9 @@ test("Customize sidebar is one list; a section moves anywhere, past the task and
   await page.goto("/my");
   await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Main" });
-  const order = () => nav.locator("[data-sidebar-section]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.sidebarSection));
-  await page.getByRole("button", { name: "Customize Sidebar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
+  // Projects and Labels show only while they hold something, and the task store is shared by the specs: left out here.
+  const order = async () => (await nav.locator("[data-sidebar-section]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.sidebarSection))).filter((s) => s !== "Projects" && s !== "Labels");
+  const dialog = await customizeSidebar(page);
   const list = dialog.getByRole("list", { name: "Sidebar sections" }).getByRole("listitem");
   await expect(list).toHaveText(["Tasks", "Projects", "Labels", "GitHub", "Views", "First dimension"]);
   await expect(dialog.getByRole("button", { name: "Move Tasks up" })).toBeDisabled();
@@ -100,13 +110,13 @@ test("Customize sidebar is one list; a section moves anywhere, past the task and
   for (let i = 0; i < 3; i++) await dialog.getByRole("button", { name: "Move GitHub up" }).click();
   for (let i = 0; i < 3; i++) await dialog.getByRole("button", { name: "Move Tasks down" }).click();
   await expect(list).toHaveText(["GitHub", "Projects", "Labels", "Views", "Tasks", "First dimension"]);
-  await expect.poll(order).toEqual(["Favorites", "GitHub", "Projects", "Labels", "Views", "Tasks", "Team"]);
+  await expect.poll(order).toEqual(["Favorites", "GitHub", "Views", "Tasks", "Team"]);
 
   // A hidden section is gone from the sidebar; Reset brings the default back.
   await dialog.getByLabel("Show GitHub").uncheck();
   await expect(nav.locator('[data-sidebar-section="GitHub"]')).toHaveCount(0);
   await dialog.getByRole("button", { name: "Reset" }).click();
-  await expect.poll(order).toEqual(["Favorites", "Tasks", "Projects", "Labels", "GitHub", "Views", "Team"]);
+  await expect.poll(order).toEqual(["Favorites", "Tasks", "GitHub", "Views", "Team"]);
   await context.close();
 });
 
@@ -147,5 +157,30 @@ test("favorites: star and unstar an item, and drag to reorder a list", async ({ 
   await expect.poll(() => keys("favorites")).toEqual(["/epics", "/home", views[0], "/my", "/watching"]);
   await item("/issues").dragTo(item("/tasks/today"), above);
   await expect.poll(() => keys("tasks")).not.toContain("/issues");
+  await context.close();
+});
+
+// DESIGN-PASS-2 §9: a section with nothing in it is not shown; the New menu makes the first project or label.
+test("Projects and Labels are hidden while empty, and shown with their first item", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  type TaskList = { tasks: unknown[]; projects: unknown[]; labels: unknown[]; sections: unknown[] };
+  let list: TaskList = { tasks: [], projects: [], labels: [], sections: [] };
+  await page.route("**/api/tasks", (route) => (route.request().method() === "GET" ? route.fulfill({ json: list }) : route.fallback()));
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.locator('[data-sidebar-section="Tasks"]')).toBeVisible();
+  await expect(nav.locator('[data-sidebar-section="Projects"]')).toHaveCount(0);
+  await expect(nav.locator('[data-sidebar-section="Labels"]')).toHaveCount(0);
+  await expect(nav.getByText(/No projects yet|No labels yet/)).toHaveCount(0);
+
+  list = {
+    ...list,
+    projects: [{ id: "p-one", name: "Kitchen", color: "blue", position: 1, archived: false, source: null }],
+    labels: [{ id: "l-one", name: "errand", color: "green" }],
+  };
+  await page.reload();
+  await expect(nav.locator('[data-sidebar-section="Projects"]').getByRole("link", { name: /Kitchen/ })).toBeVisible();
+  await expect(nav.locator('[data-sidebar-section="Labels"]').getByRole("link", { name: /errand/ })).toBeVisible();
   await context.close();
 });

@@ -157,8 +157,8 @@ export function ReleasePlanPage() {
     <Page title="Release Planning" icon={<Icon name="rocket" size={15} />} actions={<Link href="/releases" className={btn.ghost}>All Releases</Link>}>
       <div className="space-y-8 p-4 md:p-6">
         <div className="grid gap-4 md:grid-cols-2">
-          {loads.current ? <LoadColumn load={loads.current} label="Current" /> : <EmptyHint icon="calendar" title="No current Release" />}
-          {loads.next ? <LoadColumn load={loads.next} label="Next" /> : <EmptyHint icon="calendar" title="No next Release yet" hint="Planned issues will show here once the project has the next iteration." />}
+          {loads.current ? <LoadColumn load={loads.current} label="Current" /> : <EmptyHint size="sm" icon="calendar" title="No current Release" hint="The project has no iteration that includes today." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />}
+          {loads.next ? <LoadColumn load={loads.next} label="Next" /> : <EmptyHint size="sm" icon="calendar" title="No next Release yet" hint="Planned issues will show here once the project has the next iteration." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />}
         </div>
 
         <section aria-label="Carry-over">
@@ -184,13 +184,13 @@ export function ReleasePlanPage() {
               </button>
             )}
             {left.length > 0 && canWrite && (
-              <button type="button" className={btn.primary} disabled={!!progress} onClick={() => ask(chosen.length ? chosen : left)}>
+              <button type="button" className={btn.outline} disabled={!!progress} onClick={() => ask(chosen.length ? chosen : left)}>
                 {progress ? `${progress.done} / ${progress.total}` : chosen.length ? `Move ${chosen.length} selected to Release ${next!.title}` : `Move all ${left.length} to Release ${next!.title}`}
               </button>
             )}
           </div>
           {left.length === 0 ? (
-            <EmptyHint icon="circleCheck" title="Nothing left over" hint="Every open issue is in a Release that is current or still ahead." />
+            <EmptyHint icon="circleCheck" title="Nothing left over" hint="Every open issue is in a Release that is current or still ahead." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />
           ) : (
             <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line bg-surface">
               {left.map((i) => (

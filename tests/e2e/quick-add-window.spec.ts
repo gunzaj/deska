@@ -36,7 +36,7 @@ test("an empty title is not saved; Esc outside the desktop app does nothing", as
   await input.press("Escape");
   // The form refused the empty title: Add task stays disabled and nothing was
   // sent, so there is nothing more to wait for.
-  await expect(page.getByRole("button", { name: "Add Task" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create Task" })).toBeDisabled();
   expect(posted).toBe(false);
   await expect(input).toBeVisible();
   await context.close();
@@ -77,7 +77,7 @@ test("every property can be set with the mouse; a pick wins over the typed word"
   await expect(page.getByRole("button", { name: `Project: ${projectName}` })).toBeVisible();
 
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/tasks") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Add Task" }).click();
+  await page.getByRole("button", { name: "Create Task" }).click();
   expect((await saved).status()).toBe(201);
   const tasks = (await (await page.request.get("/api/tasks")).json()).tasks as Record<string, unknown>[];
   const t = tasks.find((x) => x.title === title);
@@ -99,14 +99,14 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
     description: await root.getByRole("button", { name: "+ Description" }).count(),
     ai: await root.locator("[data-ai-assist]").count(),
     another: await root.getByRole("button", { name: "Add Another" }).count(),
-    add: await root.getByRole("button", { name: "Add Task" }).count(),
+    add: await root.getByRole("button", { name: "Create Task" }).count(),
   });
   await page.goto("/quick-add");
   await expect(page.getByRole("combobox", { name: "Task" })).toBeVisible();
   const floating = await controls(page.locator("[data-quick-add]"));
   await page.goto("/tasks");
-  // The sidebar's +.
-  await page.getByRole("navigation").getByRole("button", { name: "New Task" }).click();
+  // The window's New button.
+  await page.locator("[data-new-button]").click();
   const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByRole("combobox", { name: "Task" })).toBeVisible();
   expect(floating).toEqual(await controls(dialog));

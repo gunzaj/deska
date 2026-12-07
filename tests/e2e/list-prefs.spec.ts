@@ -62,8 +62,9 @@ test("Reset to default forgets a page's saved defaults", async ({ browser }) => 
 
     await page.goto("/epics");
     await expect(page.getByRole("table")).toBeVisible();
-    await page.getByRole("button", { name: "List options" }).click();
-    await page.getByRole("option", { name: "Reset to Default" }).click();
+    // "Reset to Default" is in the Display menu, beside "Save as View…" (DESIGN-PASS-2 §9).
+    await page.getByRole("button", { name: "Display" }).click();
+    await page.getByRole("button", { name: "Reset to Default" }).click();
 
     await expect(page.getByRole("table")).toHaveCount(0);
     const { lists } = (await (await page.request.get("/api/me/list-prefs")).json()) as { lists: Lists };
@@ -71,7 +72,9 @@ test("Reset to default forgets a page's saved defaults", async ({ browser }) => 
 
     // A reload stays on the factory preset.
     await page.reload();
-    await expect(page.getByRole("button", { name: "List options" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Display" }).click();
+    await expect(page.getByRole("button", { name: "Save as View…" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reset to Default" })).toHaveCount(0);
     await expect(page.getByRole("list", { name: "Issues" })).toBeVisible();
   } finally {
     await context.close();

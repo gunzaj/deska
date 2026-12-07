@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, customizeSidebar } from "./helpers";
 
 // UI pass §5 and DESIGN-PASS-2 §8: a dialog, a popover, a side panel and the
 // drawer animate out instead of vanishing. What leaves is a still copy in an
@@ -67,9 +67,7 @@ test("a dialog fades out after it closes, and holds nothing while it does", asyn
   await expect(page.locator('[data-issue="101"]')).toBeVisible();
   await watchClosing(page);
 
-  await page.getByRole("button", { name: "Customize Sidebar" }).click();
-  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
-  await expect(dialog).toBeVisible();
+  const dialog = await customizeSidebar(page);
   expect(await dialog.evaluate((el) => getComputedStyle(el).animationName)).toBe("deska-pop");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);

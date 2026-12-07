@@ -95,7 +95,8 @@ test.describe("desktop shell", () => {
       await expect(win.getByText(/^Sample data\./)).toBeVisible();
       await expect(win.locator("[data-connection-state]")).toHaveCount(0);
       // `me` is the token's owner.
-      await expect(win.locator("[data-user-menu]").first()).toContainText("alice");
+      await win.goto(`${origin}/settings/general`);
+      await expect(win.locator("[data-account-login]")).toHaveText("alice");
       // Edit controls say why they are off.
       await win.goto(`${origin}/issues?issue=101`);
       const panel = win.getByRole("complementary", { name: "Issue #101" });
@@ -104,7 +105,7 @@ test.describe("desktop shell", () => {
       // D-4) names the next gate instead, here the mock's read-only token.
       const gate = await win.evaluate(async () => ((await (await fetch("/api/settings/writes")).json()) as { writes: { buildAllows: boolean; allowed: boolean } }).writes);
       expect(gate.allowed).toBe(false);
-      const close = panel.getByRole("button", { name: /Close issue/ });
+      const close = panel.getByRole("button", { name: /Close Issue/ });
       if (gate.buildAllows) {
         await expect(close).toHaveAttribute("title", /\S/, { timeout: 60_000 });
         await expect(close).not.toHaveAttribute("title", "Editing is off for this deployment");
@@ -402,7 +403,8 @@ test.describe("desktop shell", () => {
       await chooseProject(win, origin, "Widgets Roadmap");
       await expect(win.getByText("Bug: crash on start")).toBeVisible({ timeout: 60_000 });
       await expect(win.locator("[data-connection-state]")).toHaveCount(0);
-      await expect(win.locator("[data-user-menu]").first()).toContainText("alice");
+      await win.goto(`${origin}/settings/general`);
+      await expect(win.locator("[data-account-login]")).toHaveText("alice");
 
       // The mock saw the CLI's token, reads only.
       expect(github.requests.some((r) => r.auth?.endsWith(GH_TOKEN))).toBe(true);
@@ -521,8 +523,8 @@ test.describe("desktop shell", () => {
         return r.json();
       }, view);
       expect(saved.id).toBeTruthy();
-      // The theme from the user menu (ADR-001): localStorage dies with the port, the database does not.
-      await first.win.locator("[data-user-menu]").first().click();
+      // The theme from Settings › Appearance (ADR-001): localStorage dies with the port, the database does not.
+      await first.win.goto(`${first.origin}/settings/appearance`);
       const themeSaved = first.win.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
       await first.win.getByRole("radio", { name: "Dark" }).click();
       expect((await themeSaved).status()).toBe(200);

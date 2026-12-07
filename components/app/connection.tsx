@@ -150,7 +150,7 @@ export function ConnectionBanner() {
         ) : null
       ) : status.state === "invalid" || status.expiryWarning ? (
         <Link href="/settings/github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
-          Replace token
+          Replace Token
         </Link>
       ) : null}
       {problem && status.state !== "missing" && (status.state !== "invalid" || status.source === "gh") && (

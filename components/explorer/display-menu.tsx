@@ -43,7 +43,19 @@ const LAYOUTS: { key: Layout; label: string; icon: IconName }[] = [
   { key: "table", label: "Table", icon: "table" },
 ];
 
-export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChange: (s: ExplorerState) => void }) {
+export function DisplayMenu({
+  state,
+  onChange,
+  onSaveAsView,
+  onResetToDefault,
+}: {
+  state: ExplorerState;
+  onChange: (s: ExplorerState) => void;
+  /** A built-in list: keep these filters and display options as a named view. */
+  onSaveAsView?: () => void;
+  /** A built-in list with saved defaults: forget them. */
+  onResetToDefault?: () => void;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const primarySort = state.sort[0] ?? { field: "updated", dir: "desc" as const };
@@ -225,6 +237,36 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
               </div>
             </div>
           </div>
+          {(onSaveAsView || onResetToDefault) && (
+            <div className="-mx-1 border-t border-line pt-2" data-display-actions>
+              {onSaveAsView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSaveAsView();
+                  }}
+                  className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover active:bg-active"
+                >
+                  <Icon name="plus" size={13} className="text-faint" />
+                  Save as View…
+                </button>
+              )}
+              {onResetToDefault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onResetToDefault();
+                  }}
+                  className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover active:bg-active"
+                >
+                  <Icon name="refresh" size={13} className="text-faint" />
+                  Reset to Default
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </Popover>
     </>

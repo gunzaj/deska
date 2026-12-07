@@ -131,9 +131,9 @@ function TaskPanel({ id }: { id: string }) {
       <>
         <PanelTop />
         {missing ? (
-          <EmptyHint icon="alert" title="Task not found" hint="It was deleted." />
+          <EmptyHint icon="alert" title="Task not found" hint="It was deleted." action={<button type="button" onClick={closeTask} className={btn.outline}>Close</button>} />
         ) : failed ? (
-          <EmptyHint icon="alert" title="Could not load the task" hint="Check the connection and open it again." />
+          <EmptyHint icon="alert" title="Could not load the task" hint="Check the connection and open it again." action={<button type="button" onClick={closeTask} className={btn.outline}>Close</button>} />
         ) : (
           <div role="status" aria-busy="true" className="space-y-3 p-5">
             <span className="sr-only">Loading task…</span>

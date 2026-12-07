@@ -12,7 +12,7 @@ function sources(dir: string): { file: string; text: string }[] {
   for (const e of readdirSync(path.join(process.cwd(), dir), { withFileTypes: true })) {
     const file = `${dir}/${e.name}`;
     if (e.isDirectory()) out.push(...sources(file));
-    else if (e.name.endsWith(".tsx")) out.push({ file, text: readFileSync(path.join(process.cwd(), file), "utf8") });
+    else if (/\.tsx?$/.test(e.name)) out.push({ file, text: readFileSync(path.join(process.cwd(), file), "utf8") });
   }
   return out;
 }
@@ -175,5 +175,85 @@ describe("words: Title Case names a command, sentence case says something", () =
     }
     expect(loose).toEqual([]);
     expect(readFileSync(path.join(process.cwd(), "desktop/recovery.ts"), "utf8")).toContain('"Try Again"');
+  });
+});
+
+describe("one New button, and a sidebar that only navigates", () => {
+  const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
+
+  it("every empty state has a button, or says it is waiting for something", () => {
+    const bare: string[] = [];
+    let seen = 0;
+    for (const { file, text } of COMPONENTS) {
+      for (const [use = ""] of text.matchAll(/<EmptyHint\b[\s\S]*?\n?\s*\/>/g)) {
+        seen++;
+        if (!/\baction=|\bpending\b/.test(use)) bare.push(`${file}: ${use.slice(0, 60).replace(/\s+/g, " ")}`);
+      }
+    }
+    expect(seen).toBeGreaterThan(20);
+    expect(bare).toEqual([]);
+  });
+
+  it("the filled button is New, or the default button of a form, a dialog or a set-up step", () => {
+    // Every file that draws a filled button. A page in the main window is not
+    // here: its actions are outline or plain, and New is the one filled button.
+    const allowed = new Set([
+      "components/app/window-tools.tsx", // New
+      // Whole-window states with no New button: loading, an error, a lost session, set-up.
+      "app/(app)/error.tsx",
+      "components/app/loading.tsx",
+      "components/app/status-banner.tsx",
+      "components/github/onboarding.tsx",
+      "components/github/import-progress.tsx",
+      // A form's default button: connecting GitHub, the field mapping, calendars.
+      "components/github/token.tsx",
+      "components/github/mapping.tsx",
+      "components/calendar/calendar-settings.tsx",
+      // Dialogs, popovers and confirmations.
+      "components/app/commands.tsx",
+      "components/calendar/event-popover.tsx",
+      "components/explorer/bulk.tsx",
+      "components/explorer/save-view-dialog.tsx",
+      "components/issue/edits.tsx",
+      "components/pages/plan.tsx",
+      "components/pages/release-notes.tsx",
+      "components/pages/triage-run.tsx",
+      "components/pages/views.tsx",
+      "components/tasks/compose.tsx",
+      "components/tasks/organize.tsx",
+      "components/tasks/plan-my-day.tsx",
+      "components/tasks/ramble.tsx",
+      "components/tasks/schedule.tsx",
+      "components/tasks/sections.tsx",
+      "components/tasks/store.tsx",
+      "components/tasks/tidy-inbox.tsx",
+      "components/triage/queue-ai.tsx",
+    ]);
+    const users = COMPONENTS.filter(({ file, text }) => file !== "components/ui/button.ts" && /btn\.primary|buttonClass\(\)|"primary"/.test(text)).map((s) => s.file);
+    expect(users.filter((f) => !allowed.has(f))).toEqual([]);
+  });
+
+  it("the sidebar makes nothing: that is the New menu's and the window tools' job", () => {
+    const sidebar = read("components/app/sidebar.tsx");
+    // (It still renames a project from the row's menu.)
+    for (const gone of ["NewLabelDialog", "SaveTaskViewDialog", "RambleDialog", "NotificationBell", "UserMenu", "openCompose", "openPalette"]) {
+      expect(sidebar, gone).not.toContain(gone);
+    }
+    expect(sidebar).toContain("data-settings-link");
+    const tools = read("components/app/window-tools.tsx");
+    for (const here of ["data-new-button", "data-new-menu", "data-search-button", "NotificationBell"]) expect(tools, here).toContain(here);
+  });
+
+  it("New, Q and \u2318N start from what the page shows: the page registers its defaults", () => {
+    const store = read("components/tasks/store.tsx");
+    expect(store).toMatch(/prefill \?\? composeDefaults\.current \?\? \{\}/);
+    expect(read("components/pages/tasks.tsx")).toContain("useComposeDefaults(prefill)");
+  });
+
+  it("a suggestion is marked wherever a model's words are shown", () => {
+    for (const file of ["components/issue/ai-suggestion.tsx", "components/tasks/ai-task-assist.tsx", "components/tasks/plan-my-day.tsx", "components/ai/ask.tsx"]) {
+      expect(read(file), file).toContain("<SuggestionMark");
+    }
+    expect(read("components/ai/suggestion-mark.tsx")).toContain("Nothing changes until you accept it.");
   });
 });

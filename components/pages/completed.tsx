@@ -1,5 +1,7 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
+import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { groupByDay } from "@/lib/client/completed";
 import { usePoll } from "@/lib/client/poll";
@@ -36,7 +38,7 @@ export function TaskCompletedPage() {
       setError(null);
       lastLoad.current = Date.now();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
     }
   }, []);
   usePoll(load, { every: 30_000, minGap: 30_000, lastRun: lastLoad });
@@ -70,7 +72,7 @@ export function TaskCompletedPage() {
         )
       ) : days.length === 0 ? (
         <div data-list-state="empty">
-          <EmptyHint icon="circleCheck" title="Nothing completed yet" hint={`Tasks you complete in the last ${COMPLETED_DAYS} days show up here.`} />
+          <EmptyHint icon="circleCheck" title="Nothing completed yet" hint={`Tasks you complete in the last ${COMPLETED_DAYS} days show up here.`} action={<Link href="/tasks/today" className={btn.outline}>Go to Today</Link>} />
         </div>
       ) : (
         days.map((d) => (

@@ -132,7 +132,7 @@ test("a filter narrows epics together with search, and Clear all restores them",
     await expect(page.locator("[data-list-state=empty]")).toContainText("Priority is High");
 
     // Clear all removes the search and the filter, restoring both epics.
-    await page.getByRole("button", { name: /^Clear all/ }).click();
+    await page.getByRole("button", { name: /^Clear All/ }).click();
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByText("Epic: dashboard overhaul")).toBeVisible();
     await expect(page.getByText("Epic: checkout revamp")).toBeVisible();
