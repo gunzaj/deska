@@ -235,6 +235,16 @@ export function DisplayMenu({
                   );
                 })}
               </div>
+              {state.layout === "table" && state.columnWidths && (
+                <button
+                  type="button"
+                  data-reset-column-widths
+                  onClick={() => onChange({ ...state, columnWidths: undefined })}
+                  className="mt-2 text-dxs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
+                >
+                  Reset Column Widths
+                </button>
+              )}
             </div>
           </div>
           {(onSaveAsView || onResetToDefault) && (

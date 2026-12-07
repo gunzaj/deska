@@ -80,7 +80,7 @@ export type DesktopPrefs = {
    * through `desktop.set`.
    */
   githubAuthSource: GithubAuthSource;
-  /** The Dock icon while Deska runs: one of `APP_ICONS`. The packaged icon is always Coral. */
+  /** The Dock icon while Deska runs: one of `APP_ICONS`. The packaged icon is always the first, Deska green. */
   appIcon: AppIconId;
   /** An icon in the menu bar with today's count and tasks (DESIGN-PASS-2 D-10). Off until turned on. */
   menuBarIcon: boolean;
@@ -89,8 +89,11 @@ export type DesktopPrefs = {
 /**
  * The app icons Settings offers, in picker order. Main loads
  * `app-icons/<id>.png` for the Dock; the page shows `/app-icons/<id>-128.png`.
+ * The first is the flat icon in Deska's own green, which also has a dark and a
+ * tinted drawing (desktop/app-icon.ts); the rest are the earlier icons.
  */
 export const APP_ICONS = [
+  { id: "deska", name: "Deska green" },
   { id: "coral", name: "Coral" },
   { id: "ocean-blue", name: "Ocean blue" },
   { id: "green", name: "Green" },
@@ -101,7 +104,7 @@ export const APP_ICONS = [
   { id: "orange", name: "Orange" },
 ] as const;
 export type AppIconId = (typeof APP_ICONS)[number]["id"];
-export const DEFAULT_APP_ICON: AppIconId = "coral";
+export const DEFAULT_APP_ICON: AppIconId = "deska";
 export const isAppIconId = (v: unknown): v is AppIconId => APP_ICONS.some((i) => i.id === v);
 
 /** The prefs the page may change through `desktop.set`. */
@@ -248,6 +251,16 @@ export interface DeskaBridge {
    */
   onWindowActive?(listener: (active: boolean) => void): () => void;
   /**
+   * The Mac's accent colour (System Settings › Appearance; DESIGN-PASS-2 D-02),
+   * as `#rrggbb`, or null where the system has none to give. The "mac" colour
+   * theme is drawn from it. Absent in builds before design pass 2, DP6.
+   */
+  accent?: {
+    get(): Promise<string | null>;
+    /** The accent, or light and dark, changed. Returns an unsubscribe. */
+    onChange(listener: (accent: string | null) => void): () => void;
+  };
+  /**
    * Calendar access (CALENDAR-SPEC §6). Only the permission and one macOS
    * hand-over cross the bridge: no event, calendar name or meeting link. The
    * page reads events from the server route. Absent in builds before C1.
@@ -302,6 +315,7 @@ export const CHANNELS = {
   settingsOpenInMain: "deska:settings-open-in-main",
   menuState: "deska:menu-state",
   contextMenu: "deska:context-menu",
+  accentGet: "deska:accent-get",
   /** main → renderer */
   openTask: "deska:open-task",
   navigate: "deska:navigate",
@@ -309,6 +323,7 @@ export const CHANNELS = {
   historyStep: "deska:history-step",
   menuCommand: "deska:menu-command",
   windowActive: "deska:window-active",
+  accentChanged: "deska:accent-changed",
 } as const;
 
 /** What asked for a Back/Forward step from the main process. */

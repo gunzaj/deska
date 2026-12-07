@@ -12,6 +12,7 @@ import { ConfigError, displayRepo, githubTarget, type GithubTarget } from "./con
 import { parseCalendarPrefs, type CalendarPrefs } from "./calendar/settings";
 import { parseAiSettings, type AiSettings } from "./ai/types";
 import { parseMapping, type FieldMapping } from "./sync/field-map";
+import { parseAccent } from "./accent";
 import { storedColorTheme, type ColorTheme } from "./themes";
 import { parseListPrefs, type ListPrefs, type ListState } from "./views/list-prefs";
 import { DEFAULT_UI_STATE, parseUiState, type UiState } from "./client/ui-state";
@@ -39,6 +40,7 @@ const KEYS = {
   aiEndpointModes: "ai.endpoint-modes",
   theme: "ui.theme",
   colorTheme: "ui.colorTheme",
+  macAccent: "ui.macAccent",
   tabs: "ui.tabs",
   lists: "ui.lists",
   uiState: "ui.state",
@@ -145,6 +147,24 @@ export async function readColorTheme(): Promise<ColorTheme> {
 
 export async function saveColorTheme(colorTheme: ColorTheme): Promise<void> {
   await setCosmetic(KEYS.colorTheme, colorTheme);
+}
+
+/**
+ * The Mac's accent colour as the desktop app last reported it (`#rrggbb`), or
+ * null: never reported (a browser), or unreadable. Kept so the server can draw
+ * the "mac" colour theme on <html> from the first byte (D-02, ADR-001).
+ */
+export async function readMacAccent(): Promise<string | null> {
+  try {
+    return parseAccent(await get(KEYS.macAccent));
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMacAccent(accent: string | null): Promise<void> {
+  // "" is "none": the settings table holds no nulls.
+  await setCosmetic(KEYS.macAccent, parseAccent(accent) ?? "");
 }
 
 /** The open in-app tabs (ADR-001, cosmetic): restored on the next launch. Validated by the caller; any read error is none. */

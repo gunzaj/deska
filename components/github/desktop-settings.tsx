@@ -145,9 +145,9 @@ export function DesktopSettings() {
         <div role="group" aria-labelledby="app-icon-h" data-setting="desktop-icon" className="space-y-2 border-t border-line pt-3">
           <div>
             <p id="app-icon-h" className="font-medium">App icon</p>
-            <p className="text-dxs text-muted">Shown in the Dock and the app switcher while Deska runs. Finder keeps Coral, the default.</p>
+            <p className="text-dxs text-muted">Shown in the Dock and the app switcher while Deska runs. Deska green follows Dark Mode; Finder always shows it.</p>
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {APP_ICONS.map((icon) => {
               const selected = prefs.appIcon === icon.id;
               return (

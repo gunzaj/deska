@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ACCENT_TOKENS, accentTokens, parseAccent } from "@/lib/accent";
 import { isColorTheme, type ColorTheme } from "@/lib/themes";
 
 export type Theme = "system" | "light" | "dark";
@@ -27,7 +28,28 @@ function renderedColorTheme(): ColorTheme {
   return isColorTheme(t) ? t : "default";
 }
 
-type ThemeBody = { theme: Theme } | { colorTheme: ColorTheme };
+/** The Mac's accent the server knew when it rendered the page (D-02), or null. */
+function renderedMacAccent(): string | null {
+  if (typeof document === "undefined") return null;
+  return parseAccent(document.documentElement.getAttribute("data-mac-accent"));
+}
+
+/**
+ * The "mac" colour theme is the base palette with the accent tokens derived
+ * from the Mac's accent set on `<html>`. Any other theme, or no known accent,
+ * has none of them set.
+ */
+export function applyMacAccent(el: HTMLElement, on: boolean, accent: string | null): void {
+  const tokens = on ? accentTokens(accent) : null;
+  for (const t of ACCENT_TOKENS) {
+    if (tokens) el.style.setProperty(t, tokens[t]);
+    else el.style.removeProperty(t);
+  }
+  if (accent) el.setAttribute("data-mac-accent", accent);
+  else el.removeAttribute("data-mac-accent");
+}
+
+type ThemeBody = { theme: Theme } | { colorTheme: ColorTheme } | { macAccent: string | null };
 let saving: Promise<void> = Promise.resolve();
 
 /**
@@ -67,11 +89,40 @@ export function useTheme() {
     save({ theme: t });
   }, []);
 
-  const setColorTheme = useCallback((t: ColorTheme) => {
-    setColorThemeState(t);
-    apply("data-color-theme", t === "default" ? null : t);
-    save({ colorTheme: t });
+  const [macAccent, setMacAccent] = useState<string | null>(renderedMacAccent);
+
+  const setColorTheme = useCallback(
+    (t: ColorTheme) => {
+      setColorThemeState(t);
+      apply("data-color-theme", t === "default" ? null : t);
+      applyMacAccent(document.documentElement, t === "mac", macAccent);
+      save({ colorTheme: t });
+    },
+    [macAccent],
+  );
+
+  // The desktop app knows the Mac's accent and says when it changes (System
+  // Settings › Appearance). A new one is drawn at once and saved, so the next
+  // page comes from the server already in it. A browser has no bridge: the
+  // "mac" theme is then the base palette.
+  useEffect(() => {
+    const bridge = window.deska?.accent;
+    if (!bridge) return;
+    let live = true;
+    const take = (raw: unknown) => {
+      const next = parseAccent(raw);
+      if (!live || next === renderedMacAccent()) return;
+      setMacAccent(next);
+      applyMacAccent(document.documentElement, renderedColorTheme() === "mac", next);
+      save({ macAccent: next });
+    };
+    void bridge.get().then(take, () => undefined);
+    const off = bridge.onChange(take);
+    return () => {
+      live = false;
+      off();
+    };
   }, []);
 
-  return { theme, setTheme, colorTheme, setColorTheme };
+  return { theme, setTheme, colorTheme, setColorTheme, macAccent };
 }

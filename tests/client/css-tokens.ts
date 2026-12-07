@@ -26,7 +26,7 @@ export function declarations(block: string): Tokens {
 
 /** The base palette (tokens.css), which is also the "default" colour theme. */
 export function baseTokens(): Tokens {
-  return declarations(/:root,\s*\[data-color-theme="default"\]\s*\{([^}]+)\}/.exec(readCss("app/styles/tokens.css"))?.[1] ?? "");
+  return declarations(/:root,\s*\[data-color-theme="default"\],\s*\[data-color-theme="mac"\]\s*\{([^}]+)\}/.exec(readCss("app/styles/tokens.css"))?.[1] ?? "");
 }
 
 /** Each colour theme's overrides (themes.css), by id. */

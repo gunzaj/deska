@@ -63,3 +63,83 @@ test("New › New View opens the New View page; the saved view is listed under V
   await page.request.delete(`/api/views?id=${encodeURIComponent(id)}`);
   await context.close();
 });
+
+// DESIGN-PASS-2 §9: table columns can be resized, and the view keeps the widths.
+test("a table column is resized by drag and by keyboard, the view saves the width, and a double-click puts it back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const name = unique("Wide table");
+  const created = await page.request.post("/api/views", {
+    data: { id: "", name, layout: "table", filters: [{ field: "state", op: "in", values: ["open"] }], sort: [{ field: "updated", dir: "desc" }], columns: ["id", "status", "priority", "updated"] },
+  });
+  expect(created.status()).toBe(200);
+  const { id } = (await created.json()) as { id: string };
+  const stored = async () => ((await (await page.request.get("/api/views")).json()) as { id: string; columnWidths?: Record<string, number> }[]).find((v) => v.id === id)?.columnWidths;
+  const widthOf = async (column: string) => Math.round((await page.locator(`[role="columnheader"][data-column="${column}"]`).boundingBox())!.width);
+
+  await page.goto(`/views/${id}`);
+  const table = page.getByRole("table");
+  await expect(table.locator("[data-issue]").first()).toBeVisible();
+  const status = table.getByRole("separator", { name: "Resize Status column" });
+  await expect(status).toHaveAttribute("aria-valuenow", "150");
+  expect(await widthOf("status")).toBe(150);
+  const save = page.locator("main").getByRole("button", { name: "Save", exact: true });
+  await expect(save).toHaveCount(0);
+
+  // Drag the right edge of Status 70 px to the right: the header and every cell follow.
+  const grip = (await status.boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + grip.width / 2 + 40, grip.y + grip.height / 2, { steps: 4 });
+  expect(await widthOf("status")).toBe(190);
+  await page.mouse.move(grip.x + grip.width / 2 + 70, grip.y + grip.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect(status).toHaveAttribute("aria-valuenow", "220");
+  expect(await widthOf("status")).toBe(220);
+  const cellUnder = await page.evaluate(() => {
+    const head = document.querySelector('[role="columnheader"][data-column="status"]')!.getBoundingClientRect();
+    const cells = [...document.querySelectorAll("[data-issue]")[0]!.querySelectorAll('[role="cell"]')].map((c) => c.getBoundingClientRect());
+    return cells.filter((c) => Math.abs(c.left - head.left) < 1).map((c) => Math.round(c.width));
+  });
+  expect(cellUnder).toEqual([220]);
+  // A drag does not sort the column, and the view is now modified: nothing is stored until Save.
+  await expect(table.getByRole("button", { name: /^Status, sort/ })).toHaveCount(0);
+  expect(await stored()).toBeUndefined();
+  await save.click();
+  await expect(save).toHaveCount(0);
+  expect(await stored()).toEqual({ status: 220 });
+
+  // The keyboard: the handle is a Tab stop; the arrows step, and nothing else on the page moves.
+  const priority = table.getByRole("separator", { name: "Resize Priority column" });
+  await priority.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(priority).toHaveAttribute("aria-valuenow", "142");
+  await page.keyboard.press("ArrowLeft");
+  await expect(priority).toHaveAttribute("aria-valuenow", "126");
+  expect(await widthOf("priority")).toBe(126);
+  await save.click();
+  await expect(save).toHaveCount(0);
+  expect(await stored()).toEqual({ status: 220, priority: 126 });
+
+  // A reload draws the saved widths.
+  await page.reload();
+  await expect(table.locator("[data-issue]").first()).toBeVisible();
+  expect(await widthOf("status")).toBe(220);
+  expect(await widthOf("priority")).toBe(126);
+
+  // Double-click one handle: that column is standard again. The Display menu resets the rest.
+  await table.getByRole("separator", { name: "Resize Status column" }).dblclick();
+  await expect(table.getByRole("separator", { name: "Resize Status column" })).toHaveAttribute("aria-valuenow", "150");
+  expect(await widthOf("priority")).toBe(126);
+  await page.getByRole("button", { name: "Display" }).click();
+  await page.locator("[data-reset-column-widths]").click();
+  await expect(page.locator("[data-reset-column-widths]")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(await widthOf("priority")).toBe(110);
+  await save.click();
+  await expect(save).toHaveCount(0);
+  expect(await stored()).toBeUndefined();
+
+  await page.request.delete(`/api/views?id=${encodeURIComponent(id)}`);
+  await context.close();
+});

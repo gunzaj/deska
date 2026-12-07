@@ -20,7 +20,9 @@ test("a description stands out and its media works", async ({ browser }) => {
   const panel = page.getByRole("complementary", { name: "Issue #101" });
   const description = panel.locator("[data-issue-description]");
   await expect(description).toBeVisible();
-  await expect(description).toHaveCSS("box-shadow", /rgb/);
+  // A card: a line around it and no shadow (SPEC §4.12, depth is a line or a shadow).
+  await expect(description).toHaveCSS("border-top-width", "1px");
+  await expect(description).toHaveCSS("box-shadow", "none");
 
   // The video keeps the attributes that make it playable.
   const video = description.locator("video");

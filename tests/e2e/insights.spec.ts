@@ -72,3 +72,48 @@ test("the chart tooltip appears where it stays", async ({ browser }) => {
   }
   await context.close();
 });
+
+// DESIGN-PASS-2 §9: a chart can be read without seeing it and walked without a mouse.
+test("each chart says itself in one line, labels its points, and the arrow keys move between them", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/insights");
+  await expect(page.getByRole("link", { name: /^Open issues/ })).toBeVisible();
+
+  // A summary above every chart.
+  const charts = page.locator("[data-chart]");
+  expect(await charts.count()).toBeGreaterThan(3);
+  for (const chart of await charts.all()) await expect(chart.locator("[data-chart-summary]")).toHaveText(/\S.*\.$/);
+  const flow = page.locator('[data-chart="Opened vs closed per week"]');
+  await expect(flow.locator("[data-chart-summary]")).toHaveText(/^(\d+ opened and \d+ closed in the last 12 weeks: the backlog .+\. Busiest week: .+\(\d+ opened, \d+ closed\)\.|Nothing was opened or closed in the last 12 weeks\.)$/);
+
+  // The weeks: one Tab stop, a label per week, arrows between them, and the tooltip follows the focus.
+  const weeks = flow.locator("[data-chart-point]");
+  await expect(weeks).toHaveCount(12);
+  await expect(flow.locator('[data-chart-point][tabindex="0"]')).toHaveCount(1);
+  for (const week of await weeks.all()) await expect(week).toHaveAttribute("aria-label", /^Week of \d+ \w+: \d+ opened, \d+ closed$/);
+  await weeks.last().focus();
+  await expect(weeks.last()).toBeFocused();
+  await expect(flow.getByRole("tooltip")).toContainText("Week of");
+  await page.keyboard.press("ArrowLeft");
+  await expect(weeks.nth(10)).toBeFocused();
+  await expect(flow.locator('[data-chart-point][tabindex="0"]')).toHaveCount(1);
+  await expect(weeks.nth(10)).toHaveAttribute("tabindex", "0");
+  await page.keyboard.press("Home");
+  await expect(weeks.first()).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(weeks.first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(weeks.last()).toBeFocused();
+
+  // The bars: each is a link with its number and share in its name; the arrows walk the list.
+  const priority = page.locator('[data-chart="Open issues by priority"]');
+  const bars = priority.locator("[data-chart-point]");
+  expect(await bars.count()).toBeGreaterThan(1);
+  for (const bar of await bars.all()) await expect(bar).toHaveAttribute("aria-label", /^.+: [\d,]+ issues?, \d+% of open$/);
+  await bars.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(bars.nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(bars.first()).toBeFocused();
+  await context.close();
+});

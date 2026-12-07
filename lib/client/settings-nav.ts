@@ -64,7 +64,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 
   // Appearance
   { id: "appearance-mode", page: "appearance", label: "Appearance", description: "System follows the Mac's light or dark setting.", keywords: "theme dark light mode night" },
-  { id: "appearance-accent", page: "appearance", label: "Accent colour", description: "The colour of links, the New button, selection and focus.", keywords: "theme color green blue brand tint" },
+  { id: "appearance-accent", page: "appearance", label: "Accent colour", description: "The colour of links, the New button and selection. Mac Accent follows System Settings.", keywords: "theme color green blue brand tint mac system" },
   { id: "default-scope", page: "appearance", label: "My default", description: "Lists, triage, the backlog and Insights start filtered to this value.", keywords: "team dimension filter scope" },
 
   // GitHub
@@ -110,7 +110,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "desktop-menu-bar", page: "desktop", label: "Show Deska in the menu bar", description: "An icon with today's count, first tasks, Quick Add and Sync Now.", keywords: "menu bar icon tray status item" },
   { id: "desktop-backups", page: "desktop", label: "Backups", description: "Show the daily backups in Finder.", keywords: "backup finder folder restore" },
   { id: "desktop-login", page: "desktop", label: "Open Deska when I log in", description: "Start in the background so sync and reminders keep running.", keywords: "launch at login startup" },
-  { id: "desktop-icon", page: "desktop", label: "App icon", description: "The icon in the Dock and the app switcher.", keywords: "icon coral appearance" },
+  { id: "desktop-icon", page: "desktop", label: "App icon", description: "The icon in the Dock and the app switcher.", keywords: "icon green coral dark tinted appearance" },
 
   // Data
   { id: "data-backups", page: "data", label: "Backups", description: "Automatic daily backups, and Back up now.", keywords: "backup save restore daily" },

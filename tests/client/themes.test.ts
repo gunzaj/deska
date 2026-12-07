@@ -47,7 +47,8 @@ describe("colour themes", () => {
   });
 
   it("the stylesheet and lib/themes.ts list the same themes", () => {
-    expect([...THEME_BLOCKS.keys()].sort()).toEqual(COLOR_THEME_IDS.filter((id) => id !== "default").sort());
+    // "default" and "mac" are the base palette (tokens.css); "mac" adds the system accent's tokens on <html>.
+    expect([...THEME_BLOCKS.keys()].sort()).toEqual(COLOR_THEME_IDS.filter((id) => id !== "default" && id !== "mac").sort());
     expect(new Set(COLOR_THEMES.map((t) => t.label)).size).toBe(COLOR_THEMES.length);
     expect(isColorTheme("amber")).toBe(true);
     // The pre-1.5.6 ids are not themes any more, but a stored one still loads its theme.
@@ -56,7 +57,11 @@ describe("colour themes", () => {
     expect(storedColorTheme("lakers")).toBe("royal");
     expect(storedColorTheme("royal")).toBe("royal");
     expect(storedColorTheme("neon")).toBe("default");
-    expect(storedColorTheme(null)).toBe("default");
+    // Nothing stored: a new install follows the Mac's accent (D-02). A stored "default" is Deska green, chosen.
+    expect(storedColorTheme(null)).toBe("mac");
+    expect(storedColorTheme(undefined)).toBe("mac");
+    expect(storedColorTheme("default")).toBe("default");
+    expect(COLOR_THEMES[0]?.id).toBe("mac");
     expect(isColorTheme("neon")).toBe(false);
     expect(isColorTheme(null)).toBe(false);
   });

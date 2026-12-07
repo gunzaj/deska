@@ -143,12 +143,12 @@ test.describe("desktop app", () => {
 
       await first.win.evaluate(() => window.deska!.desktop.set({ dockBadge: false }));
 
-      // App icon (1.1.2): Settings shows all eight, Coral selected; a pick sets the Dock icon at once.
+      // App icon (1.1.2, DESIGN-PASS-2 §9): Settings shows all nine, Deska green selected; a pick sets the Dock icon at once.
       // The ⌃⌥K keystrokes above also open the ⌘K palette (⌃K): close it by its backdrop.
       if (await first.win.locator(".bg-underlay").count()) await first.win.locator(".bg-underlay").click({ position: { x: 5, y: 5 } });
       await expect(first.win.locator(".bg-underlay")).toHaveCount(0);
-      await expect(first.win.locator("[data-app-icon]")).toHaveCount(8);
-      await expect(first.win.locator('[data-app-icon="coral"]')).toHaveAttribute("aria-pressed", "true");
+      await expect(first.win.locator("[data-app-icon]")).toHaveCount(9);
+      await expect(first.win.locator('[data-app-icon="deska"]')).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => first.win.locator('[data-app-icon="violet"] img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(128);
       await first.win.locator('[data-app-icon="violet"]').click();
       await expect(first.win.locator('[data-app-icon="violet"]')).toHaveAttribute("aria-pressed", "true");
@@ -156,6 +156,9 @@ test.describe("desktop app", () => {
       const refusedIcon = await first.win.evaluate(() => window.deska!.desktop.set({ appIcon: "../icon" as never }));
       expect(refusedIcon.error).toMatch(/app icon/);
       expect(refusedIcon.state.prefs.appIcon).toBe("violet");
+      // The Mac's accent (D-02): the bridge hands it over as #rrggbb, and a new install follows it.
+      expect(await first.win.evaluate(() => window.deska!.accent!.get())).toMatch(/^#[0-9a-f]{6}$/);
+      await expect(first.win.locator("html")).toHaveAttribute("data-color-theme", "mac");
     } finally {
       await first.app.close();
     }

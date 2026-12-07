@@ -7,7 +7,7 @@ import { isDimKey } from "../sync/field-map";
  * untrusted input: it must not be able to save a multi-megabyte name or 100k
  * filter values.
  */
-export const VIEW_LIMITS = { name: 120, filters: 50, anyFilters: 20, values: 200, value: 100, text: 200, sort: 10, columns: 40, key: 40, id: 100 } as const;
+export const VIEW_LIMITS = { name: 120, filters: 50, anyFilters: 20, values: 200, value: 100, text: 200, sort: 10, columns: 40, key: 40, id: 100, columnWidth: { min: 56, max: 800 } } as const;
 
 export const IN_PROJECT_VALUES = ["yes", "no"] as const;
 /** `not_planned` also covers GitHub's "duplicate", as the sprint view does (§4.5). */
@@ -73,6 +73,11 @@ export const viewSchema = z
     groupBy: z.string().max(VIEW_LIMITS.id + 4).optional(),
     boardColumnsField: z.union([z.enum(["status", "priority", "assignee", "release", "type"]), dimKey]).optional(),
     columns: z.array(z.string().max(VIEW_LIMITS.id + 4)).max(VIEW_LIMITS.columns).optional(),
+    // Table columns someone resized, in pixels by column key (DESIGN-PASS-2 §9). The title and the ID have one too.
+    columnWidths: z
+      .record(z.string().max(VIEW_LIMITS.id + 4), z.number().int().min(VIEW_LIMITS.columnWidth.min).max(VIEW_LIMITS.columnWidth.max))
+      .refine((w) => Object.keys(w).length <= VIEW_LIMITS.columns + 2, "too many column widths")
+      .optional(),
   })
   .strict();
 

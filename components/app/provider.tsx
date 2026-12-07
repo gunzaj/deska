@@ -67,7 +67,7 @@ type ViewsCtx = {
   clearListPref: (key?: string) => Promise<boolean>;
 };
 
-type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void; colorTheme: ColorTheme; setColorTheme: (t: ColorTheme) => void };
+type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void; colorTheme: ColorTheme; setColorTheme: (t: ColorTheme) => void; /** The Mac's accent as `#rrggbb`, or null where it is not known (a browser). */ macAccent: string | null };
 
 /** Everything in one object. Prefer the narrow hooks: this one re-renders on every change. */
 type Ctx = DataCtx & SyncCtx & ViewsCtx & ThemeCtx;
@@ -168,7 +168,7 @@ function Loaded({
     initialTaskViews,
     initialListPrefs,
   );
-  const { theme, setTheme, colorTheme, setColorTheme } = useTheme();
+  const { theme, setTheme, colorTheme, setColorTheme, macAccent } = useTheme();
 
   const dataValue = useMemo<DataCtx>(() => {
     const { meta, issues } = data;
@@ -205,7 +205,7 @@ function Loaded({
     () => ({ views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref }),
     [views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref],
   );
-  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme }), [theme, setTheme, colorTheme, setColorTheme]);
+  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme, macAccent }), [theme, setTheme, colorTheme, setColorTheme, macAccent]);
 
   return (
     <DataContext.Provider value={dataValue}>

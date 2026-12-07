@@ -9,7 +9,7 @@ import { viewSchema, type View } from "./view";
 const KIND = "deska-view";
 const VERSION = 1;
 
-/** The view string Copy puts on the clipboard. Name, layout, filters, sort, grouping, board column, columns. */
+/** The view string Copy puts on the clipboard. Name, layout, filters, sort, grouping, board column, columns and their widths. */
 export function encodeView(view: View): string {
   const { id: _id, ...rest } = view;
   return JSON.stringify({ kind: KIND, v: VERSION, view: rest });

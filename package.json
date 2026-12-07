@@ -20,6 +20,7 @@
     "desktop:dev": "node scripts/desktop.mjs dev",
     "desktop:stage": "node scripts/desktop.mjs stage",
     "desktop:build": "node scripts/desktop.mjs build",
+    "desktop:icon": "node scripts/app-icon.mjs",
     "test:desktop": "playwright test --config playwright.desktop.config.ts",
     "prepare": "git config core.hooksPath .githooks || true"
   },

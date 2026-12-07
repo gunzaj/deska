@@ -112,9 +112,11 @@ export type ExplorerState = {
   layout: Layout;
   boardColumnsField?: BoardField;
   columns?: string[];
+  /** Table columns someone resized (lib/client/table-columns.ts). */
+  columnWidths?: Record<string, number>;
 };
 
-export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" | "boardColumnsField" | "columns">): ExplorerState {
+export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" | "boardColumnsField" | "columns" | "columnWidths">): ExplorerState {
   return {
     filters: v.filters,
     sort: v.sort,
@@ -122,6 +124,7 @@ export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" 
     layout: v.layout,
     ...(v.boardColumnsField ? { boardColumnsField: v.boardColumnsField } : {}),
     ...(v.columns ? { columns: v.columns } : {}),
+    ...(v.columnWidths && Object.keys(v.columnWidths).length ? { columnWidths: v.columnWidths } : {}),
   };
 }
 
@@ -130,7 +133,7 @@ export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" 
  * grouping switched off) are cleared rather than kept from the old view.
  */
 export function applyState(view: View, s: ExplorerState): View {
-  return { ...view, ...s, groupBy: s.groupBy, boardColumnsField: s.boardColumnsField, columns: s.columns };
+  return { ...view, ...s, groupBy: s.groupBy, boardColumnsField: s.boardColumnsField, columns: s.columns, columnWidths: s.columnWidths };
 }
 
 /** Stable comparison that ignores key order and absent-vs-undefined. */
@@ -143,6 +146,8 @@ export function sameState(a: ExplorerState, b: ExplorerState): boolean {
       l: s.layout,
       b: s.boardColumnsField ?? null,
       c: s.columns ?? null,
+      // Sorted, so the order two columns were dragged in does not make two states.
+      w: Object.entries(s.columnWidths ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)),
     });
   return norm(a) === norm(b);
 }

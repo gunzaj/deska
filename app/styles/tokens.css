@@ -18,7 +18,8 @@
 }
 
 :root,
-[data-color-theme="default"] {
+[data-color-theme="default"],
+[data-color-theme="mac"] {
   --bg: light-dark(#f4f5f7, #151719); /* surfaceFillPage */
   --sunken: light-dark(#e6e8eb, #0e0f10); /* surfaceFillSunken */
   --surface: light-dark(#ffffff, #1c1e20); /* surfaceFillRaised */

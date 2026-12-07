@@ -39,6 +39,8 @@ export type IpcDeps = {
   testNotification: () => boolean;
   /** The main window's page said what applies now: the menu bar follows. */
   setMenuState: (state: MenuState) => void;
+  /** The Mac's accent colour as `#rrggbb`, or null (D-02). */
+  accent: () => string | null;
   /** Show a row's right-click menu in the main window; resolves with the choice, or null. */
   showRowMenu: (items: RowMenuItem[]) => Promise<RowMenuPick | null>;
   calendar: () => CalendarHelper | null;
@@ -208,6 +210,7 @@ export function registerIpc(d: IpcDeps): void {
     if (!d.fromApp(e) || !main || main.isDestroyed() || e.sender !== main.webContents) return;
     d.setMenuState(parseMenuState(raw));
   });
+  ipcMain.handle(CHANNELS.accentGet, (e) => (d.fromApp(e) ? d.accent() : null));
   ipcMain.handle(CHANNELS.contextMenu, (e, raw: unknown) => {
     const main = d.mainWindow();
     if (!d.fromApp(e) || !main || main.isDestroyed() || e.sender !== main.webContents) return null;

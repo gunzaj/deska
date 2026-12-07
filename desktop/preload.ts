@@ -57,6 +57,14 @@ const bridge: DeskaBridge = {
     ipcRenderer.on("deska:window-active", handler);
     return () => void ipcRenderer.removeListener("deska:window-active", handler);
   },
+  accent: {
+    get: () => invoke("deska:accent-get"),
+    onChange: (listener) => {
+      const handler = (_e: unknown, accent: unknown) => listener(typeof accent === "string" ? accent : null);
+      ipcRenderer.on("deska:accent-changed", handler);
+      return () => void ipcRenderer.removeListener("deska:accent-changed", handler);
+    },
+  },
   token: {
     set: (token) => invoke("deska:token-set", String(token)),
     clear: () => invoke("deska:token-clear"),

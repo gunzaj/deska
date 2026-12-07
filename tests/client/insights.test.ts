@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { runExplorer } from "@/lib/client/explorer";
 import { hydrate } from "@/lib/client/hydrate";
-import { insightStats, parseScope, scopeFilters, scopeParam, scopedIssues } from "@/lib/client/insights";
+import { barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekStart } from "@/lib/client/insights";
 import { demoSnapshot } from "@/lib/demo/generate";
 import { importFull } from "@/lib/sync/import";
 import { MemoryStore } from "@/lib/sync/store-memory";
@@ -66,5 +66,61 @@ describe("the age histogram", () => {
     const issues = [...open, { ...open[0]!, nodeId: "I_late", number: 99_999, createdAt: late, updatedAt: late }];
     const stats = insightStats(issues, meta, []);
     expect(stats.ages.reduce((n, b) => n + b.n, 0)).toBe(stats.open.length);
+  });
+});
+
+// DESIGN-PASS-2 §9: a chart has a one-line summary, a label per point and arrow keys between points.
+describe("charts in words", () => {
+  const issue = (createdAt: string, closedAt: string | null = null) => ({ createdAt, closedAt });
+
+  it("counts opened and closed per week, Monday to Sunday, for the weeks that end with today's", () => {
+    // 2026-11-11 is a Wednesday: its week starts on Monday 9 Nov.
+    const weeks = flowWeeks([issue("2026-11-09T00:00:00Z"), issue("2026-11-15T23:59:00Z", "2026-11-15T23:59:30Z"), issue("2026-11-08T23:00:00Z", "2026-11-10T10:00:00Z"), issue("2020-01-01T00:00:00Z")], "2026-11-11", 3);
+    expect(weeks.map((w) => new Date(w.start).toISOString().slice(0, 10))).toEqual(["2026-10-26", "2026-11-02", "2026-11-09"]);
+    expect(weeks.map((w) => [w.created, w.closed])).toEqual([[0, 0], [1, 0], [2, 2]]);
+    expect(weekStart(Date.parse("2026-11-15T23:59:00Z"))).toBe(Date.parse("2026-11-09T00:00:00Z"));
+  });
+
+  it("says the flow chart in one sentence: totals, the backlog's direction, the busiest week", () => {
+    const weeks = [
+      { start: Date.parse("2026-10-26T00:00:00Z"), created: 2, closed: 1 },
+      { start: Date.parse("2026-11-02T00:00:00Z"), created: 5, closed: 3 },
+      { start: Date.parse("2026-11-09T00:00:00Z"), created: 1, closed: 0 },
+    ];
+    expect(flowSummary(weeks)).toBe("8 opened and 4 closed in the last 3 weeks: the backlog grew by 4. Busiest week: 2 Nov (5 opened, 3 closed).");
+    expect(flowSummary(weeks.map((w) => ({ ...w, created: w.closed, closed: w.created })))).toContain("the backlog shrank by 4");
+    expect(flowSummary(weeks.map((w) => ({ ...w, closed: w.created })))).toContain("the backlog stayed level");
+    expect(flowSummary(weeks.map((w) => ({ ...w, created: 0, closed: 0 })))).toBe("Nothing was opened or closed in the last 3 weeks.");
+    expect(flowPointLabel(weeks[1]!)).toBe("Week of 2 Nov: 5 opened, 3 closed");
+  });
+
+  it("says a bar chart in one sentence: the largest group, its share, and the next", () => {
+    const bars = [
+      { label: "P2 Medium", n: 3 },
+      { label: "P1 High", n: 12 },
+      { label: "P3 Low", n: 0 },
+    ];
+    expect(barsSummary(bars, 40)).toBe("Most: P1 High, 12 of 40 (30%). Then P2 Medium, 3.");
+    expect(barsSummary([{ label: "Bug", n: 4 }], 4)).toBe("All 4 in Bug.");
+    expect(barsSummary([{ label: "A", n: 2 }, { label: "B", n: 2 }], 4)).toBe("Most, level with the next: A, 2 of 4 (50%). Then B, 2.");
+    expect(barsSummary([], 0)).toBe("Nothing to count here.");
+    expect(barsSummary([{ label: "A", n: 0 }], 0)).toBe("Nothing to count here.");
+    expect(barPointLabel({ label: "P1 High", n: 12 }, 40)).toBe("P1 High: 12 issues, 30% of open");
+    expect(barPointLabel({ label: "Bug", n: 1 }, 3)).toBe("Bug: 1 issue, 33% of open");
+  });
+
+  it("moves between points with the arrow keys, and stops at the ends", () => {
+    expect(chartStep("ArrowRight", 0, 12)).toBe(1);
+    expect(chartStep("ArrowDown", 0, 12)).toBe(1);
+    expect(chartStep("ArrowLeft", 5, 12)).toBe(4);
+    expect(chartStep("ArrowUp", 5, 12)).toBe(4);
+    expect(chartStep("ArrowLeft", 0, 12)).toBe(0);
+    expect(chartStep("ArrowRight", 11, 12)).toBe(11);
+    expect(chartStep("Home", 7, 12)).toBe(0);
+    expect(chartStep("End", 7, 12)).toBe(11);
+    // Focus is not on a point yet: the first arrow lands on one.
+    expect(chartStep("ArrowDown", -1, 4)).toBe(0);
+    expect(chartStep("Enter", 3, 12)).toBeNull();
+    expect(chartStep("ArrowRight", 0, 0)).toBeNull();
   });
 });

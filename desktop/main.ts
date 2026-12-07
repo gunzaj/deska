@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, Tray, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, systemPreferences, Tray, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type TodaySummary } from "./bridge";
 import { CalendarHelper } from "./calendar";
 import { fallbackPath, readGhLogin, readGhToken, resolveLoginPath, type GhRead } from "./gh";
@@ -27,6 +27,8 @@ import { parseDesktopPrefs } from "./prefs";
 import { actionRequest, reminderOptions, todayInFront } from "./reminder-notification";
 import { secretStore } from "./secrets";
 import { installPermissions } from "./permissions";
+import { accentWatcher, type AccentWatcher } from "./accent";
+import { iconFile, iconVariant } from "./app-icon";
 import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
@@ -592,8 +594,9 @@ function registerShortcut(): boolean {
 
 /**
  * The chosen app icon in the Dock and ⌘Tab while Deska runs. Finder and the
- * Dock after quitting keep the packaged icon (Coral): changing the bundle
- * would break a future signature. A missing file is skipped, never fatal.
+ * Dock after quitting keep the packaged icon (Deska green): changing the
+ * bundle would break a future signature. The Deska icon follows Dark Mode and
+ * the system's icon style; a missing file is skipped, never fatal.
  */
 function applyAppIcon() {
   if (process.platform !== "darwin" || !app.dock) return;
@@ -602,7 +605,14 @@ function applyAppIcon() {
   const dirs = app.isPackaged
     ? [path.join(process.resourcesPath, "app-icons")]
     : [path.resolve(__dirname, "..", "assets", "app-icons"), path.resolve(__dirname, "..", "..", "assets", "app-icons")];
-  const file = dirs.map((d) => path.join(d, `${prefs.appIcon}.png`)).find((f) => existsSync(f));
+  let style: unknown = null;
+  try {
+    style = systemPreferences.getUserDefault("AppleIconAppearanceTheme", "string");
+  } catch {
+    // No such setting on this system: light and dark decide.
+  }
+  const name = iconFile(prefs.appIcon, iconVariant(style, nativeTheme.shouldUseDarkColors));
+  const file = name ? dirs.map((d) => path.join(d, name)).find((f) => existsSync(f)) : undefined;
   if (!file) return;
   try {
     const image = nativeImage.createFromPath(file);
@@ -814,6 +824,26 @@ const showReminders = reminderBanner({
   log,
 });
 
+// The Mac's accent colour (D-02): every window of the app hears a change. Read once the app is ready.
+let accent: AccentWatcher | null = null;
+
+/** macOS posts this when the accent or highlight colour changes in System Settings; light and dark shift it too. */
+function watchAccent() {
+  const watcher = accentWatcher(
+    () => systemPreferences.getAccentColor(),
+    (next) => {
+      for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send(CHANNELS.accentChanged, next);
+    },
+  );
+  accent = watcher;
+  if (process.platform === "darwin") systemPreferences.subscribeNotification("AppleColorPreferencesChangedNotification", () => watcher.check());
+  nativeTheme.on("updated", () => {
+    watcher.check();
+    // The Deska icon has a dark drawing.
+    applyAppIcon();
+  });
+}
+
 function registerIpc() {
   installIpc({
     appInfo: () => ({ name: app.getName(), version: app.getVersion(), platform: process.platform }),
@@ -846,6 +876,7 @@ function registerIpc() {
     reveal,
     testNotification,
     setMenuState,
+    accent: () => accent?.current() ?? null,
     showRowMenu,
     calendar: () => calendar,
     tokenStore,
@@ -1042,6 +1073,7 @@ void app.whenReady().then(async () => {
   app.setAboutPanelOptions(aboutPanelOptions(app.getVersion(), buildInfo()));
   installMenu();
   registerIpc();
+  watchAccent();
   calendar = startCalendar();
   powerMonitor.on("resume", onResume);
   try {

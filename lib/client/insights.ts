@@ -84,3 +84,74 @@ export function insightStats(issues: ClientIssue[], meta: ClientMeta, triageBase
     ages: AGE_BUCKETS.map((b) => ({ ...b, n: open.filter((i) => age(i.createdAt) >= b.lo && age(i.createdAt) < b.hi).length })),
   };
 }
+
+// ---------- Charts that can be read without seeing them (DESIGN-PASS-2 §9) ----------
+// Each chart has a one-line summary above it, a label per point for VoiceOver,
+// and arrow keys between its points. The words are made here so they are tested.
+
+export type FlowWeek = { start: number; created: number; closed: number };
+
+/** Monday 00:00 UTC of the week `t` is in. */
+export function weekStart(t: number): number {
+  const d = new Date(t);
+  const day = (d.getUTCDay() + 6) % 7;
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - day);
+}
+
+/** Issues opened and closed per week, for the `count` weeks that end with today's. */
+export function flowWeeks(issues: Pick<ClientIssue, "createdAt" | "closedAt">[], today: string, count = 12): FlowWeek[] {
+  const end = weekStart(Date.parse(`${today}T12:00:00Z`));
+  const list = Array.from({ length: count }, (_, k) => ({ start: end - (count - 1 - k) * 7 * DAY, created: 0, closed: 0 }));
+  const idx = (iso: string) => Math.round((weekStart(Date.parse(iso)) - list[0]!.start) / (7 * DAY));
+  for (const i of issues) {
+    const c = idx(i.createdAt);
+    if (c >= 0 && c < count) list[c]!.created++;
+    if (i.closedAt) {
+      const k = idx(i.closedAt);
+      if (k >= 0 && k < count) list[k]!.closed++;
+    }
+  }
+  return list;
+}
+
+export const weekLabel = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** What VoiceOver says for one week of the chart. */
+export const flowPointLabel = (w: FlowWeek) => `Week of ${weekLabel(w.start)}: ${w.created} opened, ${w.closed} closed`;
+
+/** The chart in one sentence: the totals, which way the backlog went, and the busiest week. */
+export function flowSummary(weeks: FlowWeek[]): string {
+  const created = weeks.reduce((n, w) => n + w.created, 0);
+  const closed = weeks.reduce((n, w) => n + w.closed, 0);
+  if (!created && !closed) return `Nothing was opened or closed in the last ${weeks.length} weeks.`;
+  const net = created - closed;
+  const trend = net > 0 ? `the backlog grew by ${net}` : net < 0 ? `the backlog shrank by ${-net}` : "the backlog stayed level";
+  const busiest = weeks.reduce((a, w) => (w.created + w.closed > a.created + a.closed ? w : a));
+  return `${created} opened and ${closed} closed in the last ${weeks.length} weeks: ${trend}. Busiest week: ${weekLabel(busiest.start)} (${busiest.created} opened, ${busiest.closed} closed).`;
+}
+
+const share = (n: number, total: number) => `${Math.round((n / Math.max(1, total)) * 100)}%`;
+
+/** What VoiceOver says for one bar. */
+export const barPointLabel = (bar: { label: string; n: number }, total: number) => `${bar.label}: ${bar.n.toLocaleString()} ${bar.n === 1 ? "issue" : "issues"}, ${share(bar.n, total)} of open`;
+
+/** A bar chart in one sentence: the largest group and its share, then the next one. */
+export function barsSummary(bars: { label: string; n: number }[], total: number): string {
+  const ranked = bars.filter((b) => b.n > 0).sort((a, b) => b.n - a.n);
+  const [top, next] = ranked;
+  if (!top) return "Nothing to count here.";
+  if (!next) return `All ${top.n.toLocaleString()} in ${top.label}.`;
+  const tie = next.n === top.n;
+  return `${tie ? "Most, level with the next" : "Most"}: ${top.label}, ${top.n.toLocaleString()} of ${total.toLocaleString()} (${share(top.n, total)}). Then ${next.label}, ${next.n.toLocaleString()}.`;
+}
+
+/**
+ * Where an arrow key moves the focus among `count` points from point `at`, or
+ * null for any other key. Left and Up go back, Right and Down forward, and the
+ * ends do not wrap: a chart has a first and a last point.
+ */
+export function chartStep(key: string, at: number, count: number): number | null {
+  if (count <= 0) return null;
+  const to = key === "ArrowLeft" || key === "ArrowUp" ? at - 1 : key === "ArrowRight" || key === "ArrowDown" ? at + 1 : key === "Home" ? 0 : key === "End" ? count - 1 : null;
+  return to === null ? null : Math.min(count - 1, Math.max(0, to));
+}

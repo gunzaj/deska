@@ -25,6 +25,7 @@ import { pluralize } from "@/lib/client/format";
 import { withDefaultScope } from "@/lib/client/team-scope";
 import { ISSUE_LIST_KEYS } from "@/lib/client/shortcuts";
 import { toggleSortKey } from "@/lib/client/sort";
+import { withColumnWidth } from "@/lib/client/table-columns";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
 import { parseIssueNumber } from "@/lib/views/issue-number";
@@ -84,7 +85,7 @@ import { useUrlExplorerState } from "./use-url-state";
 import { ViewActions } from "./view-menu";
 import { buttonClass } from "../ui/button";
 
-const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
+const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true, columnWidths: true });
 
 function readUrlState(raw: string | null): ExplorerState | null {
   const parsed = stateSchema.safeParse(decodeState(raw));
@@ -585,6 +586,8 @@ export function Explorer({
             scrollRef={scrollRef}
             peeked={peeked}
             reveal={reveal}
+            widths={state.columnWidths}
+            onResize={(column, px) => setState({ ...state, columnWidths: withColumnWidth(state.columnWidths, column, px, ["id", "title", ...props]) })}
             selection={
               selection && {
                 ...selection,

@@ -92,12 +92,66 @@ test("My default filters lists and Insights by default; the chip switches it off
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
     await expect(page.getByRole("radio", { name: "Amber" })).toHaveAttribute("aria-checked", "true");
     const plain = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Deska" }).click();
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-color-theme", /./);
     expect(await brand()).toBe(defaultBrand);
     await plain;
   } finally {
     await reset(page);
+    await context.close();
+  }
+});
+
+// DESIGN-PASS-2 D-02: "Mac Accent" follows the accent colour of System Settings.
+// The desktop app reports the colour; the page derives its tokens, saves the
+// colour, and the server then draws the next page in it.
+test("Mac Accent draws the page in the system's accent, follows a change, and Deska puts the green back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    // The bridge's accent part only, as the desktop app's preload exposes it.
+    await page.addInitScript(() => {
+      const w = window as unknown as { deska: unknown; __accent?: (a: string | null) => void };
+      w.deska = {
+        accent: {
+          get: async () => "bf5af2ff",
+          onChange: (l: (a: string | null) => void) => {
+            w.__accent = l;
+            return () => {};
+          },
+        },
+      };
+    });
+    const inline = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
+    await page.goto("/settings/appearance");
+    const mac = page.getByRole("radio", { name: "Mac Accent" });
+    await expect(mac).toBeVisible();
+    // The colour the app reported is saved, whichever theme is on.
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).macAccent).toBe("#bf5af2");
+    expect(await inline("--brand")).toBe("");
+
+    await expect(async () => {
+      await mac.click();
+      await expect(page.locator("html")).toHaveAttribute("data-color-theme", "mac", { timeout: 1_500 });
+    }).toPass();
+    expect(await inline("--brand")).toBe("light-dark(#bf5af2, #bf5af2)");
+    await expect(page.locator("[data-accent-note]")).toContainText("follows System Settings");
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).colorTheme).toBe("mac");
+
+    // The server draws the next page in it: no green first.
+    const html = await (await page.request.get("/settings/appearance")).text();
+    expect(html).toContain('data-mac-accent="#bf5af2"');
+    expect(html).toMatch(/--brand:\s*light-dark\(#bf5af2/);
+
+    // The accent changes in System Settings: the page follows at once and saves it.
+    await page.evaluate(() => (window as unknown as { __accent(a: string): void }).__accent("32d74bff"));
+    await expect.poll(() => inline("--brand")).toBe("light-dark(#32d74b, #32d74b)");
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).macAccent).toBe("#32d74b");
+
+    // Deska green is still a choice, and takes the system colour off the page.
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-color-theme", /./);
+    expect(await inline("--brand")).toBe("");
+  } finally {
     await context.close();
   }
 });

@@ -5,6 +5,7 @@
 // menu at the foot of the sidebar until the sidebar became navigation only
 // (DESIGN-PASS-2 §9).
 import { plainName } from "@/lib/client/format";
+import { accentStyle } from "@/lib/accent";
 import { COLOR_THEMES } from "@/lib/themes";
 import { Icon, type IconName } from "../icons";
 import { type Theme, useAppData, useAppTheme } from "../app/provider";
@@ -20,7 +21,7 @@ const THEMES: { id: Theme; icon: IconName; label: string }[] = [
 
 export function AppearanceSettings() {
   const { data } = useAppData();
-  const { theme, setTheme, colorTheme, setColorTheme } = useAppTheme();
+  const { theme, setTheme, colorTheme, setColorTheme, macAccent } = useAppTheme();
   const { setPrefs } = usePrefs();
   const { defaultScope } = useDefaultScope();
   const dims = data.meta.dimensions.filter((d) => !d.missing && d.options.length);
@@ -57,7 +58,8 @@ export function AppearanceSettings() {
           <span className="min-w-0 flex-1">
             <span className="block font-medium">Accent colour</span>
             <span className="block text-dxs text-muted">
-              The colour of links, the New button, selection and focus. <span data-accent-name>{COLOR_THEMES.find((t) => t.id === colorTheme)?.label}</span>
+              The colour of links, the New button and selection. <span data-accent-name>{COLOR_THEMES.find((t) => t.id === colorTheme)?.label}</span>
+              {colorTheme === "mac" && <span data-accent-note>{macAccent ? ": follows System Settings › Appearance." : ": Deska green here. The Mac app follows System Settings › Appearance."}</span>}
             </span>
           </span>
           <div className="grid w-56 grid-cols-5 gap-1.5" role="radiogroup" aria-label="Accent colour">
@@ -73,7 +75,7 @@ export function AppearanceSettings() {
                 className={`rounded-lg p-0.5 ring-2 ${colorTheme === t.id ? "ring-brand-border" : "ring-transparent hover:ring-line-field"}`}
               >
                 {/* The swatch carries the theme itself, so it is drawn with that theme's real tokens in the current appearance. */}
-                <span data-color-theme={t.id} className="flex h-7 items-center justify-center rounded-md border border-line bg-bg">
+                <span data-color-theme={t.id} style={t.id === "mac" ? accentStyle(macAccent) : undefined} className="flex h-7 items-center justify-center rounded-md border border-line bg-bg">
                   <span className="size-3 rounded-full bg-brand" />
                   <span className="-ml-1 size-3 rounded-full bg-brand-border ring-2 ring-bg" />
                 </span>
