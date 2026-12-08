@@ -4,13 +4,15 @@
 // Progress is GitHub's own count; the list is fetched live and paged, so
 // children outside the cache and in other repositories show too.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Spinner } from "../ui/spinner";
 import { selfAndAncestors } from "@/lib/client/relations";
+import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import type { ClientIssue } from "@/lib/client/types";
 import type { SubIssueItem } from "@/lib/server/sub-issues";
 import { useAppData } from "../app/provider";
-import { useOpenIssue } from "../app/open-issue";
+import { PEEK_PARAM, useOpenIssue } from "../app/open-issue";
 import { Icon } from "../icons";
 import { StatusIcon } from "../props";
 import { useIssueEdits } from "./edits";
@@ -80,6 +82,8 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
   const { edit, isPending, disabledReason } = useIssueEdits();
   const p = subProgress(issue);
   const live = useSubIssues(issue.number);
+  // The child open in the side panel gets the same filled row as in the lists.
+  const peeked = parseIssueNumber(useSearchParams().get(PEEK_PARAM));
   // The issue, its parents (a loop) and its current children can't be added.
   // Nor can an issue that has another parent: adding it here would move it
   // without a word. Its own "Change or Remove Parent" does that in the open.
@@ -129,8 +133,15 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
           {sorted.map((s) => {
             const status = option("status", s.statusOptionId);
             const external = s.repo.toLowerCase() !== data.meta.repo.toLowerCase();
+            const isPeeked = !external && s.number === peeked;
             return (
-              <li key={s.nodeId} className="flex h-9 items-center gap-2.5 border-b border-line-soft px-3 last:border-b-0 hover:bg-hover active:bg-active" data-sub-issue={s.number}>
+              <li
+                key={s.nodeId}
+                className="flex h-9 items-center gap-2.5 border-b border-line-soft px-3 last:border-b-0 hover:bg-hover active:bg-active"
+                data-sub-issue={s.number}
+                data-peeked={isPeeked ? "" : undefined}
+                aria-current={isPeeked ? "true" : undefined}
+              >
                 <span title={s.state === "closed" ? "Closed" : (status?.name ?? "No status")}>
                   <StatusIcon option={status} total={nStatus} state={s.state} stateReason={s.stateReason} />
                 </span>
