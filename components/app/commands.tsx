@@ -10,7 +10,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { APPEARANCES, GO_PAGES, TASK_SCHEDULES, type Appearance, type MenuCommand, type MenuState, type TaskSchedule } from "@/desktop/menu-state";
 import { isSelection, issueTargets, listTarget, subscribeListTarget } from "@/lib/client/command-target";
 import { INBOX_OPTION } from "@/desktop/row-menus";
-import { COMMAND_EVENT, goPath, isGoPage, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn } from "@/lib/client/commands";
+import { COMMAND_EVENT, goPath, isGoPage, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn, type KeyPress } from "@/lib/client/commands";
+import { keyboardBusy } from "@/lib/client/keyboard";
 import { issueLink, pageLink, taskLink } from "@/lib/client/deska-link";
 import { issueClip, taskClip, writeClip, type RowClip } from "@/lib/client/row-clipboard";
 import { EDITING_OFF } from "@/lib/client/edit";
@@ -439,9 +440,24 @@ export function CommandCenter({
       latest.current.run(d.command, d.arg, d.on);
     };
     window.addEventListener(COMMAND_EVENT, onEvent);
-    const off = window.deska?.menu?.onCommand((command, arg) => latest.current.run(command, arg));
+    // The last key press, read before any handler on the page could change the
+    // focus: a menu item a key ran answers to the page's rule for that key.
+    const mac = /Mac|iPhone|iPad/.test(navigator.platform);
+    let lastKey: (KeyPress & { busy: boolean; at: number }) | null = null;
+    const onKeyDown = (e: KeyboardEvent) => {
+      lastKey = { key: e.key, code: e.code, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey, busy: keyboardBusy(e), at: Date.now() };
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    const off = window.deska?.menu?.onCommand((command, arg) => {
+      const key = lastKey;
+      lastKey = null;
+      // The menu answers a key only after the page has seen it, so an echo arrives within moments.
+      if (key && Date.now() - key.at < 1000 && menuEchoesKey(command, arg, key, mac)) return;
+      latest.current.run(command, arg);
+    });
     return () => {
       window.removeEventListener(COMMAND_EVENT, onEvent);
+      window.removeEventListener("keydown", onKeyDown, true);
       off?.();
     };
   }, []);
