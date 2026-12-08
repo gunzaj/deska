@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.6.0
 
-Deska behaves like a Mac app now: a full menu bar, right-click menus, a window that remembers itself, and links other apps can open. Settings is a dialog over the page you are on. No database migration.
+Deska behaves like a Mac app now: a full menu bar, right-click menus, a window that remembers itself, and links other apps can open. Settings is a dialog over the page you are on, and task descriptions show their formatting as you type. No database migration.
 
 ### The window and the menu bar
 
@@ -64,10 +64,20 @@ Deska behaves like a Mac app now: a full menu bar, right-click menus, a window t
 
 ### Tasks and meetings
 
+- **Descriptions show their formatting as you type.** In the task panel and in Quick Add, bold, italics, headings, lists, checklists, links and code are styled while you type, and the markdown symbols hide on every line but the one you are on. Tick a checklist item right in the editor. GitHub's shortcuts work: ⌘B, ⌘I, ⌘U, ⌘E, ⇧⌘X, ⇧⌘8, ⇧⌘7, ⇧⌘L and ⇧⌘. (quote).
+- **Everything GitHub's markdown has.** Descriptions and notes render tables, quotes and alerts (`> [!NOTE]`), strikethrough, footnotes, `:emoji:`, @mentions and the HTML GitHub allows, such as `<ins>` for underline and `<kbd>`. An issue's description read from the cache while GitHub can't be reached renders the same way.
 - **A task added from a meeting is due when the meeting starts.** "Add task" in a meeting's popover opens Quick Add with the date and time set to the meeting's start (the date alone for an all-day meeting). Change or clear it before saving. Linking a meeting to a task that exists still leaves its due date alone.
+
+### AI
+
+- **Claude Code's sign-in is watched.** Settings › AI says until when Claude Code is signed in, warns 7 days before the sign-in ends, and names `claude auth login`. An ended sign-in reads "not signed in" instead of the CLI's raw error.
 
 ### Fixes
 
+- **Typing no longer runs menu shortcuts.** On a Mac, typing "a" in a field opened the Assignee picker, and Return, ?, ⌘Return and ⌘Delete could open, complete or delete. Keys typed in a field or with a dialog open now stay in the field.
+- **The bell sits after the traffic lights**, with Back and Forward, whether the sidebar is full, a rail or hidden. The rail no longer squeezes the traffic lights, and its top reads as one title bar.
+- **The list keeps its highlight.** With an issue open in the side panel, the row you point at or reach with J and K keeps the highlight when the list refreshes.
+- **The open sub-issue is marked.** In a parent's sub-issue list, the child open in the side panel is highlighted, as in the lists and the board.
 - **Focus on dropdowns.** A native dropdown reached with Tab now shows the focus border.
 - **Sprint summary.** The Show/Hide summary button stays on the right when the summary is collapsed.
 
@@ -97,6 +107,7 @@ You only do this the first time after each update. Because the signature is ad h
 
 - Updates are not installed for you: Check for Updates… opens the release page, and you replace the app yourself.
 - One repository and one project at a time. macOS only.
+- Descriptions don't render math, Mermaid diagrams or code colouring.
 - No editing of issue titles or bodies. Comments can be posted, not edited or deleted.
 - An issue's history is read from GitHub each time: the offline, cached description has none, and an issue with more than 1,000 changes shows the first 1,000.
 - Deska reads only calendars Calendar.app already has, so a calendar account it can't see there doesn't appear here either.
