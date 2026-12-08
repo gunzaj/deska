@@ -117,7 +117,7 @@ test("Undo is named after the last action, and works after its toast is gone", a
   // The toast is long gone: 6 s of its own, then 10 more.
   await page.clock.fastForward(17_000);
   await expect(toast).toHaveCount(0);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   await expect(row.getByRole("checkbox", { name: `Complete "${title}"` })).toBeVisible();
   await expect.poll(async () => (await menu.state())?.undo ?? null).toBeNull();
   await expect.poll(async () => (await menu.state())?.redo).toBe("Complete Task");
@@ -172,7 +172,7 @@ test("⌘Z in a text field is the field's own undo; the menu is told a field has
   const field = page.getByRole("dialog", { name: "New Task" }).getByRole("combobox", { name: "Task" });
   await field.fill("typed");
   await expect.poll(async () => (await menu.state())?.editing).toBe(true);
-  await page.keyboard.press("Control+z");
+  await page.keyboard.press("ControlOrMeta+z");
   // The task stays completed: the key was the field's.
   await expect.poll(async () => (await menu.state())?.undo).toBe("Complete Task");
   await expect(row).toHaveCount(0);
