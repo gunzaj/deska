@@ -831,6 +831,8 @@ async function autoUpdateCheck() {
  * once. True when the app is moving (it starts again from there).
  */
 async function offerMoveToApplications(): Promise<boolean> {
+  // A throwaway profile (DESKA_USER_DATA_DIR, the desktop tests) is never asked: nothing would answer, and the build under test must stay where it is.
+  if (process.env.DESKA_USER_DATA_DIR) return false;
   const inApplications = process.platform === "darwin" && app.isPackaged ? app.isInApplicationsFolder() : true;
   if (!shouldOfferMove({ platform: process.platform, packaged: app.isPackaged, inApplications, state: updateState })) return false;
   // Remembered before asking: whatever happens next, the question is not asked twice.
@@ -966,6 +968,9 @@ function registerIpc() {
     backupFolderProblem,
     quickWindow: () => quickWindow,
     hideQuickAdd,
+    hideMainWindow: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) hideWindow(mainWindow);
+    },
     mainWindow: () => mainWindow,
     reveal,
     testNotification,

@@ -94,7 +94,7 @@ test.describe("desktop app", () => {
       await closeMainWindow(app);
       await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: false }]);
       // What macOS sends when the app is launched a second time.
-      await app.evaluate(({ app: a }) => a.emit("second-instance"));
+      await app.evaluate(({ app: a }) => a.emit("second-instance", {}, [], ""));
       await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: true }]);
       expect((await api(win, "GET", "/api/tasks")).status).toBe(200);
     } finally {
@@ -324,8 +324,8 @@ test.describe("desktop app", () => {
       await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: true }]);
       expect(win.url()).toBe(`${origin}/tasks/today`);
 
-      // ⌘W on the last tab is the page's window.close(): hidden again, the same page.
-      await win.evaluate(() => window.close());
+      // ⌘W on the last tab: the page asks main to hide the window. Hidden again, the same page.
+      await win.evaluate(() => window.deska!.hideWindow!());
       await expect.poll(() => mainWindows(app), { timeout: 15_000 }).toEqual([{ contents: before!.contents, visible: false }]);
       // Window › Deska (⌘0).
       await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("show-window")!.click());
@@ -425,10 +425,11 @@ test.describe("desktop app", () => {
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((w) => !w.isAlwaysOnTop())!.webContents.forcefullyCrashRenderer());
       await expect.poll(logs, { timeout: 30_000 }).toContain("crash sheet shown: window");
       expect(logs()).toContain("the window's page stopped (");
-      // Reloaded: the same page, working again.
-      await expect(win.getByRole("navigation", { name: "Main" })).toBeVisible({ timeout: 60_000 });
-      expect(win.url()).toBe(`${origin}/tasks/today`);
-      expect((await api(win, "GET", "/api/tasks")).status).toBe(200);
+      // Reloaded: the same page, working again. Asked through main: Playwright's handle on a page that crashed stays dead.
+      const inPage = (js: string) => app.evaluate(({ BrowserWindow }, code) => BrowserWindow.getAllWindows().find((w) => !w.isAlwaysOnTop())!.webContents.executeJavaScript(code), js);
+      await expect.poll(() => inPage(`!!document.querySelector('nav[aria-label="Main"]')`).catch(() => false), { timeout: 60_000 }).toBe(true);
+      expect(await inPage("location.href")).toBe(`${origin}/tasks/today`);
+      expect(await inPage(`fetch("/api/tasks").then((r) => r.status)`)).toBe(200);
     } finally {
       await app.close();
     }

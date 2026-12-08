@@ -65,6 +65,27 @@ test("a page main asks for opens here, and a settings page opens the dialog", as
   await context.close();
 });
 
+test("⌘W on the last tab asks the desktop app to hide the window, and does not close it itself", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.addInitScript(() => {
+    const w = window as unknown as { deska: unknown; __hidden: number; __closed: number; close: () => void };
+    w.__hidden = 0;
+    w.__closed = 0;
+    w.deska = { hideWindow: async () => void w.__hidden++ };
+    w.close = () => void w.__closed++;
+  });
+  await page.goto("/issues");
+  await expect(page.locator('[data-issue="101"]')).toBeVisible();
+  const counts = () => page.evaluate(() => { const w = window as unknown as { __hidden: number; __closed: number }; return [w.__hidden, w.__closed]; });
+  // Retried: a key pressed before the page is interactive does nothing.
+  await expect(async () => {
+    if ((await counts())[0] === 0) await page.keyboard.press("ControlOrMeta+w");
+    expect((await counts())[0]).toBe(1);
+  }).toPass();
+  expect(await counts()).toEqual([1, 0]);
+  await context.close();
+});
+
 test("the Quick Add panel keeps half-typed text for ten minutes, and says Deska stays in the background", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.addInitScript(() => {

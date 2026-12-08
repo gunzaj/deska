@@ -166,6 +166,12 @@ export interface DeskaBridge {
      */
     checkForUpdates?(): Promise<UpdateAnswer>;
   };
+  /**
+   * Hides the main window (⌘W on its last tab, §5.1). The page asks main
+   * instead of calling `window.close()`: Electron destroys a window its page
+   * closes, without the `close` event that main turns into a hide.
+   */
+  hideWindow?(): Promise<void>;
   /** The floating quick-add window (§4.6). */
   quickAdd: {
     /** Hides the Quick Add panel (Esc, or after saving). It stays loaded, so the next open is instant. */
@@ -305,6 +311,7 @@ export const CHANNELS = {
   calendarConnect: "deska:calendar-connect",
   calendarOpenEvent: "deska:calendar-open-event",
   calendarOpenSettings: "deska:calendar-open-settings",
+  windowHide: "deska:window-hide",
   quickAddClose: "deska:quick-add-close",
   quickAddResize: "deska:quick-add-resize",
   desktopTestNotification: "deska:desktop-test-notification",

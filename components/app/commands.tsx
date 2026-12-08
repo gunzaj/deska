@@ -39,7 +39,7 @@ import { HELP_EVENT, PALETTE_EVENT } from "./palette";
 import { useAppData, useAppTheme } from "./provider";
 import { openSettings } from "../settings/store";
 import { CUSTOMIZE_SIDEBAR_EVENT } from "./sidebar-customize";
-import { useOpenIssueInTab, useTabs } from "./tabs";
+import { closeWindow, useOpenIssueInTab, useTabs } from "./tabs";
 import { useTasksOnly } from "./tasks-only";
 
 /** Open in New Tab and Open on GitHub stop here: nobody means sixty tabs. */
@@ -211,7 +211,7 @@ export function CommandCenter({
         const s = tabs?.get();
         // The last tab closes the window; the desktop app hides it instead (§5.1).
         if (s && s.tabs.length > 1) tabs!.close(s.active);
-        else window.close();
+        else closeWindow();
         return;
       }
       case "tab.reopen":

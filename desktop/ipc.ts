@@ -29,6 +29,8 @@ export type IpcDeps = {
   backupFolderProblem: (dir: string) => string | null;
   quickWindow: () => BrowserWindow | null;
   hideQuickAdd: () => void;
+  /** Hide the main window, as its red button does. */
+  hideMainWindow: () => void;
   mainWindow: () => BrowserWindow | null;
   reveal: (what: unknown) => void;
   testNotification: () => boolean;
@@ -181,6 +183,11 @@ export function registerIpc(d: IpcDeps): void {
     return problem ? { state: d.desktopState(), error: problem } : setBackupFolder(dir);
   });
   ipcMain.handle(CHANNELS.backupFolderClear, (e) => (d.fromApp(e) ? setBackupFolder("") : null));
+  // Only the main window's own page may hide it.
+  ipcMain.handle(CHANNELS.windowHide, (e) => {
+    const main = d.mainWindow();
+    if (d.fromApp(e) && main && !main.isDestroyed() && e.sender === main.webContents) d.hideMainWindow();
+  });
   ipcMain.handle(CHANNELS.quickAddClose, (e) => {
     const quick = d.quickWindow();
     // Hidden, not closed: the next open is instant and the text typed so far is kept (§7.1).

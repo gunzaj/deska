@@ -5,6 +5,16 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, u
 import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
 import { claimsAltArrow, keyboardBusy } from "@/lib/client/keyboard";
 import { createStore, type Store } from "./tab-store";
+
+/**
+ * ⌘W on the last tab closes the window. The desktop app hides it instead
+ * (§5.1), and has to be asked: a window its page closes is destroyed.
+ */
+export function closeWindow() {
+  const hide = window.deska?.hideWindow;
+  if (hide) void hide();
+  else window.close();
+}
 import { Icon, type IconName } from "../icons";
 import { Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
@@ -101,7 +111,7 @@ function TabInput({ store }: { store: Store }) {
         e.preventDefault();
         const s = store.get();
         if (s.tabs.length > 1) store.close(s.active);
-        else window.close();
+        else closeWindow();
       } else if (code === "KeyT" && e.shiftKey) {
         e.preventDefault();
         store.reopen();

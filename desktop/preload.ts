@@ -24,6 +24,7 @@ const bridge: DeskaBridge = {
     ipcRenderer.on("deska:navigate", handler);
     return () => void ipcRenderer.removeListener("deska:navigate", handler);
   },
+  hideWindow: () => invoke("deska:window-hide"),
   quickAdd: { close: () => invoke("deska:quick-add-close"), resize: (height) => invoke("deska:quick-add-resize", Number(height)) },
   onOpenTask: (listener) => {
     const handler = (_e: unknown, id: unknown) => typeof id === "string" && listener(id);
