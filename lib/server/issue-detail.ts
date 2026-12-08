@@ -2,8 +2,8 @@
 // only, with the viewer's own token. GitHub renders the markdown for us
 // (`body_html`), so the panel matches github.com exactly.
 import { restClient } from "@/lib/github/client";
-import { displayRepo } from "@/lib/config";
 import { linkRepo } from "@/lib/settings";
+import { renderMarkdown } from "@/lib/markdown/render";
 import { parseGitHubItemUrl } from "@/lib/github/url";
 import type { IssueComment, IssueDetail, IssueEvent } from "@/lib/client/types";
 import type { ReadModel } from "@/lib/sync/read-model";
@@ -61,7 +61,8 @@ export function sanitizeHtml(html: string): string {
       }
       return `<${name}${kept.join("")}${/\/\s*$/.test(rest) ? " /" : ""}>`;
     })
-    .replace(/<a\s/gi, '<a target="_blank" rel="noreferrer noopener" ')
+    // A footnote's #link stays in the page.
+    .replace(/<a\s(?![^>]*\bhref="#)/gi, '<a target="_blank" rel="noreferrer noopener" ')
     // Videos in a description must be playable: GitHub sometimes leaves the
     // attributes off, and Electron refuses a video without controls.
     .replace(/<video\b([^>]*)>/gi, (_tag, attrs: string) => {
@@ -71,78 +72,6 @@ export function sanitizeHtml(html: string): string {
       }
       return out;
     });
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-function inline(s: string): string {
-  return esc(s)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
-    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g, '<img src="$2" alt="$1">')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2">$1</a>')
-    .replace(/(^|\s)#(\d+)\b/g, '$1<a href="https://github.com/__REPO__/issues/$2">#$2</a>');
-}
-
-/**
- * Minimal markdown → HTML (headings, lists, task lists, fenced code, inline
- * code, bold, links). Used for demo data and when GitHub is unreachable; real
- * issues use GitHub's own rendering.
- */
-export function renderMarkdownLite(md: string, repo = displayRepo()): string {
-  const out: string[] = [];
-  const lines = md.replace(/\r\n/g, "\n").split("\n");
-  let list: "ul" | "ol" | null = null;
-  let para: string[] = [];
-  const flushPara = () => {
-    if (para.length) out.push(`<p>${para.map(inline).join("<br>")}</p>`);
-    para = [];
-  };
-  const closeList = () => {
-    if (list) out.push(`</${list}>`);
-    list = null;
-  };
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i]!;
-    if (line.startsWith("```")) {
-      flushPara();
-      closeList();
-      const code: string[] = [];
-      while (++i < lines.length && !lines[i]!.startsWith("```")) code.push(lines[i]!);
-      out.push(`<pre><code>${esc(code.join("\n"))}</code></pre>`);
-      continue;
-    }
-    const h = /^(#{1,4})\s+(.*)$/.exec(line);
-    const task = /^\s*[-*]\s+\[( |x)\]\s+(.*)$/i.exec(line);
-    const ul = /^\s*[-*]\s+(.*)$/.exec(line);
-    const ol = /^\s*\d+\.\s+(.*)$/.exec(line);
-    if (h) {
-      flushPara();
-      closeList();
-      out.push(`<h${h[1]!.length + 1}>${inline(h[2]!)}</h${h[1]!.length + 1}>`);
-    } else if (task || ul || ol) {
-      flushPara();
-      const kind = ol && !ul ? "ol" : "ul";
-      if (list !== kind) {
-        closeList();
-        out.push(`<${kind}>`);
-        list = kind;
-      }
-      if (task) out.push(`<li class="task-list-item"><input type="checkbox" disabled${task[1]!.toLowerCase() === "x" ? " checked" : ""}> ${inline(task[2]!)}</li>`);
-      else out.push(`<li>${inline((ul ?? ol)![1]!)}</li>`);
-    } else if (!line.trim()) {
-      flushPara();
-      closeList();
-    } else {
-      closeList();
-      para.push(line);
-    }
-  }
-  flushPara();
-  closeList();
-  return out.join("\n").replace(/__REPO__/g, repo);
 }
 
 type RestComment = {
@@ -241,7 +170,7 @@ async function removedDetail(number: number, reason: string | null): Promise<Iss
   return {
     number,
     body: row.body ?? "",
-    bodyHtml: row.body ? sanitizeHtml(renderMarkdownLite(row.body, await linkRepo())) : null,
+    bodyHtml: row.body ? sanitizeHtml(renderMarkdown(row.body, await linkRepo())) : null,
     comments: [],
     commentsError: removedNote(row.reason) ?? reason,
     events: [],
@@ -258,7 +187,7 @@ export async function cachedDetail(store: ReadModel, number: number, reason: str
   return {
     number,
     body: body ?? "",
-    bodyHtml: body ? sanitizeHtml(renderMarkdownLite(body, repoOf(issue.url))) : null,
+    bodyHtml: body ? sanitizeHtml(renderMarkdown(body, repoOf(issue.url))) : null,
     comments: [],
     commentsError: reason,
     events: [],
@@ -293,7 +222,7 @@ export async function demoDetail(store: ReadModel, number: number): Promise<Issu
       avatarUrl: null,
       createdAt: new Date(start + (span * (k + 1)) / (count + 1)).toISOString(),
       body: text,
-      bodyHtml: renderMarkdownLite(text, repoOf(issue.url)),
+      bodyHtml: renderMarkdown(text, repoOf(issue.url)),
       url: `${issue.url}#issuecomment-${k}`,
     };
   });

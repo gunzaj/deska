@@ -23,6 +23,7 @@ import { ColorDot, LabelPickerFor, ProjectPickerFor } from "./organize";
 import { openTask } from "./open-task";
 import { useToday } from "./notifications";
 import { QuickAddInput, type SuggestFn } from "./quick-add-input";
+import { MarkdownEditor } from "./markdown-editor";
 import { useComposeState, useTasks, type ComposePrefill, type CreateInput } from "./store";
 
 /** Token kinds the task model can store so far (later milestones add the rest). */
@@ -346,14 +347,13 @@ export function ComposeForm({
           </div>
         )}
         {showDesc ? (
-          <textarea
-            aria-label="Description"
+          <MarkdownEditor
+            label="Description"
             autoFocus
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="Description (markdown)"
-            rows={3}
-            className="mt-2 w-full resize-none bg-transparent text-dsm outline-none placeholder:text-faint"
+            onChange={setDescription}
+            placeholder="Description"
+            className="mt-2 min-h-[4.5rem] text-dsm"
           />
         ) : (
           <button type="button" onClick={() => setShowDesc(true)} className="mt-1.5 text-dsm text-faint hover:text-muted">
