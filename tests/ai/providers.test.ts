@@ -3,7 +3,8 @@
 // failure modes; the base-URL rule. Nothing real is called.
 import { existsSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { checkClaudeCli, callClaude, claudeArgs, claudeCapabilities, claudeEnv } from "@/lib/ai/claude";
+import { checkClaudeCli, callClaude, claudeArgs, claudeCapabilities, claudeEnv, claudeLogin, NOT_SIGNED_IN } from "@/lib/ai/claude";
+import { claudeLoginState, LOGIN_WARN_DAYS } from "@/lib/ai/claude-login";
 import { callOpenAi, listModels } from "@/lib/ai/openai";
 import { checkBaseUrl, isLocalNetworkHost } from "@/lib/ai/url";
 import { DEFAULT_AI_SETTINGS, parseAiSettings } from "@/lib/ai/types";
@@ -166,6 +167,34 @@ process.stdin.on("end", () => {
     expect(await callClaude({ model: "sonnet", system: "s", user: "u", schema: SCHEMA, timeoutMs: 5_000 })).toMatchObject({ ok: true });
   });
 
+  it("reads an ended sign-in as not signed in and names `claude auth login`", async () => {
+    // What Claude Code prints once a subscription sign-in has reached its limit.
+    fake.reply(claudeError("Failed to authenticate: this login reached its time limit and cannot be renewed. Run `claude auth login` to sign in again."));
+    const res = await callClaude({ model: "sonnet", system: "s", user: "u", schema: SCHEMA, timeoutMs: 5_000 });
+    expect(res).toEqual({ ok: false, code: "not-logged-in", message: NOT_SIGNED_IN });
+    expect(NOT_SIGNED_IN).toContain("claude auth login");
+  });
+
+  it("reads the sign-in and its end from `claude auth status`, and only those two fields", async () => {
+    // An older CLI without `auth`: nothing to say.
+    expect(await claudeLogin()).toBeNull();
+    fake.auth({ loggedIn: true, authMethod: "claude.ai", loginExpiresAt: "2027-01-06T15:57:57.424Z", email: "alice@example.com", orgName: "Acme" });
+    expect(await claudeLogin()).toEqual({ loggedIn: true, expiresAt: "2027-01-06T15:57:57.424Z" });
+    expect(fake.runs()).toEqual([]); // `auth status` is not a model call
+    // Signed out, with a non-zero exit, still reads.
+    fake.auth({ loggedIn: false, authMethod: "none", loginExpiresAt: null }, 1);
+    expect(await claudeLogin()).toEqual({ loggedIn: false, expiresAt: null });
+    fake.auth({ loggedIn: true, loginExpiresAt: "not a date" });
+    expect(await claudeLogin()).toEqual({ loggedIn: true, expiresAt: null });
+    fake.auth("not json");
+    expect(await claudeLogin()).toBeNull();
+    fake.auth({ authMethod: "claude.ai" });
+    expect(await claudeLogin()).toBeNull();
+    process.env.DESKA_LOGIN_PATH = "/nonexistent-deska-dir";
+    expect(await claudeLogin()).toBeNull();
+    // Seven CLI runs: slow when the whole suite runs at once.
+  }, 30_000);
+
   it("times out, cancels, and reports unreadable output", async () => {
     fake.slow(5_000);
     expect(await callClaude({ model: "sonnet", system: "s", user: "u", schema: SCHEMA, timeoutMs: 300 })).toMatchObject({ ok: false, code: "timeout" });
@@ -177,6 +206,23 @@ process.stdin.on("end", () => {
     expect(await callClaude({ model: "sonnet", system: "s", user: "u", schema: SCHEMA, timeoutMs: 5_000 })).toMatchObject({ ok: false });
     fake.reply({ type: "result", is_error: false, result: "text only" });
     expect(await callClaude({ model: "sonnet", system: "s", user: "u", schema: SCHEMA, timeoutMs: 5_000 })).toMatchObject({ ok: false, code: "invalid-output" });
+  });
+});
+
+describe("Claude Code sign-in notice (§4.9)", () => {
+  const now = Date.parse("2026-12-08T12:00:00Z");
+  const inDays = (d: number) => new Date(now + d * 24 * 60 * 60 * 1000).toISOString();
+  it("warns within a week of the end, and says signed out or ended once it has", () => {
+    expect(claudeLoginState(null, now)).toBeNull();
+    expect(claudeLoginState({ loggedIn: false, expiresAt: null }, now)).toBe("signed-out");
+    expect(claudeLoginState({ loggedIn: false, expiresAt: inDays(20) }, now)).toBe("signed-out");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: null }, now)).toBe("ok");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(29) }, now)).toBe("ok");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(LOGIN_WARN_DAYS + 0.01) }, now)).toBe("ok");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(LOGIN_WARN_DAYS) }, now)).toBe("expiring");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(0.5) }, now)).toBe("expiring");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(0) }, now)).toBe("expired");
+    expect(claudeLoginState({ loggedIn: true, expiresAt: inDays(-3) }, now)).toBe("expired");
   });
 });
 

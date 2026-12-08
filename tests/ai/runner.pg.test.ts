@@ -195,7 +195,8 @@ describe("settings route", () => {
     await configure({ provider: "claude-code", model: "opus", effort: "high" }, true);
     const view = (await (await settingsGet(new Request("http://127.0.0.1:3000/api/ai/settings"))).json()) as { settings: AiSettings; verified: boolean; claude: unknown };
     expect(view.settings.effort).toBe("high");
-    expect(view.claude).toEqual({ found: true, effort: true });
+    // A CLI without `auth status` says nothing about its sign-in.
+    expect(view.claude).toEqual({ found: true, effort: true, login: null });
     expect(view.verified).toBe(true);
 
     // The effort is not part of verifyId: picking another level keeps the pass.
@@ -206,7 +207,20 @@ describe("settings route", () => {
 
     fake.withoutFlag("--effort");
     const older = (await (await settingsGet(new Request("http://127.0.0.1:3000/api/ai/settings"))).json()) as { claude: unknown };
-    expect(older.claude).toEqual({ found: true, effort: false });
+    expect(older.claude).toEqual({ found: true, effort: false, login: null });
+
+    // The sign-in and when it ends (§4.9), and nothing else `auth status` prints.
+    fake.auth({ loggedIn: true, loginExpiresAt: "2027-01-06T15:57:57.424Z", email: "alice@example.com", orgName: "Acme" });
+    const signedIn = (await (await settingsGet(new Request("http://127.0.0.1:3000/api/ai/settings"))).json()) as { claude: unknown };
+    expect(signedIn.claude).toEqual({ found: true, effort: false, login: { loggedIn: true, expiresAt: "2027-01-06T15:57:57.424Z" } });
+    expect(JSON.stringify(signedIn)).not.toMatch(/alice|Acme/);
+  });
+
+  it("asks the CLI about its sign-in only while Claude Code is the provider", async () => {
+    fake.auth({ loggedIn: true, loginExpiresAt: "2027-01-06T15:57:57.424Z" });
+    await saveAiSettings({ ...DEFAULT_AI_SETTINGS, provider: "openai", baseUrl: ep.url, model: "tiny-model" });
+    const view = (await (await settingsGet(new Request("http://127.0.0.1:3000/api/ai/settings"))).json()) as { claude: { login: unknown } };
+    expect(view.claude.login).toBeNull();
   });
 
   it("lists the endpoint's models for Settings before Test connection", async () => {
