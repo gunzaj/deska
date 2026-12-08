@@ -65,6 +65,7 @@ import {
   boardNavRows,
   collapsedGroups,
   focusForIssue,
+  focusWithPeek,
   listNavRows,
   rangeNodeIds,
   shownNodeIds,
@@ -335,8 +336,10 @@ export function Explorer({
       return;
     }
     // Functional update: the focused row is read, not a dependency, so moving it doesn't re-run this.
-    setFocusedKey((cur) => focusForIssue(order, cur, n) ?? cur);
-    if (revealedPeek.current === n) return;
+    // Only an issue that just opened takes the highlight: a refresh leaves it where the pointer put it.
+    const opened = revealedPeek.current !== n;
+    setFocusedKey((cur) => focusWithPeek(order, cur, n, opened));
+    if (!opened) return;
     const key = focusForIssue(order, null, n);
     if (!key) return;
     revealedPeek.current = n;

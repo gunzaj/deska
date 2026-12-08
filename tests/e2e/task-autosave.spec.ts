@@ -51,7 +51,7 @@ test("the description saves while typing, and Esc keeps the text", async ({ brow
   const editor = panel.getByLabel("Description", { exact: true });
   await expect(panel.getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Cancel" })).toHaveCount(0);
-  await editor.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(el.value.length, el.value.length));
+  // The editor opens with the caret at the end.
   await editor.pressSequentially(" and more");
   // Still in the editor: the pause saved it.
   await expect(panel.getByRole("status").filter({ hasText: "Saved" })).toBeVisible({ timeout: 20_000 });
@@ -95,14 +95,14 @@ test("a save that fails keeps the text, also after closing the panel", async ({ 
   await expect(page.getByRole("alert").filter({ hasText: /Could not save task: boom/ }).first()).toBeVisible();
   // Esc tries again; the editor stays open with the text.
   await editor.press("Escape");
-  await expect(editor).toHaveValue("Must not be lost");
+  await expect(editor).toHaveText("Must not be lost");
 
   // Closed and opened again: the text is back in the editor, and saves once the server answers.
   await panel.getByRole("button", { name: "Close task" }).click();
   await expect(panel).toHaveCount(0);
   await page.unroute("**/api/tasks/*");
   await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: title, exact: true }).click();
-  await expect(panel.getByLabel("Description")).toHaveValue("Must not be lost");
+  await expect(panel.getByLabel("Description")).toHaveText("Must not be lost");
   await expect.poll(async () => (await stored(page, id)).description, { timeout: 20_000 }).toBe("Must not be lost");
   await context.close();
 });

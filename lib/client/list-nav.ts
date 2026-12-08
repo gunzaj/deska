@@ -63,6 +63,17 @@ export function focusForIssue(rows: readonly NavRow[], focusedKey: string | null
   return rows.find((r) => r.issue.number === number)?.key ?? null;
 }
 
+/**
+ * The row to highlight while an issue is open in the side panel. When the issue
+ * opens (`opened`), the highlight moves to it. After that a refresh of the list
+ * leaves the highlight where the pointer or the keys put it, and moves it back to
+ * the open issue only when that row is gone.
+ */
+export function focusWithPeek(rows: readonly NavRow[], focusedKey: string | null, number: number, opened: boolean): string | null {
+  if (!opened && focusedKey && rows.some((r) => r.key === focusedKey)) return focusedKey;
+  return focusForIssue(rows, focusedKey, number) ?? focusedKey;
+}
+
 /** Shift+click: the issues between the anchor row and the clicked row, as shown. */
 export function rangeNodeIds(rows: readonly NavRow[], anchorKey: string | null, clickedKey: string): string[] {
   const byKey = new Map(rows.map((r) => [r.key, r.issue.nodeId]));
