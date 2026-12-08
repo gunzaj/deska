@@ -3,13 +3,13 @@
 // Sprint features need a mapped Sprint (iteration) field (§4.1). Without one,
 // or once it was deleted on GitHub, their pages say so instead of showing
 // empty lists.
-import Link from "next/link";
 import { sprintOn } from "@/lib/client/explorer";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
 import { Icon } from "../icons";
 import { buttonClass } from "../ui/button";
+import { SettingsLink } from "../settings/settings-link";
 
 /** The page body, or the "no Sprint field" message when sprint features are off. */
 export function SprintGate({ title, children }: { title: string; children: React.ReactNode }) {
@@ -26,9 +26,9 @@ export function SprintGate({ title, children }: { title: string; children: React
             ? `The iteration field mapped as Sprint ("${data.meta.mapping.sprint!.name}") is no longer in the project.`
             : "Sprints, the backlog and planning need an iteration field. Map one in Settings if the project has it."}
         </p>
-        <Link href="/settings/project" className={`mt-4 ${buttonClass("outline", "md")}`}>
+        <SettingsLink page="project" className={`mt-4 ${buttonClass("outline", "md")}`}>
           Field mapping
-        </Link>
+        </SettingsLink>
       </div>
     </Page>
   );

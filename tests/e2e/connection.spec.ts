@@ -183,7 +183,7 @@ test("a token missing Projects read names the permission, never an empty list", 
   await page.goto("/issues");
   const main = page.getByRole("main");
   await expect(main.getByText("This token is missing a permission: Organization → Projects: Read").last()).toBeVisible({ timeout: 20_000 });
-  await expect(main.getByRole("link", { name: "Open Settings" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Open Settings" })).toBeVisible();
   await expect(page.getByText("No issues here")).toHaveCount(0);
   await context.close();
 });

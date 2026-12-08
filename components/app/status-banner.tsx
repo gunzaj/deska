@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useSessionExpired } from "@/lib/client/session";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData, useAppSync } from "./provider";
 import { buttonClass } from "../ui/button";
+import { SettingsLink } from "../settings/settings-link";
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -46,9 +46,9 @@ export function StatusBanners() {
           <span className="min-w-0 flex-1">
             {MISSING_FIELD}: {missing.map((m) => `“${m.name}”`).join(", ")} {missing.length === 1 ? "is" : "are"} no longer in the project.
           </span>
-          <Link href="/settings/project" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+          <SettingsLink page="project" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Field mapping
-          </Link>
+          </SettingsLink>
         </div>
       )}
       {staleSince !== null && (

@@ -7,8 +7,8 @@
 // readable with AI off. An answer can be copied (its markdown) or kept as a local
 // task: the question is the title, the answer the description. "Save as checklist"
 // adds one sub-task per issue the answer names, to tick off one by one.
-import Link from "next/link";
 import { Spinner } from "../ui/spinner";
+import { SettingsLink } from "../settings/settings-link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { longAgo, pluralize } from "@/lib/client/format";
@@ -474,9 +474,9 @@ function AiOff({ reason }: { reason: string | null }) {
       <p role="alert" className="text-dsm text-critical">
         {reason ?? "AI assist is off. Choose a provider in Settings → AI."}
       </p>
-      <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
+      <SettingsLink page="ai" className="text-dsm font-medium text-brand hover:underline">
         Settings → AI
-      </Link>
+      </SettingsLink>
     </div>
   );
 }

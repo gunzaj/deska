@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PLAN_DAYS_AHEAD } from "@/lib/calendar/drop";
 import { countMeetings, nextMeeting } from "@/lib/calendar/layout";
-import { eventKey, meetingRefOf } from "@/lib/calendar/meeting-link";
+import { eventKey, meetingDue, meetingRefOf } from "@/lib/calendar/meeting-link";
 import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { Icon } from "../icons";
@@ -233,7 +233,8 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
             onAdd={() => {
               const meeting = meetingRefOf(open.event);
               setOpen(null);
-              openCompose({ meetings: [meeting] });
+              // The task starts due when the meeting starts; quick add can change or clear it.
+              openCompose({ meetings: [meeting], ...meetingDue(meeting, tz) });
             }}
           />
         </EventPopover>

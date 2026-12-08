@@ -6,6 +6,8 @@ import { desktopGuard } from "@/lib/desktop/guard";
 import { needsFirstImport, needsProjectSetup } from "@/lib/server/project-setup";
 import { AppProvider } from "@/components/app/provider";
 import { AppShell } from "@/components/app/shell";
+// Read at build time on the server; the shell ships only the version string.
+import pkg from "@/package.json";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <TasksOnlyProvider value={tasksOnly}>
       <AppProvider viewer={viewer} listPrefs={listPrefs}>
-        <AppShell savedTabs={savedTabs} persistTabs={persistTabs}>
+        <AppShell version={pkg.version} savedTabs={savedTabs} persistTabs={persistTabs}>
           {children}
         </AppShell>
       </AppProvider>

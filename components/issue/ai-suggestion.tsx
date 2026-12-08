@@ -5,7 +5,6 @@
 // suggests: Accept writes to GitHub through the write gate (W1), so while writes
 // are off it is disabled with the reason. Nothing is sent until AI is on and
 // "Test connection" passed; a changed issue marks the suggestion outdated.
-import Link from "next/link";
 import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
@@ -23,6 +22,7 @@ import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
+import { SettingsLink } from "../settings/settings-link";
 
 /** The free key in triage mode (SPEC §4.9, AI1): asks for a suggestion for the issue on screen. */
 export const AI_TRIAGE_EVENT = "deska:ai-triage";
@@ -353,9 +353,9 @@ export function IssueAiSuggestion({ number }: { number: number }) {
           <p role="alert" className="text-dsm text-critical">
             {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
           </p>
-          <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
+          <SettingsLink page="ai" className="text-dsm font-medium text-brand hover:underline">
             Settings → AI
-          </Link>
+          </SettingsLink>
         </div>
       )}
     </section>

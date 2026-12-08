@@ -80,11 +80,13 @@ test("a meeting's popover adds a task for it, lists it with a checkbox, and the 
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
   await dialog.getByRole("button", { name: "Add task" }).click();
 
-  // The task panel shows the meeting; the task has no date of its own.
+  // The task panel shows the meeting, and the task is due when the meeting starts.
   const link = page.locator('[data-meeting-link="ev-review"]');
   await expect(link).toContainText("Pricing review");
   const id = new URL(page.url()).searchParams.get("task")!;
-  expect(await stored(page, id)).toMatchObject({ title, dueDate: null, meetings: [{ eventId: "ev-review", title: "Pricing review" }] });
+  const day = todayAt(14);
+  const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  expect(await stored(page, id)).toMatchObject({ title, dueDate: ymd, dueTime: "14:00", meetings: [{ eventId: "ev-review", title: "Pricing review" }] });
 
   // Back on Home, the block counts one open task and its popover lists it.
   await page.keyboard.press("Escape");

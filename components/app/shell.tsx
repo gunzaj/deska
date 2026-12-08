@@ -24,12 +24,13 @@ import { StatusBanners } from "./status-banner";
 import { ConnectionBanner, ConnectionProvider } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
+import { SettingsDialog } from "../settings/settings-dialog";
 
 /**
  * Linear-style frame: a quiet sidebar on the page colour and the content in an
  * inset raised panel. On narrow screens the sidebar becomes a drawer.
  */
-export function AppShell({ children, savedTabs = null, persistTabs = false }: { children: ReactNode; savedTabs?: unknown; persistTabs?: boolean }) {
+export function AppShell({ children, version, savedTabs = null, persistTabs = false }: { children: ReactNode; /** Shown in Settings. */ version: string; savedTabs?: unknown; persistTabs?: boolean }) {
   const [drawer, setDrawer] = useState(false);
   const path = usePathname();
   const tasksOnly = useTasksOnly();
@@ -77,6 +78,7 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
               </Suspense>
               <ComposeTask />
               <CreateIssue />
+              <SettingsDialog version={version} />
               <CommandPalette />
               <GlobalShortcuts />
             </div>

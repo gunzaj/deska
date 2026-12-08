@@ -240,9 +240,13 @@ test("with AI off the list dialog says why and sends no question", async ({ brow
     await page.locator("[data-ask-list]").click();
     const dialog = page.getByRole("dialog", { name: "Ask about this list" });
     await expect(dialog.getByRole("alert")).toContainText(reason);
-    await expect(dialog.getByRole("link", { name: "Settings → AI" })).toHaveAttribute("href", "/settings/ai");
+    await expect(dialog.getByRole("button", { name: "Settings → AI" })).toBeVisible();
     await expect(dialog.locator("[data-ask-run]")).toHaveCount(0);
     expect(posts).toEqual([]);
+    // The way there opens Settings on its AI page, over the list.
+    await dialog.getByRole("button", { name: "Settings → AI" }).click();
+    await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { name: "AI assist" })).toBeVisible();
+    await expect(page).toHaveURL(/\/issues$/);
   } finally {
     await context.close();
   }

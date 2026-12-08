@@ -29,7 +29,6 @@ import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { viewSchema, type Filter, type View } from "@/lib/views/view";
-import Link from "next/link";
 import { Page } from "../app/shell";
 import { connectionProblem, problemHint, useConnection } from "../app/connection";
 import { useAppData, useAppSync, useAppViews } from "../app/provider";
@@ -82,6 +81,7 @@ import { useSearchDraft } from "./use-search-draft";
 import { useUrlExplorerState } from "./use-url-state";
 import { ViewActions } from "./view-menu";
 import { buttonClass } from "../ui/button";
+import { SettingsLink } from "../settings/settings-link";
 
 const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
 
@@ -492,9 +492,9 @@ export function Explorer({
               title={connection!.message ?? "Can't load issues from GitHub"}
               hint={problemHint(connection!) ?? undefined}
               action={
-                <Link href="/settings/github" className={buttonClass("outline", "md")}>
+                <SettingsLink page="github" className={buttonClass("outline", "md")}>
                   Open Settings
-                </Link>
+                </SettingsLink>
               }
             />
           </div>

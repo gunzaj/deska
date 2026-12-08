@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { encodeState, primaryDimension, sprintOn } from "@/lib/client/explorer";
 import { SETTINGS_PAGES } from "@/lib/client/settings-nav";
+import { openSettings } from "../settings/store";
 import { plainName } from "@/lib/client/format";
 import { COLOR_THEMES } from "@/lib/themes";
 import { parseIssueNumber } from "@/lib/views/issue-number";
@@ -247,7 +248,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       label: p.label,
       keywords: `settings preferences ${p.keywords}`,
       icon: ico(p.icon),
-      run: go(p.path),
+      run: () => openSettings({ page: p.id }),
     }));
     // Sprint features show only with a mapped Sprint field (§4.1).
     const sprints = sprintOn(meta);

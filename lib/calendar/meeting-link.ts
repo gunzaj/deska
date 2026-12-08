@@ -138,6 +138,18 @@ function zoneOk(tz: string): string {
   }
 }
 
+/**
+ * The due date and time a task made for this meeting starts with: the
+ * meeting's start in the viewer's zone, a date alone when it is all day.
+ */
+export function meetingDue(m: Pick<MeetingRef, "start" | "allDay">, tz: string): { dueDate: string; dueTime: string | null } {
+  const zone = zoneOk(tz);
+  const start = new Date(m.start);
+  const dueDate = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(start);
+  const dueTime = m.allDay ? null : new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(start);
+  return { dueDate, dueTime };
+}
+
 /** "Thu 4 Dec · 10:00", "Today · 10:00", "Thu 4 Dec · all day", in the viewer's zone. */
 export function meetingWhen(m: Pick<MeetingRef, "start" | "allDay">, tz: string, now: Date): string {
   const zone = zoneOk(tz);
