@@ -1,7 +1,7 @@
 // Commands the menu bar, the keyboard and (DP3) the context menus share
 // (DESIGN-PASS-2 §5.2). Pure: which command a key press means, where a Go item
 // leads, what day a Schedule item means. components/app/commands.tsx runs them.
-import { GO_PAGES, SHORTCUTS, type GoPage, type MenuCommand, type Shortcut, type TaskSchedule } from "@/desktop/menu-state";
+import { GO_PAGES, SHORTCUTS, shortcutFor, type GoPage, type MenuCommand, type Shortcut, type TaskSchedule } from "@/desktop/menu-state";
 import { addDays } from "@/lib/tasks/dates";
 
 /** A window event that runs a command: `detail` is `{ command, arg }`. */
@@ -38,14 +38,30 @@ function codeOf(key: string): string {
   return ({ Enter: "Enter", Backspace: "Backspace", "[": "BracketLeft", "]": "BracketRight", ",": "Comma", "/": "Slash" } as Record<string, string>)[key] ?? key;
 }
 
-function matches(s: Shortcut, e: KeyPress, mac: boolean): boolean {
+function matches(s: Shortcut, e: KeyPress, mac: boolean, byLetter = false): boolean {
   const a = parseAccelerator(s.accelerator);
   // ⌘ on a Mac, Ctrl elsewhere. A shortcut that needs both (⌃⌘S) exists on a Mac only.
   const mod = mac ? e.metaKey : e.ctrlKey;
   const ctrl = mac ? e.ctrlKey : false;
   if (a.ctrl && a.cmd && !mac) return false;
-  // By physical key: ⌥ and ⇧ change the character a key types.
-  return mod === a.cmd && ctrl === (a.ctrl && a.cmd) && e.altKey === a.alt && e.shiftKey === a.shift && e.code === codeOf(a.key);
+  // By physical key: ⌥ and ⇧ change the character a key types. `byLetter`
+  // also takes the letter typed, as a Mac menu does on a layout like AZERTY.
+  const key = e.code === codeOf(a.key) || (byLetter && /^[A-Z]$/.test(a.key) && e.key.toUpperCase() === a.key);
+  return mod === a.cmd && ctrl === (a.ctrl && a.cmd) && e.altKey === a.alt && e.shiftKey === a.shift && key;
+}
+
+/**
+ * Whether a menu-bar command is only the echo of a key the page chose not to
+ * act on, and must not run. The menu bar shows the `page` and `list` keys (A,
+ * ↩, ?, ⌘↩, ⌘⌫) but leaves them to the page. On a Mac it registers them all
+ * the same (Electron's `registerAccelerator: false` is Linux and Windows
+ * only), so a key the page let through comes back from the menu as the
+ * command: an "a" typed in the label search opened the Assignee picker.
+ * `busy` is `keyboardBusy` of that key press: typing, or a dialog open.
+ */
+export function menuEchoesKey(command: MenuCommand, arg: string | undefined, press: KeyPress & { busy: boolean }, mac: boolean): boolean {
+  const s = shortcutFor(command, arg);
+  return press.busy && s != null && s.owner !== "menu" && matches(s, press, mac, true);
 }
 
 /**

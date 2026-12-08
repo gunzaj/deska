@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceleratorText, goPath, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
+import { acceleratorText, goPath, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
 import { GO_PAGES, SHORTCUTS } from "@/desktop/menu-state";
 
 const press = (code: string, mods: Partial<Omit<KeyPress, "code" | "key">> = {}): KeyPress => ({ key: "", code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
@@ -58,6 +58,41 @@ describe("shortcutsFor", () => {
   it("⌘Z, ⌘↩ and ⌘⌫ are the text field's while typing; the rest work there too", () => {
     for (const c of ["undo", "redo", "task.complete", "task.delete", "issue.openTab"] as const) expect(yieldsToTextField(c), c).toBe(true);
     for (const c of ["find", "tab.new", "issue.github", "sidebar.toggle"] as const) expect(yieldsToTextField(c), c).toBe(false);
+  });
+});
+
+describe("menuEchoesKey", () => {
+  const typed = (key: string, code: string, mods: Partial<Omit<KeyPress, "code" | "key">> = {}, busy = true) => ({ ...press(code, mods), key, busy });
+
+  it("drops the menu's run of a list or page key typed in a field (the Mac menu registers them anyway)", () => {
+    // "a" in the label search opened the Assignee picker.
+    expect(menuEchoesKey("issue.assign", undefined, typed("a", "KeyA"), true)).toBe(true);
+    expect(menuEchoesKey("issue.open", undefined, typed("Enter", "Enter"), true)).toBe(true);
+    expect(menuEchoesKey("task.edit", undefined, typed("Enter", "Enter"), true)).toBe(true);
+    expect(menuEchoesKey("help.shortcuts", undefined, typed("?", "Slash", { shiftKey: true }), true)).toBe(true);
+    expect(menuEchoesKey("task.complete", undefined, typed("Enter", "Enter", { metaKey: true }), true)).toBe(true);
+    expect(menuEchoesKey("task.delete", undefined, typed("Backspace", "Backspace", { metaKey: true }), true)).toBe(true);
+  });
+
+  it("matches a letter by what it types too, as a Mac menu does on AZERTY", () => {
+    expect(menuEchoesKey("issue.assign", undefined, typed("a", "KeyQ"), true)).toBe(true);
+  });
+
+  it("keeps the menu's own keys, other keys, and keys pressed outside a field", () => {
+    expect(menuEchoesKey("task.new", undefined, typed("n", "KeyN", { metaKey: true }), true)).toBe(false);
+    expect(menuEchoesKey("issue.assign", undefined, typed("b", "KeyB"), true)).toBe(false);
+    expect(menuEchoesKey("issue.assign", undefined, typed("a", "KeyA", { shiftKey: true }), true)).toBe(false);
+    expect(menuEchoesKey("issue.assign", undefined, typed("a", "KeyA", {}, false), true)).toBe(false);
+  });
+
+  it("every list and page shortcut is covered, so none can fire from a field", () => {
+    for (const s of SHORTCUTS.filter((s) => s.owner !== "menu")) {
+      const parts = s.accelerator.split("+");
+      const key = parts.at(-1)!;
+      const code = /^[A-Z]$/.test(key) ? `Key${key}` : ({ Enter: "Enter", Backspace: "Backspace", "[": "BracketLeft", "]": "BracketRight", "/": "Slash" } as Record<string, string>)[key] ?? key;
+      const e = typed("", code, { metaKey: parts.includes("CmdOrCtrl") || parts.includes("Cmd"), ctrlKey: parts.includes("Ctrl"), altKey: parts.includes("Alt"), shiftKey: parts.includes("Shift") });
+      expect(menuEchoesKey(s.command, s.arg, e, true), s.accelerator).toBe(true);
+    }
   });
 });
 
