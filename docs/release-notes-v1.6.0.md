@@ -66,8 +66,15 @@ Deska behaves like a Mac app now: a full menu bar, right-click menus, a window t
 
 - **A task added from a meeting is due when the meeting starts.** "Add task" in a meeting's popover opens Quick Add with the date and time set to the meeting's start (the date alone for an all-day meeting). Change or clear it before saving. Linking a meeting to a task that exists still leaves its due date alone.
 
+### AI
+
+- **Claude Code's sign-in is watched.** Settings › AI says until when Claude Code is signed in, warns 7 days before the sign-in ends, and names `claude auth login`. An ended sign-in reads "not signed in" instead of the CLI's raw error.
+
 ### Fixes
 
+- **Typing no longer runs menu shortcuts.** On a Mac, typing "a" in a field opened the Assignee picker, and Return, ?, ⌘Return and ⌘Delete could open, complete or delete. Keys typed in a field or with a dialog open now stay in the field.
+- **The bell sits after the traffic lights**, with Back and Forward, whether the sidebar is full, a rail or hidden. The rail no longer squeezes the traffic lights, and its top reads as one title bar.
+- **The open sub-issue is marked.** In a parent's sub-issue list, the child open in the side panel is highlighted, as in the lists and the board.
 - **Focus on dropdowns.** A native dropdown reached with Tab now shows the focus border.
 - **Sprint summary.** The Show/Hide summary button stays on the right when the summary is collapsed.
 
