@@ -74,6 +74,11 @@ html[data-desktop="mac"] [data-tab-strip] {
   border-bottom: 1px solid var(--border-soft);
 }
 
+/* The content has no padding here, so the tools keep the tab strip's inset: flush, the bell's unread badge ran off the window. */
+html[data-desktop="mac"] [data-window-tools] {
+  padding-right: 0.75rem;
+}
+
 /* Without the sidebar the traffic lights sit over the content's top row: it starts after them. */
 html[data-desktop="mac"] [data-app-shell][data-sidebar="hidden"] [data-app-content] {
   border-left: 0;
