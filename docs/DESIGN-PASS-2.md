@@ -471,7 +471,7 @@ Built by hand in `installMenu()` (`desktop/main.ts:110`). Rules:
 - Each one moves to:
   - the New button (+)
   - the menu bar (Shortcuts, Customize)
-  - the window toolbar (bell, search)
+  - the window toolbar (search); the bell first sat there too and later moved to before Back and Forward, after the traffic lights (SPEC §4.12)
   - Settings (user and account)
 - Search moves to the top right of the window. It searches the whole app, and ⌘K is unchanged.
 - This replaces UI-PASS §12's footer utility row.

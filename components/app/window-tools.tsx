@@ -1,8 +1,10 @@
 "use client";
 
-// The window's own tools (DESIGN-PASS-2 §9): the one New button, search and
-// the bell, at the top right of every page. They used to sit in the sidebar,
-// which is for navigation now.
+// The window's own tools (DESIGN-PASS-2 §9): the one New button and search, at
+// the top right of every page. They used to sit in the sidebar, which is for
+// navigation now. The bell sits at the top left, before Back and Forward
+// (TitlebarCluster in tabs.tsx); here only on a narrow screen, whose tab strip
+// is hidden.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { shortcutFor } from "@/desktop/menu-state";
@@ -153,7 +155,9 @@ export function WindowTools({ className = "" }: { className?: string }) {
     <div className={`flex shrink-0 items-center gap-1 ${className}`} data-window-tools data-window-drag>
       <NewButton />
       <SearchButton />
-      <NotificationBell />
+      <div className="md:hidden">
+        <NotificationBell />
+      </div>
     </div>
   );
 }

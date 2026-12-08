@@ -242,6 +242,8 @@ describe("one New button, and a sidebar that only navigates", () => {
     expect(sidebar).toContain("data-settings-link");
     const tools = read("components/app/window-tools.tsx");
     for (const here of ["data-new-button", "data-new-menu", "data-search-button", "NotificationBell"]) expect(tools, here).toContain(here);
+    // The bell is before Back and Forward; the window tools keep one for a narrow screen.
+    expect(read("components/app/tabs.tsx")).toMatch(/data-titlebar-cluster[\s\S]*NotificationBell[\s\S]*data-history-buttons/);
   });
 
   it("New, Q and \u2318N start from what the page shows: the page registers its defaults", () => {
