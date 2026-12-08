@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { as } from "./helpers";
 
 // U2: no serious or critical axe violations on the main screens.
@@ -153,3 +153,66 @@ test("Alt+↓ moves a task down and the order survives a reload", async ({ brows
   await expect.poll(titles).toEqual([`Second ${stamp}`, `First ${stamp}`, `Third ${stamp}`]);
   await context.close();
 });
+
+// Native selects drop the browser outline (`outline-none`), so they mark focus
+// with the focus border instead, the way inputs and buttons do. Without it, a
+// keyboard user tabbing onto one of these saw nothing change.
+async function expectFocusBorder(page: Page, select: Locator) {
+  await expect(select).toBeVisible();
+  const idle = await select.evaluate((el) => getComputedStyle(el).borderTopColor);
+  // Arrive by keyboard: focus it, step back, then Tab onto it again.
+  await select.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(select).toBeFocused();
+  const style = await select.evaluate((el) => {
+    const probe = document.createElement("div");
+    probe.style.border = "1px solid var(--focus)";
+    el.parentElement!.appendChild(probe);
+    const focus = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    const s = getComputedStyle(el);
+    return { border: s.borderTopColor, outline: s.outlineStyle, focus };
+  });
+  expect(style.outline).toBe("none");
+  expect(style.border).toBe(style.focus);
+  expect(style.border).not.toBe(idle);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Tabbing onto a native select shows the focus border (${scheme})`, async ({ browser }) => {
+    const { context, page } = await as(browser, "alice", { colorScheme: scheme });
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+    const label = (await (await page.request.post("/api/task-labels", { data: { name: `focus ${Date.now().toString(36)}` } })).json()) as { id: string };
+    try {
+      // Explorer → Display: the sort select and "Add sort key".
+      await page.goto("/backlog");
+      await expect(page.getByText("Bug: crash on start")).toBeVisible();
+      await page.getByRole("button", { name: "Display" }).click();
+      await expectFocusBorder(page, page.getByLabel("Sort by"));
+      await expectFocusBorder(page, page.getByLabel("Add sort key"));
+      await page.keyboard.press("Escape");
+
+      // User menu → My default.
+      const menu = page.locator("[data-user-menu]").first();
+      await expect(async () => {
+        await menu.click();
+        await expect(page.getByLabel("My default")).toBeVisible({ timeout: 1500 });
+      }).toPass();
+      await expectFocusBorder(page, page.getByLabel("My default"));
+      await page.keyboard.press("Escape");
+
+      // Insights → Scope.
+      await page.goto("/insights");
+      await expectFocusBorder(page, page.getByLabel("Scope"));
+
+      // Tasks Inbox → Filter by label (shown once a label exists).
+      await page.goto("/tasks");
+      await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+      await expectFocusBorder(page, page.getByLabel("Filter by label"));
+    } finally {
+      await page.request.delete(`/api/task-labels/${label.id}`);
+      await context.close();
+    }
+  });
+}

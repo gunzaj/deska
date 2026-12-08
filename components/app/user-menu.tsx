@@ -107,7 +107,7 @@ export function UserMenu() {
               value={defaultScope?.optionId ?? ""}
               onChange={(e) => void setPrefs({ defaultTeam: e.target.value || null })}
               disabled={!dims.length}
-              className="h-8 w-full rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+              className="h-8 w-full rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
             >
               <option value="">No default (everything)</option>
               {dims.map((d) => (

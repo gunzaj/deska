@@ -179,7 +179,7 @@ function ScopePicker({ scope, onChange }: { scope: Scope; onChange: (s: Scope) =
         aria-label="Scope"
         value={value}
         onChange={(e) => onChange(parseScope(e.target.value))}
-        className="h-7 max-w-[14rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+        className="h-7 max-w-[14rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
       >
         <option value="">Whole repo</option>
         {meta.dimensions
