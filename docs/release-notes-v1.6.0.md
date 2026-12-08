@@ -58,6 +58,7 @@ Deska behaves like a Mac app now: a full menu bar, right-click menus, a window t
 - **The accent follows the Mac.** "Mac Accent" is the default for a new install and uses the colour from System Settings › Appearance.
 - **Increase Contrast and Reduce Transparency** are respected: stronger borders and text, a thicker focus ring, solid surfaces.
 - **Quieter motion.** Nothing the keyboard does animates, completing a task waits for nothing, and Reduce Motion fades instead of freezing.
+- **Icons that answer the pointer.** Refresh and plus turn a quarter on hover, the AI bolt flickers in the accent colour, and the bell rings once when a new notification arrives. Reduce Motion keeps them still.
 - **Insights charts** have a summary line, labels and arrow keys. Table columns resize, and a saved view keeps their widths.
 - **A new app icon**, flat, in the accent's green, with dark and tinted variants.
 - **Commands are in Title Case**, as on the Mac ("Replace Token", "Reload Fields").
