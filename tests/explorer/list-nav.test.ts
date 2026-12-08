@@ -4,6 +4,7 @@ import {
   boardNavRows,
   collapsedGroups,
   focusForIssue,
+  focusWithPeek,
   listNavRows,
   rangeNodeIds,
   shownNodeIds,
@@ -46,6 +47,18 @@ describe("j/k over a list where an issue shows in several groups", () => {
     const rows = listNavRows(byLabel, new Set());
     expect(focusForIssue(rows, rows[2]!.key, 2)).toBe(rows[2]!.key);
     expect(focusForIssue(rows, rows[0]!.key, 2)).toBe(rows[1]!.key);
+  });
+  it("an issue that opens takes the highlight; a refresh afterwards leaves it where the pointer put it", () => {
+    const rows = listNavRows(byLabel, new Set());
+    const at3 = rows.find((r) => r.issue.number === 3)!.key;
+    const at2 = rows.find((r) => r.issue.number === 2)!.key;
+    // #2 opens while #3 is highlighted: the highlight moves to #2.
+    expect(focusWithPeek(rows, at3, 2, true)).toBe(at2);
+    // The pointer moved to #3 and the list refreshed: it stays on #3.
+    expect(focusWithPeek(rows, at3, 2, false)).toBe(at3);
+    // The highlighted row is gone after the refresh: back to the open issue.
+    expect(focusWithPeek(rows, "gone", 2, false)).toBe(at2);
+    expect(focusWithPeek(rows, null, 2, false)).toBe(at2);
   });
   it("board cards are places too", () => {
     const rows = boardNavRows([{ key: "alice", rows: [i2!] }, { key: "bob", rows: [i2!, i3!] }], 50);
