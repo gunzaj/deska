@@ -274,7 +274,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Sidebar bell with unread count and the notification list. */
+/** The bell, with the unread count and the notification list: before Back and Forward (tabs.tsx), and in the window tools on a narrow screen. */
 export function NotificationBell() {
   const { list, unread, markRead } = useNotifications();
   const openNotification = useOpenNotification();

@@ -74,6 +74,53 @@ html[data-desktop="mac"] [data-tab-strip] {
   border-bottom: 1px solid var(--border-soft);
 }
 
+/* The content has no padding here, so the tools keep the tab strip's inset, and sit in the middle of the title bar like the strip's buttons. */
+html[data-desktop="mac"] [data-window-tools] {
+  padding-right: 0.75rem;
+}
+
+@media (min-width: 768px) {
+  html[data-desktop="mac"] [data-window-tools] {
+    height: var(--titlebar-h);
+    align-items: center;
+    padding-bottom: 0;
+  }
+
+  /*
+   * The bell, Back and Forward follow the traffic lights. With the
+   * full sidebar they sit over its top row, so the tab strip holds only tabs.
+   */
+  html[data-desktop="mac"] [data-app-shell][data-sidebar="shown"]:has([data-sidebar-size="full"]) [data-titlebar-cluster] {
+    position: fixed;
+    z-index: 30;
+    top: calc((var(--titlebar-h) - 1px - 1.75rem) / 2); /* where the strip centres it, above its 1 px line */
+    left: var(--traffic-lights-w);
+  }
+
+  /*
+   * The rail is narrower than the traffic lights need, so its top is part of one
+   * title bar across the window: the same surface and line as the tab strip,
+   * which starts the bell after the lights. The content's edge starts below it.
+   */
+  html[data-desktop="mac"] [data-app-shell][data-sidebar="shown"] [data-sidebar-size="rail"] [data-titlebar-space] {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  html[data-desktop="mac"] [data-app-shell][data-sidebar="shown"]:has([data-sidebar-size="rail"]) [data-app-content] {
+    border-left: 0;
+  }
+
+  html[data-desktop="mac"] [data-app-shell][data-sidebar="shown"]:has([data-sidebar-size="rail"]) [data-app-content] > main {
+    border-left: 1px solid var(--border);
+  }
+
+  html[data-desktop="mac"] [data-app-shell][data-sidebar="shown"]:has([data-sidebar-size="rail"]) [data-tab-strip] {
+    /* The rail is 76 px wide (SIDEBAR.rail in lib/client/sidebar-size.ts). */
+    padding-left: calc(var(--traffic-lights-w) - 76px);
+  }
+}
+
 /* Without the sidebar the traffic lights sit over the content's top row: it starts after them. */
 html[data-desktop="mac"] [data-app-shell][data-sidebar="hidden"] [data-app-content] {
   border-left: 0;

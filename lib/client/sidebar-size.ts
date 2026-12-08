@@ -8,7 +8,7 @@ export const SIDEBAR = {
   standard: 232,
   min: 184,
   max: 420,
-  /** The rail. Wide enough for the Mac window's traffic lights, which sit inside the sidebar (desktop/window-chrome.ts). */
+  /** The rail. Wide enough for the Mac window's traffic lights (desktop/window-chrome.ts); its top joins the tab strip in one title bar (app/styles/window.css). */
   rail: 76,
   /** One arrow key on the edge. */
   step: 16,

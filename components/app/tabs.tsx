@@ -4,6 +4,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
 import { claimsAltArrow, keyboardBusy } from "@/lib/client/keyboard";
+import { NotificationBell } from "../tasks/notifications";
 import { createStore, type Store } from "./tab-store";
 
 /**
@@ -285,19 +286,30 @@ function useTabLabel(store: Store, titles: number) {
   );
 }
 
-/** ← → for the active tab's own history; greyed out with nowhere to go. */
-function HistoryButtons({ store, s }: { store: Store; s: TabsState }) {
+/**
+ * The bell, then ← → for the active tab's own history (greyed out with nowhere
+ * to go). In the Mac app they follow the traffic lights: over the
+ * sidebar's top when it is full, at the start of this strip otherwise
+ * (app/styles/window.css).
+ */
+function TitlebarCluster({ store, s }: { store: Store; s: TabsState }) {
   const t = activeTab(s);
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const cls = "grid size-7 shrink-0 place-items-center rounded-lg text-muted hover:bg-hover hover:text-fg active:bg-active disabled:pointer-events-none disabled:text-faint disabled:opacity-50";
   return (
-    <div className="flex shrink-0 items-center" data-history-buttons>
-      <button type="button" aria-label="Go back" title={`Back (${mac ? "⌘[" : "Ctrl+["})`} disabled={t.index <= 0} onClick={() => store.step(-1)} className={cls}>
-        <Icon name="chevronLeft" size={16} />
-      </button>
-      <button type="button" aria-label="Go forward" title={`Forward (${mac ? "⌘]" : "Ctrl+]"})`} disabled={t.index >= t.entries.length - 1} onClick={() => store.step(1)} className={cls}>
-        <Icon name="chevronRight" size={16} />
-      </button>
+    <div className="flex shrink-0 items-center gap-1" data-titlebar-cluster>
+      {/* A narrow screen has the bell in the window tools: its strip shows only with two tabs or more. */}
+      <div className="hidden md:block">
+        <NotificationBell />
+      </div>
+      <div className="flex shrink-0 items-center" data-history-buttons>
+        <button type="button" aria-label="Go back" title={`Back (${mac ? "⌘[" : "Ctrl+["})`} disabled={t.index <= 0} onClick={() => store.step(-1)} className={cls}>
+          <Icon name="chevronLeft" size={16} />
+        </button>
+        <button type="button" aria-label="Go forward" title={`Forward (${mac ? "⌘]" : "Ctrl+]"})`} disabled={t.index >= t.entries.length - 1} onClick={() => store.step(1)} className={cls}>
+          <Icon name="chevronRight" size={16} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -308,7 +320,7 @@ function DropLine() {
 }
 
 /**
- * The strip above the content: Back and Forward, then the tabs once there are
+ * The strip above the content: the bell, Back and Forward, then the tabs once there are
  * two or more (or one pinned: a pin is a deliberate choice, so it shows). With
  * one tab only the buttons show, and only on a wide window (a narrow one keeps
  * the room for the page).
@@ -377,7 +389,7 @@ function Strip({ store }: { store: Store }) {
 
   return (
     <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip data-window-drag>
-      <HistoryButtons store={store} s={s} />
+      <TitlebarCluster store={store} s={s} />
       {many && (
       <div
         ref={list}

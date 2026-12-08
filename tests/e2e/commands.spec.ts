@@ -237,9 +237,24 @@ test("the Mac window: the sidebar runs to the top with room for the traffic ligh
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
   expect(await body()).not.toBe("rgba(0, 0, 0, 0)");
 
+  // The bell, Back and Forward follow the traffic lights: over the full sidebar's top row…
+  const cluster = () => box("[data-titlebar-cluster]");
+  expect(await cluster()).toMatchObject({ left: 84, top: 11.5 });
+  // …and with the rail, in one title bar across the window, the content's edge below it.
+  const rail = page.locator("[data-sidebar-rail-button]");
+  await rail.click();
+  await expect(page.locator("[data-app-sidebar]")).toHaveAttribute("data-sidebar-size", "rail");
+  expect(await cluster()).toMatchObject({ left: 84, top: 11.5 });
+  const edge = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).borderLeftWidth);
+  expect(await edge("[data-app-content]")).toBe("0px");
+  expect(await edge("main")).toBe("1px");
+  await rail.click();
+  await expect(page.locator("[data-app-sidebar]")).toHaveAttribute("data-sidebar-size", "full");
+
   // Without the sidebar the top row starts after the traffic lights.
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "sidebar.toggle" } })));
   await expect(page.locator("[data-app-sidebar]")).toBeHidden();
   expect(await page.locator("[data-tab-strip]").evaluate((el) => getComputedStyle(el).paddingLeft)).toBe("84px");
+  expect(await cluster()).toMatchObject({ left: 84, top: 11.5 });
   await context.close();
 });

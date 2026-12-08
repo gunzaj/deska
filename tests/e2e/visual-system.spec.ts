@@ -98,11 +98,17 @@ test("New starts from the page: a task made on Today is due today", async ({ bro
   await context.close();
 });
 
-test("search and notifications sit in the window's tools; search opens the palette", async ({ browser }) => {
+test("search sits in the window's tools and opens the palette; the bell comes before Back and Forward", async ({ browser }) => {
   const { context, page } = await as(browser);
   await open(page, "/my");
   const tools = page.locator("[data-window-tools]");
-  await expect(tools.getByRole("button", { name: /^Notifications/ })).toBeVisible();
+  await expect(tools.getByRole("button", { name: /^Notifications/ })).toBeHidden();
+  const cluster = page.locator("[data-titlebar-cluster]");
+  const buttons = cluster.getByRole("button");
+  await expect(buttons).toHaveCount(3);
+  await expect(buttons.nth(0)).toHaveAccessibleName(/^Notifications/);
+  await expect(buttons.nth(1)).toHaveAccessibleName("Go back");
+  await expect(buttons.nth(2)).toHaveAccessibleName("Go forward");
   const palette = page.getByRole("dialog", { name: "Command Palette" });
   await expect(async () => {
     if (!(await palette.isVisible())) await tools.getByRole("button", { name: "Search" }).click();
