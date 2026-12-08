@@ -351,7 +351,7 @@ export function TaskInboxPage() {
     },
     [router],
   );
-  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none";
+  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none focus:border-focus";
   // Stable between renders (v5 3.10): a new `def` each render made TaskList's memo recompute on every drag-over.
   const def = useMemo<ViewDef>(() => ({
     title: "Inbox",

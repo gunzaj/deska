@@ -118,13 +118,14 @@ export function DisplayMenu({
                 <span className="text-muted">Ordering</span>
                 <div className="flex items-center gap-1">
                   <select
+                    aria-label="Sort by"
                     value={primarySort.field}
                     onChange={(e) => {
                       const def = SORT_OPTIONS.find((s) => s.key === e.target.value);
                       const rest = state.sort.slice(1).filter((s) => s.field !== e.target.value).slice(0, MAX_SORT_KEYS - 1);
                       onChange({ ...state, sort: [{ field: e.target.value, dir: def?.defaultDir ?? "asc" }, ...rest] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
                   >
                     {SORT_OPTIONS.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -180,7 +181,7 @@ export function DisplayMenu({
                       const o = SORT_OPTIONS.find((x) => x.key === e.target.value);
                       if (o) onChange({ ...state, sort: [...state.sort, { field: o.key, dir: o.defaultDir }] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
                   >
                     <option value="">Choose…</option>
                     {SORT_OPTIONS.filter((o) => !state.sort.some((k) => k.field === o.key)).map((o) => (
