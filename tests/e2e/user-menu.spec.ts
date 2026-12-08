@@ -74,6 +74,9 @@ test("My default filters lists and Insights by default; the chip switches it off
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // Settings is a dialog: a reload shows the page behind it, so open it again.
+    await page.goto("/settings/appearance");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const back = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "System" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
@@ -90,6 +93,7 @@ test("My default filters lists and Insights by default; the chip switches it off
     expect((await themed).status()).toBe(200);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
+    await page.goto("/settings/appearance");
     await expect(page.getByRole("radio", { name: "Amber" })).toHaveAttribute("aria-checked", "true");
     const plain = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "Deska", exact: true }).click();

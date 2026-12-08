@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
 import { getViewerLogin } from "@/lib/session";
-import { headers } from "next/headers";
-import { isSettingsWindow } from "@/desktop/settings-window";
 import { readListPrefs, readTabs, readTasksOnly, readUiState } from "@/lib/settings";
 import { TasksOnlyProvider } from "@/components/app/tasks-only";
 import { desktopGuard } from "@/lib/desktop/guard";
 import { needsFirstImport, needsProjectSetup } from "@/lib/server/project-setup";
 import { AppProvider } from "@/components/app/provider";
 import { AppShell } from "@/components/app/shell";
+// Read at build time on the server; the shell ships only the version string.
+import pkg from "@/package.json";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +38,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const savedTabs = persistTabs ? await readTabs() : null;
   // The same for where the window was: recent issues, the last Settings and Home tab, the sidebar.
   const savedUi = persistTabs ? await readUiState() : null;
-  // The desktop app's Settings window says so in its user agent: it gets the Settings frame, not the app's.
-  const settingsWindow = isSettingsWindow((await headers()).get("user-agent"));
   // The built-in lists' saved filters and display options, so a page opens with them on the first frame.
   const listPrefs = await readListPrefs();
 
   return (
     <TasksOnlyProvider value={tasksOnly}>
       <AppProvider viewer={viewer} listPrefs={listPrefs}>
-        <AppShell savedTabs={savedTabs} persistTabs={persistTabs} savedUi={savedUi} settingsWindow={settingsWindow}>
+        <AppShell version={pkg.version} savedTabs={savedTabs} persistTabs={persistTabs} savedUi={savedUi}>
           {children}
         </AppShell>
       </AppProvider>

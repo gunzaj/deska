@@ -3,20 +3,15 @@ import { as, fillQuickAdd } from "./helpers";
 
 // DESIGN-PASS-2 §7 (DP4): what the desktop app's windows show, checked in a
 // browser with the preload bridge stood in for. The windows themselves (the
-// panel, the Settings window, the menu bar icon) are in tests/electron.
-
-const SETTINGS_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Deska/1.0 DeskaWindow/settings";
+// panel, the menu bar icon) are in tests/electron.
 
 type Call = { name: string; arg?: unknown };
 
-/** The bridge's Settings half: what the page asks the main process for is recorded. */
+/** The bridge's navigation half: main asking this window to go to a page. */
 async function fakeBridge(page: Page) {
   await page.addInitScript(() => {
-    const w = window as unknown as { deska: unknown; __calls: { name: string; arg?: unknown }[]; __navigate?: (to: string) => void };
-    w.__calls = [];
-    const record = (name: string) => async (arg?: unknown) => void w.__calls.push({ name, arg });
+    const w = window as unknown as { deska: unknown; __navigate?: (to: string) => void };
     w.deska = {
-      settings: { open: record("open"), resize: record("resize"), openInMain: record("openInMain") },
       onNavigate: (listener: (to: string) => void) => {
         w.__navigate = listener;
         return () => {};
@@ -24,135 +19,49 @@ async function fakeBridge(page: Page) {
     };
   });
   return {
-    calls: (name: string) => page.evaluate((n) => (window as unknown as { __calls: Call[] }).__calls.filter((c) => c.name === n).map((c) => c.arg), name),
     navigate: (to: string) => page.evaluate((t) => (window as unknown as { __navigate(to: string): void }).__navigate(t), to),
   };
 }
 
-/** A link as a page of the app would have it, clicked. */
-const clickLink = (page: Page, href: string) =>
-  page.evaluate((h) => {
-    const a = document.createElement("a");
-    a.href = h;
-    a.textContent = "link";
-    document.body.append(a);
-    a.click();
-    a.remove();
-  }, href);
+const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
+/** ⌘, and Deska › Settings… reach the page as this command. */
+const settingsCommand = (page: Page) => page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "settings.open" } })));
 
-test("the Settings window: tabs along the top, no sidebar, as tall as its tab", async ({ browser }) => {
-  const { context, page } = await as(browser, "alice", { userAgent: SETTINGS_UA });
-  const bridge = await fakeBridge(page);
-  await page.goto("/settings/general");
-  await expect(page.locator("[data-settings-window]")).toBeVisible();
-  // Settings and nothing else: no sidebar, no tab strip, no page title bar.
-  await expect(page.locator("[data-app-sidebar]")).toHaveCount(0);
-  await expect(page.locator("[data-app-shell]")).toHaveCount(0);
-  const tabs = page.locator("[data-settings-tabs]").getByRole("link");
-  await expect(tabs.first()).toHaveText("General");
-  await expect(page.locator("[data-settings-tabs]").getByRole("link", { name: "Desktop" })).toBeVisible();
-  await expect(page.locator('[data-settings-tabs] [aria-current="page"]')).toHaveText("General");
-  // The tabs are one row above the page.
-  const strip = await page.locator("[data-settings-tabs]").boundingBox();
-  const heading = await page.getByRole("heading").first().boundingBox();
-  expect(strip!.y).toBeLessThan(10);
-  expect(heading!.y).toBeGreaterThan(strip!.y + strip!.height - 1);
+test("Settings… (⌘,) opens the Settings dialog over the page, once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/issues");
+  await expect(page.locator('[data-issue="101"]')).toBeVisible();
 
-  // It asks for the height of what it shows.
-  await expect.poll(async () => (await bridge.calls("resize")).length).toBeGreaterThan(0);
-  const first = (await bridge.calls("resize")).at(-1) as number;
-  expect(first).toBeGreaterThan(100);
+  await settingsCommand(page);
+  await expect(settings(page)).toBeVisible();
+  // Over the page: the address, the sidebar and the list stay.
+  await expect(page).toHaveURL(/\/issues$/);
+  await expect(page.locator("[data-app-sidebar]")).toBeVisible();
+  // A second ⌘, leaves the one dialog open.
+  await settingsCommand(page);
+  await expect(settings(page)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(settings(page)).toHaveCount(0);
 
-  // Another tab is another page here, and the window asks for that tab's height.
-  await page.locator("[data-settings-tabs]").getByRole("link", { name: "Desktop" }).click();
-  await expect(page).toHaveURL(/\/settings\/desktop$/);
-  await expect(page.locator('[data-settings-tabs] [aria-current="page"]')).toHaveText("Desktop");
-  await expect.poll(async () => (await bridge.calls("resize")).at(-1)).not.toBe(first);
-  // The settings search is in the window too.
-  await page.getByRole("searchbox", { name: "Search settings" }).fill("time zone");
-  await expect(page.getByRole("link", { name: /^Time zone/ })).toBeVisible();
+  // The sidebar's Settings row opens the same dialog.
+  await page.locator("[data-app-sidebar]").getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(settings(page)).toBeVisible();
+  await expect(page).toHaveURL(/\/issues$/);
   await context.close();
 });
 
-test("the Settings window shows Settings only: any other page opens in the main window", async ({ browser }) => {
-  const { context, page } = await as(browser, "alice", { userAgent: SETTINGS_UA });
-  const bridge = await fakeBridge(page);
-  await page.goto("/settings/desktop");
-  await expect(page.locator("[data-settings-window]")).toBeVisible();
-
-  await clickLink(page, "/tasks/today");
-  await expect.poll(() => bridge.calls("openInMain")).toEqual(["/tasks/today"]);
-  await expect(page).toHaveURL(/\/settings\/desktop$/);
-  // A link to another settings page stays here.
-  await clickLink(page, "/settings/data");
-  await expect(page).toHaveURL(/\/settings\/data$/);
-  await expect(page.locator("[data-settings-window]")).toBeVisible();
-  expect(await bridge.calls("openInMain")).not.toContain("/settings/data");
-
-  // The main window asks for a page (a "Connect GitHub" link there): it is shown here.
-  await bridge.navigate("/settings/github");
-  await expect(page).toHaveURL(/\/settings\/github$/);
-  // Asked for a page that is not Settings, the window stays where it is.
-  await bridge.navigate("/issues");
-  await expect(page).toHaveURL(/\/settings\/github$/);
-
-  // ⌘W closes the window: its one tab is the last one.
-  await page.evaluate(() => {
-    const w = window as unknown as { __closed: number; close: () => void };
-    w.__closed = 0;
-    w.close = () => void w.__closed++;
-  });
-  await page.keyboard.press("ControlOrMeta+w");
-  expect(await page.evaluate(() => (window as unknown as { __closed: number }).__closed)).toBe(1);
-
-  // An address that is not Settings, loaded here some other way, goes to the main window too.
-  await page.goto("/backlog");
-  await expect.poll(() => bridge.calls("openInMain")).toContain("/backlog");
-  await expect(page).toHaveURL(/\/settings(\/|$)/);
-  await expect(page.locator("[data-settings-window]")).toBeVisible();
-  await context.close();
-});
-
-test("the main window opens Settings in its own window, and shows the page that window sends back", async ({ browser }) => {
+test("a page main asks for opens here, and a settings page opens the dialog", async ({ browser }) => {
   const { context, page } = await as(browser);
   const bridge = await fakeBridge(page);
   await page.goto("/issues");
   await expect(page.locator('[data-issue="101"]')).toBeVisible();
 
-  // The sidebar's Settings link. Retried: a click before the page hydrated would follow the link instead.
-  const settings = page.locator("[data-app-sidebar]").getByRole("link", { name: "Settings", exact: true });
-  await expect(settings).toBeVisible();
-  await expect(async () => {
-    if (!/\/issues$/.test(page.url())) await page.goto("/issues");
-    await settings.click();
-    expect((await bridge.calls("open")).length).toBeGreaterThan(0);
-  }).toPass();
-  expect(String((await bridge.calls("open"))[0])).toMatch(/^\/settings/);
-  await expect(page).toHaveURL(/\/issues$/);
-
-  // Any link to a settings page, and ⌘, (the Deska menu's Settings…).
-  await clickLink(page, "/settings/project");
-  await expect.poll(() => bridge.calls("open")).toContain("/settings/project");
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "settings.open" } })));
-  await expect.poll(async () => (await bridge.calls("open")).at(-1)).toBe("/settings");
-  await expect(page).toHaveURL(/\/issues$/);
-  await expect(page.locator("[data-app-sidebar]")).toBeVisible();
-
-  // A page the Settings window hands over opens here.
+  // A deska:// link to a page of the app.
   await bridge.navigate("/tasks/today");
   await expect(page).toHaveURL(/\/tasks\/today$/);
-  await context.close();
-});
-
-test("in a browser Settings stays a page", async ({ browser }) => {
-  const { context, page } = await as(browser);
-  await page.goto("/issues");
-  await expect(page.locator('[data-issue="101"]')).toBeVisible();
-  await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "settings.open" } })));
-  await expect(page).toHaveURL(/\/settings\/[a-z-]+$/);
-  await expect(page.locator("[data-app-sidebar]")).toBeVisible();
-  await expect(page.locator("[data-settings-window]")).toHaveCount(0);
-  await expect(page.locator("[data-settings-tabs]")).toHaveCount(0);
+  // One to a settings page: the dialog, at that page.
+  await bridge.navigate("/settings/desktop");
+  await expect(settings(page).getByRole("heading", { name: "Desktop" }).first()).toBeVisible();
   await context.close();
 });
 

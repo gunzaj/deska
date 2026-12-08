@@ -68,7 +68,7 @@ Each is the default until the maintainer says otherwise. Marked **[Default]** wh
 | D-06 | Minimum click target | 44 px, or Mac density | **24 px minimum, 28 px default** for row-level controls. 32 px on the narrow drawer (UI-PASS §8 stands) |
 | D-07 | Motion on keyboard actions | Keep UI-PASS §5's colour fade on rows, or make it instant | **Instant for keyboard, fade for pointer hover only** (§5.1). This reverses part of UI-PASS §5 |
 | D-08 | Home tile row | Keep the five tiles, or one line of counts | **One line of clickable counts** (DP1). This changes a shipped H1 decision, so it needs an explicit yes |
-| D-09 | Settings | A page inside the main window, or its own window | **Its own window, opened with ⌘,**, tabs along the top. Switch to a sidebar layout only if it grows past ~9 sections |
+| D-09 | Settings | A page inside the main window, or its own window | ~~Its own window, opened with ⌘,, tabs along the top.~~ **Changed for 1.6, on feedback:** a dialog in the middle of the main window, opened with ⌘,, with the pages in a column on its left (SPEC §4.1) |
 | D-10 | Menu bar icon | None, optional, or always on | **Optional, off by default** (Settings › Desktop) |
 | D-11 | New button | Separate "Add task" and "Create issue", or one New button | **One New button**: ⌘N task, ⇧⌘N issue, with a menu for the second |
 | D-12 | Easing curve | Keep `--ease-out: cubic-bezier(0.2, 0, 0, 1)`, or change it | **`cubic-bezier(0.23, 1, 0.32, 1)` for enter and exit.** The current curve starts flat, so short animations feel late. Reverses UI-PASS §5's table |
@@ -375,9 +375,8 @@ Built by hand in `installMenu()` (`desktop/main.ts:110`). Rules:
    - recent issues (⌘K)
    - the last Settings tab
    - the last Home tab
-9. **Settings is its own window** (D-09).
-   - ⌘, opens it, or focuses it if it is already open.
-   - Fixed width 720 px, height fits the tab, tabs along the top, not resizable.
+9. **Settings opens with ⌘,** (D-09, as changed for 1.6: a dialog in the main window, not a window of its own; SPEC §4.1).
+   - ⌘, opens it; a second ⌘, leaves it open.
    - The **Desktop** tab gains these groups (as prototyped):
      - updates (DP8)
      - menu bar icon, Dock badge choice, Quick Add shortcut
@@ -395,7 +394,7 @@ Built by hand in `installMenu()` (`desktop/main.ts:110`). Rules:
 - a killed renderer and a stopped server each show the restart sheet
 - `nativeTheme.themeSource` follows the setting
 - recent issues survive a relaunch (`tests/electron/`)
-- ⌘, twice gives one Settings window
+- ⌘, opens the Settings dialog; a second ⌘, leaves the one dialog open
 
 ---
 

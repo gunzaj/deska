@@ -56,7 +56,7 @@ test("Ramble's transcription endpoint is saved independently of the provider", a
   await page.getByLabel("Transcription model").fill("whisper-large-v3");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("[data-ai-message]")).toContainText("Saved");
-  await page.reload();
+  await page.goto("/settings/ai");
   await expect(page.getByLabel("Transcription base URL")).toHaveValue("http://localhost:8080/v1");
   await expect(page.getByLabel("Transcription model")).toHaveValue("whisper-large-v3");
   // Put it back: the e2e server's database is shared with the other specs.
@@ -77,7 +77,7 @@ test("a local dictation app has its own URL and hides the model and key", async 
   await page.getByLabel("Local transcription server URL").fill("http://127.0.0.1:9999/");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.locator("[data-ai-message]")).toContainText("Saved");
-  await page.reload();
+  await page.goto("/settings/ai");
   await expect(page.getByLabel("Transcription source")).toHaveValue("local");
   await expect(page.getByLabel("Local transcription server URL")).toHaveValue("http://127.0.0.1:9999");
   // Put it back: the e2e server's database is shared with the other specs.

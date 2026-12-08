@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, Logo } from "../icons";
 import { CreateIssue } from "../issue/create-issue";
@@ -31,7 +31,7 @@ import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
 import { WindowTools } from "./window-tools";
 import { initUiState, parseUiState, setUiState, uiState } from "@/lib/client/ui-state";
 import { STANDARD_SIZE, shownWidth, type SidebarSize } from "@/lib/client/sidebar-size";
-import { MainWindowLinks, SettingsWindowLinks, SettingsWindowProvider } from "./settings-window";
+import { SettingsDialog } from "../settings/settings-dialog";
 
 /**
  * Linear-style frame: a quiet sidebar on the page colour and the content in an
@@ -39,18 +39,18 @@ import { MainWindowLinks, SettingsWindowLinks, SettingsWindowProvider } from "./
  */
 export function AppShell({
   children,
+  version,
   savedTabs = null,
   persistTabs = false,
   savedUi = null,
-  settingsWindow = false,
 }: {
   children: ReactNode;
+  /** Shown in Settings. */
+  version: string;
   savedTabs?: unknown;
   persistTabs?: boolean;
   /** Where the window was last time (the desktop app); null in a browser, which keeps it in `localStorage`. */
   savedUi?: unknown;
-  /** The desktop app's Settings window: Settings and nothing else, with no sidebar and no tabs. */
-  settingsWindow?: boolean;
 }) {
   // Before anything below reads it (the Home tab, ⌘K's recent issues).
   initUiState(savedUi);
@@ -90,8 +90,6 @@ export function AppShell({
   const path = usePathname();
   const tasksOnly = useTasksOnly();
   useEffect(() => setDrawer(false), [path]);
-
-  if (settingsWindow) return <SettingsWindowShell>{children}</SettingsWindowShell>;
 
   return (
     <TabsProvider saved={savedTabs} persist={persistTabs}>
@@ -148,10 +146,11 @@ export function AppShell({
                 <TaskPeek />
                 <PanelDismiss />
                 <CommandCenter sidebarShown={sidebarShown} sidebarCollapsed={rail} onToggleSidebar={toggleSidebar} onToggleRail={toggleRail} />
-                <MainWindowLinks />
+                <NavigateFromMain />
               </Suspense>
               <ComposeTask />
               <CreateIssue />
+              <SettingsDialog version={version} />
               <CommandPalette />
               <GlobalShortcuts />
               <RowMenus />
@@ -168,40 +167,11 @@ export function AppShell({
   );
 }
 
-/**
- * The Settings window (DESIGN-PASS-2 D-09): the same data and stores as the
- * main window, so every settings page works as it does there, and none of its
- * frame. Its one tab is never saved: the main window's tabs are what a relaunch
- * restores.
- */
-function SettingsWindowShell({ children }: { children: ReactNode }) {
-  return (
-    <SettingsWindowProvider value>
-      <TabsProvider saved={null} persist={false}>
-        <ConnectionProvider>
-          <EditsProvider>
-            <TasksProvider>
-              <NotificationsProvider>
-                <SnoozeProvider>
-                  <DefaultScopeProvider>
-                    <WatchProvider>
-                      <div className="flex h-dvh flex-col overflow-hidden bg-surface" data-settings-window>
-                        {children}
-                      </div>
-                      <Suspense>
-                        <TabUrlSync />
-                        <SettingsWindowLinks />
-                      </Suspense>
-                    </WatchProvider>
-                  </DefaultScopeProvider>
-                </SnoozeProvider>
-              </NotificationsProvider>
-            </TasksProvider>
-          </EditsProvider>
-        </ConnectionProvider>
-      </TabsProvider>
-    </SettingsWindowProvider>
-  );
+/** Main asks this window to go to a page of the app: a `deska://` link that names one. */
+function NavigateFromMain() {
+  const router = useRouter();
+  useEffect(() => window.deska?.onNavigate?.((to) => router.push(to)), [router]);
+  return null;
 }
 
 /**

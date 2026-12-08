@@ -9,7 +9,7 @@ import type { TaskAssistField } from "./ai-task-assist";
 /** Undefined means "not set by hand": the parsed value, the AI suggestion (or default) applies. */
 export type Overrides = { title?: string | null; dueDate?: string | null; dueTime?: string | null; recurrence?: Recurrence | null; priority?: Priority; projectId?: string | null; sectionId?: string | null; labels?: string[] };
 
-export type ComposeFieldsPrefill = { dueDate?: string | null; projectId?: string | null; sectionId?: string | null };
+export type ComposeFieldsPrefill = { dueDate?: string | null; dueTime?: string | null; projectId?: string | null; sectionId?: string | null };
 
 /**
  * What a quick add will save, field by field: a hand pick (the pickers under the
@@ -83,7 +83,7 @@ export function useComposeFields({
 
   const dueSource: "manual" | "ai" | "parsed" = over.dueDate !== undefined ? "manual" : ai?.dueDate ? "ai" : "parsed";
   const dueDate = dueSource === "manual" ? (over.dueDate ?? null) : dueSource === "ai" ? (ai?.dueDate ?? null) : (parsed.dueDate ?? prefill.dueDate ?? null);
-  const dueTime = dueDate ? (over.dueTime !== undefined ? over.dueTime : dueSource === "ai" ? (ai?.dueTime ?? null) : parsed.dueTime) : null;
+  const dueTime = dueDate ? (over.dueTime !== undefined ? over.dueTime : dueSource === "ai" ? (ai?.dueTime ?? null) : parsed.dueDate ? parsed.dueTime : (prefill.dueTime ?? null)) : null;
   const parsedRecurrence = parsed.recurrence ? { rule: parsed.recurrence.rule, text: parsed.recurrence.label, fromCompletion: parsed.recurrence.fromCompletion } : null;
   const recurrence: Recurrence | null = dueDate ? (over.recurrence !== undefined ? over.recurrence : dueSource === "ai" ? (ai?.recurrence ?? null) : parsedRecurrence) : null;
   const parsedProject = parsed.project ? (projects.find((p) => p.name === parsed.project)?.id ?? null) : null;

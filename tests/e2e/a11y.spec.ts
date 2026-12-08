@@ -20,7 +20,7 @@ const SCREENS: { name: string; go: (page: Page) => Promise<void> }[] = [
   { name: "Backlog", go: async (page) => { await page.goto("/backlog"); await expect(page.getByText("Bug: crash on start")).toBeVisible(); } },
   { name: "Tasks Inbox", go: async (page) => { await page.goto("/tasks"); await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible(); } },
   { name: "Onboarding", go: async (page) => { await page.goto("/onboarding"); await expect(page.getByRole("heading", { name: "How to create it" })).toBeVisible(); } },
-  { name: "Settings", go: async (page) => { await page.goto("/settings/github"); await expect(page.locator("main").getByRole("heading", { name: "GitHub", exact: true })).toBeVisible(); } },
+  { name: "Settings", go: async (page) => { await page.goto("/settings/github"); await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { name: "GitHub", exact: true })).toBeVisible(); } },
   {
     name: "Issue panel",
     go: async (page) => {

@@ -166,17 +166,6 @@ export interface DeskaBridge {
      */
     checkForUpdates?(): Promise<UpdateAnswer>;
   };
-  /**
-   * Settings is its own window in the desktop app (DESIGN-PASS-2 D-09). `open`
-   * shows it (at `path`, a page under /settings, when given); `resize` is the
-   * Settings window saying how tall its tab is; `openInMain` hands a page that
-   * is not Settings to the main window. Absent in builds before design pass 2.
-   */
-  settings?: {
-    open(path?: string): Promise<void>;
-    resize(height: number): Promise<void>;
-    openInMain(path: string): Promise<void>;
-  };
   /** The floating quick-add window (§4.6). */
   quickAdd: {
     /** Hides the Quick Add panel (Esc, or after saving). It stays loaded, so the next open is instant. */
@@ -188,7 +177,7 @@ export interface DeskaBridge {
   onOpenTask(listener: (taskId: string) => void): () => void;
   /** A `deska://issue/…` link asked to show this issue in the side panel (DESIGN-PASS-2 §10). Returns an unsubscribe. */
   onOpenIssue?(listener: (number: number) => void): () => void;
-  /** Main asks this window to go to a page of the app (a link followed in the Settings window). Returns an unsubscribe. */
+  /** Main asks this window to go to a page of the app (a `deska://` link that names one). Returns an unsubscribe. */
   onNavigate?(listener: (path: string) => void): () => void;
   /**
    * Back (-1) or Forward (1) asked for outside the page: the Go menu, or a
@@ -321,9 +310,6 @@ export const CHANNELS = {
   desktopTestNotification: "deska:desktop-test-notification",
   desktopReveal: "deska:desktop-reveal",
   desktopCheckUpdates: "deska:desktop-check-updates",
-  settingsOpen: "deska:settings-open",
-  settingsResize: "deska:settings-resize",
-  settingsOpenInMain: "deska:settings-open-in-main",
   menuState: "deska:menu-state",
   contextMenu: "deska:context-menu",
   accentGet: "deska:accent-get",

@@ -15,7 +15,7 @@ import { aboutPanelOptions, parseBuildInfo, RELEASES_URL, type BuildInfo } from 
 import { crashLogLine, crashSheet, isCrash, RESTART, type Stopped } from "./crash";
 import { dockMenuTemplate } from "./dock-menu";
 import { centreOn, quickAddOptions } from "./quick-add-panel";
-import { appPath, settingsHeight, settingsPath, settingsWindowOptions, SETTINGS_UA_TAG, SETTINGS_WIDTH } from "./settings-window";
+import { appPath } from "./app-path";
 import { parseTodaySummary, trayGlyph, trayMenuTemplate, trayTitle } from "./tray";
 import { readJsonOrQuarantine, writeAtomic } from "./atomic";
 import { textContextMenu } from "./context-menu";
@@ -172,10 +172,6 @@ const HELP_URLS = { guide: "https://github.com/gunzaj/deska#readme", releases: R
 /** Ask the main window's page to run a command, bringing the window up first. */
 function runInPage(command: MenuCommand, arg?: string) {
   if (!server || !booted || !isMenuCommand(command)) return;
-  // Settings is its own window (D-09): ⌘, opens it or brings it forward.
-  if (command === "settings.open") return openSettings();
-  // File › Close Tab with Settings in front closes Settings: it has no tabs of its own.
-  if (command === "tab.close" && settingsWindow && !settingsWindow.isDestroyed() && settingsWindow.isFocused()) return settingsWindow.close();
   if (!mainWindow || mainWindow.isDestroyed()) {
     pendingCommand = { command, arg: parseCommandArg(arg) };
     createWindow(server.origin);
@@ -406,9 +402,8 @@ function lockDown(contents: WebContents, origin: string) {
   const guard = (e: { preventDefault(): void }, url: string) => {
     const where = classifyUrl(url, origin);
     if (where === "app") {
-      // The Quick Add panel and the Settings window must not turn into the whole app.
-      const ownSettings = contents === settingsWindow?.webContents && new URL(url).pathname.startsWith("/settings");
-      if (contents !== mainWindow?.webContents && !ownSettings) {
+      // The Quick Add panel must not turn into the whole app.
+      if (contents !== mainWindow?.webContents) {
         e.preventDefault();
         openInMainWindow(contents, url, origin);
       }
@@ -667,7 +662,7 @@ function applyTray() {
             complete: completeFromTray,
             open: () => showMainWindow(),
             sync: syncNow,
-            settings: () => openSettings(),
+            settings: () => runInPage("settings.open"),
             quit: () => app.quit(),
           }),
         ),
@@ -735,42 +730,7 @@ function openQuickAdd(text?: string) {
   quickWindow = win;
 }
 
-// --- the Settings window (DESIGN-PASS-2 §7.9, D-09) -------------------------------
-
-let settingsWindow: BrowserWindow | null = null;
-
-/** Open Settings, or bring it forward. With a page (`/settings/github`) it goes there; plain ⌘, leaves the tab as it is. */
-function openSettings(raw?: unknown) {
-  if (!server || !booted) return;
-  const target = settingsPath(raw);
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    if (settingsWindow.isMinimized()) settingsWindow.restore();
-    settingsWindow.show();
-    settingsWindow.focus();
-    if (target !== "/settings") settingsWindow.webContents.send(CHANNELS.navigate, target);
-    return;
-  }
-  const win = new BrowserWindow({ ...settingsWindowOptions(), webPreferences: webPreferences() });
-  // The app's server reads this and draws the Settings frame: tabs along the top, no sidebar.
-  win.webContents.setUserAgent(`${win.webContents.getUserAgent()} ${SETTINGS_UA_TAG}`);
-  lockDown(win.webContents, server.origin);
-  watchForCrash(win);
-  win.once("ready-to-show", () => win.show());
-  win.on("closed", () => {
-    if (settingsWindow === win) settingsWindow = null;
-  });
-  void win.loadURL(`${server.origin}${target}`);
-  settingsWindow = win;
-}
-
-/** The Settings window says how tall its tab is. */
-function resizeSettings(height: number) {
-  if (!settingsWindow || settingsWindow.isDestroyed()) return;
-  const area = screen.getDisplayMatching(settingsWindow.getBounds()).workArea;
-  settingsWindow.setContentSize(SETTINGS_WIDTH, settingsHeight(height, area.height));
-}
-
-/** A link in Settings to a page of the app: the main window goes there. */
+/** A page of the app, asked for from outside it (a `deska://` link): the main window goes there. */
 function openInMain(raw: unknown) {
   const target = appPath(raw);
   if (!server || !booted || !target) return;
@@ -912,7 +872,6 @@ function followLink(link: DeepLink) {
   if (link.kind === "add") return openQuickAdd(link.text);
   if (link.kind === "task") return showMainWindow(link.id);
   if (link.kind === "issue") return showIssue(link.number);
-  if (link.path.startsWith("/settings")) return openSettings(link.path);
   openInMain(link.path);
 }
 
@@ -1008,10 +967,6 @@ function registerIpc() {
     quickWindow: () => quickWindow,
     hideQuickAdd,
     mainWindow: () => mainWindow,
-    settingsWindow: () => settingsWindow,
-    openSettings,
-    resizeSettings,
-    openInMain,
     reveal,
     testNotification,
     checkForUpdates: (e) => checkForUpdates(BrowserWindow.fromWebContents(e.sender)),

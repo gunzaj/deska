@@ -67,7 +67,7 @@ test("the sidebar is Favorites, then the sections in their default order", async
   const sidebar = page.locator("[data-app-sidebar]");
   for (const name of ["Ramble", "Save View", "New Task", "New Project", "New Label", "New Issue", "Notifications", "Shortcuts", "Customize"]) await expect(sidebar.getByRole("button", { name })).toHaveCount(0);
   await expect(sidebar.locator("[data-user-menu]")).toHaveCount(0);
-  await expect(sidebar.getByRole("link", { name: "Settings" })).toBeVisible();
+  await expect(sidebar.getByRole("button", { name: "Settings" })).toBeVisible();
   const tools = page.locator("[data-window-tools]");
   await expect(tools.getByRole("button", { name: "New Task" })).toBeVisible();
   await expect(tools.getByRole("button", { name: "Search" })).toBeVisible();

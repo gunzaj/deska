@@ -7,9 +7,6 @@ import {
   searchSettings,
   SETTINGS_ENTRIES,
   SETTINGS_PAGES,
-  settingsEntryHref,
-  settingsHomePath,
-  settingsPage,
   settingsPageForPath,
 } from "@/lib/client/settings-nav";
 
@@ -47,22 +44,6 @@ describe("settings nav", () => {
     expect(settingsPageForPath("/settings/calendar")?.id).toBe("calendar");
     expect(settingsPageForPath("/settings")).toBeNull();
     expect(settingsPageForPath("/settings/nope")).toBeNull();
-  });
-
-  it("falls back to General for an unknown page id", () => {
-    expect(settingsPage("general").label).toBe("General");
-  });
-
-  it("sends plain Settings to the remembered page, or General", () => {
-    expect(settingsHomePath("calendar")).toBe("/settings/calendar");
-    expect(settingsHomePath("ai")).toBe("/settings/ai");
-    expect(settingsHomePath(null)).toBe("/settings/general");
-    expect(settingsHomePath("not-a-page")).toBe("/settings/general");
-  });
-
-  it("links a result to its page and row", () => {
-    const entry = SETTINGS_ENTRIES.find((e) => e.id === "time-zone")!;
-    expect(settingsEntryHref(entry)).toBe("/settings/general?highlight=time-zone");
   });
 });
 

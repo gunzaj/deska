@@ -37,7 +37,7 @@ import { useWatchlist } from "../watch/store";
 import { PEEK_PARAM, peekedIssue, useOpenIssue } from "./open-issue";
 import { HELP_EVENT, PALETTE_EVENT } from "./palette";
 import { useAppData, useAppTheme } from "./provider";
-import { useOpenSettings } from "./settings-window";
+import { openSettings } from "../settings/store";
 import { CUSTOMIZE_SIDEBAR_EVENT } from "./sidebar-customize";
 import { useOpenIssueInTab, useTabs } from "./tabs";
 import { useTasksOnly } from "./tasks-only";
@@ -129,7 +129,6 @@ export function CommandCenter({
   const taskId = focus.task ?? params.get(TASK_PARAM);
   const shownTask = taskId ? (tasks.find((t) => t.id === taskId) ?? null) : null;
 
-  const openSettings = useOpenSettings();
   const [closing, setClosing] = useState<ClientIssue | null>(null);
 
   /** Whether a command has something to act on. A shortcut with nothing to do is left to the page. */
@@ -230,7 +229,7 @@ export function CommandCenter({
         return;
       }
       case "data.import":
-        openSettings("/settings/data");
+        openSettings({ page: "data" });
         return;
       // Edit
       case "undo":

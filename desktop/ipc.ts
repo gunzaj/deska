@@ -30,12 +30,6 @@ export type IpcDeps = {
   quickWindow: () => BrowserWindow | null;
   hideQuickAdd: () => void;
   mainWindow: () => BrowserWindow | null;
-  settingsWindow: () => BrowserWindow | null;
-  /** Open the Settings window, at a page under /settings when one is given. Main checks the path. */
-  openSettings: (path?: unknown) => void;
-  resizeSettings: (height: number) => void;
-  /** Show a page of the app in the main window. Main checks the path. */
-  openInMain: (path: unknown) => void;
   reveal: (what: unknown) => void;
   testNotification: () => boolean;
   /** Check for Updates…, asked from this window: the sheet opens on it. */
@@ -196,20 +190,6 @@ export function registerIpc(d: IpcDeps): void {
   ipcMain.handle(CHANNELS.desktopCheckUpdates, (e) => (d.fromApp(e) ? d.checkForUpdates(e) : null));
   ipcMain.handle(CHANNELS.desktopReveal, (e, what: unknown) => {
     if (d.fromApp(e)) d.reveal(what);
-  });
-  // Settings is its own window (D-09). Any page of the app may ask for it.
-  ipcMain.handle(CHANNELS.settingsOpen, (e, path: unknown) => {
-    if (d.fromApp(e)) d.openSettings(path);
-  });
-  const fromSettings = (e: IpcMainInvokeEvent) => {
-    const win = d.settingsWindow();
-    return d.fromApp(e) && !!win && !win.isDestroyed() && e.sender === win.webContents;
-  };
-  ipcMain.handle(CHANNELS.settingsResize, (e, height: unknown) => {
-    if (fromSettings(e) && typeof height === "number" && Number.isFinite(height)) d.resizeSettings(height);
-  });
-  ipcMain.handle(CHANNELS.settingsOpenInMain, (e, path: unknown) => {
-    if (fromSettings(e)) d.openInMain(path);
   });
   // The menu bar follows the main window only: the quick-add window has no say in it.
   ipcMain.handle(CHANNELS.menuState, (e, raw: unknown) => {

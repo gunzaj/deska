@@ -1,4 +1,4 @@
-// Settings is split into pages: this list is what the settings column, its
+// Settings is a dialog split into pages: this list is what its column, its
 // search and the ⌘K palette read from. An entry names one control or group of
 // controls on a page; its `id` is also the `data-setting` mark on that row, so
 // a search result can open the page and point at the thing it found.
@@ -13,7 +13,7 @@ export type SettingsPage = {
   id: SettingsPageId;
   /** What the column calls it. */
   label: string;
-  /** The URL of the page. */
+  /** The URL the page had before Settings became a dialog; it still opens the dialog there. */
   path: string;
   icon: SettingsPageIcon;
   /** Extra words the search matches, beyond the label. */
@@ -53,7 +53,7 @@ export const SETTINGS_PAGES: SettingsPage[] = [
   { id: "data", label: "Data", path: "/settings/data", icon: "box", keywords: "backup export import reset local cache storage" },
 ];
 
-/** Where plain `/settings` sends a first-time visitor (after that, the last page they had open). */
+/** Where Settings remembers the page it had open last (General before that). */
 export const SETTINGS_LAST_PAGE_KEY = "deska.settings.page";
 
 export const SETTINGS_ENTRIES: SettingsEntry[] = [
@@ -123,34 +123,14 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 ];
 
 const PAGE_BY_ID = new Map(SETTINGS_PAGES.map((p) => [p.id, p]));
-const ENTRY_BY_ID = new Map(SETTINGS_ENTRIES.map((e) => [e.id, e]));
 
 export function isSettingsPageId(v: unknown): v is SettingsPageId {
   return typeof v === "string" && PAGE_BY_ID.has(v as SettingsPageId);
 }
 
-export function settingsPage(id: SettingsPageId): SettingsPage {
-  return PAGE_BY_ID.get(id) ?? GENERAL;
-}
-
-/** The page a path shows, or null for `/settings` itself and anything else. */
+/** The page an old settings URL names, or null for `/settings` itself and anything else. */
 export function settingsPageForPath(pathname: string): SettingsPage | null {
   return SETTINGS_PAGES.find((p) => p.path === pathname) ?? null;
-}
-
-/** Where plain Settings should open for a stored page id (the menu reads it before it navigates). */
-export function settingsHomePath(stored: unknown): string {
-  return settingsPage(isSettingsPageId(stored) ? stored : DEFAULT_SETTINGS_PAGE).path;
-}
-
-/** The page an entry lives on: where a result opens. */
-export function settingsEntryPage(entry: SettingsEntry): SettingsPage {
-  return settingsPage(entry.page);
-}
-
-/** A result's link: the page, with the row to point at. */
-export function settingsEntryHref(entry: SettingsEntry): string {
-  return `${settingsEntryPage(entry).path}?highlight=${encodeURIComponent(entry.id)}`;
 }
 
 /** Old `/settings#ai`-style links: the page they now live on, and the row to point at. */
@@ -209,8 +189,4 @@ export function searchSettings(query: string, entries: SettingsEntry[] = SETTING
 /** Every entry in the order the search lists them: the keyboard walks this list. */
 export function flattenMatches(groups: SettingsMatch[]): SettingsEntry[] {
   return groups.flatMap((g) => g.entries);
-}
-
-export function settingsEntry(id: string): SettingsEntry | null {
-  return ENTRY_BY_ID.get(id) ?? null;
 }

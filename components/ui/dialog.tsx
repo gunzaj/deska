@@ -13,6 +13,10 @@ import { usePresence } from "./presence";
  * in (`usePresence`), inert and nameless, so it holds no focus, takes no click
  * and is no dialog to anything that looks for one. An `instant` one does
  * neither: no way in, no way out.
+ *
+ * `frame="window"` is for a surface with pages of its own (Settings): centred in
+ * the window at one fixed size, so it stays put as its pages change, and its
+ * content scrolls inside instead of the panel.
  */
 export function Dialog({
   open,
@@ -21,6 +25,7 @@ export function Dialog({
   width = 440,
   label,
   instant = false,
+  frame = "sheet",
 }: {
   open: boolean;
   onClose: () => void;
@@ -29,6 +34,7 @@ export function Dialog({
   label: string;
   /** One the keyboard opens (⌘K, Quick Add, the shortcuts sheet): there at once and gone at once, with no fade (DESIGN-PASS-2 §8.1). */
   instant?: boolean;
+  frame?: "sheet" | "window";
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const isTop = useLayer(open);
@@ -52,8 +58,9 @@ export function Dialog({
   });
   const { mounted, closing } = usePresence(open, "--dur-1", panel, instant);
   if (!mounted || typeof document === "undefined") return null;
+  const windowed = frame === "window";
   return createPortal(
-    <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-50 flex items-start justify-center p-4 pt-[12vh] ${closing ? "pointer-events-none" : ""}`}>
+    <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-50 flex justify-center ${windowed ? "items-center p-2 md:p-8" : "items-start p-4 pt-[12vh]"} ${closing ? "pointer-events-none" : ""}`}>
       <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : instant ? "" : "anim-fade"} absolute inset-0 cursor-default bg-underlay`} />
       <div
         ref={panel}
@@ -61,7 +68,7 @@ export function Dialog({
         aria-modal={closing ? undefined : "true"}
         aria-label={closing ? undefined : label}
         tabIndex={-1}
-        className={`${closing ? "anim-pop-out" : instant ? "" : "anim-pop"} relative max-h-[calc(100dvh-12vh-1rem)] w-full overflow-y-auto overscroll-contain rounded-2xl bg-popover shadow-modal outline-none`}
+        className={`${closing ? "anim-pop-out" : instant ? "" : "anim-pop"} relative w-full ${windowed ? "flex h-full max-h-[760px] flex-col overflow-hidden" : "max-h-[calc(100dvh-12vh-1rem)] overflow-y-auto overscroll-contain"} rounded-2xl bg-popover shadow-modal outline-none`}
         style={{ maxWidth: width }}
       >
         {closing ? null : children}

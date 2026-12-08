@@ -56,7 +56,6 @@ function ReleaseSummary({ sprint, all, scopeFilters, rows, filtered, filters }: 
   if (collapsed) {
     return (
       <div className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-1 border-b border-line px-4 py-1.5 text-dxs" data-summary-collapsed>
-        {toggleBtn}
         <span className="font-semibold tabular-nums">
           {stats.done} / {stats.counted}
           {stats.pct != null && <span className="ml-1.5 font-normal text-muted">{stats.pct}%</span>}
@@ -66,6 +65,8 @@ function ReleaseSummary({ sprint, all, scopeFilters, rows, filtered, filters }: 
         </span>
         <span className="text-muted">{when}</span>
         {filtered && <span className="text-faint">filtered</span>}
+        {/* On the right, where "Hide summary" sits when expanded, so the button does not move. */}
+        <div className="ml-auto">{toggleBtn}</div>
       </div>
     );
   }

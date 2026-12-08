@@ -210,9 +210,11 @@ test.describe("desktop app", () => {
       await first.win.evaluate(() => window.deska!.desktop.set({ dockBadge: false }));
 
       // App icon (1.1.2, DESIGN-PASS-2 §9): Settings shows all nine, Deska green selected; a pick sets the Dock icon at once.
-      // The ⌃⌥K keystrokes above also open the ⌘K palette (⌃K): close it by its backdrop.
-      if (await first.win.locator(".bg-underlay").count()) await first.win.locator(".bg-underlay").click({ position: { x: 5, y: 5 } });
-      await expect(first.win.locator(".bg-underlay")).toHaveCount(0);
+      // The ⌃⌥K keystrokes above also open the ⌘K palette (⌃K), over the Settings dialog: Escape closes the palette and leaves Settings.
+      const palette = first.win.getByLabel("Search commands and issues");
+      if (await palette.count()) await palette.press("Escape");
+      await expect(palette).toHaveCount(0);
+      await expect(first.win.getByRole("dialog", { name: "Settings" })).toBeVisible();
       await expect(first.win.locator("[data-app-icon]")).toHaveCount(9);
       await expect(first.win.locator('[data-app-icon="deska"]')).toHaveAttribute("aria-pressed", "true");
       await expect.poll(() => first.win.locator('[data-app-icon="violet"] img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(128);
@@ -371,32 +373,28 @@ test.describe("desktop app", () => {
     }
   });
 
-  test("⌘, opens Settings in its own window; chosen again it is the same window", async () => {
+  test("⌘, opens Settings as a dialog in the main window; chosen again it is the same dialog", async () => {
     const { app, win, origin } = await launch(userData, github);
     try {
       await connect(win, origin);
-      const settingsWindows = () =>
-        app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.webContents.getUserAgent().includes("DeskaWindow/settings")).map((w) => ({ resizable: w.isResizable(), width: w.getContentSize()[0] })));
-      expect(await settingsWindows()).toEqual([]);
-      const opened = app.waitForEvent("window");
+      const windows = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isVisible()).length);
+      const before = await windows();
+      const dialog = win.getByRole("dialog", { name: "Settings" });
+      await expect(dialog).toHaveCount(0);
       await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
-      const settings = await opened;
-      await settings.waitForURL(/\/settings\/[a-z-]+$/, { timeout: 60_000 });
-      // Settings and nothing else, with its tabs along the top.
-      await expect(settings.locator("[data-settings-window]")).toBeVisible();
-      await expect(settings.locator("[data-app-sidebar]")).toHaveCount(0);
-      await expect(settings.locator("[data-settings-tabs]").getByRole("link", { name: "Desktop" })).toBeVisible();
-      expect(await settingsWindows()).toEqual([{ resizable: false, width: 720 }]);
-      // The main window stayed on its page.
+      await expect(dialog).toBeVisible({ timeout: 60_000 });
+      await expect(dialog.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: "Desktop" })).toBeVisible();
+      // No window of its own, and the main window stayed on its page.
+      expect(await windows()).toBe(before);
       expect(new URL(win.url()).pathname).not.toMatch(/^\/settings/);
+      await expect(win.locator("[data-app-sidebar]")).toBeVisible();
 
       await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
-      await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.getMenuItemById("settings.open")!.click());
-      expect(await settingsWindows()).toHaveLength(1);
+      await expect(dialog).toHaveCount(1);
 
-      // Closing it really closes it; the next ⌘, opens a new one.
-      await settings.close();
-      await expect.poll(settingsWindows, { timeout: 15_000 }).toEqual([]);
+      // Escape closes it.
+      await win.keyboard.press("Escape");
+      await expect(dialog).toHaveCount(0);
     } finally {
       await app.close();
     }

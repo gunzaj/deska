@@ -450,7 +450,7 @@ test.describe("desktop shell", () => {
       await expect(win.locator('[data-connection-summary] [data-command]')).toHaveText("gh auth login");
       const banner = win.locator('[data-connection-state="gh-logged-out"]');
       await expect(banner).toContainText("GitHub CLI isn't logged in");
-      await expect(banner.getByRole("link", { name: "Paste a Token Instead" })).toBeVisible();
+      await expect(banner.getByRole("button", { name: "Paste a Token Instead" })).toBeVisible();
       await expect(win.getByRole("heading", { name: "Paste a Token Instead" })).toBeVisible();
       // The cached data stays up, under the banner: an error is never an empty list.
       await win.goto(`${origin}/issues`);

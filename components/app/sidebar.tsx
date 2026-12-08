@@ -20,9 +20,7 @@ import { useTabs } from "./tabs";
 import { useWatchlist } from "../watch/store";
 import { useDefaultScope } from "./team-scope";
 import { primaryDimension, sprintOn } from "@/lib/client/explorer";
-import { useOpenSettings } from "./settings-window";
-import { settingsHomePath } from "@/lib/client/settings-nav";
-import { uiState } from "@/lib/client/ui-state";
+import { openSettings } from "../settings/store";
 import { GITHUB_SECTIONS, SIDEBAR_SECTIONS, type SidebarSection } from "@/lib/tasks/model";
 import { ColorDot, ProjectDialog } from "../tasks/organize";
 import { sidebarCounts } from "@/lib/tasks/counts";
@@ -274,7 +272,6 @@ export function Sidebar({
   }, [issues, viewer, scope]);
 
   const { tasks, projects, labels } = useTasks();
-  const openSettings = useOpenSettings();
   const { today } = useToday();
   const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
   // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
@@ -509,23 +506,20 @@ export function Sidebar({
         ) : (
           <SyncChip demo={meta.demo} rail={rail} />
         )}
-        <Link
-          href="/settings"
+        <button
+          type="button"
           data-settings-link
-          onClick={(e) => {
+          onClick={() => {
             onNavigate?.();
-            // A modified click opens /settings in a new tab, which redirects there itself.
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            // The desktop app opens its Settings window; a browser goes to the page last open.
-            openSettings(settingsHomePath(uiState().settingsPage));
+            // Over the page that is open, at the page Settings had last.
+            openSettings();
           }}
           title={rail ? "Settings" : undefined}
           className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}
         >
           <Icon name="sliders" size={13} className="text-faint" />
           <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Settings</span>
-        </Link>
+        </button>
       </div>
     </div>
     </RailContext.Provider>

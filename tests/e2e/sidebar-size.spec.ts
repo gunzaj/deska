@@ -98,7 +98,7 @@ test("dragged far left the sidebar is a rail of icons; the button, the command a
     await expect(sidebar(page).getByText("acme/widgets")).toHaveCount(0);
     // A project is a coloured dot, which says nothing on its own: it waits for the full sidebar.
     await expect(nav.getByRole("link", { name: project })).toHaveCount(0);
-    await expect(sidebar(page).getByRole("link", { name: "Settings" })).toBeVisible();
+    await expect(sidebar(page).getByRole("button", { name: "Settings" })).toBeVisible();
     // Nothing is wider than the rail.
     expect(await sidebar(page).evaluate((el) => [...el.querySelectorAll("a, button")].every((x) => x.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1))).toBe(true);
 
