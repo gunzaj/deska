@@ -26,6 +26,7 @@ import { usePresence } from "../ui/presence";
 import { useAutosave, type AutosaveState } from "@/lib/client/autosave";
 import { getTaskDraft, setTaskDraft, settleTaskDraft } from "@/lib/client/task-drafts";
 import { useTasksOnly } from "../app/tasks-only";
+import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 
 /**
  * Side panel for `?task=<id>`, over the right of the content like the issue
@@ -198,7 +199,7 @@ function TaskBody({
   const [desc, setDesc] = useState(() => getTaskDraft(task.id, "description") ?? task.description);
   const [editingDesc, setEditingDesc] = useState(() => desc !== task.description);
   const titleEl = useRef<HTMLTextAreaElement>(null);
-  const descEl = useRef<HTMLTextAreaElement>(null);
+  const descEl = useRef<MarkdownEditorHandle>(null);
   const { tasks, labels, sections, toggleComplete } = useTasks();
   const { today, now, tz } = useToday();
   const tasksOnly = useTasksOnly();
@@ -271,7 +272,7 @@ function TaskBody({
   };
   /** Save and show the rendered text. The editor stays open if the save failed, or if it has the focus again. */
   const closeDesc = async () => {
-    if ((await descSave.flush()) && document.activeElement !== descEl.current) setEditingDesc(false);
+    if ((await descSave.flush()) && !descEl.current?.hasFocus()) setEditingDesc(false);
   };
 
   return (
@@ -325,26 +326,20 @@ function TaskBody({
           <div className="mt-3 pl-[30px]">
             {editingDesc ? (
               <div>
-                <textarea
+                <MarkdownEditor
                   ref={descEl}
-                  aria-label="Description"
+                  label="Description"
                   autoFocus
                   value={desc}
-                  onChange={(e) => typeDesc(e.target.value)}
+                  onChange={typeDesc}
+                  onExit={() => descEl.current?.blur()}
                   // Switching to another app keeps the editor open; the text is saved either way.
                   onBlur={() => void (document.hasFocus() ? closeDesc() : descSave.flush())}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      (e.target as HTMLTextAreaElement).blur();
-                    }
-                  }}
-                  placeholder="Add context, links, acceptance notes… (markdown)"
-                  className="min-h-32 w-full resize-y rounded-lg border border-line bg-surface p-2.5 font-mono text-dsm outline-none focus:border-[var(--focus)]"
+                  placeholder="Add context, links, acceptance notes…"
+                  className="min-h-32 rounded-lg border border-line bg-surface px-2.5 py-2 text-dmd focus-within:border-[var(--focus)]"
                 />
                 <p className="mt-1.5 flex items-center gap-2 text-dxs text-faint">
-                  <span>Markdown · Esc to close</span>
+                  <span title="⌘B bold · ⌘I italic · ⌘U underline · ⌘E code · ⇧⌘X strikethrough · ⇧⌘8 list · ⇧⌘7 numbered · ⇧⌘L checklist · ⇧⌘. quote">GitHub markdown · Esc to close</span>
                   <span role="status" className={`ml-auto ${descSave.status === "failed" ? "text-critical" : ""}`}>
                     {SAVE_HINT[descSave.status]}
                   </span>

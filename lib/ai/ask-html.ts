@@ -1,8 +1,9 @@
 // The answer's HTML for the page (SPEC §4.9 "Untrusted input"): the model's
-// markdown goes through the existing sanitizer, and the only link that stays
+// markdown is rendered with its raw HTML shown as text, goes through the sanitizer, and the only link that stays
 // clickable is https://github.com/… — a #123 reference is one, and the page opens
 // it inside Deska. The model's text is never executed.
-import { renderMarkdownLite, sanitizeHtml } from "../server/issue-detail";
+import { sanitizeHtml } from "../server/issue-detail";
+import { renderMarkdown } from "../markdown/render";
 
 const ANCHOR = /<a\b[^>]*\bhref="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi;
 /** An anchor the sanitizer kept without an href is not a link any more. */
@@ -21,7 +22,7 @@ const MEDIA_TAG = /<\s*\/?\s*(video|audio|picture|source|track)\b[^>]*>/gi;
 
 /** Markdown → HTML with only `https://github.com/…` links clickable and no media (SPEC §4.9). */
 export function answerHtml(markdown: string, repo?: string): string {
-  return sanitizeHtml(renderMarkdownLite(markdown, repo))
+  return sanitizeHtml(renderMarkdown(markdown, repo, { html: "escape" }))
     .replace(MEDIA_BLOCK, "")
     .replace(MEDIA_TAG, "")
     .replace(IMG, (tag: string) => ALT.exec(tag)?.[1] ?? "")

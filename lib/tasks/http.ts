@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { linkRepo } from "@/lib/settings";
-import { renderMarkdownLite, sanitizeHtml } from "@/lib/server/issue-detail";
+import { sanitizeHtml } from "@/lib/server/issue-detail";
+import { renderMarkdown } from "@/lib/markdown/render";
 import { getStore } from "@/lib/store";
 import type { ReadModel } from "@/lib/sync/read-model";
 import type { Task, TaskComment } from "./model";
@@ -36,7 +37,7 @@ export async function resolver(): Promise<Resolve> {
 /** A task plus its rendered description, for the panel. */
 export async function withHtml(task: Task) {
   const repo = await linkRepo();
-  return { task, descriptionHtml: task.description ? sanitizeHtml(renderMarkdownLite(task.description, repo)) : "" };
+  return { task, descriptionHtml: task.description ? sanitizeHtml(renderMarkdown(task.description, repo)) : "" };
 }
 
 export async function fail(r: Extract<Result<unknown>, { ok: false }>) {
@@ -48,5 +49,5 @@ export async function fail(r: Extract<Result<unknown>, { ok: false }>) {
 /** A comment plus its rendered markdown. */
 export const withBodyHtml = async (c: TaskComment) => {
   const repo = await linkRepo();
-  return { ...c, bodyHtml: sanitizeHtml(renderMarkdownLite(c.body, repo)) };
+  return { ...c, bodyHtml: sanitizeHtml(renderMarkdown(c.body, repo)) };
 };
