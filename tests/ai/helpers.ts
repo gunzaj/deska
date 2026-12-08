@@ -33,6 +33,8 @@ export type FakeClaude = {
   withoutFlag(flag: string): void;
   /** Sleep this long before answering. */
   slow(ms: number): void;
+  /** What `claude auth status --json` prints and its exit code. Without it, the fake has no `auth` command, like an older CLI. */
+  auth(status: unknown, exit?: number): void;
   cleanup(): void;
 };
 
@@ -45,6 +47,12 @@ const fs = require("fs");
 const dir = ${JSON.stringify(dir)};
 const args = process.argv.slice(2);
 if (args.includes("--help")) { process.stdout.write(fs.readFileSync(dir + "/help.txt", "utf8")); process.exit(0); }
+if (args[0] === "auth") {
+  if (!fs.existsSync(dir + "/auth.json")) { process.stderr.write("error: unknown command 'auth'"); process.exit(1); }
+  const a = JSON.parse(fs.readFileSync(dir + "/auth.json", "utf8"));
+  process.stdout.write(typeof a.status === "string" ? a.status : JSON.stringify(a.status));
+  process.exit(a.exit);
+}
 let stdin = "";
 process.stdin.on("data", (d) => (stdin += d));
 process.stdin.on("end", () => {
@@ -67,6 +75,7 @@ process.stdin.on("end", () => {
     reply: (...outputs) => writeFileSync(path.join(dir, "outputs.json"), JSON.stringify(outputs)),
     withoutFlag: (flag) => writeFileSync(path.join(dir, "help.txt"), HELP_TEXT.split("\n").filter((l) => !l.includes(flag)).join("\n")),
     slow: (ms) => writeFileSync(path.join(dir, "delay"), String(ms)),
+    auth: (status, exit = 0) => writeFileSync(path.join(dir, "auth.json"), JSON.stringify({ status, exit })),
     cleanup: () => rmSync(dir, { recursive: true, force: true }),
   };
 }

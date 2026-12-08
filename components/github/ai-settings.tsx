@@ -6,6 +6,7 @@
 import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { AiKeyStatus } from "../../desktop/bridge";
+import { claudeLoginState, type ClaudeLogin } from "@/lib/ai/claude-login";
 import {
   AI_EFFORTS,
   AI_PROVIDERS,
@@ -29,11 +30,35 @@ type View = {
   hasKey: boolean;
   hasTranscribeKey: boolean;
   verified: boolean;
-  claude: { found: boolean; effort: boolean };
+  claude: { found: boolean; effort: boolean; login: ClaudeLogin | null };
   features: { id: string; name: string; sends: string; milestone: string }[];
   neverSent: string;
   destinations: Record<"claude-code" | "openai", string>;
 };
+
+/** A sign-in end date, as in "6 January 2027". */
+const loginDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+
+/** The Claude Code CLI's sign-in (SPEC §4.9): signed out, ended, ending within a week, or fine. */
+function ClaudeLoginNotice({ login }: { login: ClaudeLogin | null }) {
+  const state = claudeLoginState(login);
+  if (!login || !state) return null;
+  const renew = <code className="font-mono">claude auth login</code>;
+  if (state === "ok")
+    return (
+      <p className="text-dxs text-faint" data-claude-login="ok">
+        {login.expiresAt ? `Claude Code is signed in until ${loginDate(login.expiresAt)}.` : "Claude Code is signed in."}
+      </p>
+    );
+  const critical = state !== "expiring";
+  return (
+    <p role={critical ? "alert" : "status"} className={`text-dsm font-medium ${critical ? "text-critical" : "text-warning"}`} data-claude-login={state}>
+      {state === "signed-out" && <>Claude Code is not signed in. Run {renew} in a terminal, then Test connection.</>}
+      {state === "expired" && login.expiresAt && <>Claude Code&rsquo;s sign-in ended on {loginDate(login.expiresAt)}. Run {renew} in a terminal, then Test connection.</>}
+      {state === "expiring" && login.expiresAt && <>Claude Code&rsquo;s sign-in ends on {loginDate(login.expiresAt)}, and AI assist stops working then. Run {renew} in a terminal before that to renew it.</>}
+    </p>
+  );
+}
 
 const PROVIDER_LABEL: Record<AiProvider, string> = { off: "Off", "claude-code": "Claude Code (your own Claude login)", openai: "OpenAI-compatible endpoint" };
 const TRANSCRIBE_LABEL: Record<TranscribeApi, string> = { openai: "OpenAI-compatible endpoint", local: "Local dictation app" };
@@ -224,6 +249,7 @@ export function AiSettingsSection() {
         </select>
         {provider !== "off" && view && <p className="text-dxs text-faint">{view.destinations[provider]}</p>}
         {isClaude && <p className="text-dxs text-faint">Needs the Claude Code CLI (claude) installed and signed in; the Claude desktop app alone is not enough. Deska stores no Anthropic key.</p>}
+        {isClaude && view?.settings.provider === "claude-code" && <ClaudeLoginNotice login={view.claude.login} />}
       </div>
 
       {provider !== "off" && (

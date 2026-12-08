@@ -8,6 +8,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { redactSecrets } from "../redact";
+import type { ClaudeLogin } from "./claude-login";
 import { findOnPath, loginPath } from "./path";
 import type { AiFailure } from "./types";
 
@@ -85,7 +86,12 @@ function run(file: string, args: string[], stdin: string, o: { cwd: string; time
   });
 }
 
-const LOGIN_HINT = /not logged in|please run \/login|\/login|invalid api key|authentication|unauthori[sz]ed|oauth token|credit balance/i;
+// "authenticat" covers both "authentication" and "Failed to authenticate", which
+// is what the CLI prints when its sign-in has ended and can't be renewed.
+const LOGIN_HINT = /not logged in|\/login|auth login|invalid api key|authenticat|unauthori[sz]ed|oauth token|credit balance|cannot be renewed/i;
+
+/** What Deska tells the user when Claude Code is not signed in, or its sign-in ended. */
+export const NOT_SIGNED_IN = "Claude Code is not signed in, or its sign-in has ended. Run `claude auth login` in a terminal, then try again.";
 
 const short = (s: string) => redactSecrets(s.replace(/\s+/g, " ").trim()).slice(0, 300);
 
@@ -133,6 +139,35 @@ export async function checkClaudeCli(): Promise<{ ok: true; file: string } | ({ 
   return { ok: true, file };
 }
 
+/**
+ * The CLI's own sign-in, from `claude auth status --json`: whether it is signed
+ * in and when that sign-in ends. Only those two fields are read; the account's
+ * email and organization stay here. Null when the CLI is missing, has no
+ * `auth status`, or prints something unreadable: Settings then says nothing.
+ */
+export async function claudeLogin(): Promise<ClaudeLogin | null> {
+  const file = findOnPath("claude");
+  if (!file) return null;
+  const cwd = await mkdtemp(path.join(os.tmpdir(), "deska-ai-"));
+  try {
+    // Signed out exits non-zero on some versions and still prints the JSON.
+    const out = await run(file, ["auth", "status", "--json"], "", { cwd, timeoutMs: 15_000, env: claudeEnv() });
+    let json: unknown;
+    try {
+      json = JSON.parse(out.stdout);
+    } catch {
+      return null;
+    }
+    if (!json || typeof json !== "object" || Array.isArray(json)) return null;
+    const { loggedIn, loginExpiresAt } = json as { loggedIn?: unknown; loginExpiresAt?: unknown };
+    if (typeof loggedIn !== "boolean") return null;
+    const ends = typeof loginExpiresAt === "string" ? Date.parse(loginExpiresAt) : NaN;
+    return { loggedIn, expiresAt: Number.isFinite(ends) ? new Date(ends).toISOString() : null };
+  } finally {
+    await rm(cwd, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
 export type ProviderTimings = { durationMs: number | null; apiMs: number | null };
 
 export type ModelAnswer = { ok: true; output: unknown; costUsd: number | null; timings: ProviderTimings } | ({ ok: false } & AiFailure);
@@ -163,7 +198,7 @@ export async function callClaude(o: { model: string; effort?: string; system: st
     const text = typeof json?.result === "string" ? json.result : "";
     if (!json || json.is_error === true || !out.ok) {
       const detail = `${text} ${out.stderr}`;
-      if (LOGIN_HINT.test(detail)) return { ok: false, code: "not-logged-in", message: "Claude Code is not signed in. Run `claude` in a terminal and use /login, then try again." };
+      if (LOGIN_HINT.test(detail)) return { ok: false, code: "not-logged-in", message: NOT_SIGNED_IN };
       return { ok: false, code: "failed", message: `Claude Code failed: ${short(detail) || (out.ok ? "no output" : short(out.message))}` };
     }
     if (json.structured_output === undefined || json.structured_output === null) return { ok: false, code: "invalid-output", message: "Claude Code returned no structured output." };
