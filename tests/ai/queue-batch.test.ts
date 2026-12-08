@@ -1,4 +1,4 @@
-// "Suggest for this queue" (SPEC §4.9): one batch takes at most what the route
+// "Suggest for This Queue" (SPEC §4.9): one batch takes at most what the route
 // accepts. A longer queue used to be sent whole and refused.
 import { describe, expect, it } from "vitest";
 import { QUEUE_MAX, queueBatch } from "@/components/triage/queue-ai";

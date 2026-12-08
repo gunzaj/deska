@@ -4,6 +4,7 @@
 // org project (onboarding step 2 and Settings), then map project fields to
 // Status, Priority, Sprint and dimensions. Fields are shown by their current
 // GitHub names; what is stored is their IDs.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useMemo, useState, type FormEvent } from "react";
 import type { OrgProject } from "@/lib/github/projects";
 import type { SetupField, SetupState } from "@/lib/server/project-setup";
@@ -19,7 +20,7 @@ const secondary = buttonClass("outline", "md");
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
   return body as T;
 }
 
@@ -101,7 +102,7 @@ export function MappingForm({
       await onSave(m);
       setSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemText(err));
     } finally {
       setBusy(false);
     }
@@ -222,7 +223,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
       else setNumber(null);
     } catch (err) {
       setProjects(null);
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemText(err));
     } finally {
       setBusy(false);
     }
@@ -237,7 +238,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
       const r = await api<{ project: { title: string }; fields: SetupField[]; suggestion: FieldMapping }>(`/api/settings/project/preview?${q}`);
       setPreview({ fields: r.fields, suggestion: r.suggestion, title: r.project.title });
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+      setError(problemText(err));
     }
   }
 
@@ -254,7 +255,7 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
         </label>
         <button type="submit" disabled={busy || !repoOk} className={secondary}>
           <Icon name="search" size={13} />
-          {busy ? "Looking…" : "Find projects"}
+          {busy ? "Looking…" : "Find Projects"}
         </button>
       </form>
 

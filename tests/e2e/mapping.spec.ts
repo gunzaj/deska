@@ -20,7 +20,7 @@ test("Settings shows the project and the suggested mapping by field ID, with dim
   await page.getByRole("radio", { name: "First option is the highest priority" }).check();
   await expect(page.locator("[data-priority-preview]")).toContainText("Low › Medium › High");
   // No token on this server: no project discovery, and no missing fields.
-  await expect(page.getByRole("button", { name: "Change project…" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change Project…" })).toHaveCount(0);
   await expect(page.locator("[data-missing-field]")).toHaveCount(0);
   await context.close();
 });

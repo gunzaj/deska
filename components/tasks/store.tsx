@@ -1,5 +1,6 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
 import { fetchPreloaded } from "@/lib/client/preload";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
@@ -11,7 +12,7 @@ import { useToast } from "../ui/toast";
 import { btn } from "../ui/popover";
 
 /** What quick add opens with: the issue it came from, the view's project or date (§12.4). */
-export type ComposePrefill = { links?: number[]; meetings?: MeetingRef[]; projectId?: string | null; sectionId?: string | null; dueDate?: string | null; parentId?: string | null };
+export type ComposePrefill = { /** The line to start from: text dropped on Inbox (DESIGN-PASS-2 §6). */ text?: string; links?: number[]; meetings?: MeetingRef[]; projectId?: string | null; sectionId?: string | null; dueDate?: string | null; dueTime?: string | null; parentId?: string | null };
 
 export type CreateInput = Partial<CreateTaskInput> & { title: string };
 
@@ -46,9 +47,14 @@ type TasksCtx = {
   createLabel: (name: string, color: string, onError?: (message: string) => void) => Promise<TaskLabel | null>;
   updateLabel: (id: string, patch: Partial<Omit<TaskLabel, "id">>, onError?: (message: string) => void) => Promise<boolean>;
   deleteLabel: (id: string) => Promise<boolean>;
-  /** Both are stable; the compose dialog's own state is in `useComposeState` so opening it re-renders no task list. */
+  /**
+   * Both are stable; the compose dialog's own state is in `useComposeState` so opening it re-renders no task list.
+   * With no prefill it starts from what the page on screen says a new task there has (`useComposeDefaults`).
+   */
   openCompose: (prefill?: ComposePrefill) => void;
   closeCompose: () => void;
+  /** Where the page keeps what a new task made on it starts with. Read by `openCompose`, written by `useComposeDefaults`. */
+  composeDefaults: { current: ComposePrefill | null };
 };
 
 /** The compose dialog's state: only the dialog reads it (v5 3.10). */
@@ -67,6 +73,22 @@ export function useTasks(): TasksCtx {
   const c = useContext(Ctx);
   if (!c) throw new Error("useTasks outside TasksProvider");
   return c;
+}
+
+/**
+ * What a new task made on this page starts with (its project, today's date).
+ * Quick Add opened with no prefill of its own reads it: the New button, `Q` and ⌘N.
+ */
+export function useComposeDefaults(prefill: ComposePrefill): void {
+  const { composeDefaults } = useTasks();
+  const key = JSON.stringify(prefill);
+  useEffect(() => {
+    const mine = JSON.parse(key) as ComposePrefill;
+    composeDefaults.current = mine;
+    return () => {
+      if (composeDefaults.current === mine) composeDefaults.current = null;
+    };
+  }, [key, composeDefaults]);
 }
 
 const REFRESH_MS = 60_000;
@@ -99,7 +121,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [composeOpen, setComposeOpen] = useState(false);
   const [composePrefill, setComposePrefill] = useState<ComposePrefill>({});
   const [confirmParent, setConfirmParent] = useState<{ task: Task; open: number } | null>(null);
-  const { toast } = useToast();
+  const { toast, retract } = useToast();
   const lastLoad = useRef(0);
   // Latest committed list, so callbacks stay stable and never act on a stale closure.
   const tasksRef = useRef(tasks);
@@ -140,7 +162,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       setLoadError(null);
     } catch (e) {
       if (seq !== loadSeq.current) return;
-      const message = e instanceof Error ? e.message : String(e);
+      const message = problemText(e);
       // Before anything loaded, the list itself shows the failure; after that, a
       // failed refresh keeps the tasks on screen and reports it in the banner.
       if (loadedRef.current) setError(`Could not load tasks: ${message}`);
@@ -194,7 +216,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         return (await res.json()) as T;
       } catch (e) {
         // A dialog that shows the failure itself passes `onError`: the banner sits behind it.
-        const message = e instanceof Error ? e.message : String(e);
+        const message = problemText(e);
         if (onError) onError(message);
         else setError(`Could not ${what}: ${message}`);
         return null;
@@ -336,25 +358,49 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       // Completing a recurring task reopens its done sub-tasks for the next
       // occurrence; Undo must close them again.
       const reopenedChildren = task.recurrence && task.dueDate ? tasksRef.current.filter((t) => t.parentId === task.id && t.completedAt).map((t) => t.id) : [];
-      const res = await update(task.id, cascade === undefined ? { completed: true } : { completed: true, cascade });
-      if (!res) return;
       const recurring = Boolean(task.recurrence && task.dueDate);
+      const patch = cascade === undefined ? { completed: true } : { completed: true, cascade };
+      if (!recurring) {
+        // A plain task is done on the click (DESIGN-PASS-2 §8.2): the list
+        // changes, the save starts and Undo is offered, all at once. Undo waits
+        // for that save; if the save fails, the offer is taken back.
+        let saving: ReturnType<typeof update> | null = null;
+        const offered = toast({
+          message: `Completed “${task.title}”`,
+          action: {
+            label: "Undo",
+            name: "Complete Task",
+            // A plain task can be completed again; a cascade asked a question.
+            ...(cascade === undefined ? { redo: () => void update(task.id, { completed: true }) } : {}),
+            run: async () => {
+              await saving;
+              await update(task.id, { completed: false });
+              for (const id of closedChildren) await update(id, { completed: false });
+            },
+          },
+        });
+        saving = update(task.id, patch);
+        if (!(await saving)) retract(offered);
+        return;
+      }
+      // A repeating task moves on, and only the server knows to which date.
+      const res = await update(task.id, patch);
+      if (!res) return;
       // An occurrence another tab had already logged didn't move: nothing to undo.
-      if (recurring && res.task.dueDate === task.dueDate) return;
+      if (res.task.dueDate === task.dueDate) return;
       toast({
-        message: recurring ? `Completed “${task.title}”, next on ${res.task.dueDate}` : `Completed “${task.title}”`,
+        message: `Completed “${task.title}”, next on ${res.task.dueDate}`,
         action: {
           label: "Undo",
+          name: "Complete Task",
           run: async () => {
-            if (recurring) {
-              if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
-            } else await update(task.id, { completed: false });
+            if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
             for (const id of closedChildren) await update(id, { completed: false });
           },
         },
       });
     },
-    [update, toast],
+    [update, toast, retract],
   );
 
   const toggleComplete = useCallback(
@@ -391,7 +437,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const ok = await send<{ ok: true }>(`/api/tasks/${id}`, { method: "DELETE" }, "delete task");
       // Put back only what was removed, keeping anything that changed meanwhile.
       if (!ok) setTasks((prev) => [...prev, ...gone.filter((g) => !prev.some((t) => t.id === g.id))]);
-      else toast({ message: `Deleted “${title}”`, action: { label: "Undo", run: () => void restore(id) } });
+      else toast({ message: `Deleted “${title}”`, action: { label: "Undo", name: "Delete Task", run: () => void restore(id) } });
       return Boolean(ok);
     },
     [send, toast, restore],
@@ -479,8 +525,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     [send],
   );
 
+  const composeDefaults = useRef<ComposePrefill | null>(null);
   const openCompose = useCallback((prefill?: ComposePrefill) => {
-    setComposePrefill(prefill ?? {});
+    setComposePrefill(prefill ?? composeDefaults.current ?? {});
     setComposeOpen(true);
   }, []);
   const closeCompose = useCallback(() => setComposeOpen(false), []);
@@ -511,6 +558,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       deleteLabel,
       openCompose,
       closeCompose,
+      composeDefaults,
     }),
     [tasks, projects, labels, sections, loaded, loadError, error, clearError, create, update, toggleComplete, remove, reload, createProject, updateProject, createSection, updateSection, deleteSection, createLabel, updateLabel, deleteLabel, openCompose, closeCompose],
   );
@@ -525,7 +573,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={value}>
       <ComposeContext.Provider value={composeValue}>
       {children}
-      <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete task" width={420}>
+      <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete Task" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">Complete its sub-tasks too?</p>
           <p className="mt-1 text-muted">
@@ -533,10 +581,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           </p>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => finish(false)} className={btn.outline}>
-              Only this task
+              Only This Task
             </button>
             <button type="button" autoFocus onClick={() => finish(true)} className={btn.primary}>
-              Complete all
+              Complete All
             </button>
           </div>
         </div>

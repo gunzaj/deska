@@ -4,6 +4,7 @@
 // write and a build that allows writes, turns GitHub edits on. Off by default and
 // after every token change. Turning it on asks GitHub first (read-only queries),
 // so it can never be on for a token GitHub would refuse.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useEffect, useState } from "react";
 import { useAppData } from "../app/provider";
 import { useConnection } from "../app/connection";
@@ -21,7 +22,7 @@ type Gate = {
 async function load(): Promise<Gate> {
   const res = await fetch("/api/settings/writes", { cache: "no-store" });
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
   return (body as { writes: Gate }).writes;
 }
 
@@ -33,7 +34,7 @@ export function WritesSettings() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    load().then(setGate, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    load().then(setGate, (e: unknown) => setError(problemText(e)));
   }, []);
 
   async function toggle(on: boolean) {
@@ -42,12 +43,12 @@ export function WritesSettings() {
     try {
       const res = await fetch("/api/settings/writes", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ on }) });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+      if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
       setGate((body as { writes: Gate }).writes);
       // The payload's writeMode changed: edit controls follow on the next load.
       await Promise.all([refresh(), recheck()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
     } finally {
       setSaving(false);
     }

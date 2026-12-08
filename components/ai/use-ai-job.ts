@@ -4,6 +4,7 @@
 // every 800 ms, cancel it. Every AI surface used to carry its own copy of this
 // loop and the copies drifted — a poll answer in flight could put a cancelled
 // job back on screen. Here one generation counter decides what may still apply.
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useRef, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { goneJob, readJobPoll, type JobPoll } from "@/lib/client/ai-poll";
@@ -82,7 +83,7 @@ export function useAiJob(onEnd?: (job: Job) => void): AiJob {
         if (next.state === "queued" || next.state === "running") setJob(next);
         else settle(next);
       } catch (e) {
-        if (my === gen.current) setError(e instanceof Error ? e.message : String(e));
+        if (my === gen.current) setError(problemText(e));
       } finally {
         if (my === gen.current) setBusy(false);
       }

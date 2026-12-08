@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 
-/** The dialog behind "Save view", "Duplicate" and "Rename". */
+/** The dialog behind "Save View", "Duplicate" and "Rename". */
 export function SaveViewDialog({
   open,
   onClose,
@@ -51,7 +51,7 @@ export function SaveViewDialog({
             Cancel
           </button>
           <button type="submit" disabled={busy || !name.trim()} className={btn.primary}>
-            {busy ? "Saving…" : "Save view"}
+            {busy ? "Saving…" : "Save View"}
           </button>
         </div>
       </form>

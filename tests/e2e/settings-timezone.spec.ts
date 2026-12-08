@@ -16,7 +16,9 @@ test("the time zone lives in Settings and survives a reload", async ({ browser }
   await zone.selectOption("Europe/Prague");
   await saved;
   await page.reload();
+  await page.goto("/settings/general");
   await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Prague");
+  await page.getByRole("button", { name: "Close Settings" }).click();
 
   await page.getByRole("button", { name: /Notifications/ }).click();
   const bell = page.getByRole("dialog").filter({ hasText: "Notifications" });

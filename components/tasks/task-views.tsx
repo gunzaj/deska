@@ -1,6 +1,6 @@
 "use client";
 
-// "Save view" on Tasks (item 12): a name and the task filters a saved view
+// "Save View" on Tasks (item 12): a name and the task filters a saved view
 // keeps — project (any, Inbox, or one), label, priority and due window. The view
 // is stored locally; opening it renders the Tasks list with those filters.
 import { useRouter } from "next/navigation";
@@ -69,7 +69,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
   };
 
   return (
-    <Dialog open={open} onClose={close} label="Save view" width={460}>
+    <Dialog open={open} onClose={close} label="Save View" width={460}>
       {open && (
         <form
           className="space-y-3 p-4"
@@ -79,7 +79,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
             if (!busy && name.trim()) void save();
           }}
         >
-          <p className="text-dmd font-semibold">Save view</p>
+          <p className="text-dmd font-semibold">Save View</p>
           <p className="text-dxs text-faint">Keep the task filters you use most in the Tasks section of the sidebar.</p>
           {error && (
             <p role="alert" className="text-dsm font-medium text-critical">
@@ -154,7 +154,7 @@ export function SaveTaskViewDialog({ open, onClose }: { open: boolean; onClose: 
             </button>
             <button type="submit" disabled={busy || !name.trim()} className={btn.outline} data-save-task-view-submit>
               <Icon name="check" size={13} />
-              {busy ? "Saving…" : "Save view"}
+              {busy ? "Saving…" : "Save View"}
             </button>
           </div>
         </form>

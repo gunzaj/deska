@@ -1,12 +1,14 @@
-// Home (HOME-SPEC §3–§5): every tile equals the count its page shows, the tabs
+// Home (SPEC §4.10): the summary line says each fact once and equals the count its page shows, the tabs
 // hold what their pages hold, and each GitHub part goes away when its data does.
 import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { decodeState, runExplorer } from "@/lib/client/explorer";
 import {
   ATTENTION_ROWS,
-  tileNumber,
-  tweenValue,
+  firstName,
+  greetingLine,
+  SUMMARY_NOTHING,
+  summaryIsQuiet,
   CHANGE_ROWS,
   EPIC_ROWS,
   greeting,
@@ -14,16 +16,16 @@ import {
   longDate,
   mySprintHref,
   RISK_ROWS,
+  sprintFill,
   sprintSegments,
   TAB_ROWS,
   TRIAGE_NEW_ROWS,
   type HomeInput,
   type HomeModel,
   type HomeSprint,
-  type HomeTileId,
+  type HomeSummaryId,
 } from "@/lib/client/home";
 import { hydrate } from "@/lib/client/hydrate";
-import { OPEN } from "@/lib/client/presets";
 import { sprintStats } from "@/lib/client/sprint";
 import { validDefault } from "@/lib/client/team-scope";
 import { queueRows, triageTabs } from "@/lib/client/triage-queues";
@@ -89,7 +91,9 @@ const task = (over: Partial<Task> = {}): Task => ({
 });
 
 const model = (data: ClientData, over: Partial<HomeInput> = {}): HomeModel => homeModel({ data, tasks: [], projects: [], today: TODAY, scope: null, tasksOnly: false, ...over });
-const tile = (m: HomeModel, id: HomeTileId) => m.tiles.find((t) => t.id === id);
+const part = (m: HomeModel, id: HomeSummaryId) => m.summary.find((p) => p.id === id);
+/** The summary line as it reads, without the date in front. */
+const line = (m: HomeModel) => [...(summaryIsQuiet(m.summary) ? [SUMMARY_NOTHING] : []), ...m.summary.map((p) => p.text)].join(" · ");
 const tabOf = (m: HomeModel, id: string) => m.tabs.find((t) => t.id === id);
 const current = (m: HomeModel) => m.sprint as Extract<HomeSprint, { kind: "current" }>;
 const change = (over: Partial<FieldChange>): FieldChange => ({ issueNodeId: "I_100", field: "status", oldValue: "a0000001", newValue: "a0000002", observedAt: "2026-10-12T08:00:00Z", source: "sync", ...over }) as FieldChange;
@@ -100,89 +104,97 @@ describe("header", () => {
     expect(longDate(TODAY)).toBe("Monday 12 October");
   });
 
-  it("says when the sprint ends and how many issues need triage, and leaves out what does not apply", async () => {
-    const data = await client();
+  it("greets by first name, and not at all when the name is unknown", () => {
+    expect(greetingLine("08:30", "Alice Example")).toBe("Good morning, Alice");
+    expect(greetingLine("19:00", "  bob  ")).toBe("Good evening, bob");
+    expect(greetingLine("08:30", null)).toBeNull();
+    expect(greetingLine("08:30", "   ")).toBeNull();
+    expect(firstName(undefined)).toBeNull();
+  });
+});
+
+describe("the summary line says each fact once, and each count is what its page shows", () => {
+  it("reads: due today · overdue · to triage · the sprint", async () => {
     // Fixture: #102 has no Priority and no Team, so it needs triage.
-    expect(model(data).context).toBe("Sprint 23 ends in 18 days · 1 issue needs triage");
-    const triaged = { ...data, issues: data.issues.filter((i) => i.number !== 102) };
-    expect(model(triaged).context).toBe("Sprint 23 ends in 18 days");
-    expect(model(triaged, { today: "2026-11-15" }).context).toBe("");
+    const tasks = [task({ dueDate: TODAY }), task({ dueDate: TODAY }), task({ dueDate: "2026-10-10" })];
+    const m = model(await client(), { tasks });
+    expect(line(m)).toBe("2 due today · 1 overdue · 1 to triage · Sprint 23: 0 of 1 done, 18 days left");
+    expect(m.summary.map((p) => [p.id, p.href])).toEqual([
+      ["due", "/tasks/today"],
+      ["overdue", "/tasks/today"],
+      ["triage", "/triage"],
+      ["sprint", `/releases/${SPRINT}`],
+    ]);
+    // Overdue is the one coloured part.
+    expect(m.summary.filter((p) => p.critical).map((p) => p.id)).toEqual(["overdue"]);
   });
-});
 
-describe("a tile's number is drawn as it changes", () => {
-  it("finds the number in a value, and counts between two of them", () => {
-    expect(tileNumber("2")).toEqual({ prefix: "", n: 2, suffix: "" });
-    expect(tileNumber("50%")).toEqual({ prefix: "", n: 50, suffix: "%" });
-    expect(tileNumber("—")).toBeNull();
-    expect(tweenValue("2", "10", 0)).toBe("2");
-    expect(tweenValue("2", "10", 0.5)).toBe("6");
-    expect(tweenValue("2", "10", 1)).toBe("10");
-    expect(tweenValue("50%", "70%", 0.5)).toBe("60%");
-    // Not a number on one side: swap, never invent one.
-    expect(tweenValue("—", "10", 0.5)).toBe("10");
-  });
-});
-
-describe("tiles equal what their page shows", () => {
-  it("Tasks due today is the Today count (sidebar and Dock badge), with the overdue ones called out", async () => {
+  it("due today and overdue add up to the Today count (sidebar and Dock badge)", async () => {
     const tasks = [task({ dueDate: TODAY }), task({ dueDate: "2026-10-10" }), task({ dueDate: "2026-10-13" }), task({ dueDate: TODAY, completedAt: "2026-10-12T09:00:00Z" }), task({ dueDate: TODAY, projectId: "arch" }), task({ dueDate: TODAY, parentId: "t1" })];
     const projects = [{ id: "arch", archived: true }];
     const m = model(await client(), { tasks, projects });
-    expect(tile(m, "due")).toMatchObject({ value: String(dueCount(tasks, projects, TODAY)), sub: "1 overdue", critical: true, href: "/tasks/today" });
-    expect(tile(m, "due")!.value).toBe("3");
-    // The Today tab lists the same tasks the tile counts.
+    expect([part(m, "due")!.text, part(m, "overdue")!.text]).toEqual(["2 due today", "1 overdue"]);
+    expect(dueCount(tasks, projects, TODAY)).toBe(3);
+    // The Today tab lists the same tasks the line counts.
     expect(tabOf(m, "today")!.count).toBe(3);
-    expect(tile(model(await client(), { tasks: [task({ dueDate: TODAY })] }), "due")).toMatchObject({ value: "1", sub: "Nothing overdue", critical: false });
   });
 
-  it("My open issues is the My issues list, with those in the current sprint", async () => {
-    const data = await client((b) => [issue(b, 201, { releaseId: null }), issue(b, 202, { state: "closed" }), issue(b, 203, { assignees: ["bob"] }), issue(b, 204, { assignees: ["Alice"] })]);
-    const m = model(data);
-    const page = runExplorer(data.issues, [{ field: "assignee", op: "in", values: ["me"] }, OPEN], [], data.meta);
-    expect(tile(m, "mine")).toMatchObject({ value: String(page.length), sub: "2 in Sprint 23", href: "/my" });
-    expect(page.map((i) => i.number).sort()).toEqual([100, 201, 204]);
+  it("a zero count is left out, not shown as 0", async () => {
+    const data = await client();
+    const triaged = { ...data, issues: data.issues.filter((i) => i.number !== 102) };
+    const m = model(triaged, { tasks: [task({ dueDate: TODAY })] });
+    expect(m.summary.map((p) => p.id)).toEqual(["due", "sprint"]);
+    // No "0 overdue", no "0 to triage": only the sprint's own progress may say 0.
+    expect(line(m)).toBe("1 due today · Sprint 23: 0 of 1 done, 18 days left");
+    expect(model(triaged, { tasks: [task({ dueDate: "2026-10-01" })] }).summary.map((p) => p.id)).toEqual(["overdue", "sprint"]);
   });
 
-  it("Needs triage is the Needs triage queue, without snoozed issues, with New this week below", async () => {
+  it("with every count at zero the line reads Nothing due today", async () => {
+    const data = await client();
+    const triaged = { ...data, issues: data.issues.filter((i) => i.number !== 102) };
+    // No sprint in progress on this day either: the line is those words alone.
+    const quiet = model(triaged, { today: "2026-11-15" });
+    expect(quiet.summary).toEqual([]);
+    expect(line(quiet)).toBe("Nothing due today");
+    // A sprint in progress is not a count of things to do: the words stay, the sprint follows.
+    expect(line(model(triaged))).toBe("Nothing due today · Sprint 23: 0 of 1 done, 18 days left");
+    // A triage queue alone is something to do.
+    expect(line(model(data, { today: "2026-11-15" }))).toBe("1 to triage");
+  });
+
+  it("to triage is the Needs triage queue, without snoozed issues", async () => {
     const data = await client((b) => [issue(b, 301, { priorityId: null, priorityName: null, priorityRank: null, createdAt: "2026-10-10T00:00:00Z" }), issue(b, 302, { createdAt: "2026-10-11T00:00:00Z" })]);
     const queues = triageTabs(data.meta);
     const snoozes = new Map([["I_301", "2026-10-20"]]);
-    const m = model(data);
-    expect(tile(m, "triage")).toMatchObject({ value: String(queueRows(queues[0]!, data, new Map(), null).length), sub: `${queueRows(queues[1]!, data, new Map(), null).length} new this week`, href: "/triage" });
-    expect(tile(m, "triage")).toMatchObject({ value: "2", sub: "2 new this week", critical: true, good: false });
-    expect(tile(model(data, { snoozes }), "triage")).toMatchObject({ value: "1", sub: "1 new this week" });
+    expect(part(model(data), "triage")).toEqual({ id: "triage", text: `${queueRows(queues[0]!, data, new Map(), null).length} to triage`, href: "/triage" });
+    expect(part(model(data), "triage")!.text).toBe("2 to triage");
+    expect(part(model(data, { snoozes }), "triage")!.text).toBe("1 to triage");
   });
 
-  it("Watching is the watchlist's unseen count", async () => {
-    const data = await client();
-    expect(tile(model(data), "watching")).toMatchObject({ value: "0", sub: "Nothing new", good: true, href: "/watching" });
-    expect(tile(model(data, { watch: { unseen: 2, changes: {} } }), "watching")).toMatchObject({ value: "2", sub: "Unseen changes" });
-  });
-
-  it("the sprint tile is the sprint page's done %, X / Y and days left", async () => {
+  it("the sprint part is the sprint page's done of counted and days left", async () => {
     const data = await client((b) => [issue(b, 401, { state: "closed", stateReason: "completed" }), issue(b, 402, { state: "closed", stateReason: "not_planned" }), issue(b, 403)]);
     const stats = sprintStats(data.issues.filter((i) => i.releaseId === SPRINT), data.meta);
-    expect(tile(model(data), "sprint")).toEqual({ id: "sprint", label: "Sprint 23", value: `${stats.pct}%`, sub: `${stats.done} / ${stats.counted} done · 18 days left`, href: `/releases/${SPRINT}` });
+    expect(part(model(data), "sprint")).toEqual({ id: "sprint", text: `Sprint 23: ${stats.done} of ${stats.counted} done, 18 days left`, href: `/releases/${SPRINT}` });
     expect([stats.done, stats.counted, stats.pct]).toEqual([1, 3, 33]);
   });
 
-  it("the sprint tile and panel follow the default team scope, and say so", async () => {
+  it("the sprint part and panel follow the default team scope, and the panel says so", async () => {
     const data = await client((b, d) => {
       const checkout = { [d.meta.dimensions[0]!.id]: { id: CHECKOUT, name: "Checkout 🛒", rank: 1 } };
       return [issue(b, 501, { dims: checkout }), issue(b, 502, { dims: checkout, state: "closed", stateReason: "completed" }), issue(b, 503, { state: "closed", stateReason: "completed" })];
     });
     const scope = validDefault(CHECKOUT, data.meta);
     const m = model(data, { scope });
-    expect(tile(m, "sprint")).toMatchObject({ value: "50%", sub: "1 / 2 done · 18 days left" });
+    expect(part(m, "sprint")!.text).toBe("Sprint 23: 1 of 2 done, 18 days left");
     expect(current(m).scopeLabel).toBe("Checkout · 2 / 4");
     expect(current(m).stats).toMatchObject({ done: 1, counted: 2 });
     // Without a default: everything in the sprint, and no label.
-    expect(tile(model(data), "sprint")).toMatchObject({ value: "50%", sub: "2 / 4 done · 18 days left" });
+    expect(part(model(data), "sprint")!.text).toBe("Sprint 23: 2 of 4 done, 18 days left");
     expect(current(model(data)).scopeLabel).toBeNull();
-    // The triage tile is counted the way the Triage page counts with that scope on.
+    // The triage count is counted the way the Triage page counts with that scope on.
     const core = validDefault(CORE, data.meta);
-    expect(tile(model(data, { scope: core }), "triage")!.value).toBe(String(queueRows(triageTabs(data.meta)[0]!, data, new Map(), core).length));
+    const inCore = queueRows(triageTabs(data.meta)[0]!, data, new Map(), core).length;
+    expect(part(model(data, { scope: core }), "triage")?.text).toBe(inCore ? `${inCore} to triage` : undefined);
   });
 });
 
@@ -249,6 +261,16 @@ describe("Current sprint panel", () => {
     expect(panel).toMatchObject({ kind: "current", daysLeft: 18, href: `/releases/${SPRINT}` });
   });
 
+  it("the bar fills with what is done and nothing else", () => {
+    // A sprint with nothing done has an empty bar, however much is in progress.
+    expect(sprintFill({ done: 0, counted: 29 })).toBe(0);
+    expect(sprintFill({ done: 0, counted: 0 })).toBe(0);
+    const fill = sprintFill({ done: 11, counted: 29 });
+    expect(fill).toBeGreaterThanOrEqual(37);
+    expect(fill).toBeLessThanOrEqual(39);
+    expect(sprintFill({ done: 29, counted: 29 })).toBe(100);
+  });
+
   it("at risk: the existing rules only, each row naming its rule, capped at 5", async () => {
     const data = await client((b) => [...Array.from({ length: 6 }, (_, n) => issue(b, 800 + n, { assignees: [] })), issue(b, 810)]);
     const m = model(data, { scopeAdded: { ids: ["I_800", "I_810"], loaded: true } });
@@ -266,17 +288,16 @@ describe("Current sprint panel", () => {
     expect(model(data, { today: "2026-11-15" }).sprint).toEqual({ kind: "none", next: null });
     const before = model(data, { today: "2026-08-01" });
     expect(before.sprint).toMatchObject({ kind: "none", next: { title: "Sprint 22", startDate: "2026-08-28" } });
-    expect(tile(before, "sprint")).toBeUndefined();
+    expect(part(before, "sprint")).toBeUndefined();
     expect(tabOf(before, "sprint")).toBeUndefined();
     expect(before.epics).toBeNull();
-    expect(tile(before, "mine")!.sub).toBe("");
   });
 
-  it("no Sprint field mapped: the panel, the tile and the tab are gone", async () => {
+  it("no Sprint field mapped: the panel, the summary's sprint part and the tab are gone", async () => {
     const data = await client();
     const m = model({ ...data, meta: { ...data.meta, mapping: { ...data.meta.mapping, sprint: null } } });
     expect(m.sprint).toBeNull();
-    expect(m.tiles.map((t) => t.id)).toEqual(["due", "mine", "triage", "watching"]);
+    expect(m.summary.map((p) => p.id)).toEqual(["triage"]);
     expect(m.tabs.map((t) => t.id)).toEqual(["today", "upcoming"]);
   });
 });
@@ -284,10 +305,12 @@ describe("Current sprint panel", () => {
 describe("tasks-only mode", () => {
   it("shows only the task parts", async () => {
     const m = model(await client(), { tasksOnly: true, tasks: [task({ dueDate: TODAY })] });
-    expect(m.tiles.map((t) => t.id)).toEqual(["due"]);
+    expect(m.summary.map((p) => p.id)).toEqual(["due"]);
     expect(m.tabs.map((t) => t.id)).toEqual(["today", "upcoming"]);
-    // The greeting's summary line leans on the tasks, not only on GitHub.
-    expect(m).toMatchObject({ context: "1 task due", sprint: null, attention: null, changes: null, epics: null });
+    expect(line(m)).toBe("1 due today");
+    expect(m).toMatchObject({ sprint: null, attention: null, changes: null, epics: null });
+    // Nothing due: the words, and no GitHub part.
+    expect(line(model(await client(), { tasksOnly: true }))).toBe("Nothing due today");
   });
 });
 
@@ -315,12 +338,12 @@ describe("What needs me (H2)", () => {
       "view:v1": [change({ observedAt: "2026-10-12T08:00:00Z" }), change({ field: "dim:F_unmapped" as FieldChange["field"], observedAt: "2026-10-12T09:00:00Z" })],
       "issue:I_none": [],
     };
-    const out = model(data, { watch: { unseen: 2, changes } }).changes!;
+    const out = model(data, { watch: { changes } }).changes!;
     expect(out.rows).toHaveLength(CHANGE_ROWS);
     expect(out.total).toBe(6);
     expect(out.rows[0]).toMatchObject({ watchKey: "issue:I_100", line: { label: "Status", text: "📋 To do → 🚧 In progress" } });
     expect(out.rows[1]!.line).toMatchObject({ label: "Priority", text: "Low → High" });
-    // "Mark all seen" covers every watch that has something new.
+    // "Mark All Seen" covers every watch that has something new.
     expect(out.watchKeys).toEqual(["issue:I_100", "view:v1"]);
     expect(model(data).changes).toEqual({ rows: [], total: 0, watchKeys: [] });
   });

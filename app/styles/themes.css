@@ -18,7 +18,7 @@
   --surface: light-dark(#ffffff, #151716);
   --popover: light-dark(#ffffff, #1c1f1d);
   --elevated: light-dark(#ffffff, #2a2e2b);
-  --focus: light-dark(#0f6148b8, #3ecf8eb5);
+  --focus: light-dark(#0f6148, #3ecf8e);
   --brand: light-dark(#0f6148, #00854d);
   --brand-hover: light-dark(#0b4d39, #0f6148);
   --brand-on: light-dark(#ffffff, #ffffff);
@@ -28,14 +28,14 @@
   --brand-dark: light-dark(#06281d, #0a2a1e);
 }
 
-/* Bitcoin: the orange, on warm paper and warm charcoal. */
-[data-color-theme="bitcoin"] {
+/* Amber: orange, on warm paper and warm charcoal. */
+[data-color-theme="amber"] {
   --bg: light-dark(#f7f5f2, #171513);
   --sunken: light-dark(#ebe7e1, #0f0e0c);
   --surface: light-dark(#ffffff, #1f1c19);
   --popover: light-dark(#ffffff, #272320);
   --elevated: light-dark(#ffffff, #35302b);
-  --focus: light-dark(#e07f0cc4, #f7931ab5);
+  --focus: light-dark(#c26a00, #f7931a);
   --brand: light-dark(#f7931a, #f7931a);
   --brand-hover: light-dark(#e8830a, #ffab45);
   --brand-on: light-dark(#2b1700, #2b1700);
@@ -45,14 +45,14 @@
   --brand-dark: light-dark(#2b1700, #33200a);
 }
 
-/* Lakers: purple and gold. Purple leads in light, gold in dark. */
-[data-color-theme="lakers"] {
+/* Royal: purple and gold. Purple leads in light, gold in dark. */
+[data-color-theme="royal"] {
   --bg: light-dark(#f6f3f9, #15111c);
   --sunken: light-dark(#e9e3f0, #0d0a12);
   --surface: light-dark(#ffffff, #1d1726);
   --popover: light-dark(#ffffff, #251d30);
   --elevated: light-dark(#ffffff, #33293f);
-  --focus: light-dark(#7a4fb0c4, #fdb927b5);
+  --focus: light-dark(#7a4fb0, #fdb927);
   --brand: light-dark(#552583, #fdb927);
   --brand-hover: light-dark(#46196f, #ffcb57);
   --brand-on: light-dark(#fdb927, #2e1052);
@@ -69,7 +69,7 @@
   --surface: light-dark(#ffffff, #161c25);
   --popover: light-dark(#ffffff, #1d2430);
   --elevated: light-dark(#ffffff, #2a3340);
-  --focus: light-dark(#11457eb8, #6fa8f0b5);
+  --focus: light-dark(#11457e, #6fa8f0);
   --brand: light-dark(#11457e, #2c6fc2);
   --brand-hover: light-dark(#0c3563, #1f5aa6);
   --brand-on: light-dark(#ffffff, #ffffff);
@@ -88,7 +88,7 @@
   --elevated: light-dark(#ffffff, #434c5e);
   --fg-muted: light-dark(#212830c4, #ffffffb8);
   --fg-faint: light-dark(#242d38ba, #ffffffa3);
-  --focus: light-dark(#5e81acc4, #88c0d0b5);
+  --focus: light-dark(#5e81ac, #88c0d0);
   --brand: light-dark(#88c0d0, #88c0d0);
   --brand-hover: light-dark(#73b3c6, #a3d0dc);
   --brand-on: light-dark(#2e3440, #2e3440);
@@ -106,7 +106,7 @@
   --popover: light-dark(#ffffff, #303240);
   --elevated: light-dark(#ffffff, #44475a);
   --fg-faint: light-dark(#242d38b0, #ffffff94);
-  --focus: light-dark(#7c4ddbb8, #bd93f9b5);
+  --focus: light-dark(#7c4ddb, #bd93f9);
   --brand: light-dark(#7446d6, #bd93f9);
   --brand-hover: light-dark(#6233c4, #cfb0fb);
   --brand-on: light-dark(#ffffff, #1e1a2e);
@@ -139,7 +139,7 @@
   --surface: light-dark(#ffffff, #221a1e);
   --popover: light-dark(#ffffff, #2b2126);
   --elevated: light-dark(#ffffff, #392d33);
-  --focus: light-dark(#d6336cb8, #f783acb5);
+  --focus: light-dark(#d6336c, #f783ac);
   --brand: light-dark(#c2255c, #f783ac);
   --brand-hover: light-dark(#a61e4d, #faa2c1);
   --brand-on: light-dark(#ffffff, #3b0d1f);
@@ -157,7 +157,7 @@
   --popover: light-dark(#fffdf7, #0b404d);
   --elevated: light-dark(#ffffff, #14505e);
   --fg-faint: light-dark(#242d38b8, #ffffff99);
-  --focus: light-dark(#268bd2c4, #2aa198c4);
+  --focus: light-dark(#268bd2, #2aa198);
   --brand: light-dark(#2aa198, #2aa198);
   --brand-hover: light-dark(#35b3a8, #35c0b5);
   --brand-on: light-dark(#002b36, #002b36);

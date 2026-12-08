@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { keepsDraft } from "@/desktop/quick-add-panel";
 import { localTime, localToday } from "@/lib/tasks/dates";
 import type { Prefs, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { ComposeForm } from "./compose";
@@ -21,12 +22,16 @@ const MAX_HEIGHT = 480;
 const close = () => void window.deska?.quickAdd?.close();
 
 /**
- * The floating quick-add window (SPEC §4.6): the same form as the in-app quick
- * add (the sidebar's +), pickers included, so a property can be typed or set
- * with the mouse. Enter saves and closes, Esc closes. It has no issue data, so
- * `#1234` stays text and there is no "Link issue" button.
+ * The Quick Add panel (SPEC §4.6, DESIGN-PASS-2 §7.1): the same form as the
+ * in-app quick add (the sidebar's +), pickers included, so a property can be
+ * typed or set with the mouse. Enter saves and hides, Esc hides. The panel is
+ * hidden, not closed: it opens at once the next time, and text typed and not
+ * added is still there for ten minutes. It has no issue data, so `#1234` stays
+ * text and there is no "Link Issue" button.
  */
-export function QuickAddWindow() {
+export function QuickAddWindow({ text = "" }: { text?: string }) {
+  // From a `deska://add` link (DESIGN-PASS-2 §10): the line is typed in, and Enter is still the user's.
+  const prefill = useMemo(() => (text ? { text } : undefined), [text]);
   const [projects, setProjects] = useState<TaskProject[]>([]);
   const [labels, setLabels] = useState<TaskLabel[]>([]);
   const [sections, setSections] = useState<TaskSection[]>([]);
@@ -34,21 +39,43 @@ export function QuickAddWindow() {
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
+  /** A new number is a new, empty form. */
+  const [draft, setDraft] = useState(0);
+  const hiddenAt = useRef<number | null>(null);
 
-  useEffect(() => {
-    void (async () => {
-      const [t, p] = await Promise.all([
-        fetch("/api/tasks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null),
-        fetch("/api/me/prefs", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<Prefs>) : null), () => null),
-      ]);
-      if (t) {
-        setProjects((t.projects as TaskProject[]).filter((x) => !x.archived));
-        setLabels((t.labels as TaskLabel[] | undefined) ?? []);
-        setSections((t.sections as TaskSection[] | undefined) ?? []);
-      }
-      if (p?.tz) setTz(p.tz);
-    })();
+  const load = useCallback(async () => {
+    const [t, p] = await Promise.all([
+      fetch("/api/tasks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null),
+      fetch("/api/me/prefs", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<Prefs>) : null), () => null),
+    ]);
+    if (t) {
+      setProjects((t.projects as TaskProject[]).filter((x) => !x.archived));
+      setLabels((t.labels as TaskLabel[] | undefined) ?? []);
+      setSections((t.sections as TaskSection[] | undefined) ?? []);
+    }
+    if (p?.tz) setTz(p.tz);
   }, []);
+  useEffect(() => void load(), [load]);
+
+  // The panel is hidden and shown, never reloaded: each time it comes back it
+  // reads the projects again, drops a draft older than ten minutes, and the
+  // keyboard is in the field.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        hiddenAt.current = Date.now();
+        return;
+      }
+      if (!keepsDraft(hiddenAt.current, Date.now())) setDraft((d) => d + 1);
+      hiddenAt.current = null;
+      setState("idle");
+      setError(null);
+      void load();
+      box.current?.querySelector<HTMLElement>('[role="combobox"], input, textarea')?.focus();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [load]);
 
   // Esc closes, wherever the focus is (an open picker or suggestion list takes it first).
   useEffect(() => {
@@ -118,13 +145,20 @@ export function QuickAddWindow() {
     <main className="h-screen overflow-hidden bg-popover" data-quick-add data-state={state}>
       <div ref={box}>
         <ComposeForm
+          key={draft}
+          footerHint="Deska stays in the background"
+          prefill={draft === 0 ? prefill : undefined}
           projects={projects}
           labels={labels}
           sections={sections}
           clock={{ today: localToday(at, tz), now: localTime(at, tz), tz }}
           onCreate={create}
           onCancel={close}
-          onCreated={close}
+          onCreated={() => {
+            // Added: the next open starts empty.
+            setDraft((d) => d + 1);
+            close();
+          }}
           error={error}
         />
       </div>

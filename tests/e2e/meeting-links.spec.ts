@@ -78,13 +78,15 @@ test("a meeting's popover adds a task for it, lists it with a checkbox, and the 
   await expect(dialog.locator('[data-meeting-chip="ev-review"]')).toContainText("Pricing review");
   const title = `Prepare the numbers ${Date.now()}`;
   await dialog.getByRole("combobox", { name: "Task" }).fill(title);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
 
-  // The task panel shows the meeting; the task has no date of its own.
+  // The task panel shows the meeting, and the task is due when the meeting starts.
   const link = page.locator('[data-meeting-link="ev-review"]');
   await expect(link).toContainText("Pricing review");
   const id = new URL(page.url()).searchParams.get("task")!;
-  expect(await stored(page, id)).toMatchObject({ title, dueDate: null, meetings: [{ eventId: "ev-review", title: "Pricing review" }] });
+  const day = todayAt(14);
+  const ymd = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+  expect(await stored(page, id)).toMatchObject({ title, dueDate: ymd, dueTime: "14:00", meetings: [{ eventId: "ev-review", title: "Pricing review" }] });
 
   // Back on Home, the block counts one open task and its popover lists it.
   await page.keyboard.press("Escape");
@@ -132,7 +134,7 @@ test("@ in quick add and Link meeting in the task panel link the next meetings",
   await page.goto("/tasks");
   await page.getByRole("heading", { level: 1, name: "Inbox" }).click();
   await page.keyboard.press("q");
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   const input = dialog.getByRole("combobox", { name: "Task" });
   const title = `Agenda ${Date.now()}`;
   await input.fill(`${title} @stand`);
@@ -141,7 +143,7 @@ test("@ in quick add and Link meeting in the task panel link the next meetings",
   // The word becomes a chip; the title stays clean.
   await expect(input).toHaveValue(`${title} `);
   await expect(dialog.locator('[data-meeting-chip^="ev-standup"]')).toContainText("Standup");
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Create Task" }).click();
 
   const panel = page.locator('[data-meeting-link^="ev-standup"]');
   await expect(panel).toContainText("Standup");

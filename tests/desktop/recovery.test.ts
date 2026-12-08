@@ -57,7 +57,7 @@ describe("the recovery dialog", () => {
     dialog.showMessageBox.mockResolvedValue({ response: 1 });
     const quit = vi.fn();
     await offerRecovery(origin, "secret", quit);
-    expect(buttonsShown()).toEqual([["Try again", "Quit"]]);
+    expect(buttonsShown()).toEqual([["Try Again", "Quit"]]);
     expect((dialog.showMessageBox.mock.calls[0]![0] as { detail: string }).detail).toContain("pid 4242");
     expect(quit).toHaveBeenCalledWith(0);
     expect(recoverModes()).toEqual([]);
@@ -74,8 +74,8 @@ describe("the recovery dialog", () => {
     const quit = vi.fn();
     await offerRecovery(origin, "secret", quit);
     expect(buttonsShown()).toEqual([
-      ["Try again", "Quit"],
-      ["Try again", "Quit"],
+      ["Try Again", "Quit"],
+      ["Try Again", "Quit"],
     ]);
     expect(recoverModes()).toEqual(["retry", "retry"]);
     expect(quit).not.toHaveBeenCalled();

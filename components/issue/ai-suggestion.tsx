@@ -4,8 +4,9 @@
 // user asks, show the suggestion, Accept / Edit / Dismiss. The model only
 // suggests: Accept writes to GitHub through the write gate (W1), so while writes
 // are off it is disabled with the reason. Nothing is sent until AI is on and
-// "Test connection" passed; a changed issue marks the suggestion outdated.
-import Link from "next/link";
+// "Test Connection" passed; a changed issue marks the suggestion outdated.
+import { problemText, requestProblem } from "@/lib/client/problem";
+import { SuggestionMark } from "../ai/suggestion-mark";
 import { Spinner } from "../ui/spinner";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
@@ -23,9 +24,19 @@ import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
+import { SettingsLink } from "../settings/settings-link";
 
 /** The free key in triage mode (SPEC §4.9, AI1): asks for a suggestion for the issue on screen. */
 export const AI_TRIAGE_EVENT = "deska:ai-triage";
+
+/** A suggestion asked for by issue number, kept for a moment in case that issue's section is not on screen yet. */
+let wanted: { number: number; at: number } | null = null;
+const WANTED_MS = 5000;
+/** Ask for a suggestion on this issue: now when its section is loaded, else as soon as it is (Issue › Suggest Labels and Priority). */
+export function requestAiTriage(number: number) {
+  wanted = { number, at: Date.now() };
+  window.dispatchEvent(new CustomEvent(AI_TRIAGE_EVENT, { detail: { number } }));
+}
 
 type Suggestion = {
   /** The `ai_results` id, null without a database (demo and tests). */
@@ -58,7 +69,7 @@ const FLAG: Record<TriageFlag["flag"], string> = { needs_info: "Needs info", pro
 async function call(url: string, method: "GET" | "POST", body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, cache: "no-store", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -100,7 +111,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     setView(null);
     setLoadError(null);
     load(ctrl.signal).catch((e) => {
-      if (!ctrl.signal.aborted) setLoadError(e instanceof Error ? e.message : String(e));
+      if (!ctrl.signal.aborted) setLoadError(problemText(e));
     });
     return () => ctrl.abort();
   }, [load]);
@@ -119,11 +130,25 @@ export function IssueAiSuggestion({ number }: { number: number }) {
   // The free key in triage mode asks the same thing as the button (AI1).
   const runRef = useRef(run);
   runRef.current = run;
+  const loaded = view != null;
   useEffect(() => {
-    const onRun = () => void runRef.current();
+    const onRun = (e: Event) => {
+      // Triage mode's free key asks whichever issue is shown; the menu asks for one by number.
+      const asked = (e as CustomEvent<{ number?: number } | null>).detail?.number;
+      if (asked != null) {
+        if (asked !== number || !loaded) return;
+        wanted = null;
+      }
+      void runRef.current();
+    };
     window.addEventListener(AI_TRIAGE_EVENT, onRun);
+    // Asked for while this section was still loading.
+    if (loaded && wanted?.number === number && Date.now() - wanted.at < WANTED_MS) {
+      wanted = null;
+      void runRef.current();
+    }
     return () => window.removeEventListener(AI_TRIAGE_EVENT, onRun);
-  }, []);
+  }, [number, loaded]);
 
   const fromJob: Suggestion | null =
     job?.state === "done" && job.result != null
@@ -136,7 +161,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     try {
       if (id) await call(`/api/ai/results/${id}/outcome`, "POST", { outcome: "dismissed" });
     } catch (e) {
-      toast({ message: e instanceof Error ? e.message : String(e) });
+      toast({ message: problemText(e) });
       return;
     }
     clear();
@@ -156,7 +181,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         const applied = (out.applied as string[] | undefined) ?? [];
         toast({ message: applied.length ? `Accepted: ${applied.join(", ")}.` : "Accepted; nothing had to change." });
       } catch (e) {
-        toast({ message: e instanceof Error ? e.message : String(e) });
+        toast({ message: problemText(e) });
       }
     },
     [clear, suggestion?.id, toast, refresh],
@@ -198,6 +223,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     <section aria-label="AI suggestion" data-ai-suggestion className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-dsm font-semibold text-muted">AI suggestion</h3>
+        {suggestion && <SuggestionMark provider={suggestion.provider} model={suggestion.model} />}
         {suggestion && !suggestion.fresh && (
           <span className="text-dxs font-medium text-warning" data-ai-outdated>
             Outdated · Run again
@@ -295,12 +321,12 @@ export function IssueAiSuggestion({ number }: { number: number }) {
             {!suggestion.fresh && (
               <button type="button" onClick={() => void run()} className={btn.ghost} data-ai-run-again>
                 <Icon name="refresh" size={13} />
-                Run again
+                Run Again
               </button>
             )}
           </div>
           {!meta.writeMode && <p className="text-dxs text-faint">{meta.editOffReason ?? EDITING_OFF}: accepting a GitHub change is off.</p>}
-          <Dialog open={editing != null} onClose={() => setEditing(null)} label="Accept suggestion" width={420}>
+          <Dialog open={editing != null} onClose={() => setEditing(null)} label="Accept Suggestion" width={420}>
             {editing && (
               <div className="space-y-3 p-4">
                 <p className="text-dsm font-semibold">Apply which parts?</p>
@@ -353,9 +379,9 @@ export function IssueAiSuggestion({ number }: { number: number }) {
           <p role="alert" className="text-dsm text-critical">
             {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
           </p>
-          <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
+          <SettingsLink page="ai" className="text-dsm font-medium text-brand hover:underline">
             Settings → AI
-          </Link>
+          </SettingsLink>
         </div>
       )}
     </section>

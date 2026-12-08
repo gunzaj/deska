@@ -8,10 +8,10 @@ vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 
 const snoozeRoute = await import("@/app/api/tasks/[id]/snooze/route");
 const { __resetTasks, taskRepo } = await import("@/lib/tasks/repo");
-const { createTask, updateTask, snoozeTask, markNotificationsRead } = await import("@/lib/tasks/service");
+const { createTask, createProject, updateProject, updateTask, snoozeTask, markNotificationsRead } = await import("@/lib/tasks/service");
 const { createTaskSchema } = await import("@/lib/tasks/model");
 const { dueCount } = await import("@/lib/tasks/counts");
-const { newReminderState, reminderTick, badgeChange } = await import("@/lib/desktop/reminders");
+const { newReminderState, reminderTick, badgeChange, todaySummary, todayChange, TODAY_TASKS } = await import("@/lib/desktop/reminders");
 const { onTasksChanged } = await import("@/lib/desktop/events");
 const { LOCAL_OWNER } = await import("@/lib/local-owner");
 
@@ -88,6 +88,65 @@ describe("reminders with no page polling (D12)", () => {
     const { list, unread } = await taskRepo().notifications(LOCAL_OWNER, 10);
     expect(unread).toBe(1);
     expect(list[0]).toMatchObject({ kind: "reminder", title: "Bell" });
+  });
+});
+
+describe("what the notification says (DESIGN-PASS-2 §7.4)", () => {
+  it("carries the task's due line and project, and never the app's name", async () => {
+    const state = newReminderState();
+    const project = await createProject(LOCAL_OWNER, { name: "Q1 Planning", color: "blue" });
+    if (!project.ok) throw new Error(project.error);
+    await make({ title: "Send the plan", dueDate: "2026-10-12", dueTime: "08:10", projectId: project.value.id });
+    vi.setSystemTime(new Date("2026-10-12T08:10:20Z"));
+    const { items } = await reminderTick(state, new Date(), "UTC");
+    expect(items).toMatchObject([{ title: "Send the plan", context: "Due today at 08:10 · Q1 Planning" }]);
+  });
+
+  it("an overdue task says since when", async () => {
+    const state = newReminderState();
+    await make({ title: "Late", dueDate: "2026-10-10", reminders: [{ kind: "absolute", at: "2026-10-12T08:05:00Z" }] });
+    vi.setSystemTime(new Date("2026-10-12T08:06:00Z"));
+    expect((await reminderTick(state, new Date(), "UTC")).items[0]!.context).toBe("Overdue since Saturday");
+  });
+});
+
+describe("the menu bar icon's list (DESIGN-PASS-2 §7.3)", () => {
+  it("lists the open tasks that are overdue or due today: overdue first, then by time", async () => {
+    await make({ title: "All day", dueDate: "2026-10-12" });
+    await make({ title: "At two", dueDate: "2026-10-12", dueTime: "14:00" });
+    await make({ title: "Late", dueDate: "2026-10-09", dueTime: "09:00" });
+    await make({ title: "Tomorrow", dueDate: "2026-10-13" });
+    await make({ title: "No Date" });
+    const done = await make({ title: "Done", dueDate: "2026-10-12" });
+    await updateTask(LOCAL_OWNER, done.id, { completed: true });
+    const s = await todaySummary(new Date(), "UTC");
+    expect(s.tasks.map((t) => [t.title, t.time, t.overdue])).toEqual([
+      // An overdue task's time was for another day: it is not shown.
+      ["Late", null, true],
+      ["At two", "14:00", false],
+      ["All day", null, false],
+    ]);
+    expect(s.syncedAt).toBeNull();
+  });
+
+  it("shows five at most and leaves out an archived project's tasks", async () => {
+    const project = await createProject(LOCAL_OWNER, { name: "Old", color: "blue" });
+    if (!project.ok) throw new Error(project.error);
+    await make({ title: "Archived", dueDate: "2026-10-12", projectId: project.value.id });
+    await updateProject(LOCAL_OWNER, project.value.id, { archived: true });
+    for (let i = 0; i < 7; i++) await make({ title: `Task ${i}`, dueDate: "2026-10-12", dueTime: `1${i}:00` });
+    const s = await todaySummary(new Date(), "UTC");
+    expect(s.tasks).toHaveLength(TODAY_TASKS);
+    expect(s.tasks.map((t) => t.title)).toEqual(["Task 0", "Task 1", "Task 2", "Task 3", "Task 4"]);
+  });
+
+  it("is sent again only when it changed", async () => {
+    const state = newReminderState();
+    const t = await make({ title: "One", dueDate: "2026-10-12" });
+    expect((await todayChange(state, new Date(), "UTC"))?.tasks).toHaveLength(1);
+    expect(await todayChange(state, new Date(), "UTC")).toBeNull();
+    await updateTask(LOCAL_OWNER, t.id, { completed: true });
+    expect((await todayChange(state, new Date(), "UTC"))?.tasks).toEqual([]);
   });
 });
 

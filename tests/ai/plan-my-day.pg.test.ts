@@ -1,4 +1,4 @@
-// SPEC §4.9, AI3: "Plan my day" on PGlite. The plan is built from the open
+// SPEC §4.9, AI3: "Plan My Day" on PGlite. The plan is built from the open
 // tasks that are overdue, due within 7 days or in the Inbox and the user's open
 // issues in the current sprint; it is stored in `ai_results` (subject_kind "day"),
 // an item naming a task or issue that is not a candidate is dropped, a changed

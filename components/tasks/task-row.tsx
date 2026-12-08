@@ -82,14 +82,14 @@ function TaskRowView({
       onDragStart={(e) => {
         // Every open task can be dragged onto the sidebar; only manual lists also reorder.
         e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
-        e.dataTransfer.effectAllowed = "move";
+        // Moves inside Deska; another app takes a copy of its title.
+        e.dataTransfer.effectAllowed = "copyMove";
         if (!drag) return;
         // A drag that began on the touch handle is the handle's own (a mouse would start both).
         if (handleDown.current) {
           e.preventDefault();
           return;
         }
-        e.dataTransfer.effectAllowed = "move";
         drag.onDragStart();
       }}
       // A drag dropped outside the list must not leave a stale drag behind for the next drop.
@@ -111,6 +111,7 @@ function TaskRowView({
       data-task-row={task.id}
       tabIndex={tabbable ? 0 : -1}
       aria-current={active ? "true" : undefined}
+      data-focused={active ? "" : undefined}
       onFocus={(e) => {
         if (e.target === e.currentTarget) onFocusRow?.(task.id);
       }}
@@ -128,8 +129,8 @@ function TaskRowView({
           e.preventDefault();
           openTask(task.id);
         } else if (action === "complete") {
-          // Same as the checkbox, and through it so the completion pop plays:
-          // a repeating task moves to its next date.
+          // Same as the checkbox, and through it: a repeating task moves to
+          // its next date.
           e.preventDefault();
           const check = e.currentTarget.querySelector<HTMLElement>('[role="checkbox"]');
           if (check) check.click();
@@ -150,7 +151,7 @@ function TaskRowView({
         <button
           type="button"
           data-peek-title
-          className={`block w-fit max-w-full truncate text-left text-dmd ${done ? "text-faint line-through" : ""}`}
+          className={`block w-fit max-w-full truncate text-left text-dsm ${done ? "text-faint line-through" : ""}`}
           onClick={(e) => {
             e.stopPropagation();
             openTask(task.id);

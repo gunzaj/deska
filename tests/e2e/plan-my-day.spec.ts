@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { as } from "./helpers";
 
-// SPEC §4.9, AI3: "Plan my day" on Today. The AI API routes are mocked in the
+// SPEC §4.9, AI3: "Plan My Day" on Today. The AI API routes are mocked in the
 // browser (like AI2's spec), so the specs never touch the shared AI settings and
 // never call a model. The task store is the real in-memory one; every test uses
 // unique titles. The plan names one overdue task created here, fixture issue #100,
@@ -149,7 +149,7 @@ test("the plan names only existing tasks and issues", async ({ browser }) => {
     await expect(page.locator(`[data-task-row="${task.id}"]`)).toContainText(title);
 
     await page.locator("[data-ai-plan-open]").click();
-    const dialog = page.getByRole("dialog", { name: "Plan my day" });
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
     await expect(dialog).toBeVisible();
     await dialog.locator("[data-ai-plan-start]").click();
 
@@ -184,7 +184,7 @@ test("accepting a new date changes it with Undo", async ({ browser }) => {
     await expect(page.locator(`[data-task-row="${task.id}"]`)).toContainText(title);
 
     await page.locator("[data-ai-plan-open]").click();
-    const dialog = page.getByRole("dialog", { name: "Plan my day" });
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
     await expect(dialog.locator("[data-ai-plan-start]")).toBeVisible();
     await dialog.locator("[data-ai-plan-start]").click();
     const row = dialog.locator(`[data-ai-plan-item="${task.id}"]`);
@@ -210,7 +210,7 @@ test("accepting a new date changes it with Undo", async ({ browser }) => {
   }
 });
 
-test('"Add to tasks" on a suggested issue creates a linked task', async ({ browser }) => {
+test('"Add to Tasks" on a suggested issue creates a linked task', async ({ browser }) => {
   const { context, page } = await as(browser);
   try {
     const today = await todayOf(page);
@@ -227,7 +227,7 @@ test('"Add to tasks" on a suggested issue creates a linked task', async ({ brows
     await expect(page.locator(`[data-task-row="${task.id}"]`)).toContainText(title);
 
     await page.locator("[data-ai-plan-open]").click();
-    const dialog = page.getByRole("dialog", { name: "Plan my day" });
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
     await expect(dialog.locator("[data-ai-plan-start]")).toBeVisible();
     await dialog.locator("[data-ai-plan-start]").click();
     const row = dialog.locator(`[data-ai-plan-item="${ISSUE_NUMBER}"]`);
@@ -276,7 +276,7 @@ test("nothing changes without Accept", async ({ browser }) => {
     expect((await savedTask(page, title))?.dueDate).toBe(original);
 
     await page.locator("[data-ai-plan-open]").click();
-    const dialog = page.getByRole("dialog", { name: "Plan my day" });
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
     await expect(dialog.locator("[data-ai-plan-start]")).toBeVisible();
     // Reading today's plan sent nothing; running one only asked the model, and its
     // answer changes nothing until an item is accepted.
@@ -305,7 +305,7 @@ test("with AI off the dialog shows the reason and sends no job", async ({ browse
     });
     await page.goto("/tasks/today");
     await page.locator("[data-ai-plan-open]").click();
-    const dialog = page.getByRole("dialog", { name: "Plan my day" });
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
     await expect(dialog).toContainText("Choose a provider");
     await expect(dialog.locator("[data-ai-plan-start]")).toHaveCount(0);
     expect(calls).toEqual(["GET"]);

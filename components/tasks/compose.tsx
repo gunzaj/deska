@@ -42,7 +42,7 @@ const TOKEN_ICON: Record<TokenKind, IconName> = {
 
 /**
  * Quick add (SPEC §12.4) from inside the app: the sidebar's +, `Q`, the palette
- * and "Add to tasks". The form is the same one the floating window shows.
+ * and "Add to Tasks". The form is the same one the floating window shows.
  */
 export function ComposeTask() {
   const { composeOpen, composePrefill } = useComposeState();
@@ -53,7 +53,7 @@ export function ComposeTask() {
   const issues = useMemo(() => ({ list: data.issues, byNumber }), [data.issues, byNumber]);
   const parent = composePrefill.parentId ? tasks.find((t) => t.id === composePrefill.parentId) : null;
   return (
-    <Dialog open={composeOpen} onClose={closeCompose} label="New task" width={600}>
+    <Dialog open={composeOpen} onClose={closeCompose} label="New Task" width={600} instant>
       <ComposeForm
         projects={projects}
         labels={labels}
@@ -85,7 +85,7 @@ export type ComposeClock = { today: string; now: string; tz: string };
  *
  * `issues` enables `#1234` links (the floating window has no issue data);
  * `onCreate` saves and gives the new task's id, or null when it failed;
- * `onCreated` runs after a save that closes the form ("Add another" keeps it open).
+ * `onCreated` runs after a save that closes the form ("Add Another" keeps it open).
  */
 export function ComposeForm({
   projects,
@@ -100,6 +100,7 @@ export function ComposeForm({
   onCancel,
   onCreated,
   error,
+  footerHint,
 }: {
   projects: TaskProject[];
   labels: TaskLabel[];
@@ -114,6 +115,8 @@ export function ComposeForm({
   onCreated: (id: string) => void;
   /** A save failure the caller shows (the in-app store has its own banner). */
   error?: ReactNode;
+  /** In place of the examples in the footer (the Quick Add panel says where the task goes). */
+  footerHint?: string;
 }) {
   // Links attached outside the text: the item quick add was opened from, or picked by hand.
   const [attached, setAttached] = useState<number[]>([]);
@@ -169,7 +172,7 @@ export function ComposeForm({
   const resetAssist = assist.reset;
   const resetFields = fields.reset;
   useEffect(() => {
-    setText("");
+    setText(prefill.text ?? "");
     setIgnored(new Set());
     setDescription("");
     setShowDesc(false);
@@ -199,7 +202,7 @@ export function ComposeForm({
         id: `#${i.number}`,
         label: i.title,
         insert: `#${i.number}`,
-        icon: <span className="font-mono text-dxs text-faint">#{i.number}</span>,
+        icon: <span className="text-dxs tabular-nums text-faint">#{i.number}</span>,
         hint: i.state === "closed" ? "closed" : undefined,
       }));
       // A number query lists issues by number; a text query keeps the search ranking.
@@ -214,8 +217,8 @@ export function ComposeForm({
     }
     if (trigger === "@") {
       // Only meetings that match: `@` stays ordinary text otherwise (an
-      // address, a name), and "Link meeting" says why the calendar is out of reach.
-      // A task with all the meetings it can link is offered no more ("Link meeting" says so).
+      // address, a name), and "Link Meeting" says why the calendar is out of reach.
+      // A task with all the meetings it can link is offered no more ("Link Meeting" says so).
       if (meetingChoices.state !== "ready" || meetings.length >= MEETINGS_MAX) return [];
       const events = meetingChoices.events;
       return meetingItems(events, meetings, tz, new Date(), q).map((it) => ({
@@ -310,7 +313,7 @@ export function ComposeForm({
         )}
         {ai && (
           <div className="mt-2">
-            <TaskAssistChips suggestion={ai} choices={aiChoices} hidden={fields.aiHidden} onRemove={assist.removeField} onDismiss={assist.dismiss} />
+            <TaskAssistChips suggestion={ai} choices={aiChoices} hidden={fields.aiHidden} onRemove={assist.removeField} onDismiss={assist.dismiss} provider={assist.source?.provider} model={assist.source?.model} />
           </div>
         )}
         {assist.error && (
@@ -381,9 +384,15 @@ export function ComposeForm({
         </p>
       )}
       <div className="flex items-center gap-1.5 border-t border-line px-3 py-2.5">
-        <span className="min-w-0 flex-1 truncate text-dxs text-faint">
-          <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
-        </span>
+        {footerHint ? (
+          <span className="min-w-0 flex-1 truncate text-dxs text-faint" data-footer-hint>
+            {footerHint}
+          </span>
+        ) : (
+          <span className="min-w-0 flex-1 truncate text-dxs text-faint">
+            <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
+          </span>
+        )}
         <button
           type="button"
           onClick={() => void assist.run(text, { today, now, tz })}
@@ -393,16 +402,16 @@ export function ComposeForm({
           data-ai-assist
         >
           <Icon name="zap" size={13} />
-          AI assist
+          AI Assist
         </button>
         <button type="button" onClick={onCancel} className={btn.ghost}>
           Cancel
         </button>
         <button type="button" disabled={!canSubmit || busy} onClick={() => void submit(true)} className={btn.outline}>
-          Add another
+          Add Another
         </button>
         <button type="submit" disabled={!canSubmit || busy} className={btn.primary}>
-          Add task
+          Create Task
         </button>
       </div>
     </form>

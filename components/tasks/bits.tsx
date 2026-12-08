@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dueLabel, type DueTone } from "@/lib/tasks/dates";
 import { PRIORITIES, type Priority, type Recurrence } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { btn, PickList, Popover, type PickItem } from "../ui/popover";
+import { collapseOnLeave } from "../ui/presence";
 import { SkeletonRows } from "../ui/skeleton";
 import { Scheduler } from "./date-picker";
 import type { TypedDue } from "@/lib/client/reschedule";
@@ -24,15 +25,15 @@ const PRIORITY_COLOR: Record<Priority, string> = {
   4: "var(--fg-faint)",
 };
 
+/** A completed check, whatever the task's priority was. */
+const DONE_COLOR = "var(--ok)";
+
 export function priorityLabel(p: Priority): string {
   const o = PRIORITIES.find((x) => x.value === p)!;
   return `${o.short} ${o.label}`;
 }
 
-/** Length of the completion pop; matches `.anim-check-pop` in globals.css. */
-const CHECK_POP_MS = 320;
-
-/** Round checkbox, ringed in the priority colour, as in Todoist. */
+/** Completes or reopens a task: a circle in the priority colour, as in Todoist. */
 export function TaskCheck({
   done,
   priority,
@@ -48,48 +49,47 @@ export function TaskCheck({
   disabled?: boolean;
 }) {
   const c = PRIORITY_COLOR[priority];
-  // Completing plays a short pop first (as in Todoist): the row often leaves
-  // the list as soon as the task is done, so the toggle waits for it.
-  const [popping, setPopping] = useState(false);
-  const filled = done || popping;
   return (
     <button
       type="button"
       role="checkbox"
-      aria-checked={filled}
+      aria-checked={done}
       disabled={disabled}
       aria-label={done ? `Mark "${title}" as not done` : `Complete "${title}"`}
       onClick={(e) => {
         e.stopPropagation();
-        if (popping) return;
-        if (done || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          onToggle();
-          return;
-        }
-        setPopping(true);
-        window.setTimeout(() => {
-          onToggle();
-          setPopping(false);
-        }, CHECK_POP_MS);
+        // Nothing waits for an animation (DESIGN-PASS-2 §8.2): the task is done,
+        // and the Undo toast is up, on this click. A pointer's click also lets
+        // the row close up if it leaves its list; a key's leaves at once.
+        const row = e.currentTarget.closest<HTMLElement>("[data-task-row]");
+        if (!done && row && document.documentElement.dataset.input !== "keyboard") collapseOnLeave(row, fillCheck);
+        onToggle();
       }}
       // A 24×24 touch target (WCAG 2.5.8, UI-PASS §8) around the 18 px circle;
       // the negative margin keeps the row's layout as it was.
       className="group/check -m-[3px] grid size-6 shrink-0 place-items-center rounded-full disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span
-        className={`grid size-[18px] place-items-center rounded-full border-[1.6px] transition-colors ${popping ? "anim-check-pop" : ""}`}
-        style={{ borderColor: c, background: filled ? c : `color-mix(in srgb, ${c} ${priority === 4 ? 0 : 10}%, transparent)`, ["--check-c" as string]: c }}
+        // The fill is a colour fade in --dur-1, with no overshoot.
+        className="grid size-[18px] place-items-center rounded-full border-[1.6px] transition-colors"
+        // Open, the circle wears its priority; done, it is the one "done" green (DESIGN-PASS-2 §9).
+        style={{ borderColor: done ? DONE_COLOR : c, background: done ? DONE_COLOR : `color-mix(in srgb, ${c} ${priority === 4 ? 0 : 10}%, transparent)`, ["--check-c" as string]: DONE_COLOR }}
       >
         <Icon
           name="check"
           size={11}
           strokeWidth={3}
-          className={filled ? `text-surface ${popping ? "anim-check-tick" : ""}` : "opacity-0 transition-opacity group-hover/check:opacity-100"}
-          style={filled ? undefined : { color: c }}
+          className={done ? "text-surface" : "opacity-0 transition-opacity group-hover/check:opacity-100"}
+          style={done ? undefined : { color: c }}
         />
       </span>
     </button>
   );
+}
+
+/** On the copy of a row that is leaving: its check fills, as the row's own would have. */
+function fillCheck(copy: HTMLElement): void {
+  copy.querySelector('[role="checkbox"] > span')?.classList.add("anim-check-fill");
 }
 
 const TONE: Record<DueTone, string> = {
@@ -166,9 +166,12 @@ export function DueInput({
   today,
   now,
   done,
+  openOn,
 }: {
   value: Due;
   onChange: (patch: Partial<Due>) => void;
+  /** A window event that opens the scheduler (the task panel: Task › Schedule › Pick Date…). */
+  openOn?: string;
   /** The viewer's day and time, where the caller has its own clock; else the shared one. */
   today?: string;
   now?: string;
@@ -178,10 +181,16 @@ export function DueInput({
   const day = today ?? clock.today;
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!openOn) return;
+    const show = () => setOpen(true);
+    window.addEventListener(openOn, show);
+    return () => window.removeEventListener(openOn, show);
+  }, [openOn]);
   const { date, time, recurrence } = value;
   const label = date ? dueLabel(date, day) : null;
   const late = label?.tone === "today" && time != null && time < (now ?? clock.now);
-  const name = label ? `Due date: ${label.text}${time ? ` ${time}` : ""}${recurrence ? `, repeats ${recurrence.text}` : ""}` : "Set due date";
+  const name = label ? `Due date: ${label.text}${time ? ` ${time}` : ""}${recurrence ? `, repeats ${recurrence.text}` : ""}` : "Set Due Date";
   /** Saves a choice that closes the scheduler; the day already chosen saves nothing. */
   const set = (patch: Partial<Due>) => {
     if (Object.keys(patch).length) onChange(patch);
@@ -213,7 +222,7 @@ export function DueInput({
         )}
       </button>
       {date && (
-        <button type="button" onClick={clear} className={btn.icon} aria-label="Clear due date" title="Clear due date">
+        <button type="button" onClick={clear} className={btn.icon} aria-label="Clear Due Date" title="Clear Due Date">
           <Icon name="x" size={13} />
         </button>
       )}

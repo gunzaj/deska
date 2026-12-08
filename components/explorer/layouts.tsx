@@ -2,15 +2,17 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { groupId, rowKey, type NavRow } from "@/lib/client/list-nav";
+import { ROW_H } from "@/lib/density";
 import { DEFAULT_PROPS, dimensionLabel, type DisplayProp, type Group } from "@/lib/client/explorer";
+import { clampWidth, columnWidth, handleStep, type ColumnWidths, type TableColumn } from "@/lib/client/table-columns";
 import { isDimKey } from "@/lib/sync/field-map";
+import { VIEW_LIMITS } from "@/lib/views/view";
 import type { ClientIssue, DimKey } from "@/lib/client/types";
 import { Icon } from "../icons";
 import { Avatar, OptionDot, PriorityIcon, StatusIcon } from "../props";
 import { useAppData } from "../app/provider";
 import { useCells } from "./cells";
 
-const ROW_H = 38;
 const GROUP_H = 36;
 
 type Flat = { kind: "group"; group: Group; collapsed: boolean } | { kind: "issue"; issue: ClientIssue; key: string };
@@ -71,7 +73,7 @@ function GroupHeader({ group, collapsed, onToggle }: { group: Group; collapsed: 
       <span className="truncate">{group.label}</span>
       <span className="font-normal tabular-nums text-faint">{group.rows.length}</span>
       {group.field === "release" && group.key === meta.currentReleaseId && (
-        <span className="rounded-full bg-brand-soft px-1.5 text-d2xs font-semibold text-brand-text">Current</span>
+        <span className="rounded-full bg-brand-soft px-1.5 text-dxs font-semibold text-brand-text">Current</span>
       )}
     </button>
   );
@@ -141,6 +143,7 @@ export const IssueRow = memo(function IssueRow({
     <div
       tabIndex={tabbable ? 0 : -1}
       aria-current={focused ? "true" : undefined}
+      data-focused={focused ? "" : undefined}
       data-issue={issue.number}
       data-tab-issue={issue.number}
       data-tab-title-only
@@ -148,6 +151,9 @@ export const IssueRow = memo(function IssueRow({
       data-row-key={key}
       data-peek-row
       data-peeked={peeked ? "" : undefined}
+      data-picked={picked ? "" : undefined}
+      // Drags out as text, address and link (RowMenus sets the formats).
+      draggable
       onClick={(e) => {
         if (selection?.click(issue, e, key)) return;
         onOpen(issue);
@@ -156,7 +162,7 @@ export const IssueRow = memo(function IssueRow({
       onFocus={() => onFocus(key)}
       className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
     >
-      {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
+      {focused && <span aria-hidden data-focus-bar className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
       {selection && <SelectBox issue={issue} rowKey={key} selection={selection} />}
       {has("priority") && c.priority(issue)}
       {has("id") && <span className="w-[3.75rem] shrink-0" data-tab-title>{c.id(issue)}</span>}
@@ -325,10 +331,6 @@ export function ListLayout({
 // ---------------- Table ----------------
 
 type FixedProp = Exclude<DisplayProp, DimKey>;
-const COL_W: Record<FixedProp, number> = {
-  id: 76, status: 150, priority: 110, release: 96, type: 96, labels: 200,
-  parent: 190, subissues: 120, milestone: 110, assignee: 150, created: 84, updated: 84,
-};
 const SORTABLE: Partial<Record<FixedProp, string>> = {
   id: "number", status: "status", priority: "priority", release: "release", created: "created", updated: "updated", subissues: "progress",
 };
@@ -336,8 +338,79 @@ const LABEL: Record<FixedProp, string> = {
   id: "ID", status: "Status", priority: "Priority", release: "Release", type: "Type", labels: "Labels",
   parent: "Epic", subissues: "Progress", milestone: "Milestone", assignee: "Assignee", created: "Created", updated: "Updated",
 };
-/** Dimension columns (`dim:<fieldId>`) are as wide as a team column was, and sort by themselves. */
-const colWidth = (p: DisplayProp) => (isDimKey(p) ? 170 : COL_W[p]);
+
+/**
+ * The right edge of a column header: drag it, or focus it and press ← → (Home
+ * and End for the narrowest and the widest), and double-click or Enter puts the
+ * standard width back. The table follows the pointer; the view takes the width
+ * once, when the drag ends.
+ */
+function ColumnHandle({
+  column,
+  label,
+  width,
+  onLive,
+  onCommit,
+}: {
+  column: TableColumn;
+  label: string;
+  width: number;
+  onLive: (px: number | null) => void;
+  onCommit: (px: number | null) => void;
+}) {
+  const from = useRef<{ x: number; width: number } | null>(null);
+  // The title stretches to fill the table, so a drag starts from what is on screen, not from the stored width.
+  const drawn = (el: HTMLElement) => Math.round(el.parentElement?.getBoundingClientRect().width ?? width);
+  const at = (e: React.PointerEvent) => clampWidth(from.current!.width + e.clientX - from.current!.x);
+  return (
+    <div
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={`Resize ${label} column`}
+      aria-valuenow={width}
+      aria-valuemin={VIEW_LIMITS.columnWidth.min}
+      aria-valuemax={VIEW_LIMITS.columnWidth.max}
+      aria-valuetext={`${width} pixels`}
+      tabIndex={0}
+      data-column-handle={column}
+      title="Drag to resize. Double-click to reset."
+      className="group/handle absolute inset-y-0 -right-1 z-10 flex w-2 cursor-col-resize touch-none justify-center outline-none"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        from.current = { x: e.clientX, width: drawn(e.currentTarget) };
+      }}
+      onPointerMove={(e) => {
+        if (from.current) onLive(at(e));
+      }}
+      onPointerUp={(e) => {
+        if (!from.current) return;
+        const moved = e.clientX !== from.current.x;
+        const px = at(e);
+        from.current = null;
+        if (moved) onCommit(px);
+        else onLive(null);
+      }}
+      onPointerCancel={() => {
+        from.current = null;
+        onLive(null);
+      }}
+      onDoubleClick={() => onCommit(null)}
+      onKeyDown={(e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const next = e.key === "Enter" ? null : handleStep(e.key, drawn(e.currentTarget));
+        if (e.key !== "Enter" && next == null) return;
+        e.preventDefault();
+        e.stopPropagation();
+        onCommit(next);
+      }}
+    >
+      <span aria-hidden className="h-full w-px bg-transparent transition-colors group-hover/handle:bg-line-field group-focus-visible/handle:w-0.5 group-focus-visible/handle:bg-focus group-active/handle:bg-brand" />
+    </div>
+  );
+}
 
 export function TableLayout({
   rows,
@@ -351,11 +424,16 @@ export function TableLayout({
   selection,
   peeked = null,
   reveal = null,
+  widths,
+  onResize,
 }: {
   rows: NavRow[];
   props?: DisplayProp[];
   sort: { field: string; dir: "asc" | "desc" }[];
   onSort: (field: string, additive?: boolean) => void;
+  /** The columns this view resized, and what a finished drag reports (`null`: back to the standard width). */
+  widths?: ColumnWidths;
+  onResize?: (column: TableColumn, px: number | null) => void;
   focusedKey: string | null;
   onFocus: (key: string) => void;
   onOpen: (i: ClientIssue) => void;
@@ -371,7 +449,27 @@ export function TableLayout({
   const vp = useViewport(scrollRef);
   const cols = props.filter((p) => p !== "id");
   const SEL = selection ? 32 : 0;
-  const width = SEL + 76 + 360 + cols.reduce((s, p) => s + colWidth(p), 0);
+  // A drag in progress: the table follows it, the view hears about it once.
+  const [live, setLive] = useState<{ column: TableColumn; px: number } | null>(null);
+  const colW = (p: TableColumn) => (live?.column === p ? live.px : columnWidth(p, widths));
+  // The title takes the room that is left until someone gives it a width.
+  const titleFixed = live?.column === "title" || widths?.title != null;
+  const width = SEL + colW("id") + colW("title") + cols.reduce((s, p) => s + colW(p), 0);
+  const handle = (p: TableColumn, label: string) =>
+    onResize && (
+      <ColumnHandle
+        column={p}
+        label={label}
+        width={colW(p)}
+        onLive={(px) => setLive(px == null ? null : { column: p, px })}
+        onCommit={(px) => {
+          setLive(null);
+          onResize(p, px);
+        }}
+      />
+    );
+  const titleStyle = titleFixed ? { width: colW("title") } : { minWidth: colW("title") };
+  const labelOf = (p: DisplayProp) => (isDimKey(p) ? dimensionLabel(meta, p) : LABEL[p]);
   const HEAD = 34;
   const start = Math.max(0, Math.floor((vp.top - HEAD) / ROW_H) - 8);
   const end = Math.min(rows.length, Math.ceil((vp.top + vp.height) / ROW_H) + 8);
@@ -429,7 +527,7 @@ export function TableLayout({
 
   const head = (p: DisplayProp | "title") => {
     const key = p === "title" ? "title" : isDimKey(p) ? p : SORTABLE[p];
-    const label = p === "title" ? "Title" : isDimKey(p) ? dimensionLabel(meta, p) : LABEL[p];
+    const label = p === "title" ? "Title" : labelOf(p);
     const at = key ? sort.findIndex((s) => s.field === key) : -1;
     const active = at >= 0;
     const dir = active ? sort[at]!.dir : null;
@@ -458,15 +556,18 @@ export function TableLayout({
             <input type="checkbox" aria-label="Select all visible issues" checked={selection.all} onChange={selection.toggleAll} className="size-3.5 accent-brand" />
           </div>
         )}
-        <div role="columnheader" className="flex w-[76px] shrink-0 items-center pl-4">
+        <div role="columnheader" data-column="id" className="relative flex shrink-0 items-center pl-4" style={{ width: colW("id") }}>
           {head("id")}
+          {handle("id", "ID")}
         </div>
-        <div role="columnheader" className="flex min-w-[360px] flex-1 items-center px-2">
+        <div role="columnheader" data-column="title" className={`relative flex items-center px-2 ${titleFixed ? "shrink-0" : "flex-1"}`} style={titleStyle}>
           {head("title")}
+          {handle("title", "Title")}
         </div>
         {cols.map((p) => (
-          <div key={p} role="columnheader" className="flex shrink-0 items-center px-2" style={{ width: colWidth(p) }}>
-            {head(p)}
+          <div key={p} role="columnheader" data-column={p} className="relative flex shrink-0 items-center px-2" style={{ width: colW(p) }}>
+            <span className="min-w-0 truncate">{head(p)}</span>
+            {handle(p, labelOf(p))}
           </div>
         ))}
       </div>
@@ -481,6 +582,7 @@ export function TableLayout({
               role="row"
               tabIndex={key === tabId ? 0 : -1}
               aria-current={focused ? "true" : undefined}
+              data-focused={focused ? "" : undefined}
               onFocus={() => onFocus(key)}
               data-issue={i.number}
               data-tab-issue={i.number}
@@ -489,6 +591,8 @@ export function TableLayout({
               data-row-key={key}
               data-peek-row
               data-peeked={i.number === peeked ? "" : undefined}
+              data-picked={picked ? "" : undefined}
+              draggable
               onClick={(e) => {
                 if (selection?.click(i, e, key)) return;
                 onOpen(i);
@@ -497,20 +601,20 @@ export function TableLayout({
               className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
               style={{ top: idx * ROW_H, height: ROW_H }}
             >
-              {focused && <span aria-hidden className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
+              {focused && <span aria-hidden data-focus-bar className="absolute inset-y-0 left-0 w-0.5 bg-brand" />}
               {selection && (
                 <div role="cell" className="flex w-8 shrink-0 items-center justify-end">
                   <SelectBox issue={i} rowKey={key} selection={selection} />
                 </div>
               )}
-              <div role="cell" className="w-[76px] shrink-0 pl-4">
+              <div role="cell" className="shrink-0 overflow-hidden pl-4" style={{ width: colW("id") }}>
                 <span data-tab-title>{c.id(i)}</span>
               </div>
-              <div role="cell" className={`min-w-[360px] flex-1 truncate px-2 text-dsm font-medium ${i.state === "closed" ? "text-muted" : ""}`}>
+              <div role="cell" className={`truncate px-2 text-dsm font-medium ${titleFixed ? "shrink-0" : "flex-1"} ${i.state === "closed" ? "text-muted" : ""}`} style={titleStyle}>
                 <span data-peek-title data-tab-title>{i.title}</span>
               </div>
               {cols.map((p) => (
-                <div key={p} role="cell" className="flex shrink-0 items-center overflow-hidden px-2" style={{ width: colWidth(p) }}>
+                <div key={p} role="cell" className="flex shrink-0 items-center overflow-hidden px-2" style={{ width: colW(p) }}>
                   {cell(p, i)}
                 </div>
               ))}

@@ -1,29 +1,20 @@
 "use client";
 
 import { useCallback } from "react";
+import { setUiState, uiState, withRecent } from "@/lib/client/ui-state";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { keepStep } from "./tab-store";
 
-const RECENT_KEY = "deska-recent";
 export const PEEK_PARAM = "issue";
 
-/** Issue numbers the viewer opened recently (newest first), for the palette. */
+/** Issue numbers the viewer opened recently (newest first), for the palette. They outlive a relaunch (lib/client/ui-state.ts). */
 export function recentIssues(): number[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
-    return Array.isArray(v) ? v.filter((n) => typeof n === "number").slice(0, 8) : [];
-  } catch {
-    return [];
-  }
+  return uiState().recent;
 }
 
 /** Record an issue as recently opened (the side panel, or a tab). */
 export function rememberIssue(n: number) {
-  try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([n, ...recentIssues().filter((x) => x !== n)].slice(0, 8)));
-  } catch {
-    /* storage unavailable */
-  }
+  setUiState({ recent: withRecent(uiState().recent, n) });
 }
 
 export function peekedIssue(): number | null {

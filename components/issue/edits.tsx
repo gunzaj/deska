@@ -343,7 +343,7 @@ function ConflictDialog({
   const c = conflict;
   const label = c ? (c.field === "state" ? "State" : c.field[0]!.toUpperCase() + c.field.slice(1)) : "";
   return (
-    <Dialog open={c != null} onClose={onClose} label="Edit conflict" width={440}>
+    <Dialog open={c != null} onClose={onClose} label="Edit Conflict" width={440}>
       {c && (
         <div className="p-4">
           {/* The re-read doesn't say who made the change. */}
@@ -359,7 +359,7 @@ function ConflictDialog({
           </dl>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => onKeepTheirs(c)} className={btn.outline}>
-              Keep theirs
+              Keep Theirs
             </button>
             <button type="button" onClick={() => onOverwrite(c)} className={btn.primary}>
               Overwrite

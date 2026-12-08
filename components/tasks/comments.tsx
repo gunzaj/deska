@@ -1,5 +1,6 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useRef, useState } from "react";
 import { longAgo } from "@/lib/client/format";
 import type { TaskComment } from "@/lib/tasks/model";
@@ -74,7 +75,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
       await load();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       return false;
     } finally {
       sending.current = false;
@@ -107,10 +108,10 @@ export function TaskComments({ taskId }: { taskId: string }) {
                 <span className="flex-1" />
                 {editing?.id !== c.id && (
                   <span className="opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                    <button type="button" onClick={() => setEditing({ id: c.id, body: c.body })} className="px-1 hover:text-fg" aria-label="Edit comment">
+                    <button type="button" onClick={() => setEditing({ id: c.id, body: c.body })} className="px-1 hover:text-fg" aria-label="Edit Comment">
                       Edit
                     </button>
-                    <button type="button" onClick={() => void send(`/api/tasks/${taskId}/comments/${c.id}`, "DELETE")} className="px-1 hover:text-fg" aria-label="Delete comment">
+                    <button type="button" onClick={() => void send(`/api/tasks/${taskId}/comments/${c.id}`, "DELETE")} className="px-1 hover:text-fg" aria-label="Delete Comment">
                       Delete
                     </button>
                   </span>
@@ -120,7 +121,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                 <div className="mt-1">
                   <textarea
                     autoFocus
-                    aria-label="Edit comment"
+                    aria-label="Edit Comment"
                     value={editing.body}
                     onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
                     onKeyDown={(e) => {
@@ -141,7 +142,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                         void send(`/api/tasks/${taskId}/comments/${c.id}`, "PATCH", { body: editing.body }).then((ok) => {
                           if (ok) setEditing(null);
                         })
-                      } className={btn.primary}>
+                      } className={btn.outline}>
                       Save
                     </button>
                     <button type="button" onClick={() => setEditing(null)} className={btn.ghost}>
@@ -175,7 +176,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
           />
           {error && <p className="text-dxs text-critical">{error}</p>}
           <div className="mt-1 flex justify-end">
-            <button type="button" disabled={!draft.trim() || busy} onClick={() => void post()} className={btn.primary}>
+            <button type="button" disabled={!draft.trim() || busy} onClick={() => void post()} className={btn.outline}>
               <Icon name="message" size={13} /> Comment
             </button>
           </div>

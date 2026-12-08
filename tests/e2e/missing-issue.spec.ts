@@ -18,7 +18,7 @@ test("a lookup that failed or hit the rate limit offers Try again; one GitHub do
     const state = page.locator("[data-issue-lookup]");
     await expect(state).toHaveAttribute("data-issue-lookup", "failed");
     await expect(state).toContainText("Issue #999 wasn't found");
-    const retry = state.getByRole("button", { name: "Try again" });
+    const retry = state.getByRole("button", { name: "Try Again" });
     await expect(retry).toBeVisible();
 
     // A rate limit is worth another try too. (React StrictMode mounts the
@@ -28,14 +28,14 @@ test("a lookup that failed or hit the rate limit offers Try again; one GitHub do
     await retry.click();
     await expect(state).toHaveAttribute("data-issue-lookup", "rate-limited");
     await expect(state).toContainText("rate limit");
-    await expect(state.getByRole("button", { name: "Try again" })).toBeVisible();
+    await expect(state.getByRole("button", { name: "Try Again" })).toBeVisible();
     expect(calls).toBe(before + 1);
 
     // An issue GitHub does not have: no button that would only ask again.
     mode = "not-found";
-    await state.getByRole("button", { name: "Try again" }).click();
+    await state.getByRole("button", { name: "Try Again" }).click();
     await expect(state).toHaveAttribute("data-issue-lookup", "not-found");
-    await expect(state.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    await expect(state.getByRole("button", { name: "Try Again" })).toHaveCount(0);
   } finally {
     await context.close();
   }

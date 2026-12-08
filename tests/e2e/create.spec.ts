@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu } from "./helpers";
 
 // W3: creating an issue (SPEC §4.8). The e2e server runs with writes off, so
 // these tests turn them on in the payload and answer the create route themselves.
@@ -22,8 +22,25 @@ async function writesOn(page: Page, pending: () => Pending) {
 }
 
 async function openForm(page: Page) {
-  await page.getByRole("button", { name: "New issue" }).click();
-  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  await newMenu(page, "issue");
+  const dialog = page.getByRole("dialog", { name: "New Issue" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/**
+ * The form while writes are off. The New menu greys "New Issue…" then (with
+ * the reason); the command palette still shows the form, with Create off.
+ */
+async function openFormFromPalette(page: Page) {
+  const palette = page.getByRole("dialog", { name: "Command Palette" });
+  await expect(async () => {
+    if (!(await palette.isVisible())) await page.locator("[data-search-button]").click({ timeout: 2_000 });
+    await expect(palette).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await palette.getByLabel("Search commands and issues").fill("New Issue");
+  await palette.getByRole("option", { name: "New Issue…" }).click();
+  const dialog = page.getByRole("dialog", { name: "New Issue" });
   await expect(dialog).toBeVisible();
   return dialog;
 }
@@ -59,7 +76,7 @@ test("the form sends title, body, Type, labels, assignees, milestone and the map
   await page.getByRole("option", { name: "alice" }).click();
   await page.keyboard.press("Escape");
   await expect(dialog.locator('[data-create-chips="assignees"]')).toContainText("alice");
-  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.getByRole("button", { name: "Create Issue" }).click();
   await expect.poll(() => sent).toMatchObject({
     title: "New issue from Deska",
     body: "With a body.",
@@ -76,7 +93,7 @@ test("the form sends title, body, Type, labels, assignees, milestone and the map
   });
   const created = page.locator("[data-toast]").filter({ hasText: "Created #999." });
   await expect(created).toBeVisible();
-  await expect(page.getByRole("dialog", { name: "Create issue" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "New Issue" })).toHaveCount(0);
   // Clicking the toast opens the new issue in the side panel, and the toast goes.
   await created.locator("[data-toast-open]").click();
   await expect(page).toHaveURL(/[?&]issue=999\b/);
@@ -96,7 +113,7 @@ test("an unconfirmed create shows a pending row until GitHub confirms it", async
   await page.goto("/issues");
   const dialog = await openForm(page);
   await dialog.getByLabel("Title").fill("Slow to create");
-  await dialog.getByRole("button", { name: "Create issue" }).click();
+  await dialog.getByRole("button", { name: "Create Issue" }).click();
   await expect(page.locator("[data-toast]").filter({ hasText: "Queued" })).toBeVisible();
   // The refresh after the 202 shows the create job as a pending row (never a made-up issue).
   await page.reload();
@@ -108,9 +125,14 @@ test("an unconfirmed create shows a pending row until GitHub confirms it", async
 test("with writes off the form is visible but Create is disabled with the reason", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/issues");
-  const dialog = await openForm(page);
+  // The New menu says why it will not start one.
+  await page.locator("[data-new-menu-button]").click();
+  await expect(page.locator('[data-new-item="issue"]')).toHaveAttribute("aria-disabled", "true");
+  await expect(page.locator('[data-new-item="issue"]')).toHaveAttribute("title", "Editing is off for this deployment");
+  await page.keyboard.press("Escape");
+  const dialog = await openFormFromPalette(page);
   await dialog.getByLabel("Title").fill("Cannot create this");
-  const submit = dialog.getByRole("button", { name: "Create issue" });
+  const submit = dialog.getByRole("button", { name: "Create Issue" });
   await expect(submit).toBeDisabled();
   await expect(submit).toHaveAttribute("title", "Editing is off for this deployment");
   await expect(dialog).toContainText("Editing is off for this deployment");
@@ -120,13 +142,13 @@ test("with writes off the form is visible but Create is disabled with the reason
 test("on a short window the form scrolls and Create stays on screen", async ({ browser }) => {
   const { context, page } = await as(browser, "alice", { viewport: { width: 1000, height: 520 } });
   await page.goto("/issues");
-  const dialog = await openForm(page);
+  const dialog = await openFormFromPalette(page);
   // The dialog never grows past the window, so its body scrolls instead of being cut off.
   const box = await dialog.boundingBox();
   expect(box!.y + box!.height).toBeLessThanOrEqual(520);
   expect(await dialog.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
   // The footer sticks to the bottom: Cancel and Create are reachable without scrolling.
-  await expect(dialog.getByRole("button", { name: "Create issue" })).toBeInViewport();
+  await expect(dialog.getByRole("button", { name: "Create Issue" })).toBeInViewport();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
   await context.close();
 });

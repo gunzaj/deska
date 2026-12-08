@@ -10,7 +10,17 @@ import type { FullConfig } from "@playwright/test";
 // route either way). A page left cold compiles inside its first test, which on
 // a loaded machine outlasts the 15 s assertion timeout (issue #6).
 const PAGES = ["/issues", "/board", "/epics", "/views", "/views/new", "/watching", "/releases", "/tasks/today", "/tasks/upcoming", "/tasks/completed", "/tasks/p/warm", "/tasks/l/warm", "/tasks/views/warm", "/teams/warm", "/quick-add", "/importing", "/releases/e0000022"];
-const ROUTES = [...PAGES, "/", "/home", "/my", "/api/ai/status", "/tasks", "/issues/102", "/views/seed-untriaged", "/backlog", "/api/data", "/api/views", "/api/tasks", "/api/tasks/00000000-0000-0000-0000-000000000000", "/api/tasks/00000000-0000-0000-0000-000000000000/restore", "/api/notifications", "/api/me/prefs", "/triage", "/triage/run", "/releases/plan", "/releases/e0000023", "/insights", "/watching", "/api/triage/snoozes", "/api/watches", "/api/releases/e0000023/scope-added?since=2026-10-01", "/settings", "/api/connection", "/api/tasks/completed", "/api/tasks/search?q=warm", "/api/task-projects", "/api/task-labels", "/api/task-sections", "/api/ai/settings", "/api/settings/close", "/api/settings/theme", "/api/settings/writes", "/api/settings/mode", "/api/outbox", "/api/sync-status"];
+const ROUTES = [...PAGES, "/settings/general", "/settings/appearance", "/settings/github", "/settings/project", "/settings/calendar", "/settings/ai", "/settings/desktop", "/settings/data", "/api/settings/ui-state", "/", "/home", "/my", "/api/ai/status", "/tasks", "/issues/102", "/views/seed-untriaged", "/backlog", "/api/data", "/api/views", "/api/tasks", "/api/tasks/00000000-0000-0000-0000-000000000000", "/api/tasks/00000000-0000-0000-0000-000000000000/restore", "/api/notifications", "/api/me/prefs", "/triage", "/triage/run", "/releases/plan", "/releases/e0000023", "/insights", "/watching", "/api/triage/snoozes", "/api/watches", "/api/releases/e0000023/scope-added?since=2026-10-01", "/settings", "/api/connection", "/api/tasks/completed", "/api/tasks/search?q=warm", "/api/task-projects", "/api/task-labels", "/api/task-sections", "/api/ai/settings", "/api/settings/close", "/api/settings/theme", "/api/settings/writes", "/api/settings/mode", "/api/outbox", "/api/sync-status",
+  // What the issue panel, the watchlist and a task's panel ask for when they open. A request with the wrong method compiles the route all the same.
+  "/api/issues/102", "/api/issues/102/relationships", "/api/issues/102/duplicates", "/api/issues/102/sub-issues", "/api/issues/102/ai", "/api/issues/102/ask", "/api/issues/102/comments",
+  "/api/watches/changes", "/api/watches/seen", "/api/tasks/00000000-0000-0000-0000-000000000000/comments", "/api/me/list-prefs", "/api/settings/tabs",
+  // Routes a page calls in the middle of a test (the `@` meeting suggestions, a
+  // task's own routes). Cold, one compiles while the test waits, and holds up
+  // the requests beside it: a task's save then outlasts the assertion (DP6).
+  // A GET to a route with no GET answers 405; the route is compiled all the same.
+  "/api/calendar", "/api/calendar/events?from=2026-01-01T00:00:00.000Z&to=2026-01-02T00:00:00.000Z", "/api/me/frequent", "/api/issues", "/api/issues/102/lookup", "/api/notifications/read",
+  "/api/task-labels/warm", "/api/task-projects/warm", "/api/task-sections/warm", "/api/tasks/00000000-0000-0000-0000-000000000000/snooze", "/api/tasks/batch",
+];
 
 async function warm(base: string) {
   for (const r of ROUTES) {

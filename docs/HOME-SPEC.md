@@ -1,6 +1,6 @@
 # Home spec: a cockpit page and a regrouped sidebar
 
-Status: **built** (H1, H2 and H3), 2026-11-25; waiting for review and merge. The behaviour now lives in `docs/SPEC.md` §4.10 and Part 5 (Phase F); this file is the history of the decision. Where the build differs from the text below is listed in `docs/PROGRESS.md` under "Decisions to review" (the main one: §3.1 says no migration is needed, but prefs are columns, so migration 0010 adds two).
+Status: **built** (H1, H2 and H3), 2026-11-25; waiting for review and merge. The behaviour now lives in `docs/SPEC.md` §4.10 and Part 5 (Phase F); this file is the history of the decision. **Design pass 2 (DP1) replaced the tile row of §3.3–§3.4 with one summary line; SPEC §4.10 has what Home shows now.** Where the build differs from the text below is listed in `docs/PROGRESS.md` under "Decisions to review" (the main one: §3.1 says no migration is needed, but prefs are columns, so migration 0010 adds two).
 
 **What this is.** A new Home page that answers "what needs me right now?" across personal tasks and GitHub work, plus a sidebar regrouped around it. It is the written form of the clickable prototype the maintainer reviewed on 2026-11-24/25 (a private canvas, not in this repository). Where the prototype and this spec differ, this spec wins; the differences are listed in §7.
 

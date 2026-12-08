@@ -25,11 +25,11 @@ import { pluralize } from "@/lib/client/format";
 import { withDefaultScope } from "@/lib/client/team-scope";
 import { ISSUE_LIST_KEYS } from "@/lib/client/shortcuts";
 import { toggleSortKey } from "@/lib/client/sort";
+import { withColumnWidth } from "@/lib/client/table-columns";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { viewSchema, type Filter, type View } from "@/lib/views/view";
-import Link from "next/link";
 import { Page } from "../app/shell";
 import { connectionProblem, problemHint, useConnection } from "../app/connection";
 import { useAppData, useAppSync, useAppViews } from "../app/provider";
@@ -75,6 +75,7 @@ import { DefaultScopeChip, useDefaultScopeApplies } from "../app/default-scope-c
 import { useDefaultScope } from "../app/team-scope";
 import { useNarrow } from "../app/use-narrow";
 import { openPicker } from "../issue/field-picker";
+import { setListTarget } from "@/lib/client/command-target";
 import { useToast } from "../ui/toast";
 import { SaveViewDialog } from "./save-view-dialog";
 import { useListKeyboard } from "./use-list-keyboard";
@@ -82,8 +83,10 @@ import { useSearchDraft } from "./use-search-draft";
 import { useUrlExplorerState } from "./use-url-state";
 import { ViewActions } from "./view-menu";
 import { buttonClass } from "../ui/button";
+import Link from "next/link";
+import { SettingsLink } from "../settings/settings-link";
 
-const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
+const stateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true, columnWidths: true });
 
 function readUrlState(raw: string | null): ExplorerState | null {
   const parsed = stateSchema.safeParse(decodeState(raw));
@@ -100,6 +103,7 @@ export function Explorer({
   defaults,
   view,
   prefsKey,
+  newView = false,
   headerExtra,
   summary,
   hideIds,
@@ -115,6 +119,8 @@ export function Explorer({
   view?: View;
   /** A built-in page: its filters and display options are saved under this key (`my`, `epics`, `release`, `dimension:<id>`). */
   prefsKey?: string;
+  /** The New View page: "Save View…" stays in the header instead of the Display menu. */
+  newView?: boolean;
   headerExtra?: ReactNode;
   /** A band under the toolbar. A function gets the rows as filtered, so it can say what the filters did. */
   summary?: ReactNode | ((ctx: { rows: ClientIssue[]; filtered: boolean; filters: Filter[] }) => ReactNode);
@@ -127,7 +133,7 @@ export function Explorer({
 }) {
   const { data } = useAppData();
   const { status: connection } = useConnection();
-  const { sync } = useAppSync();
+  const { sync, syncNow } = useAppSync();
   const { upsertView, listPrefs, saveListPref, clearListPref } = useAppViews();
   const { toast } = useToast();
   const { openCompose } = useTasks();
@@ -164,7 +170,7 @@ export function Explorer({
     const all = base.length ? runExplorer(data.issues, base, [], data.meta) : data.issues;
     return hideIds?.size ? all.filter((i) => !hideIds.has(i.nodeId)) : all;
   }, [data, base, hideIds]);
-  // "Show failed" after a bulk edit narrows the list to those issues (W4).
+  // "Show Failed" after a bulk edit narrows the list to those issues (W4).
   const [onlyIds, setOnlyIds] = useState<Set<string> | null>(null);
   // The viewer's default dimension value (user menu), unless the page already says something about that dimension.
   const teamScope = useDefaultScope();
@@ -175,6 +181,8 @@ export function Explorer({
   }, [pool, state.filters, state.sort, data.meta, onlyIds, base, teamScope.scope]);
   // Everything the user can still remove to see more: their filters and the "My default" value (§4.2).
   const defaultApplies = useDefaultScopeApplies(state.filters, base);
+  /** What "Clear All" would clear: the filters, and the search when there is one. */
+  const clearable = state.filters.length + (q ? 1 : 0);
   const clearAll = () => {
     setQ("");
     setState({ ...state, filters: [] });
@@ -189,12 +197,12 @@ export function Explorer({
   const [toggledGroups, setToggledGroups] = useState<Record<string, boolean>>({});
   const collapsed = useMemo(() => collapsedGroups(groups, toggledGroups), [groups, toggledGroups]);
   const onToggleGroup = useCallback((g: Group) => setToggledGroups((t) => toggleGroup(t, g, collapsed)), [collapsed]);
-  // Cards shown per board column once "Show more" was used.
+  // Cards shown per board column once "Show More" was used.
   const [boardLimits, setBoardLimits] = useState<Readonly<Record<string, number>>>({});
   // j/k walk rows as shown: down each board column in turn, or down the (grouped) list.
   // A row is a place (group + issue): grouped by Label or Assignee an issue shows more than once.
   const order = useMemo(
-    // The board renders CARD_PAGE cards per column, more after "Show more": j/k walk exactly the cards shown (v5 3.10).
+    // The board renders CARD_PAGE cards per column, more after "Show More": j/k walk exactly the cards shown (v5 3.10).
     () => (layout === "board" ? boardNavRows(boardColumns(rows, state.boardColumnsField ?? "status", data.meta), (key) => boardLimits[key] ?? CARD_PAGE) : listNavRows(groups, collapsed)),
     [layout, state.boardColumnsField, rows, groups, collapsed, data.meta, boardLimits],
   );
@@ -252,6 +260,14 @@ export function Explorer({
   const selectedIssues = useMemo(() => visibleSelection(order, selected), [order, selected]);
   const searchRef = useRef<HTMLInputElement>(null);
   const open = useCallback((i: ClientIssue) => openIssue(i.number), [openIssue]);
+
+  const clearSelection = useCallback(() => setSelected((prev) => (prev.size ? new Set() : prev)), []);
+  // What the menu bar, the ⌘ shortcuts and a right-click act on (DESIGN-PASS-2 §5.2, §6).
+  const focusedIssue = useMemo(() => order.find((r) => r.key === focusedKey)?.issue ?? null, [order, focusedKey]);
+  useEffect(() => {
+    setListTarget({ focused: focusedIssue, selected: selectable ? selectedIssues : [], focusRow: setFocusedKey, clearSelection });
+  }, [focusedIssue, selectable, selectedIssues, clearSelection]);
+  useEffect(() => () => setListTarget(null), []);
 
   useListKeyboard({
     order,
@@ -329,7 +345,7 @@ export function Explorer({
 
   // Saving
   const [dialog, setDialog] = useState<null | "new" | "rename">(null);
-  // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save view" is always offered.
+  // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save View" is always offered.
   const modified = (!!view || !!prefsKey) && !sameState(state, saved);
   const dropUrlState = () => {
     // The saved defaults now say the same, so the URL need not carry them.
@@ -388,7 +404,7 @@ export function Explorer({
         onReset={() => setState(saved)}
         onSave={saveCurrent}
         onOpenDialog={setDialog}
-        page={prefsKey ? { saved: pageSaved != null, onResetToDefault: () => void resetPage() } : undefined}
+        fresh={newView}
       />
     </>
   );
@@ -414,6 +430,7 @@ export function Explorer({
           }}
           placeholder="Search title or #number"
           aria-label="Search issues"
+          data-list-search
           className="min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
         />
         {q ? (
@@ -423,8 +440,8 @@ export function Explorer({
               setQ("");
               searchRef.current?.focus();
             }}
-            aria-label="Clear search"
-            title="Clear search"
+            aria-label="Clear Search"
+            title="Clear Search"
             className="-mr-1 grid size-5 shrink-0 place-items-center rounded text-faint hover:bg-hover active:bg-active hover:text-fg"
             data-clear-search
           >
@@ -435,7 +452,7 @@ export function Explorer({
         )}
       </label>
       {onlyIds && (
-        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show all issues again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
+        <button type="button" onClick={() => setOnlyIds(null)} aria-label="Show All Issues Again" className="flex h-7 items-center gap-1.5 rounded-md border border-critical bg-critical-soft px-2 text-dxs font-medium text-critical">
           Failed edits ({onlyIds.size})
           <Icon name="x" size={12} />
         </button>
@@ -443,15 +460,16 @@ export function Explorer({
       <DefaultScopeChip filters={state.filters} base={base} />
       <FilterChips filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
       <AddFilter filters={state.filters} onChange={(f) => setState({ ...state, filters: f })} pool={pool} />
-      {state.filters.length > 0 && (
+      {/* One filter is cleared with its own ×: the button is for two or more things (DESIGN-PASS-2 §9). */}
+      {clearable >= 2 && (
         <button type="button" onClick={clearAll} className="h-7 rounded-md px-2 text-dxs text-faint hover:text-fg" data-clear-all>
-          Clear all ({state.filters.length})
+          Clear All ({clearable})
         </button>
       )}
       <span className="ml-auto flex items-center gap-2">
         <AskList rows={rows} />
         <span className="text-dxs tabular-nums text-faint">{pluralize(rows.length, "issue")}</span>
-        <DisplayMenu state={state} onChange={setState} />
+        <DisplayMenu state={state} onChange={setState} onSaveAsView={view || newView ? undefined : () => setDialog("new")} onResetToDefault={prefsKey && pageSaved != null ? () => void resetPage() : undefined} />
       </span>
     </div>
   );
@@ -474,7 +492,7 @@ export function Explorer({
           <div data-pending-creates className="sticky top-0 z-10 space-y-1 border-b border-line bg-hover px-3 py-1.5">
             {data.meta.pendingCreates!.map((p) => (
               <div key={p.id} className="flex items-center gap-2 text-dsm" data-pending-create>
-                <span className="rounded-full bg-active px-1.5 py-px text-d2xs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
+                <span className="rounded-full bg-active px-1.5 py-px text-dxs font-semibold uppercase tracking-wide text-muted">{p.status === "sending" ? "creating" : "pending"}</span>
                 <span className="truncate">{p.title}</span>
                 <span className="text-faint">— GitHub has not confirmed it yet</span>
               </div>
@@ -484,7 +502,7 @@ export function Explorer({
         {rows.length === 0 && pool.length === 0 && connectionProblem(connection) ? (
           // An error is never an empty list (SPEC §3.3). With cached issues on
           // this page it is the filters that match nothing: the empty state
-          // below names them and offers "Clear filters", and the banner already
+          // below names them and offers "Clear Filters", and the banner already
           // reports the connection.
           <div data-list-state="error">
             <EmptyHint
@@ -492,16 +510,16 @@ export function Explorer({
               title={connection!.message ?? "Can't load issues from GitHub"}
               hint={problemHint(connection!) ?? undefined}
               action={
-                <Link href="/settings/github" className={buttonClass("outline", "md")}>
+                <SettingsLink page="github" className={buttonClass("outline", "md")}>
                   Open Settings
-                </Link>
+                </SettingsLink>
               }
             />
           </div>
         ) : rows.length === 0 && data.issues.length === 0 && sync.needsInitialImport ? (
           // Nothing is cached yet because the first import is still running: not "no issues".
           <div data-list-state="loading" role="status">
-            <EmptyHint icon="clock" title="Importing issues from GitHub…" hint="They appear here as soon as the first import finishes." />
+            <EmptyHint pending icon="clock" title="Importing issues from GitHub…" hint="They appear here as soon as the first import finishes." />
           </div>
         ) : rows.length === 0 ? (
           <div data-list-state="empty">
@@ -523,10 +541,35 @@ export function Explorer({
                       </button>
                     )}
                     <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
-                      Clear filters
+                      Clear Filters
                     </button>
                   </div>
-                ) : undefined
+                ) : q ? (
+                  // Only the search hides the rows: taking it away is the way on.
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQ("");
+                      searchRef.current?.focus();
+                    }}
+                    className={buttonClass("outline", "md")}
+                    data-empty-clear-search
+                  >
+                    Clear Search
+                  </button>
+                ) : pool.length === 0 ? (
+                  // Nothing is cached for this page at all: asking GitHub again is the one thing to do.
+                  <button type="button" onClick={() => void syncNow()} disabled={sync.busy} className={buttonClass("outline", "md")} data-empty-sync>
+                    <Icon name="refresh" size={13} />
+                    Sync Now
+                  </button>
+                ) : (
+                  <Link href="/issues" className={buttonClass("outline", "md")} data-empty-all>
+                    All Issues
+                    <Kbd>G</Kbd>
+                    <Kbd>I</Kbd>
+                  </Link>
+                )
               }
             />
           </div>
@@ -544,6 +587,8 @@ export function Explorer({
             scrollRef={scrollRef}
             peeked={peeked}
             reveal={reveal}
+            widths={state.columnWidths}
+            onResize={(column, px) => setState({ ...state, columnWidths: withColumnWidth(state.columnWidths, column, px, ["id", "title", ...props]) })}
             selection={
               selection && {
                 ...selection,
@@ -569,7 +614,7 @@ export function Explorer({
       <SaveViewDialog
         open={dialog !== null}
         onClose={() => setDialog(null)}
-        title={dialog === "rename" ? "Rename view" : view ? "Duplicate view" : "Save as view"}
+        title={dialog === "rename" ? "Rename View" : view ? "Duplicate View" : "Save as View"}
         initialName={dialog === "rename" ? (view?.name ?? "") : view ? `${view.name} (copy)` : typeof title === "string" ? title : ""}
         onSave={async (name) => {
           if (dialog === "rename" && view) {

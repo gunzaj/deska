@@ -4,6 +4,7 @@
 // close sets. Options come from the mapped Status field by ID, so a project whose
 // done column is not called "Done" still works. Until one is chosen, Close is
 // refused with the reason (the issue panel's Close button says so).
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useEffect, useState } from "react";
 import { useAppData } from "../app/provider";
 import { fieldClass } from "../ui/button";
@@ -18,7 +19,7 @@ type CloseSettings = {
 async function load(): Promise<CloseSettings> {
   const res = await fetch("/api/settings/close", { cache: "no-store" });
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
   return body as CloseSettings;
 }
 
@@ -29,7 +30,7 @@ export function CloseSettings() {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    load().then(setState, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    load().then(setState, (e: unknown) => setError(problemText(e)));
   }, []);
 
   async function choose(optionId: string | null) {
@@ -38,12 +39,12 @@ export function CloseSettings() {
     try {
       const res = await fetch("/api/settings/close", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ optionId }) });
       const body = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(body?.error ?? `Request failed (${res.status})`);
+      if (!res.ok) throw new Error(body?.error ?? requestProblem(res.status));
       setState(await load());
       // Close is allowed or refused in the issue panel: the payload's closeBlocked changed.
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
     } finally {
       setSaving(false);
     }

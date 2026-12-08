@@ -5,11 +5,25 @@
 // newest is at the bottom. Info toasts are announced politely, errors
 // assertively. Esc dismisses the newest one, unless a dialog or side panel is
 // open (then Esc is theirs) and focus isn't inside the toasts.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { isAway, ToastClock } from "@/lib/client/toast-clock";
+import { undoStack } from "@/lib/client/undo-stack";
+import { motionMs } from "./presence";
 
 export type ToastInput = {
   message: string;
-  action?: { label: string; run: () => void | Promise<void> };
+  action?: {
+    label: string;
+    run: () => void | Promise<void>;
+    /**
+     * For an Undo: what was done, as Edit › Undo names it ("Complete Task").
+     * The action then also goes on the window's undo stack, so ⌘Z undoes it
+     * after the toast is gone, and never twice.
+     */
+    name?: string;
+    /** Does it again after an undo (Edit › Redo). Plain writes only: no toast of its own. */
+    redo?: () => void | Promise<void>;
+  };
   /**
    * What the toast is about, opened by clicking its message ("Created #12."
    * opens the issue). `issue` lets a ⌘-click open it in a tab instead.
@@ -20,14 +34,19 @@ export type ToastInput = {
   duration?: number;
 };
 
-type Shown = ToastInput & { id: number; ms: number };
+type Shown = ToastInput & { id: number; ms: number; undoId?: number };
 
-type ToastCtx = { toast: (t: ToastInput) => number; dismiss: (id: number) => void };
+type ToastCtx = {
+  toast: (t: ToastInput) => number;
+  dismiss: (id: number) => void;
+  /** Takes a toast back because what it announced did not happen after all: it goes, and so does its Undo. */
+  retract: (id: number) => void;
+};
 
 const Ctx = createContext<ToastCtx | null>(null);
 
 /** Outside a ToastProvider (tests rendering a piece of the app) toasts are dropped. */
-const noop: ToastCtx = { toast: () => 0, dismiss: () => {} };
+const noop: ToastCtx = { toast: () => 0, dismiss: () => {}, retract: () => {} };
 
 export function useToast(): ToastCtx {
   return useContext(Ctx) ?? noop;
@@ -40,65 +59,58 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const listRef = useRef(list);
   listRef.current = list;
   const seq = useRef(0);
-  const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
+  // Set below, once `dismiss` exists: the clock calls it when a toast's time is up.
+  const onDone = useRef<(id: number) => void>(() => {});
+  const [clock] = useState(() => new ToastClock((id) => onDone.current(id)));
+  const away = useAway();
   const region = useRef<HTMLDivElement>(null);
   // A toast being taken away: it keeps its place for the fade, then goes.
   const [leaving, setLeaving] = useState<number[]>([]);
 
   const dismiss = useCallback((id: number) => {
     if (!listRef.current.some((x) => x.id === id)) return;
-    const t = timers.current.get(id);
-    if (t) clearTimeout(t);
-    timers.current.delete(id);
+    clock.remove(id);
     setLeaving((prev) => (prev.includes(id) ? prev : [...prev, id]));
     setTimeout(() => {
       setLeaving((prev) => prev.filter((x) => x !== id));
       setList((prev) => prev.filter((x) => x.id !== id));
-    }, 160);
-  }, []);
+    }, motionMs("--dur-2"));
+  }, [clock]);
 
-  /** The pointer or focus is on a toast: it does not go until it leaves (WCAG 2.2.1). */
-  const pause = useCallback((id: number) => {
-    const t = timers.current.get(id);
-    if (t) clearTimeout(t);
-    timers.current.delete(id);
-  }, []);
-  const resume = useCallback(
+  onDone.current = dismiss;
+
+  const retract = useCallback(
     (id: number) => {
-      if (timers.current.has(id)) return;
-      const ms = listRef.current.find((x) => x.id === id)?.ms;
-      if (ms === undefined) return;
-      // A toast on its way out is not resumed by a pointer leaving it.
-      if (!listRef.current.some((x) => x.id === id)) return;
-      timers.current.set(
-        id,
-        setTimeout(() => dismiss(id), ms),
-      );
+      const undoId = listRef.current.find((x) => x.id === id)?.undoId;
+      if (undoId !== undefined) undoStack().forget(undoId);
+      dismiss(id);
     },
     [dismiss],
   );
+
+  /**
+   * The pointer or focus is on a toast (WCAG 2.2.1), or Deska is hidden or
+   * behind another app: its time stops, and goes on with what was left.
+   */
+  const pause = useCallback((id: number) => clock.pause(id), [clock]);
+  const resume = useCallback((id: number) => clock.resume(id), [clock]);
 
   const toast = useCallback(
     (input: ToastInput) => {
       const id = ++seq.current;
       const ms = input.duration ?? (input.kind === "error" ? 10_000 : 6_000);
+      const undoId = input.action?.name ? undoStack().push({ name: input.action.name, undo: input.action.run, redo: input.action.redo }) : undefined;
       setList((prev) => {
-        const next = [...prev, { ...input, id, ms }];
+        const next = [...prev, { ...input, id, ms, undoId }];
         // Oldest go first when more than three pile up.
-        for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) {
-          const t = timers.current.get(old.id);
-          if (t) clearTimeout(t);
-          timers.current.delete(old.id);
-        }
+        for (const old of next.slice(0, Math.max(0, next.length - MAX_TOASTS))) clock.remove(old.id);
         return next.slice(-MAX_TOASTS);
       });
-      timers.current.set(
-        id,
-        setTimeout(() => dismiss(id), ms),
-      );
+      // Paused until its Toast mounts and says whether anything is holding it.
+      clock.add(id, ms);
       return id;
     },
-    [dismiss],
+    [clock],
   );
 
   useEffect(() => {
@@ -115,14 +127,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [dismiss]);
 
-  useEffect(() => {
-    const t = timers.current;
-    return () => {
-      for (const id of t.values()) clearTimeout(id);
-    };
-  }, []);
+  useEffect(() => () => clock.clear(), [clock]);
 
-  const value = useMemo(() => ({ toast, dismiss }), [toast, dismiss]);
+  // Undone from the Edit menu or with ⌘Z while its toast is still up: the toast has nothing left to offer.
+  useEffect(
+    () =>
+      undoStack().subscribe(() => {
+        for (const t of listRef.current) if (t.undoId !== undefined && !undoStack().has(t.undoId)) dismiss(t.id);
+      }),
+    [dismiss],
+  );
+
+  const value = useMemo(() => ({ toast, dismiss, retract }), [toast, dismiss, retract]);
   const info = list.filter((t) => t.kind !== "error");
   const errors = list.filter((t) => t.kind === "error");
 
@@ -133,16 +149,36 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {/* Two live regions: errors interrupt, confirmations wait their turn. */}
         <div role="status" aria-live="polite" className="flex flex-col items-center gap-2 sm:items-end">
           {info.map((t) => (
-            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} />
+            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} away={away} />
           ))}
         </div>
         <div role="alert" aria-live="assertive" className="flex flex-col items-center gap-2 sm:items-end">
           {errors.map((t) => (
-            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} />
+            <ToastItem key={t.id} t={t} leaving={leaving.includes(t.id)} dismiss={dismiss} pause={pause} resume={resume} away={away} />
           ))}
         </div>
       </div>
     </Ctx.Provider>
+  );
+}
+
+function subscribeAway(onChange: () => void) {
+  document.addEventListener("visibilitychange", onChange);
+  window.addEventListener("focus", onChange);
+  window.addEventListener("blur", onChange);
+  return () => {
+    document.removeEventListener("visibilitychange", onChange);
+    window.removeEventListener("focus", onChange);
+    window.removeEventListener("blur", onChange);
+  };
+}
+
+/** True while Deska is hidden or another app is in front: nobody is reading a toast then. */
+function useAway(): boolean {
+  return useSyncExternalStore(
+    subscribeAway,
+    () => isAway(document),
+    () => false,
   );
 }
 
@@ -152,16 +188,18 @@ function ToastItem({
   dismiss,
   pause,
   resume,
+  away,
 }: {
   t: Shown;
   leaving: boolean;
   dismiss: (id: number) => void;
   pause: (id: number) => void;
   resume: (id: number) => void;
+  away: boolean;
 }) {
-  // Hover and focus each hold the toast; it goes again when both are gone.
+  // Hover, focus and being away each hold the toast; it goes on when all are gone.
   const [held, setHeld] = useState({ hover: false, focus: false });
-  const waiting = held.hover || held.focus;
+  const waiting = held.hover || held.focus || away;
   useEffect(() => {
     if (waiting) pause(t.id);
     else resume(t.id);
@@ -175,8 +213,8 @@ function ToastItem({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld((h) => ({ ...h, focus: false }));
       }}
-      className={`${leaving ? "anim-toast-out" : "anim-toast-in"} pointer-events-auto relative max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-lg border text-dsm shadow-modal ${
-        t.kind === "error" ? "border-critical bg-critical-surface text-critical" : "border-line bg-surface text-fg"
+      className={`${leaving ? "anim-toast-out" : "anim-toast-in"} pointer-events-auto relative max-w-[min(28rem,calc(100vw-2rem))] overflow-hidden rounded-lg text-dsm shadow-modal ${
+        t.kind === "error" ? "bg-critical-surface text-critical" : "bg-surface text-fg"
       }`}
     >
       <div className="flex items-center gap-3 px-3 py-2">
@@ -204,7 +242,9 @@ function ToastItem({
             type="button"
             onClick={() => {
               dismiss(t.id);
-              void t.action!.run();
+              // Through the stack when it is there, so the same action is not undone again by ⌘Z.
+              if (t.undoId !== undefined) void undoStack().undoById(t.undoId);
+              else void t.action!.run();
             }}
             className="shrink-0 rounded-md px-2 py-0.5 font-semibold text-brand-text hover:bg-hover active:bg-active"
           >

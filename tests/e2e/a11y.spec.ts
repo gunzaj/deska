@@ -1,10 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { as } from "./helpers";
 
 // U2: no serious or critical axe violations on the main screens.
 
 async function audit(page: Page) {
+  // Reduced motion still fades (DESIGN-PASS-2 §8.4), so let every fade that
+  // ends come to its end first: axe would measure contrast at partial opacity.
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
   const r = await new AxeBuilder({ page }).analyze();
   return r.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
@@ -17,7 +20,7 @@ const SCREENS: { name: string; go: (page: Page) => Promise<void> }[] = [
   { name: "Backlog", go: async (page) => { await page.goto("/backlog"); await expect(page.getByText("Bug: crash on start")).toBeVisible(); } },
   { name: "Tasks Inbox", go: async (page) => { await page.goto("/tasks"); await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible(); } },
   { name: "Onboarding", go: async (page) => { await page.goto("/onboarding"); await expect(page.getByRole("heading", { name: "How to create it" })).toBeVisible(); } },
-  { name: "Settings", go: async (page) => { await page.goto("/settings/github"); await expect(page.locator("main").getByRole("heading", { name: "GitHub", exact: true })).toBeVisible(); } },
+  { name: "Settings", go: async (page) => { await page.goto("/settings/github"); await expect(page.getByRole("dialog", { name: "Settings" }).getByRole("heading", { name: "GitHub", exact: true })).toBeVisible(); } },
   {
     name: "Issue panel",
     go: async (page) => {
@@ -39,7 +42,7 @@ const SCREENS: { name: string; go: (page: Page) => Promise<void> }[] = [
 for (const s of SCREENS) {
   test(`axe: ${s.name} has no serious or critical violations`, async ({ browser }) => {
     const { context, page } = await as(browser);
-    // No fade-ins mid-audit: axe would measure contrast at partial opacity.
+    // The shortest fades, and `audit` waits for them to end.
     await page.emulateMedia({ reducedMotion: "reduce" });
     await s.go(page);
     expect(await audit(page)).toEqual([]);
@@ -123,8 +126,8 @@ test("Tab reaches the first issue row; Enter opens the panel; Esc closes it and 
 test("Tab inside the quick-add dialog never leaves it", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "New task" }).first().click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog).toBeVisible();
   for (let n = 0; n < 25; n++) {
     await page.keyboard.press(n % 3 === 2 ? "Shift+Tab" : "Tab");
@@ -153,3 +156,99 @@ test("Alt+↓ moves a task down and the order survives a reload", async ({ brows
   await expect.poll(titles).toEqual([`Second ${stamp}`, `First ${stamp}`, `Third ${stamp}`]);
   await context.close();
 });
+
+// DESIGN-PASS-2 §3 #11: the Mac's Increase Contrast and Reduce Transparency.
+test("Increase Contrast: a thicker focus ring, darker borders and secondary text", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/tasks");
+  const read = () =>
+    page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return { border: style.getPropertyValue("--border").trim(), muted: style.getPropertyValue("--fg-muted").trim() };
+    });
+  const usual = await read();
+  await page.emulateMedia({ contrast: "more" });
+  const more = await read();
+  expect(more.border).not.toBe(usual.border);
+  expect(more.muted).not.toBe(usual.muted);
+  // The ring on whatever the keyboard reaches first.
+  await page.keyboard.press("Tab");
+  const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineWidth);
+  expect(ring).toBe("3px");
+  await page.emulateMedia({ contrast: "no-preference" });
+  expect(await read()).toEqual(usual);
+  await context.close();
+});
+
+test("Reduce Transparency: every material is its solid token", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/tasks");
+  // Make a material see-through, as the desktop sidebar is, then ask for less transparency.
+  await page.addStyleTag({ content: ":root { --material-sidebar: transparent; }" });
+  const material = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--material-sidebar").trim());
+  expect(await material()).toBe("transparent");
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
+  const sunken = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--sunken").trim());
+  expect(await material()).toBe(sunken);
+  await context.close();
+});
+
+// Native selects drop the browser outline (`outline-none`), so they mark focus
+// with the focus border instead, the way inputs and buttons do. Without it, a
+// keyboard user tabbing onto one of these saw nothing change.
+async function expectFocusBorder(page: Page, select: Locator) {
+  await expect(select).toBeVisible();
+  const idle = await select.evaluate((el) => getComputedStyle(el).borderTopColor);
+  // Arrive by keyboard: focus it, step back, then Tab onto it again.
+  await select.focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(select).toBeFocused();
+  const style = await select.evaluate((el) => {
+    const probe = document.createElement("div");
+    probe.style.border = "1px solid var(--focus)";
+    el.parentElement!.appendChild(probe);
+    const focus = getComputedStyle(probe).borderTopColor;
+    probe.remove();
+    const s = getComputedStyle(el);
+    return { border: s.borderTopColor, outline: s.outlineStyle, focus };
+  });
+  expect(style.outline).toBe("none");
+  expect(style.border).toBe(style.focus);
+  expect(style.border).not.toBe(idle);
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`Tabbing onto a native select shows the focus border (${scheme})`, async ({ browser }) => {
+    const { context, page } = await as(browser, "alice", { colorScheme: scheme });
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme: scheme });
+    const label = (await (await page.request.post("/api/task-labels", { data: { name: `focus ${Date.now().toString(36)}` } })).json()) as { id: string };
+    try {
+      // Explorer → Display: the sort select and "Add sort key".
+      await page.goto("/backlog");
+      await expect(page.getByText("Bug: crash on start")).toBeVisible();
+      await page.getByRole("button", { name: "Display" }).click();
+      await expectFocusBorder(page, page.getByLabel("Sort by"));
+      await expectFocusBorder(page, page.getByLabel("Add sort key"));
+      await page.keyboard.press("Escape");
+
+      // Settings › Appearance → My default.
+      await page.goto("/settings/appearance");
+      await expectFocusBorder(page, page.getByRole("dialog", { name: "Settings" }).getByLabel("My default"));
+      await page.keyboard.press("Escape");
+
+      // Insights → Scope.
+      await page.goto("/insights");
+      await expectFocusBorder(page, page.getByLabel("Scope"));
+
+      // Tasks Inbox → Filter by label (shown once a label exists).
+      await page.goto("/tasks");
+      await expect(page.getByRole("heading", { name: "Inbox" })).toBeVisible();
+      await expectFocusBorder(page, page.getByLabel("Filter by label"));
+    } finally {
+      await page.request.delete(`/api/task-labels/${label.id}`);
+      await context.close();
+    }
+  });
+}

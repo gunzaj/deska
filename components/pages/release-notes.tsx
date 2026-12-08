@@ -1,6 +1,6 @@
 "use client";
 
-// "Release notes" on a Release page (IMPROVEMENTS F5): a markdown draft of what
+// "Release Notes" on a Release page (IMPROVEMENTS F5): a markdown draft of what
 // shipped, to copy. Read-only.
 import { useMemo, useState } from "react";
 import { labelsInUse, releaseNotes, shippedIssues } from "@/lib/client/notes";
@@ -34,9 +34,9 @@ export function ReleaseNotesButton({ release, issues }: { release: ClientRelease
     <>
       <button type="button" className={btn.outline} onClick={() => setOpen(true)} data-release-notes-button>
         <Icon name="copy" size={13} />
-        Release notes
+        Release Notes
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} label="Release notes" width={720}>
+      <Dialog open={open} onClose={() => setOpen(false)} label="Release Notes" width={720}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div>
             <p className="text-dmd font-semibold">Release notes · {release.title}</p>
@@ -46,7 +46,7 @@ export function ReleaseNotesButton({ release, issues }: { release: ClientRelease
           </div>
           <button type="button" className={btn.primary} onClick={() => void copy()} data-copy-notes>
             <Icon name="copy" size={13} />
-            Copy markdown
+            Copy Markdown
           </button>
         </div>
         {labels.length > 0 && (

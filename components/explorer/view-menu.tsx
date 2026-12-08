@@ -33,8 +33,8 @@ export function ViewMenu({ onRename, onDuplicate, onCopy, onDelete }: { onRename
           items={[
             { id: "rename", label: "Rename…", icon: <Icon name="save" size={13} className="text-faint" /> },
             { id: "dup", label: "Duplicate", icon: <Icon name="copy" size={13} className="text-faint" /> },
-            { id: "copy", label: "Copy view", icon: <Icon name="link" size={13} className="text-faint" /> },
-            { id: "del", label: "Delete view", icon: <Icon name="trash" size={13} className="text-critical" /> },
+            { id: "copy", label: "Copy View", icon: <Icon name="link" size={13} className="text-faint" /> },
+            { id: "del", label: "Delete View", icon: <Icon name="trash" size={13} className="text-critical" /> },
           ]}
         />
       </Popover>
@@ -48,8 +48,8 @@ export function ViewMenu({ onRename, onDuplicate, onCopy, onDelete }: { onRename
  * (rename, duplicate, copy as a string, delete with Undo).
  *
  * A built-in list saves its own defaults: Save keeps the current filters and
- * display options, Reset returns to them, and the ⋯ menu forgets them again
- * ("Reset to default"). Saving a named view stays available in that menu.
+ * display options and Reset returns to them. Forgetting them again ("Reset to
+ * Default") and saving a named view ("Save as View…") are in the Display menu.
  */
 export function ViewActions({
   view,
@@ -57,7 +57,7 @@ export function ViewActions({
   onReset,
   onSave,
   onOpenDialog,
-  page,
+  fresh = false,
 }: {
   view?: View;
   modified: boolean;
@@ -66,36 +66,31 @@ export function ViewActions({
   onSave: () => void | Promise<void>;
   /** "new": save as a new view or a copy; "rename". */
   onOpenDialog: (kind: "new" | "rename") => void;
-  /** A built-in page: whether it has saved defaults, and how to forget them. */
-  page?: { saved: boolean; onResetToDefault: () => void };
+  /** Filters that are no page's own (the New View page). */
+  fresh?: boolean;
 }) {
   const { removeView, restoreView } = useAppViews();
   const { toast } = useToast();
   const router = useRouter();
   if (!view) {
+    // A built-in list: Save keeps this page's defaults. "Save as View…" and "Reset to Default" are in the Display menu.
+    // The New View page is there to make a view, so its one action stays in sight.
+    if (fresh)
+      return (
+        <button type="button" onClick={() => onOpenDialog("new")} className={btn.outline} title="Save these filters as a view" data-save-view>
+          <Icon name="plus" size={14} />
+          <span className="hidden sm:inline">Save View…</span>
+        </button>
+      );
+    if (!modified) return null;
     return (
       <>
-        {modified ? (
-          <>
-            <button type="button" onClick={onReset} className={btn.ghost}>
-              Reset
-            </button>
-            <button type="button" onClick={() => void onSave()} className={btn.primary} title="Save these filters and display options as this page's default">
-              Save
-            </button>
-          </>
-        ) : (
-          <button type="button" onClick={() => onOpenDialog("new")} className={btn.ghost} title="Save these filters as a view">
-            <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">Save view</span>
-          </button>
-        )}
-        {(modified || page?.saved) && (
-          <PageMenu
-            onSaveAsView={() => onOpenDialog("new")}
-            onResetToDefault={page?.saved ? page.onResetToDefault : undefined}
-          />
-        )}
+        <button type="button" onClick={onReset} className={btn.ghost}>
+          Reset
+        </button>
+        <button type="button" onClick={() => void onSave()} className={btn.outline} title="Save these filters and display options as this page's default">
+          Save
+        </button>
       </>
     );
   }
@@ -106,7 +101,7 @@ export function ViewActions({
           <button type="button" onClick={onReset} className={btn.ghost}>
             Reset
           </button>
-          <button type="button" onClick={() => void onSave()} className={btn.primary}>
+          <button type="button" onClick={() => void onSave()} className={btn.outline}>
             Save
           </button>
         </>
@@ -134,6 +129,7 @@ export function ViewActions({
             message: `Deleted view “${view.name}”`,
             action: {
               label: "Undo",
+              name: "Delete View",
               run: async () => {
                 if (await restoreView(view.id)) router.push(`/views/${view.id}`);
               },
@@ -141,35 +137,6 @@ export function ViewActions({
           });
         }}
       />
-    </>
-  );
-}
-
-/** The ⋯ menu of a built-in list: save the state as a named view, or forget the page's defaults. */
-function PageMenu({ onSaveAsView, onResetToDefault }: { onSaveAsView: () => void; onResetToDefault?: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = useState(false);
-  const pick = (id: string) => {
-    setOpen(false);
-    if (id === "new") onSaveAsView();
-    if (id === "reset") onResetToDefault?.();
-  };
-  return (
-    <>
-      <button ref={ref} type="button" aria-label="List options" onClick={() => setOpen(true)} className={btn.icon}>
-        <Icon name="more" size={16} />
-      </button>
-      <Popover anchor={ref} open={open} onClose={() => setOpen(false)} align="end" width={240}>
-        <PickList
-          autoFocus
-          placeholder="Action…"
-          onPick={pick}
-          items={[
-            { id: "new", label: "Save as view…", icon: <Icon name="plus" size={13} className="text-faint" /> },
-            ...(onResetToDefault ? [{ id: "reset", label: "Reset to default", icon: <Icon name="refresh" size={13} className="text-faint" /> }] : []),
-          ]}
-        />
-      </Popover>
     </>
   );
 }

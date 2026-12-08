@@ -26,7 +26,7 @@ describe("built-in list defaults", () => {
 
   it("keys are page names, not display names", () => {
     for (const key of ["my", "issues", "backlog", "epics", "release", "dimension:a0000001"]) expect(listKeySchema.safeParse(key).success).toBe(true);
-    for (const key of ["My issues", "my:", ":my", "My", "x".repeat(200)]) expect(listKeySchema.safeParse(key).success).toBe(false);
+    for (const key of ["My Issues", "my:", ":my", "My", "x".repeat(200)]) expect(listKeySchema.safeParse(key).success).toBe(false);
   });
 
   it("reads valid pages and skips a bad key or state", () => {

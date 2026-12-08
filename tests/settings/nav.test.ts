@@ -7,9 +7,6 @@ import {
   searchSettings,
   SETTINGS_ENTRIES,
   SETTINGS_PAGES,
-  settingsEntryHref,
-  settingsHomePath,
-  settingsPage,
   settingsPageForPath,
 } from "@/lib/client/settings-nav";
 
@@ -35,26 +32,18 @@ describe("settings nav", () => {
     }
   });
 
+  it("has Appearance, with what the user menu held, and the account under General (DESIGN-PASS-2 \u00a79)", () => {
+    expect(SETTINGS_PAGES.map((p) => p.id).slice(0, 2)).toEqual(["general", "appearance"]);
+    const on = (page: string) => SETTINGS_ENTRIES.filter((e) => e.page === page).map((e) => e.id);
+    expect(on("appearance")).toEqual(["appearance-mode", "appearance-accent", "default-scope"]);
+    expect(on("general")).toContain("account");
+    expect(searchSettings("dark").some((m) => m.page.id === "appearance")).toBe(true);
+  });
+
   it("resolves a path to its page, and /settings itself to nothing", () => {
     expect(settingsPageForPath("/settings/calendar")?.id).toBe("calendar");
     expect(settingsPageForPath("/settings")).toBeNull();
     expect(settingsPageForPath("/settings/nope")).toBeNull();
-  });
-
-  it("falls back to General for an unknown page id", () => {
-    expect(settingsPage("general").label).toBe("General");
-  });
-
-  it("sends plain Settings to the remembered page, or General", () => {
-    expect(settingsHomePath("calendar")).toBe("/settings/calendar");
-    expect(settingsHomePath("ai")).toBe("/settings/ai");
-    expect(settingsHomePath(null)).toBe("/settings/general");
-    expect(settingsHomePath("not-a-page")).toBe("/settings/general");
-  });
-
-  it("links a result to its page and row", () => {
-    const entry = SETTINGS_ENTRIES.find((e) => e.id === "time-zone")!;
-    expect(settingsEntryHref(entry)).toBe("/settings/general?highlight=time-zone");
   });
 });
 
@@ -80,10 +69,11 @@ describe("settings search", () => {
   });
 
   it("does not list a whole page because of the page's own words", () => {
-    // "Version" is a word only the General page carries: its settings must not
+    // "Version" is one of the General page's own words: its settings must not
     // all match it, and the page name itself is not part of an entry's text.
+    // The one setting that is about versions (Updates, on Desktop) does match.
     expect(SETTINGS_PAGES.find((p) => p.id === "general")!.keywords).toContain("version");
-    expect(labels("version")).toEqual([]);
+    expect(labels("version")).toEqual(["desktop-updates"]);
     // A setting's own words still match.
     expect(labels("calendars")).toContain("calendar-show");
   });

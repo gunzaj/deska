@@ -1,5 +1,6 @@
 "use client";
 
+import { problemText } from "@/lib/client/problem";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ClientData, ClientIssue, ClientOption, ClientRelease, DimKey, SingleSelectKey, WireData, WireIssue } from "@/lib/client/types";
 import { preloadAppFetches } from "@/lib/client/preload";
@@ -66,7 +67,7 @@ type ViewsCtx = {
   clearListPref: (key?: string) => Promise<boolean>;
 };
 
-type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void; colorTheme: ColorTheme; setColorTheme: (t: ColorTheme) => void };
+type ThemeCtx = { theme: Theme; setTheme: (t: Theme) => void; colorTheme: ColorTheme; setColorTheme: (t: ColorTheme) => void; /** The Mac's accent as `#rrggbb`, or null where it is not known (a browser). */ macAccent: string | null };
 
 /** Everything in one object. Prefer the narrow hooks: this one re-renders on every change. */
 type Ctx = DataCtx & SyncCtx & ViewsCtx & ThemeCtx;
@@ -104,7 +105,7 @@ export function AppProvider({ viewer, listPrefs = {}, children }: { viewer: stri
   const [etag, setEtag] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  // The mount load and the "Try again" button can overlap: only the newest wins.
+  // The mount load and the "Try Again" button can overlap: only the newest wins.
   const loadSeq = useRef(0);
   const load = useCallback(async () => {
     const my = ++loadSeq.current;
@@ -126,7 +127,7 @@ export function AppProvider({ viewer, listPrefs = {}, children }: { viewer: stri
       setViews(views);
       setTaskViews(taskViews);
     } catch (e) {
-      if (my === loadSeq.current) setLoadError(e instanceof Error ? e.message : String(e));
+      if (my === loadSeq.current) setLoadError(problemText(e));
     }
   }, [viewer]);
   useEffect(() => {
@@ -167,7 +168,7 @@ function Loaded({
     initialTaskViews,
     initialListPrefs,
   );
-  const { theme, setTheme, colorTheme, setColorTheme } = useTheme();
+  const { theme, setTheme, colorTheme, setColorTheme, macAccent } = useTheme();
 
   const dataValue = useMemo<DataCtx>(() => {
     const { meta, issues } = data;
@@ -204,7 +205,7 @@ function Loaded({
     () => ({ views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref }),
     [views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref],
   );
-  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme }), [theme, setTheme, colorTheme, setColorTheme]);
+  const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme, macAccent }), [theme, setTheme, colorTheme, setColorTheme, macAccent]);
 
   return (
     <DataContext.Provider value={dataValue}>

@@ -26,7 +26,7 @@ export async function as(browser: Browser, login = "alice", options: BrowserCont
  * Type into the Task field of the quick-add window (/quick-add).
  *
  * The page is server-rendered, and React empties a field that was filled
- * before it hydrated: the form then holds no title, "Add task" and the AI
+ * before it hydrated: the form then holds no title, "Create Task" and the AI
  * button stay disabled, and Enter does nothing. The AI button is enabled once
  * the form holds the text, so fill until it is.
  */
@@ -37,6 +37,30 @@ export async function fillQuickAdd(page: Page, text: string) {
     await expect(page.locator("[data-ai-assist]")).toBeEnabled({ timeout: 1_000 });
   }).toPass();
   return input;
+}
+
+/**
+ * Choose from the window's New menu (DESIGN-PASS-2 §9): "task", "issue",
+ * "ramble", "project", "label", "task-view" or "view". Retried until the menu
+ * is open: a click before the page hydrated opens nothing.
+ */
+export async function newMenu(page: Page, item: "task" | "issue" | "ramble" | "project" | "label" | "task-view" | "view") {
+  const entry = page.locator(`[data-new-item="${item}"]`);
+  await expect(async () => {
+    if (!(await entry.isVisible())) await page.locator("[data-new-menu-button]").click();
+    await expect(entry).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await entry.click();
+}
+
+/** Open Customize Sidebar…, as View › Customize Sidebar… and the command palette do. */
+export async function customizeSidebar(page: Page) {
+  const dialog = page.getByRole("dialog", { name: "Customize Sidebar" });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:customize-sidebar")));
+    await expect(dialog).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  return dialog;
 }
 
 /** Writes on in /api/data, optionally with `extraIssues` synthetic open issues. */
@@ -84,7 +108,7 @@ export async function resetSharedSettings(request: APIRequestContext) {
   const results = await Promise.all([
     request.patch("/api/me/prefs", { headers, data: { tz: null, defaultTeam: null, startPage: null, home: null } }),
     request.post("/api/ai/settings", { headers, data: DEFAULT_AI_SETTINGS }),
-    request.post("/api/settings/theme", { headers, data: { theme: "system", colorTheme: "default" } }),
+    request.post("/api/settings/theme", { headers, data: { theme: "system", colorTheme: "default", macAccent: null } }),
     // The built-in lists' saved filters and display options (SPEC §4.2).
     request.delete("/api/me/list-prefs", { headers }),
   ]);
@@ -97,7 +121,7 @@ export async function resetSharedSettings(request: APIRequestContext) {
  * may carry a time and a repeat rule ("2030-01-15 9:30", "every weekday").
  */
 export async function typeDue(page: Page, root: Page | Locator, text: string) {
-  await root.getByRole("button", { name: /^(Set due date|Due date:)/ }).click();
+  await root.getByRole("button", { name: /^(Set Due Date|Due date:)/ }).click();
   const schedule = page.getByRole("dialog", { name: "Schedule" });
   await schedule.getByLabel("Type a date").fill(text);
   await schedule.getByLabel("Type a date").press("Enter");

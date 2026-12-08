@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useSessionExpired } from "@/lib/client/session";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData, useAppSync } from "./provider";
 import { buttonClass } from "../ui/button";
+import { SettingsLink } from "../settings/settings-link";
 
 const time = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 
@@ -23,7 +23,7 @@ export function StatusBanners() {
   if (expired) {
     return (
       <div className="fixed inset-0 z-[60] grid place-items-center bg-underlay p-6">
-        <div role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" className="max-w-sm rounded-xl border border-line bg-surface p-5 text-center shadow-modal">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="session-expired-title" aria-describedby="session-expired-desc" className="max-w-sm rounded-xl bg-surface p-5 text-center shadow-modal">
           <p id="session-expired-title" className="text-dmd font-semibold">
             GitHub is disconnected
           </p>
@@ -46,9 +46,9 @@ export function StatusBanners() {
           <span className="min-w-0 flex-1">
             {MISSING_FIELD}: {missing.map((m) => `“${m.name}”`).join(", ")} {missing.length === 1 ? "is" : "are"} no longer in the project.
           </span>
-          <Link href="/settings/project" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
-            Field mapping
-          </Link>
+          <SettingsLink page="project" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+            Field Mapping
+          </SettingsLink>
         </div>
       )}
       {staleSince !== null && (

@@ -127,7 +127,7 @@ export function DateMenu({
         {current && (
           <button type="button" tabIndex={tab} data-date-row onClick={() => onPick(null)} className={row}>
             <Icon name="circleSlash" size={14} className="text-faint" />
-            <span className="flex-1">No date</span>
+            <span className="flex-1">No Date</span>
           </button>
         )}
       </div>

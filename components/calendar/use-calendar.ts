@@ -4,6 +4,7 @@
 // refreshed on load, on window focus, every 5 minutes and when Calendar.app or
 // a sync changes something. A failed read keeps the last result and marks it
 // stale; an error is never drawn as an empty day (§3.3).
+import { requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePoll } from "@/lib/client/poll";
 import type { CalendarEventsResponse, CalendarReadStatus } from "@/lib/calendar/types";
@@ -27,7 +28,7 @@ export type CalendarFeed = {
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { cache: "no-store", ...init });
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof body.error === "string" ? body.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof body.error === "string" ? body.error : requestProblem(res.status));
   return body as T;
 }
 

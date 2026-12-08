@@ -58,6 +58,8 @@ Rules:
 - **Weights are three**: 400 body, 500 emphasis inside a row (titles, selected values), 600 headers and buttons. No 700.
 - The base `body` keeps `font-size: 13px; line-height: 1.45; letter-spacing: -0.04px` — that last one is Suite's and it stays.
 
+**Revised by design pass 2 (DP6, SPEC §4.12).** 11 and 12 px are too close to tell apart, so `text-d2xs` lost the jobs where text is read: relative times, dates and notes are `text-dxs` now. It stays only for key hints (`⌘K`), counts, avatar initials and axis labels. The same role has the same step everywhere: a Home row's title is `text-dsm`, like a list row's. An issue number is in the body font with `tabular-nums`, not monospace.
+
 Migration map for the sweep (mechanical, one commit): `8 / 9 / 9.24 / 10 / 10.5 → text-d2xs`, `11 / 11.5 / 12 → text-dxs`, `12.5 / 13 → text-dsm`, `13.5 / 14 / 15 → text-dmd`, `18 / 20 / 22 / 24 / 28 → text-dlg`. Where a value's *job* differs from its size (a 15 px card title, a 14 px panel title), pick the step by job, not by arithmetic.
 
 **Line-height belongs to the step.** Ten `leading-*` utilities had survived in components, so 11 / 12.5 / 13 px each rendered at more than one line-height. The sweep removed them and let the step carry it; a size change without its line-height reflows every list silently. **The gate lives at `tests/client/type-scale.test.ts`** (the old tree's `type-scale.spec.ts` did not come across): no arbitrary pixel size, no `leading-*` in components.
@@ -123,30 +125,42 @@ Remove: `8px` and `12px` as distinct steps (map 8 → `lg`, 12 → `xl`), and ev
 
 ## 5. Motion
 
-Three durations, two easings, as tokens. Nothing animates without one.
+Three durations, two curves, as tokens. Nothing animates without one. **Motion answers the pointer; what the keyboard changes is there on the next frame.**
 
 | Token | Value | Where |
 |---|---|---|
-| `--dur-1` | 100ms | colour, background, opacity on hover/press; a dialog or popover leaving |
-| `--dur-2` | 160ms | popovers, menus, tooltips, panel slide-in and slide-out, row insert/remove |
-| `--dur-3` | 240ms | full-screen overlays, the bulk-edit bar, layout reflow |
-| `--ease-out` | `cubic-bezier(0.2, 0, 0, 1)` | everything entering |
-| `--ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | things that move within the screen (drag, reorder), and everything leaving |
+| `--dur-1` | 100ms | colour, background, opacity on hover/press; a dialog or popover leaving; the task check filling |
+| `--dur-2` | 160ms | popovers, menus, tooltips, panel slide-in and slide-out, a row leaving its list, a dropped board card |
+| `--dur-3` | 240ms | full-screen overlays, the bulk-edit bar, layout reflow (the sidebar fold, the sprint bar) |
+| `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | everything entering **and everything leaving** |
+| `--ease-in-out` | `cubic-bezier(0.4, 0, 0.2, 1)` | movement within the screen only (drag, reorder, the dropped card's glide) |
+| `--motion` | `1`, and `0` under Reduce Motion | every distance and scale in a keyframe is multiplied by it |
+| `--skeleton-delay` | 200ms | how long a loading placeholder stays out of sight |
+| `--row-h` | 38px | one list or table row; the same number as `ROW_H` in `lib/density.ts` |
+
+**Revised by design pass 2 (DP5, 2026-12-06; DESIGN-PASS-2 §8, D-07 and D-12).** Three things this section said before are reversed, and the text below is the current rule:
+
+1. **Keyboard-driven changes do not animate.** It used to say every row fades its colour, whatever changed it. Now `transition-colors` answers a hover only. `components/app/input-modality.tsx` writes `data-input="keyboard"` on `<html>` after a key and `"pointer"` after the pointer moves or presses (a bare modifier is not a key; a move the browser sends because the page scrolled under a still pointer is not a move). While it says keyboard, no `transition-colors` element fades; and the row with the focus (`data-focused`), a selected item (`aria-selected`) and a focus ring (`:focus-visible`) never fade in, whatever moved them. A tab has no colour fade at all. The command palette, Quick Add and the shortcuts sheet are `instant` dialogs: no way in, no way out, no closing copy.
+2. **Completing a task waits for nothing.** It used to play a 320 ms pop with overshoot (`deska-check-pop`) and only then complete the task. Now the click completes it: the data changes, the save starts and the Undo toast is up on the same commit. The check fills as a `--dur-1` colour fade with no overshoot. If the row leaves its list, a sealed copy of it (the same closed shadow root as a closing surface) closes up in `--dur-2` (`.anim-row-collapse`) and the rows below slide up with it; the real row is already gone from the page and from every query. A completion from the keyboard (`E`) removes the row with no collapse, by rule 1.
+3. **Reduce Motion means gentler, not none.** It used to set all three durations to `0ms` and turn every transition and animation off. Now `--motion` is `0` and `--dur-2` and `--dur-3` drop to the shortest step, so a slide or a scale is a 100 ms fade in place; transitions are limited to colour and opacity; and keyframe animations are left alone, so a spinner, the sync glyph and the AI "asking" indicator keep turning. The token layer still owns it: no component asks the media query (a test keeps it that way).
+
+Also in DP5: **one curve** for entering and leaving (the old `--ease-out` curve is gone, and exits no longer use `--ease-in-out`); **a popover grows from the corner that touches its trigger** (`transform-origin`, and it comes from below when it opens upwards); **a board card dropped by the pointer glides** from where it was let go to its slot (`.anim-glide`, FLIP; a card the keyboard dropped is simply there); **a compact tab no longer grows on hover** (its name is its tooltip, Unpin is in its menu); **loading placeholders are as tall as a real row and stay hidden for 200 ms**, so a quick load shows none.
 
 **The tokens shipped (2026-12-03).** They live in `app/styles/tokens.css`, in a `:root` block of their own after the palette. What came with them:
 
 - **A bare `transition-*` class is on the tokens.** `--default-transition-duration` and `--default-transition-timing-function` point at `--dur-1` and `--ease-out`, so `transition-colors` with no duration is a 100 ms token fade everywhere, not Tailwind's 150 ms. `--ease-out` and `--ease-in-out` are Tailwind's own names, so the `ease-out` class carries the Deska curve too.
 - **The shared keyframe classes use them.** `.anim-pop` and `.anim-slide` run at `--dur-2`, `.anim-fade` at `--dur-1`, the toast in and out at `--dur-2`. The 120 and 140 ms literals are gone; `tests/client/motion.test.ts` keeps a literal duration or easing out of these classes.
 - **Surfaces animate out.** A dialog and a popover fade and shrink back in `--dur-1` (`.anim-pop-out`, the backdrop `.anim-fade-out`); the issue panel, the task panel and the drawer slide out in `--dur-2` (`.anim-slide-out`). The drawer slides from and to the left (`--slide-x: -16px`); it used to come in from the right like a panel.
-- **One hook owns the exit: `usePresence(open, token, frame)`** in `components/ui/presence.ts`. `open` stays the truth for everything that is not paint: the surface's content unmounts, and its focus trap, Escape handler, layer and focus return all end, on the commit that closes it, exactly as before there was an exit. For one token after that the frame is still mounted and `closing`: empty of React content, `inert`, `aria-hidden`, `pointer-events: none`, marked `data-closing`, and without its `role`, `aria-label` or `data-side-panel`, so a closing dialog is not a dialog to the app's own `[role="dialog"]` checks or to a test. The hook reads the token off the page, so reduced motion (and a page with no stylesheet) has no closing stretch at all.
+- **One hook owns the exit: `usePresence(open, token, frame)`** in `components/ui/presence.ts`. `open` stays the truth for everything that is not paint: the surface's content unmounts, and its focus trap, Escape handler, layer and focus return all end, on the commit that closes it, exactly as before there was an exit. For one token after that the frame is still mounted and `closing`: empty of React content, `inert`, `aria-hidden`, `pointer-events: none`, marked `data-closing`, and without its `role`, `aria-label` or `data-side-panel`, so a closing dialog is not a dialog to the app's own `[role="dialog"]` checks or to a test. The hook reads the token off the page, so the stretch is 100 ms under reduced motion, and a page with no stylesheet has none at all. An `instant` dialog (the three the keyboard opens) has none either.
 - **What leaves is a still copy, not the live surface.** At the render that closes it the hook clones the frame's children (typed text, ticked boxes and scroll offsets carried over) and shows the clone in the emptied frame, inside a **closed shadow root** that adopts the page's own CSS. So the closed surface is on screen and in no query: `document.querySelector`, a label lookup and a test's locator find nothing of it, not an id, not a `data-` hook, not its text. Two simpler designs were tried first and were wrong. Keeping the real content mounted for the exit ran its saves and listeners 160 ms late, and a task reopened inside that window got the old panel instance back instead of a fresh one (`task-autosave.spec.ts` caught it). A plain clone in the light DOM put every `data-` hook in the page twice for 100 ms (`meeting-links.spec.ts` clicked `[data-link-meeting]` and found two). A sealed copy cannot save, listen, be reused or be found.
 - **What the copy does not carry.** A style that depends on an ancestor outside the frame (a `group-hover` whose group is the frame itself, a `:root`-prefixed selector) does not reach into the shadow tree; tokens do, because custom properties inherit. Canvas pixels and a playing video's frame are not copied. None of the five surfaces shows either today.
-- **Rows and menu items fade their colour** (`transition-colors`): issue list and table rows, task rows, the pick-list and palette options, every sidebar row and icon button. Colour only; `tests/e2e/motion.spec.ts` asserts the row's box does not change on hover.
+- **Rows and menu items fade their colour on hover** (`transition-colors`): issue list and table rows, task rows, the pick-list and palette options, every sidebar row and icon button. Colour only; `tests/e2e/motion.spec.ts` asserts the row's box does not change on hover, and that after `j` the focused row has its final colour on the next frame.
 
-**Still literal, on purpose or not yet.** The task check (`deska-check-pop`, 320 ms), the sprint celebration (420 ms) and the settings flash (1800 ms) are one-off flourishes with their own curves and stay outside the three steps. Three component transitions still carry a Tailwind duration: the compact tab's width (`duration-150`, `tabs.tsx`), the sidebar section fold (`duration-200`, `sidebar.tsx`) and the sprint bar (`duration-500`, `home-panels.tsx`). The toast's unmount timer is a `160` in `toast.tsx` beside the `--dur-2` animation. The focus-visible audit in the rules below is untouched by this change.
+**Still literal, on purpose.** The sprint celebration (420 ms, its own curve), the settings flash (1800 ms), the toast's countdown bar (as long as the toast) and the skeleton's 2 s pulse are not one of the three steps and are not meant to be. Nothing else is literal any more (DP5): the task check's pop is gone, the compact tab's width transition is gone, the sidebar fold and the sprint bar are on `--dur-3`, and the toast's unmount timer reads `--dur-2` off the page. `tests/client/motion.test.ts` fails on a `duration-<number>` class or a second easing class anywhere under `components/`. The focus-visible audit in the rules below is untouched by this change.
 
 Rules:
-- Under `prefers-reduced-motion: reduce`, `--dur-1..3` collapse to `0ms` **at the token layer** in `tokens.css`; components never test the media query themselves. The existing global `transition: none !important` rule stays as a belt.
+- Under `prefers-reduced-motion: reduce`, `--motion` is `0` and `--dur-2` and `--dur-3` are `100ms`, **at the token layer** in `tokens.css`; components never test the media query themselves. The global belt in `globals.css` limits transitions to colour and opacity and leaves animations running.
+- **Nothing the keyboard does animates**, and nothing waits for an animation: the data changes first, the motion follows or is skipped.
 - **Exits are shorter than entrances or equal to them, never longer**, and a surface on its way out holds nothing: no focus, no click, no Escape, no role.
 - **Every interactive element has a hover state and a focus-visible ring.** Today 48 files have a `hover:` class and only **4** `focus-visible:` uses in the whole tree. The list is the audit: sidebar items, row icon buttons, filter chips, column headers, board cards, the view menu, bulk-edit controls, the palette rows. This is the largest single gap in the pass and it is cheap: one global `:focus-visible` ring plus per-component hover where it is missing.
 - **Hover never moves a row.** Only colour changes; a row that shifts under the pointer makes j/k feel broken. Drag and reorder are the only motion inside a list.
@@ -232,7 +246,7 @@ Measured today: card heights 89–156 px on `/board`, minimum ~89, six to nine c
 
 - **Height**: `--card-h-min` 88, no max; the card grows with labels and sub-issues. Two lines of title max, then truncate.
 - **Anatomy** (top to bottom, 10 px padding): line 1 — `#number` `text-d2xs` `text-muted` + priority icon; line 2 — title `text-dsm` 500, two lines; line 3 — assignee avatar 16 px + release/team pill `text-dxs`; line 4 (only when present) — labels, one row, `+N`.
-- **Hover**: `border-line-field-hover` + `shadow-raised` at `--dur-1`. No lift, no scale — a 2,300-issue board that moves under the pointer is a toy.
+- **Hover**: `border-line-field-hover` at `--dur-1`. No shadow (design pass 2, DP6: a card in the page has a border, never a shadow too), no lift, no scale — a 2,300-issue board that moves under the pointer is a toy.
 - **Dragging**: card rotates 1° (already), `shadow-modal`, `opacity: 0.9`, and the source column shows a 32 px dashed placeholder at the card's height so the column does not jump.
 - **Drop target**: the target column gets `ring-1 ring-brand-border` and a `bg-brand-soft` header, not a full-column tint.
 - **Empty column**: "No issues" `text-dxs text-muted` centred, 32 px tall, with the column's count `0` in the header. Keep the column: a missing column breaks the flow.
@@ -267,6 +281,8 @@ Screenshots: the before crops used for this document live in `deska-old` at `doc
 ---
 
 ## 12. Sidebar footer: the utility zone
+
+> **Replaced in design pass 2 (DP6, `docs/DESIGN-PASS-2.md` §9; SPEC §4.12 "The sidebar is for navigation").** The footer is now two rows and no buttons: the sync line, then a Settings row. Keyboard Shortcuts is in Help, `?` and the palette; Customize Sidebar… is in the View menu, the palette and a sidebar row's menu; the user menu's contents are Settings › Appearance and the account is Settings › General. New Issue and the bell left the header for the window's tools (top right). What follows is the earlier design, kept for its reasoning.
 
 Asked for by the owner on 2026-11-04, from a screenshot of the top row. Keyboard shortcuts (`data-help-button`) and Customize sidebar leave the header and join the footer. New issue (`+`) and the notification bell **stay in the header**: the bell carries unread state that has to be visible without opening anything, and `+` is the only action that leaves the app, so it belongs where the eye lands first.
 

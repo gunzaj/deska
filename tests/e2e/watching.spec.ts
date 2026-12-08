@@ -50,7 +50,7 @@ test("star an issue in its panel; it shows on Watching with its change; opening 
   await page.goto("/watching");
   await expect(row.locator("[data-change-count]")).toHaveText("no changes");
 
-  await row.getByRole("button", { name: "Stop watching" }).click();
+  await row.getByRole("button", { name: "Stop Watching" }).click();
   await expect(page.getByText("Nothing watched yet")).toBeVisible();
   await cleanup(page);
   await context.close();

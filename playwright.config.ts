@@ -61,7 +61,9 @@ export default defineConfig({
   // project's run keeps its own report and traces.
   reporter: process.env.CI ? [["list"], ["github"], ["html", { open: "never", outputFolder: ONLY ? `playwright-report/${ONLY}` : "playwright-report" }]] : "list",
   outputDir: ONLY ? `test-results/${ONLY}` : "test-results",
-  use: { trace: "on-first-retry" },
+  // E2E_CHROMIUM: run in a Chromium that is already on the machine (a sandbox
+  // with its own browser build) instead of the one Playwright downloads.
+  use: { trace: "on-first-retry", ...(process.env.E2E_CHROMIUM ? { launchOptions: { executablePath: process.env.E2E_CHROMIUM } } : {}) },
   projects: [
     // local-data needs a database: it runs in e2e-db only.
     { name: "mocks", testIgnore: [/local-data\.spec\.ts/, SHARED_SETTINGS], use: { baseURL: `http://localhost:${MOCKS_PORT}` } },

@@ -36,9 +36,9 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
         className="inline-flex h-5 max-w-[16rem] items-center gap-1 rounded-full border border-line px-1.5 text-dxs text-muted hover:bg-hover active:bg-active hover:text-fg"
       >
         {issue ? cells.status(issue) : <Icon name="link" size={11} />}
-        <span className="font-mono tabular-nums">#{link.number}</span>
+        <span className="tabular-nums">#{link.number}</span>
         <span className="truncate">{issue?.title}</span>
-        {closed && <span className="shrink-0 rounded bg-violet-soft px-1 text-d2xs font-semibold text-violet">Closed</span>}
+        {closed && <span className="shrink-0 rounded bg-violet-soft px-1 text-dxs font-semibold text-violet">Closed</span>}
       </button>
     );
   }
@@ -47,7 +47,7 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
     <div className="group flex min-h-9 items-center gap-2 rounded-lg border border-line px-2 py-1.5">
       {issue ? cells.status(issue) : <Icon name="link" size={14} className="text-faint" />}
       <button type="button" data-tab-issue={link.number} onClick={() => openIssue(link.number)} className="min-w-0 flex-1 text-left" title="Open in the side panel (⌘-click: new tab)">
-        <span className="font-mono text-dxs tabular-nums text-faint">#{link.number}</span>{" "}
+        <span className="text-dxs tabular-nums text-faint">#{link.number}</span>{" "}
         <span className={`text-dsm ${issue ? "" : "text-faint"}`}>{title}</span>
       </button>
       {closed ? (
@@ -64,7 +64,7 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
   );
 }
 
-/** "Link issue" button with a searchable picker over the cache. */
+/** "Link Issue" button with a searchable picker over the cache. */
 export function AddLinkButton({ linked, onAdd }: { linked: number[]; onAdd: (n: number) => void }) {
   const { data } = useAppData();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -78,7 +78,7 @@ export function AddLinkButton({ linked, onAdd }: { linked: number[]; onAdd: (n: 
   return (
     <>
       <button ref={anchor} type="button" onClick={() => setOpen(true)} className={btn.ghost}>
-        <Icon name="link" size={13} /> Link issue
+        <Icon name="link" size={13} /> Link Issue
       </button>
       <Popover anchor={anchor} open={open} onClose={() => setOpen(false)} width={380}>
         {/* Items come pre-ranked by searchIssues (all words, labels, accents), so PickList mustn't filter them again. */}

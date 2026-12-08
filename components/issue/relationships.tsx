@@ -40,7 +40,7 @@ export const RELATION_MENU: { mode: RelationMode; keys: string[]; heading: strin
 ];
 
 const menuLabel = (mode: RelationMode, hasParent: boolean) =>
-  mode === "parent" ? (hasParent ? "Change or remove parent" : "Add parent") : mode === "blockedBy" ? "Mark as blocked by" : mode === "blocking" ? "Mark as blocking" : "Add relates to";
+  mode === "parent" ? (hasParent ? "Change or Remove Parent" : "Add Parent") : mode === "blockedBy" ? "Mark as Blocked By" : mode === "blocking" ? "Mark as Blocking" : "Add Relates To";
 
 type RelState = Relations & { loading: boolean; failed: boolean };
 const EMPTY: RelState = { blockedBy: [], blocking: [], relatesTo: [], cached: false, loading: true, failed: false };
@@ -76,7 +76,7 @@ export function toRelated(i: ClientIssue): RelatedIssue {
 }
 
 function StateIcon({ state }: { state: string }) {
-  return <Icon name={state === "closed" ? "circleCheck" : "circleDot"} size={14} className={state === "closed" ? "text-faint" : "text-brand-text"} />;
+  return <Icon name={state === "closed" ? "circleCheck" : "circleDot"} size={14} className={state === "closed" ? "text-faint" : "text-muted"} />;
 }
 
 /** A searchable list of the cached issues, for linking one. */
@@ -139,7 +139,7 @@ function RelatedRow({ item, onRemove, removeLabel, extra }: { item: RelatedIssue
       </span>
       <span className="min-w-0 flex-1">
         <span className={`block truncate font-medium ${item.state === "closed" ? "text-muted" : ""}`}>{item.title}</span>
-        <span className="block font-mono text-dxs tabular-nums text-faint">{external ? `${item.repo}#${item.number}` : `#${item.number}`}</span>
+        <span className="block text-dxs tabular-nums text-faint">{external ? `${item.repo}#${item.number}` : `#${item.number}`}</span>
       </span>
     </>
   );
@@ -172,7 +172,7 @@ function RelatedRow({ item, onRemove, removeLabel, extra }: { item: RelatedIssue
 }
 
 const REMOVE_LABEL: Record<RelationMode, (n: number) => string> = {
-  parent: () => "Remove parent",
+  parent: () => "Remove Parent",
   blockedBy: (n) => `Remove blocked by #${n}`,
   blocking: (n) => `Remove blocking #${n}`,
   relatesTo: (n) => `Remove relates to #${n}`,
@@ -284,11 +284,11 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
         <button
           ref={anchor}
           type="button"
-          aria-label="Edit relationships"
+          aria-label="Edit Relationships"
           aria-haspopup="menu"
           aria-expanded={step != null}
           aria-disabled={disabledReason ? true : undefined}
-          title={disabledReason ?? "Edit relationships"}
+          title={disabledReason ?? "Edit Relationships"}
           onClick={() => !disabledReason && setStep("menu")}
           className={`grid size-6 place-items-center rounded-md text-faint ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
         >
@@ -330,7 +330,7 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
         ) : step ? (
           <IssueSearch
             exclude={exclude}
-            extra={step === "parent" && hasParent ? [{ id: REMOVE, label: "Remove parent", icon: <Icon name="x" size={12} className="text-faint" /> }] : []}
+            extra={step === "parent" && hasParent ? [{ id: REMOVE, label: "Remove Parent", icon: <Icon name="x" size={12} className="text-faint" /> }] : []}
             onPick={(id) => pick(step, id)}
           />
         ) : null}

@@ -43,7 +43,19 @@ const LAYOUTS: { key: Layout; label: string; icon: IconName }[] = [
   { key: "table", label: "Table", icon: "table" },
 ];
 
-export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChange: (s: ExplorerState) => void }) {
+export function DisplayMenu({
+  state,
+  onChange,
+  onSaveAsView,
+  onResetToDefault,
+}: {
+  state: ExplorerState;
+  onChange: (s: ExplorerState) => void;
+  /** A built-in list: keep these filters and display options as a named view. */
+  onSaveAsView?: () => void;
+  /** A built-in list with saved defaults: forget them. */
+  onResetToDefault?: () => void;
+}) {
   const ref = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const primarySort = state.sort[0] ?? { field: "updated", dir: "desc" as const };
@@ -106,13 +118,14 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                 <span className="text-muted">Ordering</span>
                 <div className="flex items-center gap-1">
                   <select
+                    aria-label="Sort by"
                     value={primarySort.field}
                     onChange={(e) => {
                       const def = SORT_OPTIONS.find((s) => s.key === e.target.value);
                       const rest = state.sort.slice(1).filter((s) => s.field !== e.target.value).slice(0, MAX_SORT_KEYS - 1);
                       onChange({ ...state, sort: [{ field: e.target.value, dir: def?.defaultDir ?? "asc" }, ...rest] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
                   >
                     {SORT_OPTIONS.map((o) => (
                       <option key={o.key} value={o.key}>
@@ -160,15 +173,15 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
               ))}
               {state.sort.length > 0 && state.sort.length < MAX_SORT_KEYS && (
                 <div className="flex items-center justify-between gap-3 py-1">
-                  <span className="text-muted">Add sort key</span>
+                  <span className="text-muted">Add Sort Key</span>
                   <select
-                    aria-label="Add sort key"
+                    aria-label="Add Sort Key"
                     value=""
                     onChange={(e) => {
                       const o = SORT_OPTIONS.find((x) => x.key === e.target.value);
                       if (o) onChange({ ...state, sort: [...state.sort, { field: o.key, dir: o.defaultDir }] });
                     }}
-                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field"
+                    className="h-7 w-[8.5rem] rounded-md border border-line bg-field px-2 text-dsm text-fg outline-none hover:border-line-field focus:border-focus"
                   >
                     <option value="">Choose…</option>
                     {SORT_OPTIONS.filter((o) => !state.sort.some((k) => k.field === o.key)).map((o) => (
@@ -223,8 +236,48 @@ export function DisplayMenu({ state, onChange }: { state: ExplorerState; onChang
                   );
                 })}
               </div>
+              {state.layout === "table" && state.columnWidths && (
+                <button
+                  type="button"
+                  data-reset-column-widths
+                  onClick={() => onChange({ ...state, columnWidths: undefined })}
+                  className="mt-2 text-dxs font-medium text-muted underline-offset-2 hover:text-fg hover:underline"
+                >
+                  Reset Column Widths
+                </button>
+              )}
             </div>
           </div>
+          {(onSaveAsView || onResetToDefault) && (
+            <div className="-mx-1 border-t border-line pt-2" data-display-actions>
+              {onSaveAsView && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onSaveAsView();
+                  }}
+                  className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover active:bg-active"
+                >
+                  <Icon name="plus" size={13} className="text-faint" />
+                  Save as View…
+                </button>
+              )}
+              {onResetToDefault && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onResetToDefault();
+                  }}
+                  className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left hover:bg-hover active:bg-active"
+                >
+                  <Icon name="refresh" size={13} className="text-faint" />
+                  Reset to Default
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </Popover>
     </>

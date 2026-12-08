@@ -42,7 +42,7 @@ test("in an issue tab a plain click opens the child in the side panel over the p
   await page.locator("[data-sub-issue='101'] [data-tab-issue]").click();
   await expect(page).toHaveURL(/\/issues\/100\?issue=101$/);
   await expect(panel(page, 101)).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: "Epic: dashboard overhaul" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Epic: dashboard overhaul" })).toBeVisible();
   // The parent trail in the panel does the same: the panel moves, the page stays.
   await panel(page, 101).getByRole("navigation", { name: "Parent issues" }).getByRole("button").click();
   await expect(page).toHaveURL(/\/issues\/100\?issue=100$/);
@@ -69,7 +69,7 @@ test("a page outside the app shell never becomes a tab; + opens the home page wi
   // + on the start page (Home): the new tab shows the same URL, and still gets its own history.
   await page.getByRole("link", { name: "Home", exact: true }).first().click();
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByRole("button", { name: "New tab" }).click();
+  await page.getByRole("button", { name: "New Tab" }).click();
   await expect(tabs(page)).toHaveCount(3);
   const fresh = tabs(page).and(page.locator('[aria-selected="true"]'));
   await expect(fresh).toContainText("Home");
@@ -207,7 +207,7 @@ test("a tab can be pinned: it sits leftmost, has no close button, and refuses to
 
   // The right-click menu unpins it, back among the normal tabs.
   await pinned.click({ button: "right" });
-  await page.getByRole("dialog", { name: "Tab actions" }).getByRole("button", { name: "Unpin tab" }).click();
+  await page.getByRole("dialog", { name: "Tab actions" }).getByRole("button", { name: "Unpin Tab" }).click();
   await expect(tabs(page).nth(0)).not.toHaveAttribute("data-pinned", "");
   await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(0);
   await expect(pinned.getByRole("button", { name: /^Close / })).toHaveCount(1);
@@ -224,6 +224,14 @@ test("a pinned page tab shows only its page icon; dragging into the pinned block
   await home.getByRole("button", { name: "Pin Home" }).click();
   await expect(tabs(page).nth(0)).toHaveAttribute("data-pinned", "");
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-label", "Home");
+  // Under the pointer it keeps its width (DESIGN-PASS-2 §8.7): nothing grows and no button appears.
+  const compact = tabs(page).nth(0);
+  await page.mouse.move(0, 0);
+  const width = (await compact.boundingBox())!.width;
+  await compact.hover();
+  expect((await compact.boundingBox())!.width).toBe(width);
+  await expect(compact.getByRole("button")).toHaveCount(0);
+  await expect(compact).toHaveAttribute("title", "Home");
 
   // Dragging another tab to the left of the pinned one pins it there.
   const other = tabs(page).nth(1);

@@ -41,3 +41,21 @@ describe("the type scale is the only type scale", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("the font is the system font (DESIGN-PASS-2 D-01)", () => {
+  const tokens = readFileSync(path.join(ROOT, "app/styles/tokens.css"), "utf8");
+  const globals = readFileSync(path.join(ROOT, "app/globals.css"), "utf8");
+
+  it("names no font that is not on the machine", () => {
+    const sans = /--font-sans:\s*([^;]+);/.exec(tokens)?.[1] ?? "";
+    expect(sans.startsWith("-apple-system, BlinkMacSystemFont, system-ui")).toBe(true);
+    expect(sans).not.toMatch(/Inter/);
+    expect(globals).toMatch(/font-family: var\(--font-sans\)/);
+  });
+
+  it("leaves tracking to the font: no global letter-spacing", () => {
+    const body = /\n\nbody \{([^}]+)\}/.exec(globals)?.[1] ?? "";
+    expect(body).toContain("font-family");
+    expect(body).not.toMatch(/letter-spacing/);
+  });
+});

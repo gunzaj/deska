@@ -1,6 +1,9 @@
 // The preload bridge (SPEC §2.2): the only thing the renderer can reach in the
 // main process. Token entry, notifications and app info,
 // nothing else. Types only; preload.ts and main.ts implement it.
+import type { UpdateAnswer } from "./update";
+import type { MenuCommand, MenuState } from "./menu-state";
+import type { RowMenuItem, RowMenuPick } from "./row-menus";
 
 export type AppInfo = { name: string; version: string; platform: string };
 
@@ -78,15 +81,22 @@ export type DesktopPrefs = {
    * through `desktop.set`.
    */
   githubAuthSource: GithubAuthSource;
-  /** The Dock icon while Deska runs: one of `APP_ICONS`. The packaged icon is always Coral. */
+  /** The Dock icon while Deska runs: one of `APP_ICONS`. The packaged icon is always the first, Deska green. */
   appIcon: AppIconId;
+  /** An icon in the menu bar with today's count and tasks (DESIGN-PASS-2 D-10). Off until turned on. */
+  menuBarIcon: boolean;
+  /** Look for a new version by itself, at most once a day (DESIGN-PASS-2 §11). Off until turned on: off means no request at all. */
+  autoUpdateCheck: boolean;
 };
 
 /**
  * The app icons Settings offers, in picker order. Main loads
  * `app-icons/<id>.png` for the Dock; the page shows `/app-icons/<id>-128.png`.
+ * The first is the flat icon in Deska's own green, which also has a dark and a
+ * tinted drawing (desktop/app-icon.ts); the rest are the earlier icons.
  */
 export const APP_ICONS = [
+  { id: "deska", name: "Deska green" },
   { id: "coral", name: "Coral" },
   { id: "ocean-blue", name: "Ocean blue" },
   { id: "green", name: "Green" },
@@ -97,7 +107,7 @@ export const APP_ICONS = [
   { id: "orange", name: "Orange" },
 ] as const;
 export type AppIconId = (typeof APP_ICONS)[number]["id"];
-export const DEFAULT_APP_ICON: AppIconId = "coral";
+export const DEFAULT_APP_ICON: AppIconId = "deska";
 export const isAppIconId = (v: unknown): v is AppIconId => APP_ICONS.some((i) => i.id === v);
 
 /** The prefs the page may change through `desktop.set`. */
@@ -105,16 +115,34 @@ export type SettablePrefs = Omit<DesktopPrefs, "backupFolder" | "githubAuthSourc
 
 export const DEFAULT_SHORTCUT = "Control+Alt+Space";
 
-export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON };
+export const DEFAULT_DESKTOP_PREFS: DesktopPrefs = { shortcut: DEFAULT_SHORTCUT, notifications: true, launchAtLogin: false, dockBadge: true, backupFolder: "", githubAuthSource: "token", appIcon: DEFAULT_APP_ICON, menuBarIcon: false, autoUpdateCheck: false };
 
 /** What Settings shows: the prefs plus whether the shortcut is registered right now. */
-export type DesktopState = { prefs: DesktopPrefs; shortcutActive: boolean; notificationsSupported: boolean; canLaunchAtLogin: boolean };
+export type DesktopState = {
+  prefs: DesktopPrefs;
+  shortcutActive: boolean;
+  notificationsSupported: boolean;
+  canLaunchAtLogin: boolean;
+  /** Open at Login is on but macOS is waiting for the person to allow it in System Settings. */
+  loginNeedsApproval?: boolean;
+};
 
 /** A native-notification action on a reminder (SPEC §4.6). */
 export type ReminderAction = "complete" | "snooze1h" | "tomorrow";
 
 /** A reminder that just fired: the server hands these to main to show. */
-export type ReminderItem = { notificationId: string; taskId: string; title: string };
+export type ReminderItem = {
+  notificationId: string;
+  taskId: string;
+  title: string;
+  /** The notification's body: when it is due, its linked issue, its project. Built by the server. */
+  context?: string;
+};
+
+/** A task in the menu bar icon's menu: due today or overdue. */
+export type TrayTask = { id: string; title: string; time: string | null; overdue: boolean };
+/** What the menu bar icon's menu shows besides the count. */
+export type TodaySummary = { tasks: TrayTask[]; syncedAt: string | null };
 
 export interface DeskaBridge {
   appInfo(): Promise<AppInfo>;
@@ -128,16 +156,35 @@ export interface DeskaBridge {
     chooseBackupFolder(): Promise<{ state: DesktopState; error: string | null }>;
     /** Stops copying backups to the second folder (the copies already there stay). */
     clearBackupFolder(): Promise<{ state: DesktopState; error: string | null }>;
+    /** Shows a sample reminder notification. Resolves false when macOS has no notifications here. Absent before design pass 2. */
+    testNotification?(): Promise<boolean>;
+    /** Opens System Settings at Notifications, Login Items, or the backups folder in Finder. */
+    reveal?(what: "notifications" | "login-items" | "backups"): Promise<void>;
+    /**
+     * Check for Updates… (DESIGN-PASS-2 §11): asks GitHub for the latest release, shows the
+     * answer in a sheet (Download opens the release page; nothing is installed) and resolves with it.
+     */
+    checkForUpdates?(): Promise<UpdateAnswer>;
   };
+  /**
+   * Hides the main window (⌘W on its last tab, §5.1). The page asks main
+   * instead of calling `window.close()`: Electron destroys a window its page
+   * closes, without the `close` event that main turns into a hide.
+   */
+  hideWindow?(): Promise<void>;
   /** The floating quick-add window (§4.6). */
   quickAdd: {
-    /** Closes the quick-add window (Esc, or after saving). */
+    /** Hides the Quick Add panel (Esc, or after saving). It stays loaded, so the next open is instant. */
     close(): Promise<void>;
     /** Sets the window's content height (px), so an open suggestion list is not clipped. */
     resize(height: number): Promise<void>;
   };
-  /** A native notification asked to open this task. Returns an unsubscribe. */
+  /** A native notification, or a `deska://task/…` link, asked to open this task. Returns an unsubscribe. */
   onOpenTask(listener: (taskId: string) => void): () => void;
+  /** A `deska://issue/…` link asked to show this issue in the side panel (DESIGN-PASS-2 §10). Returns an unsubscribe. */
+  onOpenIssue?(listener: (number: number) => void): () => void;
+  /** Main asks this window to go to a page of the app (a `deska://` link that names one). Returns an unsubscribe. */
+  onNavigate?(listener: (path: string) => void): () => void;
   /**
    * Back (-1) or Forward (1) asked for outside the page: the Go menu, or a
    * mouse whose buttons arrive as a gesture. Returns an unsubscribe.
@@ -186,6 +233,39 @@ export interface DeskaBridge {
     recheck(): Promise<GithubAuthStatus>;
   };
   /**
+   * The menu bar (DESIGN-PASS-2 §5.2). The page says what applies right now
+   * (focus, selection, the write gate) and the menu follows; a menu item asks
+   * the page to run a command. Absent in builds before design pass 2.
+   */
+  menu?: {
+    /** Push the state the menu's enabled, checked and named items depend on. Main checks every field. */
+    setState(state: MenuState): Promise<void>;
+    /** A menu item was chosen. Returns an unsubscribe. */
+    onCommand(listener: (command: MenuCommand, arg?: string) => void): () => void;
+  };
+  /**
+   * A right-click menu for a row (DESIGN-PASS-2 §6), shown as a native menu at
+   * the pointer. Resolves with the item chosen, or null when it was dismissed.
+   * Main checks every item. Absent in builds before design pass 2.
+   */
+  contextMenu?: { show(items: RowMenuItem[]): Promise<RowMenuPick | null> };
+  /**
+   * Whether this window is the key window (§5.1): false while another app or
+   * window is in front, so selections go grey as they do in every Mac app.
+   * Returns an unsubscribe. Absent in builds before design pass 2.
+   */
+  onWindowActive?(listener: (active: boolean) => void): () => void;
+  /**
+   * The Mac's accent colour (System Settings › Appearance; DESIGN-PASS-2 D-02),
+   * as `#rrggbb`, or null where the system has none to give. The "mac" colour
+   * theme is drawn from it. Absent in builds before design pass 2, DP6.
+   */
+  accent?: {
+    get(): Promise<string | null>;
+    /** The accent, or light and dark, changed. Returns an unsubscribe. */
+    onChange(listener: (accent: string | null) => void): () => void;
+  };
+  /**
    * Calendar access (CALENDAR-SPEC §6). Only the permission and one macOS
    * hand-over cross the bridge: no event, calendar name or meeting link. The
    * page reads events from the server route. Absent in builds before C1.
@@ -231,12 +311,24 @@ export const CHANNELS = {
   calendarConnect: "deska:calendar-connect",
   calendarOpenEvent: "deska:calendar-open-event",
   calendarOpenSettings: "deska:calendar-open-settings",
+  windowHide: "deska:window-hide",
   quickAddClose: "deska:quick-add-close",
   quickAddResize: "deska:quick-add-resize",
+  desktopTestNotification: "deska:desktop-test-notification",
+  desktopReveal: "deska:desktop-reveal",
+  desktopCheckUpdates: "deska:desktop-check-updates",
+  menuState: "deska:menu-state",
+  contextMenu: "deska:context-menu",
+  accentGet: "deska:accent-get",
   /** main → renderer */
   openTask: "deska:open-task",
+  openIssue: "deska:open-issue",
+  navigate: "deska:navigate",
   calendarChanged: "deska:calendar-changed",
   historyStep: "deska:history-step",
+  menuCommand: "deska:menu-command",
+  windowActive: "deska:window-active",
+  accentChanged: "deska:accent-changed",
 } as const;
 
 /** What asked for a Back/Forward step from the main process. */
@@ -275,8 +367,8 @@ export type ServerMessage =
   /** An answer to a `calendar-request`: the helper's result, or why it failed. */
   | { type: "calendar-result"; id: number; ok: true; result: unknown }
   | { type: "calendar-result"; id: number; ok: false; error: string }
-  /** Run a sync now: the Mac woke from sleep (powerMonitor "resume"). */
-  | { type: "sync"; reason: "wake" }
+  /** Run a sync now: the Mac woke from sleep (powerMonitor "resume"), or Sync Now in the Dock or menu bar menu. */
+  | { type: "sync"; reason: "wake" | "manual" }
   | { type: "stop" };
 
 /** Messages from the server process to main. */
@@ -290,6 +382,8 @@ export type ServerReply =
   | { type: "reminders"; items: ReminderItem[] }
   /** The Dock badge: open tasks overdue or due today (D12). */
   | { type: "badge"; count: number }
+  /** The menu bar icon's menu: today's first tasks and when the last sync finished. */
+  | { type: "today"; summary: TodaySummary }
   /**
    * The server needs calendar data for `GET /api/calendar/events`
    * (CALENDAR-SPEC §2.2). Main answers with `calendar-result`; the permission

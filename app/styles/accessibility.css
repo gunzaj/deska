@@ -1,0 +1,40 @@
+/*
+ * The Mac's Accessibility › Display settings (DESIGN-PASS-2 §3 #11).
+ * Imported after tokens.css and themes.css, and written for every colour
+ * theme at once, so a theme cannot undo it.
+ */
+
+/*
+ * Materials: the surfaces that may be see-through in the desktop app (the
+ * sidebar over the window's vibrancy, the Quick Add panel). A surface that
+ * wants one uses the material token, never an alpha of its own, so Reduce
+ * Transparency below has one place to make them solid.
+ */
+:root {
+  --material-sidebar: var(--sunken);
+  --material-panel: var(--popover);
+}
+
+/* Increase Contrast: borders one step darker, secondary text at 7:1, a thicker focus ring. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-color-theme] {
+    --border-soft: light-dark(#1f2c471c, #ffffff17); /* the usual --border */
+    --border: light-dark(#23304345, #ffffff26); /* the usual --border-field */
+    --border-field: light-dark(#242d3899, #ffffff80); /* the usual --border-field-hover */
+    --fg-muted: light-dark(#10151cf2, #fffffff2); /* 7:1 or better on every surface of every theme (tests/client/colors.test.ts) */
+    --fg-faint: light-dark(#161c24de, #ffffffd6);
+  }
+
+  :focus-visible {
+    outline-width: 3px;
+  }
+}
+
+/* Reduce Transparency: every material is its solid token. `!important`: wherever a material is made see-through, this still wins. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --material-sidebar: var(--sunken) !important;
+    --material-panel: var(--popover) !important;
+  }
+}

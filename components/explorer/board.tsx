@@ -8,7 +8,7 @@
 // with no Release; dragging one onto the board plans it.
 //
 // Keyboard: focus a card, Space picks it up, ←/→ move between columns, Space
-// drops, Esc cancels. Enter still opens the card. "Move to…" is in the card's
+// drops, Esc cancels. Enter still opens the card. "Move To…" is in the card's
 // context menu (right click, or the context-menu key / Shift+F10).
 import {
   DndContext,
@@ -26,8 +26,9 @@ import {
   type DragStartEvent,
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { boardMove, cardDragId, draggable, NO_VALUE } from "@/lib/client/board-move";
+import { useIssueMenu } from "../app/row-menus";
 import { rowKey } from "@/lib/client/list-nav";
 import { boardColumns, CARD_PAGE, type BoardField, type DisplayProp } from "@/lib/client/explorer";
 import type { ClientIssue } from "@/lib/client/types";
@@ -91,7 +92,9 @@ function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardFie
   );
 }
 
-const CARD = "rounded-lg border bg-surface p-2.5 shadow-raised transition-colors";
+const CARD = "rounded-lg border bg-surface p-2.5 transition-colors";
+/** How long a dropped card is looked for in its new column before the glide is given up. */
+const LANDING_WAIT_MS = 500;
 
 /** One card. Memoized, with callbacks that take the issue so every card shares one function (v5 3.4). */
 const BoardCard = memo(function BoardCard({
@@ -126,6 +129,7 @@ const BoardCard = memo(function BoardCard({
   const data: DragData = { issue, fromKey: colKey, backlog: idPrefix === "backlog:" };
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: cardDragId(issue.nodeId, colKey, idPrefix), data, disabled: !canDrag });
   const ref = useRef<HTMLDivElement | null>(null);
+  const issueMenu = useIssueMenu();
   return (
     <div
       ref={(el) => {
@@ -143,6 +147,7 @@ const BoardCard = memo(function BoardCard({
       data-tab-issue={issue.number}
       data-peek-row
       data-peeked={peeked ? "" : undefined}
+      data-focused={focused ? "" : undefined}
       onClick={() => onOpen(issue)}
       onMouseMove={() => onFocus(navKey)}
       onKeyDown={(e) => {
@@ -151,9 +156,12 @@ const BoardCard = memo(function BoardCard({
         if (canDrag) listeners?.onKeyDown?.(e);
       }}
       onContextMenu={(e) => {
-        if (!onMoveMenu || !ref.current) return;
+        // The issue's menu (§6); a card that can change column has its move menu one item further.
         e.preventDefault();
-        onMoveMenu(ref.current, issue, colKey);
+        onFocus(navKey);
+        void issueMenu(e, [issue], { movable: !!onMoveMenu }).then((pick) => {
+          if (pick?.command === "issue.move" && onMoveMenu && ref.current) onMoveMenu(ref.current, issue, colKey);
+        });
       }}
       className={`${CARD} cursor-default outline-none focus-visible:ring-2 focus-visible:ring-focus ${isDragging ? "opacity-40" : ""} ${peeked ? "border-brand-border" : focused ? "border-line-field-hover" : "border-line hover:border-line-field"}`}
     >
@@ -194,7 +202,7 @@ export function BoardLayout({
   dropRelease?: string | null;
   /** The issue open in the side panel (improvement 1). */
   peeked?: number | null;
-  /** Cards shown per column after "Show more". The explorer owns it, so j/k reach the cards shown. */
+  /** Cards shown per column after "Show More". The explorer owns it, so j/k reach the cards shown. */
   limits: Readonly<Record<string, number>>;
   setLimits: (update: (l: Readonly<Record<string, number>>) => Record<string, number>) => void;
 }) {
@@ -228,13 +236,47 @@ export function BoardLayout({
     if (m) void edit(issue, m.field, m.next);
   };
 
+  /** Where the last pointer drop let its card go, until the card is drawn in its new column. */
+  const landing = useRef<{ issue: number; column: string; left: number; top: number; until: number } | null>(null);
   const onDragStart = (e: DragStartEvent) => setDragging((e.active.data.current as DragData | undefined) ?? null);
   const onDragEnd = (e: DragEndEvent) => {
     setDragging(null);
     const d = e.active.data.current as DragData | undefined;
     if (!d || !e.over) return;
+    // Where the pointer let the card go, for the glide to its slot. A card the
+    // keyboard dropped is simply there (DESIGN-PASS-2 §8.1).
+    const at = e.active.rect.current.translated;
+    landing.current = at && !(e.activatorEvent instanceof KeyboardEvent) ? { issue: d.issue.number, column: String(e.over.id), left: at.left, top: at.top, until: Date.now() + LANDING_WAIT_MS } : null;
     move(d.issue, d.fromKey, String(e.over.id), !!d.backlog);
   };
+
+  // A dropped card glides from the pointer to its slot instead of jumping
+  // (DESIGN-PASS-2 §8.6). FLIP: once the card is drawn in its new column, the
+  // distance back to where it was let go is handed to `.anim-glide`.
+  useLayoutEffect(() => {
+    const l = landing.current;
+    if (!l) return;
+    const card = document.querySelector<HTMLElement>(`[data-column="${CSS.escape(l.column)}"] [data-issue="${l.issue}"]`);
+    if (!card) {
+      // Not drawn there yet (or the move was refused): wait a moment, no longer.
+      if (Date.now() > l.until) landing.current = null;
+      return;
+    }
+    landing.current = null;
+    const to = card.getBoundingClientRect();
+    card.style.setProperty("--glide-x", `${l.left - to.left}px`);
+    card.style.setProperty("--glide-y", `${l.top - to.top}px`);
+    card.classList.add("anim-glide");
+    card.addEventListener(
+      "animationend",
+      () => {
+        card.classList.remove("anim-glide");
+        card.style.removeProperty("--glide-x");
+        card.style.removeProperty("--glide-y");
+      },
+      { once: true },
+    );
+  });
 
   const iconOf = (key: string): ReactNode => {
     if (field === "status") return <StatusIcon option={option("status", key)} total={meta.fields.status.length} />;

@@ -1,11 +1,13 @@
 "use client";
 
-// "Plan my day" (SPEC §4.9, AI3): asks the model for one ordered plan for today
+// "Plan My Day" (SPEC §4.9, AI3): asks the model for one ordered plan for today
 // and shows each item with its reason. Accepting a new date is a normal local task
-// edit with Undo, "Add to tasks" creates a linked local task, and a row can be
+// edit with Undo, "Add to Tasks" creates a linked local task, and a row can be
 // dismissed from the list. AI runs only when the user asks: opening the dialog
 // reads today's stored plan and what a new one would be built from, and nothing is
-// sent until "Plan my day" is clicked. Nothing changes until an item is accepted.
+// sent until "Plan My Day" is clicked. Nothing changes until an item is accepted.
+import { problemText } from "@/lib/client/problem";
+import { SuggestionMark } from "../ai/suggestion-mark";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import { AI_FEATURES } from "@/lib/ai/features";
@@ -28,7 +30,7 @@ import { useTasks } from "./store";
 type Phase = "closed" | "loading" | "ready" | "running" | "done";
 
 /** The plan on screen: a stored one, or the answer of the job the user just ran. */
-type ShownPlan = { id: string | null; result: PlanMyDaySuggestion; fresh: boolean };
+type ShownPlan = { id: string | null; result: PlanMyDaySuggestion; fresh: boolean; provider: string; model: string };
 
 /** A task row: an existing open task, with the new date the plan gives it (or null). */
 type TaskRow = {
@@ -56,13 +58,13 @@ type IssueRow = {
 
 type Row = TaskRow | IssueRow;
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errorText = (e: unknown) => (problemText(e));
 
 /** What a new plan is built from, as Settings → AI promises it (SPEC §4.9 "Minimal, visible input"). */
 const SENDS = AI_FEATURES.find((f) => f.id === "plan-my-day")?.sends ?? "Your open tasks and the issues assigned to you in the current sprint.";
 
 /**
- * The "Plan my day" button and dialog. The button sits in the Today page's
+ * The "Plan My Day" button and dialog. The button sits in the Today page's
  * actions; the dialog reads today's stored plan and the candidates on open, runs
  * one job on request, and shows every item only after checking it against the
  * local task store and the issue cache.
@@ -140,9 +142,9 @@ export function PlanMyDay() {
   /** The plan on screen: the stored one, else the finished job's answer. */
   const plan = useMemo<ShownPlan | null>(() => {
     if (job?.state === "done" && job.result != null) {
-      return { id: job.resultId, result: job.result as PlanMyDaySuggestion, fresh: true };
+      return { id: job.resultId, result: job.result as PlanMyDaySuggestion, fresh: true, provider: job.provider ?? "", model: job.model ?? "" };
     }
-    if (view?.plan) return { id: view.plan.id, result: view.plan.result, fresh: view.plan.fresh };
+    if (view?.plan) return { id: view.plan.id, result: view.plan.result, fresh: view.plan.fresh, provider: view.plan.provider, model: view.plan.model };
     return null;
   }, [job, view]);
 
@@ -185,7 +187,7 @@ export function PlanMyDay() {
       markOutcome(plan?.id ?? null, "accepted");
       const undo: PatchTaskInput = { dueDate: task.dueDate, dueTime: task.dueTime, ...(task.dueTz ? { tz: task.dueTz } : {}) };
       const label = dueLabel(next.dueDate, today).text;
-      toast({ message: `Moved “${task.title}” to ${label}${next.dueTime ? ` ${next.dueTime}` : ""}`, action: { label: "Undo", run: () => void update(task.id, undo) } });
+      toast({ message: `Moved “${task.title}” to ${label}${next.dueTime ? ` ${next.dueTime}` : ""}`, action: { label: "Undo", name: "Reschedule Task", run: () => void update(task.id, undo), redo: () => void update(task.id, patch) } });
     },
     [plan, markOutcome, update, toast, today, tz],
   );
@@ -196,7 +198,7 @@ export function PlanMyDay() {
       const created = await create({ title: row.title, links: [row.number] });
       if (!created) return; // the store's error banner says why
       markOutcome(plan?.id ?? null, "accepted");
-      toast({ message: `Added “${row.title}” to tasks`, action: { label: "Undo", run: () => void remove(created.id) } });
+      toast({ message: `Added “${row.title}” to tasks`, action: { label: "Undo", name: "Add to Tasks", run: () => void remove(created.id) } });
     },
     [create, markOutcome, plan, remove, toast],
   );
@@ -218,13 +220,13 @@ export function PlanMyDay() {
     <>
       <button type="button" onClick={() => void load()} className={btn.ghost} data-ai-plan-open>
         <Icon name="zap" size={13} />
-        Plan my day
+        Plan My Day
       </button>
-      <Dialog open={open} onClose={close} label="Plan my day" width={560}>
+      <Dialog open={open} onClose={close} label="Plan My Day" width={560}>
         <div className="space-y-3 p-4" data-ai-plan-dialog>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-dmd font-semibold">Plan my day</p>
+              <p className="text-dmd font-semibold">Plan My Day</p>
               {view && (
                 <p className="text-dxs text-faint">
                   {view.candidates.tasks} task{view.candidates.tasks === 1 ? "" : "s"} and {view.candidates.issues} issue{view.candidates.issues === 1 ? "" : "s"} to plan from
@@ -249,7 +251,7 @@ export function PlanMyDay() {
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-plan-retry>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
             </div>
           )}
@@ -294,7 +296,7 @@ export function PlanMyDay() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button type="button" onClick={() => void start()} className={btn.primary} data-ai-plan-start>
                     <Icon name="zap" size={13} />
-                    Plan my day
+                    Plan My Day
                   </button>
                   <button type="button" onClick={close} className={btn.ghost}>
                     Cancel
@@ -332,17 +334,18 @@ export function PlanMyDay() {
                   </span>
                   <button type="button" onClick={() => void start()} className={btn.ghost} data-ai-plan-rerun>
                     <Icon name="refresh" size={13} />
-                    Run again
+                    Run Again
                   </button>
                 </p>
               )}
+              <SuggestionMark provider={plan.provider} model={plan.model} />
               <p className="text-dmd" data-ai-plan-summary>
                 {plan.result.summary}
               </p>
               {rows.length > 0 ? (
                 <ul aria-label="Today's plan" data-ai-plan-list className="max-h-[46vh] space-y-2 overflow-y-auto pr-0.5">
                   {rows.map((row) => (
-                    <li key={row.key} data-ai-plan-item={row.id} className="rounded-lg border border-line px-2.5 py-2">
+                    <li key={row.key} data-ai-plan-item={row.id} className="rounded-lg border border-dashed border-line-field px-2.5 py-2">
                       <div className="flex items-start gap-2">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-dsm font-medium" title={row.title}>
@@ -380,7 +383,7 @@ export function PlanMyDay() {
                             data-ai-plan-add-task
                           >
                             <Icon name="plus" size={13} />
-                            {row.linked ? "Already in tasks" : "Add to tasks"}
+                            {row.linked ? "Already in tasks" : "Add to Tasks"}
                           </button>
                         )}
                       </div>
@@ -394,7 +397,7 @@ export function PlanMyDay() {
                 {plan.id && (
                   <button type="button" onClick={dismissPlan} className={btn.ghost} data-ai-plan-dismiss-plan>
                     <Icon name="x" size={13} />
-                    Dismiss plan
+                    Dismiss Plan
                   </button>
                 )}
                 <button type="button" onClick={close} className={btn.ghost}>

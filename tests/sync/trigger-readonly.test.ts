@@ -1,4 +1,4 @@
-// v5 2.4: "Sync now" reads the shared state read-only, outside the lock.
+// v5 2.4: "Sync Now" reads the shared state read-only, outside the lock.
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/sync/runtime", async (orig) => {

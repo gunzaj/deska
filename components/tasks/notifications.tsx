@@ -302,7 +302,7 @@ export function NotificationBell() {
           <p className="flex-1 text-dsm font-semibold">Notifications</p>
           {unread > 0 && (
             <button type="button" onClick={() => void markRead("all")} className={btn.ghost}>
-              Mark all read
+              Mark All Read
             </button>
           )}
         </div>

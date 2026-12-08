@@ -1,9 +1,10 @@
 "use client";
 
-// "Suggest for this queue" (SPEC §4.9, AI1): asks the model for a triage
+// "Suggest for This Queue" (SPEC §4.9, AI1): asks the model for a triage
 // suggestion for every issue of the queue shown, one job each. A batch shows its
 // count and confirms above 20 items; it runs one job at a time and can be
 // cancelled. Nothing changes on GitHub: the suggestions wait in the issue panels.
+import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { usePoll } from "@/lib/client/poll";
@@ -29,7 +30,7 @@ export function queueBatch(numbers: number[]): number[] {
 async function call(url: string, method: "GET" | "POST", body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, cache: "no-store", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
@@ -67,7 +68,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
       setPhase("confirm");
     } catch (e) {
       if (!shown.current) return;
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(problemText(e));
       setPhase("finished");
     }
   }, []);
@@ -95,7 +96,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
       // Closed meanwhile: the batch runs on, and opening the dialog shows it.
       if (shown.current) setPhase(map.size && [...map.values()].every(finished) ? "finished" : "running");
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(problemText(e));
       if (shown.current) setPhase("finished");
     } finally {
       starting.current = false;
@@ -137,7 +138,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
     setMessage(`Cancelled after ${done} of ${jobs.size}.`);
   }, [done, jobs]);
 
-  const title = `Suggest for this queue`;
+  const title = "Suggest for This Queue";
   return (
     <>
       <button type="button" onClick={() => void open()} className={btn.outline} disabled={numbers.length === 0} title={numbers.length ? "Ask the model for one suggestion per issue" : "This queue is empty"} data-ai-queue>
@@ -214,7 +215,7 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
               </p>
               <button type="button" onClick={() => void cancel()} className={btn.outline} data-ai-queue-cancel>
                 <Icon name="x" size={13} />
-                Cancel batch
+                Cancel Batch
               </button>
             </div>
           )}

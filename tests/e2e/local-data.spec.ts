@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { as } from "./helpers";
 
 // Settings → Local data (D8) against the database-backed e2e server. The final
-// "Yes, reset everything" is never clicked here: the server's database is
+// "Yes, Reset Everything" is never clicked here: the server's database is
 // shared with the other specs (the route itself is covered by Vitest).
 
 test("Reset everything asks twice, and Cancel changes nothing", async ({ browser }) => {
@@ -10,12 +10,12 @@ test("Reset everything asks twice, and Cancel changes nothing", async ({ browser
   await page.goto("/settings/data");
   await expect(page.getByRole("heading", { name: "Local data" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Reset everything…" }).click();
+  await page.getByRole("button", { name: "Reset Everything…" }).click();
   await expect(page.getByText("This deletes every task, project, label, saved view, snooze and watch on this Mac.")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Last chance. Reset everything now?")).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("button", { name: "Reset everything…" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reset Everything…" })).toBeVisible();
 
   await page.goto("/tasks");
   await expect(page.getByRole("heading", { name: "Inbox" }).first()).toBeVisible();

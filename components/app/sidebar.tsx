@@ -1,30 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { HELP_EVENT } from "./palette";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useId, useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { longAgo, plainName } from "@/lib/client/format";
 import { syncWarning, syncWarningTitle } from "@/lib/client/sync-health";
 import { Icon, Logo, type IconName } from "../icons";
-import { Kbd, OptionDot } from "../props";
+import { OptionDot } from "../props";
 import { useTriageCount } from "../triage/queues";
 import { useTasks } from "../tasks/store";
-import { RambleDialog } from "../tasks/ramble";
-import { SaveTaskViewDialog } from "../tasks/task-views";
 import { useTaskDrop } from "../tasks/drop";
 import type { DropTarget } from "@/lib/client/task-drop";
-import { arrangeSidebar, CURRENT_KEY, dropItem, NAV_DRAG_TYPE, toggleFavorite, type SidebarList } from "@/lib/client/sidebar-items";
+import { arrangeSidebar, CURRENT_KEY, dropItem, NAV_DRAG_TYPE, setItemHidden, toggleFavorite, type SidebarList } from "@/lib/client/sidebar-items";
+import { sidebarPageMenu, sidebarProjectMenu, type RowMenuPick } from "@/desktop/row-menus";
+import { SectionDialog } from "../tasks/sections";
+import { useToast } from "../ui/toast";
+import { useContextMenu } from "./context-menu";
+import { useTabs } from "./tabs";
 import { useWatchlist } from "../watch/store";
 import { useDefaultScope } from "./team-scope";
 import { primaryDimension, sprintOn } from "@/lib/client/explorer";
-import { UserMenu } from "./user-menu";
+import { openSettings } from "../settings/store";
 import { GITHUB_SECTIONS, SIDEBAR_SECTIONS, type SidebarSection } from "@/lib/tasks/model";
-import { ColorDot, NewLabelDialog, ProjectDialog } from "../tasks/organize";
+import { ColorDot, ProjectDialog } from "../tasks/organize";
 import { sidebarCounts } from "@/lib/tasks/counts";
-import { NotificationBell, useToday } from "../tasks/notifications";
-import { PALETTE_EVENT } from "./palette";
-import { openCreateIssue } from "../issue/create-issue";
+import { useToday } from "../tasks/notifications";
 import { useAppData, useAppSync, useAppViews } from "./provider";
 import { useConnection } from "./connection";
 import { useTasksOnly } from "./tasks-only";
@@ -57,7 +57,12 @@ const NavDndContext = createContext<{
   drop: (at: DropAt) => void;
   end: () => void;
   toggle: (key: string) => void;
+  /** What was chosen from an item's right-click menu (DESIGN-PASS-2 §6). */
+  pick: (item: NavItem, pick: RowMenuPick) => void;
 } | null>(null);
+
+/** The sidebar as a rail: icons only, a row's name in its tooltip. */
+const RailContext = createContext(false);
 
 function useNavDnd() {
   const c = useContext(NavDndContext);
@@ -72,10 +77,6 @@ const lowerHalf = (e: DragEvent) => {
 };
 const dropLine = "pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-[var(--brand-border)]";
 
-export function openPalette() {
-  window.dispatchEvent(new CustomEvent(PALETTE_EVENT));
-}
-
 /** A sidebar link: drag it to reorder its list or onto Favorites; the star adds it to Favorites or takes it out. */
 function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; onNavigate?: () => void }) {
   const path = usePathname();
@@ -84,6 +85,10 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
   const dnd = useNavDnd();
   const favorite = list === "favorites";
   const labelId = useId();
+  const showMenu = useContextMenu();
+  const rail = useContext(RailContext);
+  const count = item.count ?? 0;
+  const isProject = item.drop?.kind === "project";
   // An item moves inside its own list, into Favorites, or from Favorites back to its section.
   const accepts = (e: DragEvent) => Boolean(dnd.drag) && isNavDrag(e) && (favorite || list === dnd.drag!.home);
   const line = dnd.over?.list === list && dnd.over.key === item.key ? (dnd.over.after ? "after" : "before") : null;
@@ -91,6 +96,10 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
     <div
       className="group/row relative"
       data-nav-item={item.key}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        void showMenu(e, isProject ? sidebarProjectMenu() : sidebarPageMenu({ favorite }), item.label).then((pick) => pick && dnd.pick(item, pick));
+      }}
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData(NAV_DRAG_TYPE, item.key);
@@ -120,7 +129,9 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         aria-current={active ? "page" : undefined}
         {...(item.drop ? drop.handlers : {})}
         data-drop-target={item.drop?.kind}
-        className={`flex h-7 items-center gap-2 rounded-md px-2 text-dsm font-medium transition-colors ${
+        // The rail has no room for the name: it is the tooltip, with the count.
+        title={rail ? (count > 0 ? `${item.label} (${count.toLocaleString()})` : item.label) : undefined}
+        className={`flex h-7 items-center rounded-md text-dsm font-medium transition-colors ${rail ? "justify-center" : "gap-2 px-2"} ${
           active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"
         } ${item.drop && drop.over ? "ring-2 ring-brand-border bg-brand-soft" : ""} ${dnd.drag?.key === item.key ? "opacity-50" : ""}`}
       >
@@ -129,25 +140,25 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         ) : (
           <span className="grid size-[15px] shrink-0 place-items-center">{item.dot}</span>
         )}
-        <span id={labelId} className="min-w-0 flex-1 truncate">{item.label}</span>
+        <span id={labelId} className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
         {/* The star takes the count's place while the row is hovered. */}
-        {item.count != null && item.count > 0 && (
-          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{item.count.toLocaleString()}</span>
+        {count > 0 && !rail && (
+          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{count.toLocaleString()}</span>
         )}
       </Link>
-      <button
+      {!rail && <button
         type="button"
         onClick={() => dnd.toggle(item.key)}
         aria-pressed={favorite}
         // The name is the same on every row and the row's label describes it: an item can be called anything,
-        // and a name with the label in it would answer to "Backlog" or "Add section" as the page's own buttons do.
+        // and a name with the label in it would answer to "Backlog" or "Add Section" as the page's own buttons do.
         aria-label={favorite ? "Unfavorite" : "Favorite"}
         aria-describedby={labelId}
         title={favorite ? "Remove from favorites" : "Add to favorites"}
         className="absolute right-1 top-1 grid size-5 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg focus-visible:opacity-100 group-hover/row:opacity-100"
       >
         <Icon name="star" size={12} fill={favorite ? "currentColor" : "none"} />
-      </button>
+      </button>}
     </div>
   );
 }
@@ -196,6 +207,14 @@ function ArchivedLink({ href, label, color, onNavigate }: { href: string; label:
 /** A sidebar section (Favorites, Tasks, Projects, Labels, GitHub, Views, the dimension): a collapsible heading and its rows. */
 function Section({ title, children, action, first }: { title: string; children: React.ReactNode; action?: React.ReactNode; first?: boolean }) {
   const [open, setOpen] = useState(true);
+  const rail = useContext(RailContext);
+  // The rail has no headings and nothing to fold: a line between the groups.
+  if (rail)
+    return (
+      <div className="mt-2 space-y-px border-t border-line pt-2 first:mt-0 first:border-t-0 first:pt-0" role="group" aria-label={title} data-sidebar-section={title}>
+        {children}
+      </div>
+    );
   return (
     <div className={first ? "" : "mt-3"} role="group" aria-label={title} data-sidebar-section={title}>
       <div className="group flex h-6 items-center px-2">
@@ -209,7 +228,7 @@ function Section({ title, children, action, first }: { title: string; children: 
       </div>
       {/* The height animates: the rows stay mounted, hidden from the pointer and
           from assistive tech (and from Tab) while the section is closed. */}
-      <div className={`grid transition-[grid-template-rows] duration-200 ease-out ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
+      <div className={`grid transition-[grid-template-rows] duration-[var(--dur-3)] ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
         <div className="overflow-hidden">
           <div className="mt-0.5 space-y-px" inert={!open} aria-hidden={!open}>
             {children}
@@ -220,7 +239,17 @@ function Section({ title, children, action, first }: { title: string; children: 
   );
 }
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+export function Sidebar({
+  onNavigate,
+  rail = false,
+  onToggleRail,
+}: {
+  onNavigate?: () => void;
+  /** Icons only: Favorites and the pages that have an icon. Projects, labels and the dimension's options are a coloured dot each, so they wait for the full sidebar. */
+  rail?: boolean;
+  /** The header's button: full, or icons only. Absent in the narrow screen's drawer. */
+  onToggleRail?: () => void;
+}) {
   const tasksOnly = useTasksOnly();
   const { data, viewer } = useAppData();
   const { views, taskViews } = useAppViews();
@@ -242,14 +271,17 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     return { mine, backlog };
   }, [issues, viewer, scope]);
 
-  const { tasks, projects, labels, openCompose } = useTasks();
+  const { tasks, projects, labels } = useTasks();
   const { today } = useToday();
-  const [newProject, setNewProject] = useState(false);
-  const [newLabel, setNewLabel] = useState(false);
-  const [saveView, setSaveView] = useState(false);
-  const [ramble, setRamble] = useState(false);
-  const { layout, sections, saveItems } = useSidebarLayout();
+  const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
+  // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
+  const layoutNow = useRef(layout);
+  layoutNow.current = layout;
   const [customize, setCustomize] = useState(false);
+  const [renameProject, setRenameProject] = useState<string | null>(null);
+  const [sectionFor, setSectionFor] = useState<string | null>(null);
+  const tabs = useTabs();
+  const { toast } = useToast();
   const inDrawer = Boolean(onNavigate);
   useEffect(() => {
     // The desktop sidebar stays mounted (hidden) on mobile and answers the
@@ -283,9 +315,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const githubItems: NavItem[] = [
     page("workspace", "/home", "Home", "home"),
     page("workspace", "/triage", "Triage", "inbox", { count: triage }),
-    page("workspace", "/my", "My issues", "user", { count: counts.mine }),
+    page("workspace", "/my", "My Issues", "user", { count: counts.mine }),
     page("workspace", "/watching", "Watching", "star", { count: watchUnseen }),
-    page("workspace", "/issues", "All issues", "layers", { match: (p) => p === "/issues" }),
+    page("workspace", "/issues", "All Issues", "layers", { match: (p) => p === "/issues" }),
     // Sprint features show only with a mapped Sprint field (§4.1).
     ...(sprints
       ? [
@@ -302,14 +334,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   // The GitHub pages need GitHub data: in tasks-only mode they are not shown, starred or not.
   const items = tasksOnly ? taskItems : [...githubItems, ...taskItems];
   const lists = arrangeSidebar(items, layout);
-  const rows = (id: SidebarSection) => lists.sections[id] ?? [];
+  const allRows = (id: SidebarSection) => lists.sections[id] ?? [];
+  const rows = (id: SidebarSection) => (rail ? allRows(id).filter((i) => i.icon) : allRows(id));
 
   // Everything a stored key can still point at, shown now or not (the other mode's pages, archived projects).
   const known = new Set([...taskItems, ...githubItems].map((i) => i.key).concat(projects.map((p) => projectKey(p.id))));
   const exists = (key: string) => known.has(key);
   const shown = () => ({
     favorites: lists.favorites.map((i) => i.key),
-    sections: Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, rows(id).map((i) => i.key)])) as Record<SidebarSection, string[]>,
+    sections: Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, allRows(id).map((i) => i.key)])) as Record<SidebarSection, string[]>,
   });
   const [drag, setDrag] = useState<DragItem | null>(null);
   const [over, setOver] = useState<DropAt | null>(null);
@@ -330,41 +363,47 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     },
     end: endDrag,
     toggle: (key: string) => void saveItems(toggleFavorite(layout, shown().favorites, key, exists)),
+    pick: (item: NavItem, pick: RowMenuPick) => {
+      const project = item.drop?.kind === "project" ? item.drop.id : null;
+      switch (pick.command) {
+        case "page.openTab":
+          tabs?.open(item.href, false);
+          return;
+        case "sidebar.favorite":
+          void saveItems(toggleFavorite(layout, shown().favorites, item.key, exists));
+          return;
+        case "sidebar.hide":
+          void saveHiddenItems(setItemHidden(layout, item.key, true, exists));
+          toast({ message: `“${item.label}” is hidden from the sidebar. ⌘K still opens it.`, action: { label: "Undo", name: "Hide from Sidebar", run: () => void saveHiddenItems(setItemHidden(layoutNow.current, item.key, false, exists)) } });
+          return;
+        case "sidebar.customize":
+          setCustomize(true);
+          return;
+        case "project.rename":
+          if (project) setRenameProject(project);
+          return;
+        case "project.addSection":
+          if (project) setSectionFor(project);
+          return;
+      }
+    },
   };
-
-  /** The Tasks heading carries the task actions. */
-  const taskActions = (
-    <>
-      <button type="button" onClick={() => setRamble(true)} title="Ramble: speak your tasks" aria-label="Ramble" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="mic" size={13} />
-      </button>
-      <button type="button" onClick={() => setSaveView(true)} title="Save view" aria-label="Save view" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="sliders" size={13} />
-      </button>
-      <button type="button" onClick={() => openCompose()} title="New task" aria-label="New task" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-        <Icon name="plus" size={13} />
-      </button>
-    </>
-  );
+  // Hidden one by one: listed in Customize Sidebar, where each can be shown again.
+  const hiddenItems = (layout?.hiddenItems ?? []).flatMap((key) => {
+    const item = items.find((i) => i.key === key);
+    return item ? [{ key, label: item.label }] : [];
+  });
 
   const blocks: Record<SidebarSection, React.ReactNode> = {
     tasks: (
-      <Section key="tasks" title="Tasks" action={taskActions}>
+      <Section key="tasks" title="Tasks">
         <NavList list="tasks" items={rows("tasks")} onNavigate={onNavigate} />
       </Section>
     ),
-    projects: (
-      <Section
-        key="projects"
-        title="Projects"
-        action={
-          <button type="button" onClick={() => setNewProject(true)} title="New project" aria-label="New project" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </button>
-        }
-      >
+    // A section with nothing in it is not shown (DESIGN-PASS-2 §9): New › New Project… and New Label… make the first one.
+    projects: projects.length > 0 && (
+      <Section key="projects" title="Projects">
         <NavList list="projects" items={rows("projects")} onNavigate={onNavigate} />
-        {projects.every((p) => p.archived) && <p className="px-2 py-1 text-dxs text-faint">No projects yet</p>}
         {projects.some((p) => p.archived) && (
           <details className="px-2 text-dxs text-faint">
             <summary className="cursor-pointer py-1 hover:text-muted">Archived</summary>
@@ -377,18 +416,9 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </Section>
     ),
-    labels: (
-      <Section
-        key="labels"
-        title="Labels"
-        action={
-          <button type="button" onClick={() => setNewLabel(true)} title="New label" aria-label="New label" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </button>
-        }
-      >
+    labels: labels.length > 0 && (
+      <Section key="labels" title="Labels">
         <NavList list="labels" items={rows("labels")} onNavigate={onNavigate} />
-        {labels.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No labels yet</p>}
       </Section>
     ),
     workspace: (
@@ -397,15 +427,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       </Section>
     ),
     views: (
-      <Section
-        key="views"
-        title="Views"
-        action={
-          <Link href="/views/new" onClick={onNavigate} title="New view" aria-label="New view" className="grid size-5 place-items-center rounded text-faint transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="plus" size={13} />
-          </Link>
-        }
-      >
+      <Section key="views" title="Views">
         <NavList list="views" items={rows("views")} onNavigate={onNavigate} />
         {views.length === 0 && <p className="px-2 py-1 text-dxs text-faint">No views yet</p>}
       </Section>
@@ -419,41 +441,35 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   return (
-    <div className="flex h-full flex-col px-2.5 pb-2.5 pt-3">
-      <div className="flex items-center gap-2 px-1.5">
-        <Logo size={22} />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-dmd font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
-            {tasksOnly ? "Deska" : meta.projectTitle || "Deska"}
-          </p>
-          <p className="truncate text-dxs text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
-            {tasksOnly ? "Tasks" : meta.repo}
-          </p>
-        </div>
-        {!tasksOnly && (
+    <RailContext.Provider value={rail}>
+    <div className="flex h-full flex-col px-2.5 pb-2.5 pt-3" data-sidebar-rail={rail ? "" : undefined}>
+      <div className={rail ? "flex flex-col items-center gap-2" : "flex items-center gap-2 px-1.5"}>
+        <span title={rail ? (tasksOnly ? "Deska" : `${meta.projectTitle || "Deska"} · ${meta.repo}`) : undefined} className="shrink-0">
+          <Logo size={22} />
+        </span>
+        {!rail && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-dmd font-semibold tracking-tight" title={tasksOnly ? "Deska" : meta.projectTitle || "Deska"}>
+              {tasksOnly ? "Deska" : meta.projectTitle || "Deska"}
+            </p>
+            <p className="truncate text-dxs text-faint" title={tasksOnly ? "Tasks" : meta.repo}>
+              {tasksOnly ? "Tasks" : meta.repo}
+            </p>
+          </div>
+        )}
+        {onToggleRail && (
           <button
             type="button"
-            onClick={() => openCreateIssue()}
-            title={meta.writeMode ? "New issue" : (meta.editOffReason ?? "Editing is off for this deployment")}
-            aria-label="New issue"
-            data-new-issue
-            className="grid size-7 place-items-center rounded-md text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
+            onClick={onToggleRail}
+            aria-label={rail ? "Expand Sidebar" : "Collapse Sidebar to Icons"}
+            title={`${rail ? "Expand Sidebar" : "Collapse Sidebar to Icons"} (⌥⌘S)`}
+            data-sidebar-rail-button
+            className="grid size-6 shrink-0 place-items-center rounded-md text-faint transition-colors hover:bg-hover hover:text-fg active:bg-active"
           >
-            <Icon name="plus" size={15} />
+            <Icon name="sidebar" size={14} />
           </button>
         )}
-        <NotificationBell />
       </div>
-
-      <button
-        type="button"
-        onClick={openPalette}
-        className="mt-3 flex h-8 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-left text-muted shadow-raised transition-colors hover:border-line-field"
-      >
-        <Icon name="search" size={14} className="text-faint" />
-        <span className="flex-1">Search or jump to…</span>
-        <Kbd>⌘K</Kbd>
-      </button>
 
       <nav
         aria-label="Main"
@@ -464,44 +480,49 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         }}
       >
         <NavDndContext.Provider value={dnd}>
-          <Section title="Favorites" first>
-            <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
-              {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
-            </NavList>
-          </Section>
+          {/* The rail shows what has rows to show: no hints, no empty groups. */}
+          {(!rail || lists.favorites.length > 0) && (
+            <Section title="Favorites" first>
+              <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
+                {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
+              </NavList>
+            </Section>
+          )}
 
           {/* The sections in the viewer's own order (Customize). The GitHub ones need GitHub data. */}
-          {sections.filter((x) => !x.hidden && !(tasksOnly && GITHUB_SECTIONS.includes(x.id))).map((x) => blocks[x.id])}
+          {sections.filter((x) => !x.hidden && !(tasksOnly && GITHUB_SECTIONS.includes(x.id)) && (!rail || rows(x.id).length > 0)).map((x) => blocks[x.id])}
         </NavDndContext.Provider>
-        <ProjectDialog open={newProject} onClose={() => setNewProject(false)} />
-        <NewLabelDialog open={newLabel} onClose={() => setNewLabel(false)} />
-        <SaveTaskViewDialog open={saveView} onClose={() => setSaveView(false)} />
-        <RambleDialog open={ramble} onClose={() => setRamble(false)} />
-        <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} />
+        <CustomizeSidebarDialog open={customize} onClose={() => setCustomize(false)} hiddenItems={hiddenItems} onShowItem={(key) => void saveHiddenItems(setItemHidden(layout, key, false, exists))} />
+        <ProjectDialog open={renameProject != null} onClose={() => setRenameProject(null)} project={projects.find((p) => p.id === renameProject)} />
+        {sectionFor && <SectionDialog open onClose={() => setSectionFor(null)} projectId={sectionFor} />}
       </nav>
 
       <div className="mt-2 space-y-1.5 border-t border-line pt-2.5">
         {tasksOnly ? (
-          <Link href="/onboarding" onClick={onNavigate} className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
+          <Link href="/onboarding" onClick={onNavigate} title={rail ? "Connect GitHub" : undefined} className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}>
             <Icon name="plus" size={13} className="text-faint" />
-            <span className="min-w-0 flex-1 truncate">Connect GitHub</span>
+            <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Connect GitHub</span>
           </Link>
         ) : (
-          <SyncChip demo={meta.demo} />
+          <SyncChip demo={meta.demo} rail={rail} />
         )}
-        <div className="flex gap-1">
-          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(HELP_EVENT))} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" data-help-button className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="keyboard" size={14} className="text-faint" />
-            <span className="truncate">Shortcuts</span>
-          </button>
-          <button type="button" onClick={() => setCustomize(true)} title="Customize sidebar" aria-label="Customize sidebar" className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg">
-            <Icon name="sliders" size={14} className="text-faint" />
-            <span className="truncate">Customize</span>
-          </button>
-        </div>
-        <UserMenu />
+        <button
+          type="button"
+          data-settings-link
+          onClick={() => {
+            onNavigate?.();
+            // Over the page that is open, at the page Settings had last.
+            openSettings();
+          }}
+          title={rail ? "Settings" : undefined}
+          className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}
+        >
+          <Icon name="sliders" size={13} className="text-faint" />
+          <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Settings</span>
+        </button>
       </div>
     </div>
+    </RailContext.Provider>
   );
 }
 
@@ -509,19 +530,38 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
  * The sync chip in its own component: the poll ticks every 30 s, and only this
  * line should re-render then, not the sections and their rows.
  */
-function SyncChip({ demo }: { demo: boolean }) {
+function SyncChip({ demo, rail }: { demo: boolean; rail: boolean }) {
   const { sync, syncNow } = useAppSync();
   // Offline or a refused token: the rows are the cached ones, as of the last sync (§3.3).
   const connectionState = useConnection().status?.state;
   const stale = !demo && (connectionState === "offline" || connectionState === "invalid");
   const syncWarn = demo || sync.needsInitialImport ? null : syncWarning(sync);
+  const line = sync.busy
+    ? "Syncing…"
+    : sync.error
+      ? "Sync failed"
+      : sync.notice
+        ? sync.notice
+        : sync.rateLimited
+          ? "Rate limited"
+          : demo
+            ? "Demo data"
+            : sync.needsInitialImport
+              ? "Importing…"
+              : stale
+                ? `Stale · synced ${longAgo(sync.lastSync)}`
+                : syncWarn === "failing"
+                  ? "Sync failing"
+                  : `Synced ${longAgo(sync.lastSync)}`;
   return (
     <button
       type="button"
       onClick={() => void syncNow()}
       disabled={sync.busy}
       title={
-        sync.error ??
+        // The rail shows the dot alone: its line is said here first.
+        (rail ? `${line}. ` : "") +
+        (sync.error ??
         sync.notice ??
         (sync.needsInitialImport && !demo
           ? "The first import from GitHub hasn't finished"
@@ -529,37 +569,20 @@ function SyncChip({ demo }: { demo: boolean }) {
             ? `Showing cached data from ${sync.lastSync ? new Date(sync.lastSync).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) : "the last sync"}`
             : syncWarn
               ? syncWarningTitle(sync)
-              : "Sync now")
+              : "Sync Now"))
       }
+      data-sync-chip
       data-sync-stale={stale ? "" : undefined}
-      className="flex h-7 w-full items-center gap-2 rounded-md px-2 text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active"
+      className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active ${rail ? "justify-center" : "gap-2 px-2"}`}
     >
       <span
         aria-hidden
         className={`size-1.5 shrink-0 rounded-full ${
-          sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-brand-border" : "bg-faint"
+          sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-ok" : "bg-faint"
         }`}
       />
-      <span className="min-w-0 flex-1 truncate">
-        {sync.busy
-          ? "Syncing…"
-          : sync.error
-            ? "Sync failed"
-            : sync.notice
-              ? sync.notice
-              : sync.rateLimited
-                ? "Rate limited"
-                : demo
-                  ? "Demo data"
-                  : sync.needsInitialImport
-                    ? "Importing…"
-                    : stale
-                      ? `Stale · synced ${longAgo(sync.lastSync)}`
-                      : syncWarn === "failing"
-                        ? "Sync failing"
-                        : `Synced ${longAgo(sync.lastSync)}`}
-      </span>
-      <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />
+      <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{line}</span>
+      {!rail && <Icon name="refresh" size={13} className={`text-faint ${sync.busy ? "animate-spin" : ""}`} />}
     </button>
   );
 }

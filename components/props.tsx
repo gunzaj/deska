@@ -138,7 +138,7 @@ export function Chip({ children, color, title }: { children: ReactNode; color?: 
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted shadow-raised">
+    <kbd className="inline-grid h-[18px] min-w-[18px] place-items-center rounded border border-line bg-surface px-1 font-sans text-d2xs font-medium text-muted">
       {children}
     </kbd>
   );
@@ -164,6 +164,12 @@ export function TypeBadge({ name, color }: { name: string; color?: string | null
   );
 }
 
+/**
+ * An empty, missing or failed state (DESIGN-PASS-2 §9): why there is nothing
+ * (`title`, `hint`), and one real button for what to do about it (`action`), with
+ * its shortcut where it has one. The button is required. Only a state that is
+ * just waiting (`pending`: an import, a lookup) has none.
+ */
 export function EmptyHint({
   icon = "search",
   title,
@@ -175,12 +181,11 @@ export function EmptyHint({
   icon?: Parameters<typeof Icon>[0]["name"];
   title: ReactNode;
   hint?: ReactNode;
-  action?: ReactNode;
   /** `sm` for a compact panel; `md` for a page. */
   size?: "sm" | "md";
   /** `error` colours the mark; the words stay the caller's. */
   tone?: "muted" | "error";
-}) {
+} & ({ action: ReactNode; pending?: false } | { pending: true; action?: undefined })) {
   const small = size === "sm";
   return (
     <div className={`grid place-items-center px-6 text-center ${small ? "py-8" : "py-16"}`} data-empty-hint>

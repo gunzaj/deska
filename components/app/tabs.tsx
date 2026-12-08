@@ -5,6 +5,16 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, u
 import { activeTab, currentUrl, issueOfUrl, isTabUrl, type Tab, type TabsState } from "@/lib/client/tabs";
 import { claimsAltArrow, keyboardBusy } from "@/lib/client/keyboard";
 import { createStore, type Store } from "./tab-store";
+
+/**
+ * ⌘W on the last tab closes the window. The desktop app hides it instead
+ * (§5.1), and has to be asked: a window its page closes is destroyed.
+ */
+export function closeWindow() {
+  const hide = window.deska?.hideWindow;
+  if (hide) void hide();
+  else window.close();
+}
 import { Icon, type IconName } from "../icons";
 import { Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
@@ -101,7 +111,7 @@ function TabInput({ store }: { store: Store }) {
         e.preventDefault();
         const s = store.get();
         if (s.tabs.length > 1) store.close(s.active);
-        else window.close();
+        else closeWindow();
       } else if (code === "KeyT" && e.shiftKey) {
         e.preventDefault();
         store.reopen();
@@ -212,10 +222,10 @@ export function TabsProvider({ saved, persist, children }: { saved: unknown; per
 
 const PAGE_TITLES: Record<string, string> = {
   "/home": "Home",
-  "/my": "My issues",
+  "/my": "My Issues",
   "/triage": "Triage",
   "/watching": "Watching",
-  "/issues": "All issues",
+  "/issues": "All Issues",
   "/backlog": "Backlog",
   "/board": "Board",
   "/releases": "Releases",
@@ -366,7 +376,7 @@ function Strip({ store }: { store: Store }) {
   };
 
   return (
-    <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip>
+    <div className={`h-9 shrink-0 items-end gap-1 px-1 pb-1 md:px-0 ${many ? "flex" : "hidden md:flex"}`} data-tab-strip data-window-drag>
       <HistoryButtons store={store} s={s} />
       {many && (
       <div
@@ -415,7 +425,7 @@ function Strip({ store }: { store: Store }) {
           // the page icons differ, so it still says which page it is.
           const compact = isPinned && !issue;
           const cls = on
-            ? "border border-line bg-surface text-fg shadow-raised"
+            ? "border border-line bg-surface text-fg"
             : isPinned
               ? "border border-line-soft bg-surface text-muted hover:bg-hover active:bg-active hover:text-fg"
               : "border border-transparent text-muted hover:bg-hover active:bg-active hover:text-fg";
@@ -463,24 +473,27 @@ function Strip({ store }: { store: Store }) {
                     store.switchTo(t.id);
                   }
                 }}
-                className={`group flex h-7 cursor-default items-center rounded-lg text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-focus ${cls} ${
-                  compact ? "w-9 shrink-0 justify-center px-0 transition-[width] duration-150 hover:w-[8.5rem] hover:justify-start hover:gap-1.5 hover:px-2" : "min-w-[7rem] max-w-[14rem] flex-1 gap-1.5 pl-2.5 pr-1"
+                // No fade and no growing on hover (DESIGN-PASS-2 §8.1, §8.7): a tab
+                // switch is there on the next frame, and a compact tab keeps its
+                // width, with its name in the tooltip and Unpin in its menu.
+                className={`group flex h-7 cursor-default items-center rounded-lg text-dsm outline-none focus-visible:ring-2 focus-visible:ring-focus ${cls} ${
+                  compact ? "w-9 shrink-0 justify-center px-0" : "min-w-[7rem] max-w-[14rem] flex-1 gap-1.5 pl-2.5 pr-1"
                 } ${drag?.id === t.id ? "opacity-40" : ""} ${lit === t.id ? "ring-2 ring-brand-border" : ""}`}
               >
                 <Icon name={isPinned && !compact ? "pin" : icon} size={12} className={`shrink-0 ${isPinned && !compact ? "text-brand-text" : "text-faint"}`} />
-                <span className={`min-w-0 flex-1 truncate ${compact ? "hidden group-hover:block" : ""}`}>{text}</span>
-                {isPinned ? (
+                {!compact && <span className="min-w-0 flex-1 truncate">{text}</span>}
+                {compact ? null : isPinned ? (
                   // A pinned tab has no close button: it has to be unpinned first.
                   <button
                     type="button"
                     tabIndex={-1}
                     aria-label={`Unpin ${text}`}
-                    title="Unpin tab"
+                    title="Unpin Tab"
                     onClick={(e) => {
                       e.stopPropagation();
                       store.unpin(t.id);
                     }}
-                    className={`size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100 ${compact ? "hidden group-hover:grid" : "grid"}`}
+                    className="grid size-5 shrink-0 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg group-hover:opacity-100 focus-visible:opacity-100"
                   >
                     <Icon name="pinOff" size={12} />
                   </button>
@@ -490,7 +503,7 @@ function Strip({ store }: { store: Store }) {
                       type="button"
                       tabIndex={-1}
                       aria-label={`Pin ${text}`}
-                      title="Pin tab"
+                      title="Pin Tab"
                       onClick={(e) => {
                         e.stopPropagation();
                         store.pin(t.id);
@@ -503,7 +516,7 @@ function Strip({ store }: { store: Store }) {
                       type="button"
                       tabIndex={-1}
                       aria-label={`Close ${text}`}
-                      title="Close tab (⌘W)"
+                      title="Close Tab (⌘W)"
                       onClick={(e) => {
                         e.stopPropagation();
                         store.close(t.id);
@@ -527,8 +540,8 @@ function Strip({ store }: { store: Store }) {
       {many && (
       <button
         type="button"
-        aria-label="New tab"
-        title="New tab"
+        aria-label="New Tab"
+        title="New Tab"
         onClick={() => store.open(home, true)}
         className="grid size-7 shrink-0 place-items-center rounded-lg text-faint hover:bg-hover active:bg-active hover:text-fg"
       >
@@ -549,7 +562,7 @@ function Strip({ store }: { store: Store }) {
               className="flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-dsm hover:bg-hover"
             >
               <Icon name={menued.pinned ? "pinOff" : "pin"} size={13} className="text-faint" />
-              {menued.pinned ? "Unpin tab" : "Pin tab"}
+              {menued.pinned ? "Unpin Tab" : "Pin Tab"}
             </button>
           </div>
         )}

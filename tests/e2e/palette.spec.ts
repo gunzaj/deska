@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu, writesOn } from "./helpers";
 
 // U5: ⌘K finds tasks; the New issue button opens the create form (W3).
 
@@ -18,7 +18,7 @@ test("⌘K finds a task by title", async ({ browser }) => {
   const title = `Palette task ${Date.now().toString(36)}`;
   await page.request.post("/api/tasks", { data: { title } });
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill(title);
   await page.getByRole("option", { name: title, exact: true }).click();
@@ -26,11 +26,12 @@ test("⌘K finds a task by title", async ({ browser }) => {
   await context.close();
 });
 
-test("the New issue button opens the create form", async ({ browser }) => {
+test("New › New Issue… opens the create form", async ({ browser }) => {
   const { context, page } = await as(browser);
+  await writesOn(page);
   await page.goto("/my");
-  await page.locator("[data-new-issue]").click();
-  const dialog = page.getByRole("dialog", { name: "Create issue" });
+  await newMenu(page, "issue");
+  const dialog = page.getByRole("dialog", { name: "New Issue" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel("Title")).toBeVisible();
   await context.close();
@@ -47,7 +48,7 @@ test("⌘K finds a task by a word only in its description or in a comment", asyn
   expect(a.task.id).not.toBe(b.task.id);
 
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill(inDescription);
   await expect(page.getByRole("option", { name: new RegExp(`Palette description ${stamp}.*in description`) })).toBeVisible();
@@ -62,19 +63,19 @@ test("⌘K finds a task by a word only in its description or in a comment", asyn
 test("Escape closes the switcher without opening anything", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#102");
   await expect(page.getByRole("option", { name: /Bug: crash on start/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Command Palette" })).toHaveCount(0);
   await expect(page).not.toHaveURL(/issue=/);
   // The switcher still opens, moves and selects afterwards.
   await page.keyboard.press("ControlOrMeta+k");
   await expect(input).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("dialog", { name: "Command palette" })).toHaveCount(0);
+  await expect(page.getByRole("dialog", { name: "Command Palette" })).toHaveCount(0);
   await context.close();
 });
 
@@ -92,7 +93,7 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
     // The page stays mounted: its state has to follow the new URL.
     await expect(search).toHaveValue("zzz-no-such-title");
     await expect(page.locator("[data-list-state=empty]")).toBeVisible();
-    await page.getByRole("link", { name: "All issues" }).first().click();
+    await page.getByRole("link", { name: "All Issues" }).first().click();
     await expect(search).toHaveValue("");
     await expect(rows).toHaveCount(all);
   } finally {
@@ -103,7 +104,7 @@ test("\"Search all issues\" works on All issues itself, and the sidebar link cle
 test("⌘K does not offer a GitHub lookup for sample data", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#999");
   await expect(page.getByRole("option", { name: /Look up #999 on GitHub/ })).toHaveCount(0);
@@ -123,7 +124,7 @@ test("⌘K offers a GitHub lookup for a number the cache does not hold", async (
     await route.fulfill({ response: res, json, headers: { ...res.headers(), etag: "" } });
   });
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("#9876");
   const option = page.getByRole("option", { name: /Look up #9876 on GitHub/ });
@@ -137,7 +138,7 @@ test("⌘K offers a GitHub lookup for a number the cache does not hold", async (
 test("⌘K Customize Home works from another page", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/my");
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
   const input = await openPalette(page);
   await input.fill("Customize Home");
   await page.getByRole("option", { name: "Customize Home", exact: true }).click();
@@ -145,5 +146,30 @@ test("⌘K Customize Home works from another page", async ({ browser }) => {
   await expect(page.locator("[data-home-edit-toolbar]")).toBeVisible({ timeout: 30_000 });
   // The flag is consumed, so a later reload does not reopen the editor.
   await expect(page).not.toHaveURL(/customize=/);
+  await context.close();
+});
+
+test("the palette never copies a local address: a deska:// link on a page, the GitHub or the Deska link on an issue", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { permissions: ["clipboard-read", "clipboard-write"] });
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await page.goto("/tasks");
+  let input = await openPalette(page);
+  await input.fill("copy link");
+  // The window's own address is 127.0.0.1 on a port that changes at every launch; the link that lasts is deska:// (DP7).
+  await expect(page.getByRole("option", { name: /^Copy (GitHub|Deska) Link/ })).toHaveCount(0);
+  await page.getByRole("option", { name: "Copy Link to This Page", exact: true }).click();
+  await expect.poll(copied).toBe("deska://page/tasks");
+
+  for (const where of ["/issues/102", "/my?issue=102"]) {
+    await page.goto(where);
+    await expect(page.getByRole("heading", { name: "Bug: crash on start" })).toBeVisible();
+    for (const [name, link] of [["Copy GitHub Link to #102", "https://github.com/acme/widgets/issues/102"], ["Copy Deska Link to #102", "deska://issue/102"]]) {
+      await page.evaluate(() => navigator.clipboard.writeText(""));
+      input = await openPalette(page);
+      await input.fill("copy link");
+      await page.getByRole("option", { name, exact: true }).click();
+      await expect.poll(copied).toBe(link);
+    }
+  }
   await context.close();
 });

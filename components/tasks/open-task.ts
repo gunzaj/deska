@@ -1,6 +1,8 @@
 "use client";
 
 export const TASK_PARAM = "task";
+/** Opens the due date of the task in the panel (Task › Schedule › Pick Date…). */
+export const PICK_DATE_EVENT = "deska:task-pick-date";
 
 /**
  * Open a task in the side panel by adding `?task=<id>` to the current URL,

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu } from "./helpers";
 
 // Item 13: Ramble. The microphone and the AI are stubbed: the transcript,
 // the parse and the batch create are the server's, never a real model call.
@@ -47,18 +47,18 @@ test("reviews a transcript, creates one batch, and keeps the review when the cre
   });
 
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "Ramble" }).click();
+  await newMenu(page, "ramble");
   const dialog = page.getByRole("dialog", { name: "Ramble" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Transcript").fill("Buy milk tomorrow. Call the dentist on Friday.");
-  await dialog.getByRole("button", { name: "Read transcript" }).click();
+  await dialog.getByRole("button", { name: "Read Transcript" }).click();
   await expect(dialog.getByRole("heading", { name: "Review 2 tasks" })).toBeVisible();
   await expect(dialog.locator("[data-ramble-row]")).toHaveCount(2);
 
   await dialog.getByLabel("Task 1 title").fill("Buy oat milk");
   await dialog.getByRole("button", { name: "Remove task 2" }).click();
   await expect(dialog.locator("[data-ramble-row]")).toHaveCount(1);
-  await dialog.getByRole("button", { name: "Add task" }).click();
+  await dialog.getByRole("button", { name: "Add Task" }).click();
   await dialog.getByLabel("Task 2 title").fill("Water the plants");
 
   await dialog.getByRole("button", { name: "Create 2 tasks" }).click();
@@ -113,7 +113,7 @@ test("closing while recording stops it without transcribing", async ({ browser }
     });
   });
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "Ramble" }).click();
+  await newMenu(page, "ramble");
   const dialog = page.getByRole("dialog", { name: "Ramble" });
   await dialog.getByRole("button", { name: "Record" }).click();
   await expect(dialog.locator("[data-ramble-recording]")).toBeVisible();
@@ -136,7 +136,7 @@ test("microphone denial keeps the transcript and says why", async ({ browser }) 
     });
   });
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "Ramble" }).click();
+  await newMenu(page, "ramble");
   const dialog = page.getByRole("dialog", { name: "Ramble" });
   await dialog.getByLabel("Transcript").fill("Typed tasks");
   await dialog.getByRole("button", { name: "Record" }).click();
@@ -149,10 +149,10 @@ test("AI off keeps the transcript as one row to create", async ({ browser }) => 
   const { context, page } = await as(browser);
   await page.route("**/api/ai/ramble", (route) => route.fulfill({ status: 200, json: { job: job("error", { error: { code: "off", message: "AI assist is off. Choose a provider in Settings → AI." } }) } }));
   await page.goto("/tasks");
-  await page.getByRole("button", { name: "Ramble" }).click();
+  await newMenu(page, "ramble");
   const dialog = page.getByRole("dialog", { name: "Ramble" });
   await dialog.getByLabel("Transcript").fill("Buy milk tomorrow");
-  await dialog.getByRole("button", { name: "Read transcript" }).click();
+  await dialog.getByRole("button", { name: "Read Transcript" }).click();
   await expect(dialog.getByRole("alert")).toContainText("AI assist is off");
   await expect(dialog.getByRole("heading", { name: "Review the task" })).toBeVisible();
   await expect(dialog.getByLabel("Task 1 title")).toHaveValue("Buy milk tomorrow");

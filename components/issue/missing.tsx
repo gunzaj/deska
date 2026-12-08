@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { IssueLookup } from "@/lib/server/lookup";
 import { useAppData } from "../app/provider";
@@ -80,14 +81,18 @@ export function MissingIssue({ number, onClose }: { number: number; onClose?: ()
             RETRYABLE.has(reason) ? (
               <button type="button" onClick={retry} data-issue-lookup-retry className={btn.outline}>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
-            ) : undefined
+            ) : (
+              <Link href="/issues" onClick={onClose} className={btn.outline}>
+                All Issues
+              </Link>
+            )
           }
         />
       ) : (
         <div role="status">
-          <EmptyHint icon="clock" title={`Looking up #${number} on GitHub…`} hint="It isn't in Deska yet. Issues closed long ago are fetched when you ask for them." />
+          <EmptyHint pending icon="clock" title={`Looking up #${number} on GitHub…`} hint="It isn't in Deska yet. Issues closed long ago are fetched when you ask for them." />
         </div>
       )}
     </div>

@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { addDays, dueLabel } from "@/lib/tasks/dates";
 import { compareCompleted, compareTasks, type PatchTaskInput, type Task, type TaskSection } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
 import { Icon, type IconName } from "../icons";
-import { EmptyHint } from "../props";
+import { EmptyHint, Kbd } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { TaskErrorBanner, TaskListState } from "../tasks/bits";
+import { useTextDrop } from "../tasks/drop";
 import { ColorDot, LabelDialog, ProjectDialog } from "../tasks/organize";
 import { DeleteSectionDialog, movedPosition, SectionDialog, SectionMenu } from "../tasks/sections";
 import { endPosition } from "@/lib/client/task-order";
@@ -20,7 +22,7 @@ import { useTasksOnly } from "../app/tasks-only";
 import { taskViewMatches, taskViewPrefill, taskViewShowsSubtasks } from "@/lib/tasks/views";
 import { useToday } from "../tasks/notifications";
 import { PlanMyDay } from "../tasks/plan-my-day";
-import { useTasks, type ComposePrefill } from "../tasks/store";
+import { useComposeDefaults, useTasks, type ComposePrefill } from "../tasks/store";
 import { TidyInbox } from "../tasks/tidy-inbox";
 import { useToast } from "../ui/toast";
 import { GroupSection, subCounts, TaskRow } from "../tasks/task-row";
@@ -37,7 +39,7 @@ type Group = { key: string; title: string; tasks: Task[]; keepEmpty?: boolean; s
 
 type Ctx = { today: string; byId: Map<string, Task> };
 
-/** A view: which tasks, how they group, and what "New task" pre-fills (§12.8). */
+/** A view: which tasks, how they group, and what "New Task" pre-fills (§12.8). */
 type ViewDef = {
   title: string;
   icon: ReactNode;
@@ -51,6 +53,8 @@ type ViewDef = {
   /** Manual drag-and-drop order within the single group. */
   manual?: boolean;
   hideProject?: boolean;
+  /** Text dropped on the page opens Quick Add with it (Inbox, DESIGN-PASS-2 §6). */
+  textDrop?: boolean;
   empty: { title: string; hint: string; icon: IconName };
   banner?: ReactNode;
   actions?: ReactNode;
@@ -96,6 +100,7 @@ function TaskList({ def }: { def: ViewDef }) {
   const { toast } = useToast();
   const [showDone, setShowDone] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const textDrop = useTextDrop(def.textDrop === true);
   // Roving focus (U2): the row Tab reaches.
   const [focusTaskId, setFocusTaskId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
@@ -118,13 +123,15 @@ function TaskList({ def }: { def: ViewDef }) {
 
   const openCount = groups.reduce((n, g) => n + g.tasks.length, 0);
   const prefill = def.prefill?.(c) ?? {};
+  // The window's New button, `Q` and ⌘N start a task for this list.
+  useComposeDefaults(prefill);
 
   /** Move a dragged task: new position, and the section when it crossed into another group. Undo puts it back (U1). */
   const moveTask = (moved: Task | undefined, patch: PatchTaskInput) => {
     if (!moved) return;
     const undo: PatchTaskInput = { position: moved.position, ...(patch.sectionId !== undefined ? { sectionId: moved.sectionId } : {}) };
     void update(moved.id, patch).then((res) => {
-      if (res) toast({ message: `Moved “${moved.title}”`, action: { label: "Undo", run: () => void update(moved.id, undo) } });
+      if (res) toast({ message: `Moved “${moved.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(moved.id, undo), redo: () => void update(moved.id, patch) } });
     });
   };
 
@@ -174,7 +181,7 @@ function TaskList({ def }: { def: ViewDef }) {
     const beyond = list[i + 2 * dir];
     const position = beyond ? (target.position + beyond.position) / 2 : target.position + dir;
     void update(t.id, { position }).then((res) => {
-      if (res) toast({ message: `Moved “${t.title}”`, action: { label: "Undo", run: () => void update(t.id, { position: t.position }) } });
+      if (res) toast({ message: `Moved “${t.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(t.id, { position: t.position }), redo: () => void update(t.id, { position }) } });
     });
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(t.id)}"]`)?.focus());
   };
@@ -220,17 +227,15 @@ function TaskList({ def }: { def: ViewDef }) {
       actions={
         <>
           {def.actions}
-          <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide completed" : "Show completed"} title={showDone ? "Hide completed" : "Show completed"}>
+          <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide Completed" : "Show Completed"} title={showDone ? "Hide Completed" : "Show Completed"}>
             <Icon name="circleCheck" size={14} />
-            <span className="hidden sm:inline">{showDone ? "Hide completed" : "Show completed"}</span>
-          </button>
-          <button type="button" onClick={() => openCompose(prefill)} className={btn.primary} aria-label="New task">
-            <Icon name="plus" size={14} />
-            <span className="hidden sm:inline">New task</span>
+            <span className="hidden sm:inline">{showDone ? "Hide Completed" : "Show Completed"}</span>
           </button>
         </>
       }
     >
+      {/* Inbox takes text dropped from another app, or an issue row: Quick Add opens with it. */}
+      <div {...(def.textDrop ? textDrop.handlers : {})} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
       <TaskErrorBanner />
       {def.banner}
       {!loaded ? (
@@ -244,7 +249,8 @@ function TaskList({ def }: { def: ViewDef }) {
             action={
               <button type="button" onClick={() => openCompose(prefill)} className={btn.outline}>
                 <Icon name="plus" size={14} />
-                New task
+                New Task
+                <Kbd>Q</Kbd>
               </button>
             }
           />
@@ -319,6 +325,7 @@ function TaskList({ def }: { def: ViewDef }) {
         </>
       )}
       {loaded && def.footer}
+      </div>
     </Page>
   );
 }
@@ -344,7 +351,7 @@ export function TaskInboxPage() {
     },
     [router],
   );
-  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none";
+  const select = "h-7 rounded-md border border-line bg-surface px-1.5 text-dsm text-muted outline-none focus:border-focus";
   // Stable between renders (v5 3.10): a new `def` each render made TaskList's memo recompute on every drag-over.
   const def = useMemo<ViewDef>(() => ({
     title: "Inbox",
@@ -352,6 +359,7 @@ export function TaskInboxPage() {
     filter: (t) => t.projectId == null && (!label || t.labels.includes(label)),
     group: (open, c) => overdueSplit(open, c.today, "Upcoming & no date"),
     prefill: () => ({ projectId: null }),
+    textDrop: true,
     empty: { title: "Inbox zero", hint: "Tasks without a project show up here.", icon: "inbox" },
     actions: (
       <>
@@ -481,7 +489,7 @@ export function TaskProjectPage({ id }: { id: string }) {
             <>
               {!project.archived && (
                 <button type="button" onClick={() => setNaming("new")} className={btn.ghost}>
-                  <Icon name="plus" size={13} /> Add section
+                  <Icon name="plus" size={13} /> Add Section
                 </button>
               )}
               {!project.source && !tasksOnly && (
@@ -506,7 +514,7 @@ export function TaskProjectPage({ id }: { id: string }) {
           ),
         } : null), [project, id, placed, mine, updateProject, updateSection, openCompose, tasksOnly]);
   if (!project || !def) {
-    return loaded ? <EmptyHint icon="list" title="Project not found" hint="It doesn't exist, or it belongs to someone else." /> : <TaskListState loadingText="Loading…" />;
+    return loaded ? <EmptyHint icon="list" title="Project not found" hint="It doesn't exist, or it belongs to someone else." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} /> : <TaskListState loadingText="Loading…" />;
   }
   return (
     <>
@@ -538,7 +546,7 @@ export function TaskLabelPage({ id }: { id: string }) {
           ),
         } : null), [label, id]);
   if (!label || !def) {
-    return loaded ? <EmptyHint icon="tag" title="Label not found" hint="It was deleted, or it belongs to someone else." /> : <TaskListState loadingText="Loading…" />;
+    return loaded ? <EmptyHint icon="tag" title="Label not found" hint="It was deleted, or it belongs to someone else." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} /> : <TaskListState loadingText="Loading…" />;
   }
   return (
     <>
@@ -572,7 +580,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
             empty: { title: "No tasks match", hint: "Save a view with different filters.", icon: "sliders" },
             actions: (
               <button type="button" onClick={() => setDeleting(true)} className={btn.ghost}>
-                <Icon name="trash" size={13} /> Delete view
+                <Icon name="trash" size={13} /> Delete View
               </button>
             ),
           }
@@ -580,12 +588,12 @@ export function TaskSavedViewPage({ id }: { id: string }) {
     [view],
   );
   if (!view || !def) {
-    return <EmptyHint icon="sliders" title="View not found" hint="It was deleted, or it never existed." />;
+    return <EmptyHint icon="sliders" title="View not found" hint="It was deleted, or it never existed." action={<Link href="/tasks" className={btn.outline}>Go to Inbox</Link>} />;
   }
   return (
     <>
       <TaskList def={def} />
-      <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete view" width={420}>
+      <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete View" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">Delete “{view.name}”?</p>
           <p className="mt-1 text-dsm text-muted">Its tasks stay where they are; only the saved view goes.</p>

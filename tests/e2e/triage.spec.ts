@@ -60,7 +60,7 @@ test("writes off: the editing keys say so; Z snoozes and moves on, and the issue
   await page.keyboard.press("t");
   await expect(page.getByText("Editing is off for this deployment").first()).toBeVisible();
   await page.keyboard.press("z");
-  await page.getByRole("dialog", { name: "Snooze until" }).getByRole("button", { name: /Tomorrow/ }).click();
+  await page.getByRole("dialog", { name: "Snooze Until" }).getByRole("button", { name: /Tomorrow/ }).click();
   if (before.length > 1) await expect(page.locator("[data-triage-progress]")).toHaveText(new RegExp(`^2 / ${before.length}$`));
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(/\/triage\?tab=needs/);
@@ -77,7 +77,7 @@ test("the snooze dialog's date field: no day before tomorrow, a typed date, Ente
   await page.goto("/triage/run?tab=needs");
   await expect(page.locator("[data-triage-issue]")).toBeVisible();
   await page.keyboard.press("z");
-  const dialog = page.getByRole("dialog", { name: "Snooze until" });
+  const dialog = page.getByRole("dialog", { name: "Snooze Until" });
   const field = dialog.getByLabel("Snooze until date");
   const menu = page.getByRole("dialog", { name: "Pick a date" });
 

@@ -5,6 +5,7 @@
 // Undo. AI runs only when the user asks: opening the dialog reads the stored
 // suggestions and the status, and nothing is sent until "Suggest for N tasks" is
 // clicked. Accepting a task change is a normal local edit, never a GitHub write.
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
@@ -124,7 +125,7 @@ export function TidyInbox() {
       setPhase("ready");
     } catch (e) {
       if (my !== seq.current) return;
-      setLoadError(e instanceof Error ? e.message : String(e));
+      setLoadError(problemText(e));
       setPhase("ready");
     }
   }, []);
@@ -190,7 +191,7 @@ export function TidyInbox() {
         setPhase("finished");
       }
     } catch (e) {
-      setMessage(e instanceof Error ? e.message : String(e));
+      setMessage(problemText(e));
       setPhase("finished");
     }
   }, [today, now, tz]);
@@ -243,7 +244,7 @@ export function TidyInbox() {
         setBatchId(body.batchId);
         if (body.jobs.length === 0 || body.jobs.every(ended)) setPhase("finished");
       } catch (e) {
-        setMessage(e instanceof Error ? e.message : String(e));
+        setMessage(problemText(e));
         setPhase("finished");
       }
     },
@@ -267,7 +268,7 @@ export function TidyInbox() {
       if (!res) return; // the store's error banner says why
       setRemoved((prev) => new Set(prev).add(task.id));
       markOutcome(suggestion.id, "accepted");
-      toast({ message: `Tidied “${task.title}”`, action: { label: "Undo", run: () => void update(task.id, undoPatchOf(task, patch, labels)) } });
+      toast({ message: `Tidied “${task.title}”`, action: { label: "Undo", name: "Tidy Task", run: () => void update(task.id, undoPatchOf(task, patch, labels)) } });
     },
     [markOutcome, patchOf, update, labels, toast],
   );
@@ -296,6 +297,7 @@ export function TidyInbox() {
       message: `Tidied ${applied.length} task${applied.length === 1 ? "" : "s"}`,
       action: {
         label: "Undo",
+        name: "Tidy Inbox",
         run: async () => {
           for (const { task, patch } of applied) await update(task.id, undoPatchOf(task, patch, labels));
         },
@@ -356,7 +358,7 @@ export function TidyInbox() {
               </p>
               <button type="button" onClick={() => void load()} className={btn.outline} data-ai-tidy-retry>
                 <Icon name="refresh" size={13} />
-                Try again
+                Try Again
               </button>
             </div>
           )}
@@ -412,7 +414,7 @@ export function TidyInbox() {
               </p>
               <button type="button" onClick={() => void cancel()} className={btn.outline} data-ai-tidy-cancel>
                 <Icon name="x" size={13} />
-                Cancel batch
+                Cancel Batch
               </button>
             </div>
           )}
@@ -449,7 +451,7 @@ export function TidyInbox() {
                   {proposal.suggestion ? (
                     <>
                       <div className="mt-1.5">
-                        <TaskAssistChips suggestion={proposal.suggestion.result} choices={chipsChoices} label={`Suggestion for ${proposal.title}`} />
+                        <TaskAssistChips suggestion={proposal.suggestion.result} choices={chipsChoices} label={`Suggestion for ${proposal.title}`} provider={proposal.suggestion.provider} model={proposal.suggestion.model} />
                       </div>
                       <p className="mt-1 text-dxs text-muted">{proposal.suggestion.result.reason}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -475,7 +477,7 @@ export function TidyInbox() {
                         {!proposal.suggestion.fresh && (
                           <button type="button" onClick={() => void rerun(proposal.taskId)} className={btn.ghost} data-ai-tidy-rerun>
                             <Icon name="refresh" size={13} />
-                            Run again
+                            Run Again
                           </button>
                         )}
                       </div>
@@ -496,7 +498,7 @@ export function TidyInbox() {
             <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
               <button type="button" onClick={() => void acceptAll()} className={btn.outline} data-ai-tidy-accept-all>
                 <Icon name="check" size={13} />
-                Accept all
+                Accept All
               </button>
               <button type="button" onClick={close} className={btn.ghost}>
                 Close

@@ -1,11 +1,13 @@
 import { redirect } from "next/navigation";
 import { getViewerLogin } from "@/lib/session";
-import { readListPrefs, readTabs, readTasksOnly } from "@/lib/settings";
+import { readListPrefs, readTabs, readTasksOnly, readUiState } from "@/lib/settings";
 import { TasksOnlyProvider } from "@/components/app/tasks-only";
 import { desktopGuard } from "@/lib/desktop/guard";
 import { needsFirstImport, needsProjectSetup } from "@/lib/server/project-setup";
 import { AppProvider } from "@/components/app/provider";
 import { AppShell } from "@/components/app/shell";
+// Read at build time on the server; the shell ships only the version string.
+import pkg from "@/package.json";
 
 export const dynamic = "force-dynamic";
 
@@ -34,13 +36,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   // Tabs come back after a relaunch in the desktop app only: the browser preview and e2e start fresh.
   const persistTabs = desktopGuard() !== null;
   const savedTabs = persistTabs ? await readTabs() : null;
+  // The same for where the window was: recent issues, the last Settings and Home tab, the sidebar.
+  const savedUi = persistTabs ? await readUiState() : null;
   // The built-in lists' saved filters and display options, so a page opens with them on the first frame.
   const listPrefs = await readListPrefs();
 
   return (
     <TasksOnlyProvider value={tasksOnly}>
       <AppProvider viewer={viewer} listPrefs={listPrefs}>
-        <AppShell savedTabs={savedTabs} persistTabs={persistTabs}>
+        <AppShell version={pkg.version} savedTabs={savedTabs} persistTabs={persistTabs} savedUi={savedUi}>
           {children}
         </AppShell>
       </AppProvider>

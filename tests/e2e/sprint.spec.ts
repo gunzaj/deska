@@ -152,7 +152,7 @@ test("an empty sprint, an unreadable project and a missing Sprint field each hav
 test("planning controls are visible, disabled and say why while writes are off", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto(`/releases/${CURRENT}`);
-  const bulk = page.getByRole("button", { name: /Bulk edit/ });
+  const bulk = page.getByRole("button", { name: /Bulk Edit/ });
   await expect(bulk).toBeVisible();
   await expect(bulk).toBeDisabled();
   await expect(bulk).toContainText(/Editing is off|Read-only token/);

@@ -12,8 +12,10 @@ import { ConfigError, displayRepo, githubTarget, type GithubTarget } from "./con
 import { parseCalendarPrefs, type CalendarPrefs } from "./calendar/settings";
 import { parseAiSettings, type AiSettings } from "./ai/types";
 import { parseMapping, type FieldMapping } from "./sync/field-map";
-import { isColorTheme, type ColorTheme } from "./themes";
+import { parseAccent } from "./accent";
+import { storedColorTheme, type ColorTheme } from "./themes";
 import { parseListPrefs, type ListPrefs, type ListState } from "./views/list-prefs";
+import { DEFAULT_UI_STATE, parseUiState, type UiState } from "./client/ui-state";
 
 /** The repository and project chosen in onboarding step 2. */
 export type StoredTarget = {
@@ -38,8 +40,10 @@ const KEYS = {
   aiEndpointModes: "ai.endpoint-modes",
   theme: "ui.theme",
   colorTheme: "ui.colorTheme",
+  macAccent: "ui.macAccent",
   tabs: "ui.tabs",
   lists: "ui.lists",
+  uiState: "ui.state",
   calendar: "calendar.prefs",
 } as const;
 
@@ -132,11 +136,10 @@ export async function saveTheme(theme: Theme): Promise<void> {
   await setCosmetic(KEYS.theme, theme);
 }
 
-/** The colour theme's palette (ADR-001, cosmetic like the appearance above). An unknown stored value, such as a theme a later version removed, or any read error is "default". */
+/** The colour theme's palette (ADR-001, cosmetic like the appearance above). A renamed theme's old id loads the renamed theme; any other unknown stored value, or any read error, is "default". */
 export async function readColorTheme(): Promise<ColorTheme> {
   try {
-    const v = await get(KEYS.colorTheme);
-    return isColorTheme(v) ? v : "default";
+    return storedColorTheme(await get(KEYS.colorTheme));
   } catch {
     return "default";
   }
@@ -144,6 +147,24 @@ export async function readColorTheme(): Promise<ColorTheme> {
 
 export async function saveColorTheme(colorTheme: ColorTheme): Promise<void> {
   await setCosmetic(KEYS.colorTheme, colorTheme);
+}
+
+/**
+ * The Mac's accent colour as the desktop app last reported it (`#rrggbb`), or
+ * null: never reported (a browser), or unreadable. Kept so the server can draw
+ * the "mac" colour theme on <html> from the first byte (D-02, ADR-001).
+ */
+export async function readMacAccent(): Promise<string | null> {
+  try {
+    return parseAccent(await get(KEYS.macAccent));
+  } catch {
+    return null;
+  }
+}
+
+export async function saveMacAccent(accent: string | null): Promise<void> {
+  // "" is "none": the settings table holds no nulls.
+  await setCosmetic(KEYS.macAccent, parseAccent(accent) ?? "");
 }
 
 /** The open in-app tabs (ADR-001, cosmetic): restored on the next launch. Validated by the caller; any read error is none. */
@@ -157,6 +178,19 @@ export async function readTabs(): Promise<unknown> {
 
 export async function saveTabs(tabs: unknown): Promise<void> {
   await setCosmetic(KEYS.tabs, tabs);
+}
+
+/** Where the window was (ADR-001, cosmetic): recent issues, the last Settings and Home tab, the sidebar. Any read error is the defaults. */
+export async function readUiState(): Promise<UiState> {
+  try {
+    return parseUiState(await get(KEYS.uiState));
+  } catch {
+    return DEFAULT_UI_STATE;
+  }
+}
+
+export async function saveUiState(state: UiState): Promise<void> {
+  await setCosmetic(KEYS.uiState, state);
 }
 
 /**

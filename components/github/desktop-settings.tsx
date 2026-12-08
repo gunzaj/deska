@@ -6,6 +6,7 @@
 // nothing.
 import { useEffect, useState } from "react";
 import { APP_ICONS, DEFAULT_APP_ICON, type DesktopPrefs, type DesktopState } from "@/desktop/bridge";
+import type { UpdateAnswer } from "@/desktop/update";
 import { acceleratorFromKey, prettyAccelerator } from "@/lib/client/accelerator";
 import { buttonClass } from "../ui/button";
 
@@ -16,6 +17,8 @@ export function DesktopSettings() {
   const [state, setState] = useState<DesktopState | null>(null);
   const [capturing, setCapturing] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [update, setUpdate] = useState<UpdateAnswer | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     const bridge = window.deska?.desktop;
@@ -42,6 +45,19 @@ export function DesktopSettings() {
       if (r.error) setMessage({ kind: "error", text: r.error });
     } catch (e) {
       setMessage({ kind: "error", text: e instanceof Error ? e.message : "Could not save." });
+    }
+  };
+
+  const checkForUpdates = async () => {
+    setChecking(true);
+    try {
+      // Main shows the answer in a sheet; this line keeps it on the page afterwards.
+      const answer = await window.deska?.desktop.checkForUpdates?.();
+      if (answer) setUpdate(answer);
+    } catch {
+      setUpdate({ kind: "error", current: "", message: "Couldn't check for updates. Try again." });
+    } finally {
+      setChecking(false);
     }
   };
 
@@ -86,12 +102,37 @@ export function DesktopSettings() {
         <Toggle
           setting="desktop-notifications"
           label="Reminder notifications"
-          hint={state.notificationsSupported ? "Reminders appear as macOS notifications with Complete, Snooze 1 h and Tomorrow. If macOS blocks them, the bell in the sidebar still shows every reminder." : "Notifications are not available here. The bell in the sidebar still shows every reminder."}
+          hint={state.notificationsSupported ? "Reminders appear as macOS notifications with Complete, Snooze 1 Hour and Tomorrow. If macOS blocks them, the bell in the sidebar still shows every reminder." : "Notifications are not available here. The bell in the sidebar still shows every reminder."}
           checked={prefs.notifications}
           disabled={!state.notificationsSupported}
           onChange={(v) => void change({ notifications: v })}
         />
+        <div data-setting="desktop-notification-test" className="flex flex-wrap items-center gap-2 pl-7">
+          <button
+            type="button"
+            disabled={!state.notificationsSupported}
+            onClick={() =>
+              void window.deska?.desktop.testNotification?.().then(
+                (shown) => setMessage(shown ? { kind: "ok", text: "Sent. If nothing appeared, macOS is blocking Deska's notifications." } : { kind: "error", text: "Notifications are not available here." }),
+                () => setMessage({ kind: "error", text: "Could not send a notification." }),
+              )
+            }
+            className={buttonClass({ variant: "outline", size: "sm" })}
+          >
+            Send Test Notification
+          </button>
+          <button type="button" onClick={() => void window.deska?.desktop.reveal?.("notifications")} className={buttonClass({ variant: "outline", size: "sm" })}>
+            Open Notification Settings…
+          </button>
+        </div>
         <Toggle setting="desktop-dock-badge" label="Dock badge" hint="Shows the number of tasks overdue or due today." checked={prefs.dockBadge} onChange={(v) => void change({ dockBadge: v })} />
+        <Toggle
+          setting="desktop-menu-bar"
+          label="Show Deska in the menu bar"
+          hint="An icon with the same number, today's first tasks (click one to complete it), Quick Add and Sync Now."
+          checked={prefs.menuBarIcon}
+          onChange={(v) => void change({ menuBarIcon: v })}
+        />
         <Toggle
           setting="desktop-login"
           label="Open Deska when I log in"
@@ -100,12 +141,49 @@ export function DesktopSettings() {
           disabled={!state.canLaunchAtLogin}
           onChange={(v) => void change({ launchAtLogin: v })}
         />
+        {state.loginNeedsApproval && (
+          <div role="status" data-setting="desktop-login-approval" className="flex flex-wrap items-center gap-2 rounded-md bg-banner-warning px-3 py-2 text-warning">
+            <span className="min-w-0 flex-1">Waiting for your approval in System Settings.</span>
+            <button type="button" onClick={() => void window.deska?.desktop.reveal?.("login-items")} className={buttonClass({ variant: "outline", size: "sm" })}>
+              Open Login Items…
+            </button>
+          </div>
+        )}
+        <div data-setting="desktop-updates" className="space-y-3 border-t border-line pt-3">
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="font-medium">Updates</p>
+              <p role="status" data-update-status className={`text-dxs ${update?.kind === "error" ? "text-critical" : "text-muted"}`}>
+                {update ? updateLine(update) : "Deska tells you when a new version is out. Nothing is downloaded or installed for you."}
+              </p>
+            </div>
+            <button type="button" disabled={checking} onClick={() => void checkForUpdates()} className={buttonClass({ variant: "outline", size: "sm" })}>
+              Check for Updates…
+            </button>
+          </div>
+          <Toggle
+            setting="desktop-auto-update"
+            label="Check for updates automatically"
+            hint="At most once a day, by asking GitHub for Deska's latest release. While this is off, Deska never asks."
+            checked={prefs.autoUpdateCheck === true}
+            onChange={(v) => void change({ autoUpdateCheck: v })}
+          />
+        </div>
+        <div data-setting="desktop-backups" className="flex items-center gap-3 border-t border-line pt-3">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">Backups</p>
+            <p className="text-dxs text-muted">Deska keeps daily backups on this Mac. Settings › Data has the rest.</p>
+          </div>
+          <button type="button" onClick={() => void window.deska?.desktop.reveal?.("backups")} className={buttonClass({ variant: "outline", size: "sm" })}>
+            Show in Finder
+          </button>
+        </div>
         <div role="group" aria-labelledby="app-icon-h" data-setting="desktop-icon" className="space-y-2 border-t border-line pt-3">
           <div>
             <p id="app-icon-h" className="font-medium">App icon</p>
-            <p className="text-dxs text-muted">Shown in the Dock and the app switcher while Deska runs. Finder keeps Coral, the default.</p>
+            <p className="text-dxs text-muted">Shown in the Dock and the app switcher while Deska runs. Deska green follows Dark Mode; Finder always shows it.</p>
           </div>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-3 gap-2">
             {APP_ICONS.map((icon) => {
               const selected = prefs.appIcon === icon.id;
               return (
@@ -135,6 +213,13 @@ export function DesktopSettings() {
       </div>
     </section>
   );
+}
+
+/** The last answer of Check for Updates, in one line. */
+function updateLine(answer: UpdateAnswer): string {
+  if (answer.kind === "available") return `Deska ${answer.release.version} is available. You have ${answer.current}.`;
+  if (answer.kind === "current") return `Deska ${answer.current} is the latest version.`;
+  return answer.message;
 }
 
 function Toggle({ setting, label, hint, checked, disabled, onChange }: { setting: string; label: string; hint: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {

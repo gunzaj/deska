@@ -82,7 +82,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
   const live = useSubIssues(issue.number);
   // The issue, its parents (a loop) and its current children can't be added.
   // Nor can an issue that has another parent: adding it here would move it
-  // without a word. Its own "Change or remove parent" does that in the open.
+  // without a word. Its own "Change or Remove Parent" does that in the open.
   const exclude = useMemo(() => {
     const s = selfAndAncestors(byNodeId, issue.nodeId);
     for (const x of live.items) s.add(x.nodeId);
@@ -115,7 +115,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
         </span>
         {p.kind === "counted" ? (
           <span className="h-1.5 w-20 overflow-hidden rounded-full bg-active" title={PROGRESS_TOOLTIP}>
-            <span className="block h-full rounded-full bg-brand-border" style={{ width: `${p.pct}%` }} />
+            <span className="block h-full rounded-full bg-ok" style={{ width: `${p.pct}%` }} />
           </span>
         ) : null}
         {isPending(issue.nodeId, "subIssues") && <Spinner label="Saving" />}
@@ -134,7 +134,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
                 <span title={s.state === "closed" ? "Closed" : (status?.name ?? "No status")}>
                   <StatusIcon option={status} total={nStatus} state={s.state} stateReason={s.stateReason} />
                 </span>
-                <span className="w-14 shrink-0 font-mono text-dxs tabular-nums text-faint">#{s.number}</span>
+                <span className="w-14 shrink-0 text-dxs tabular-nums text-faint">#{s.number}</span>
                 {external ? (
                   <a href={s.url} target="_blank" rel="noreferrer" className={`min-w-0 flex-1 truncate ${s.state === "closed" ? "text-muted line-through decoration-faint" : ""}`} title={s.repo}>
                     {s.title}

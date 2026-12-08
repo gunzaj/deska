@@ -15,7 +15,7 @@ import type { View } from "@/lib/views/view";
 const json = (url: string, body: unknown, method = "POST") => new NextRequest(`http://127.0.0.1:3000${url}`, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 const get = (url: string) => new NextRequest(`http://127.0.0.1:3000${url}`);
 
-const ISSUE_VIEW: View = { id: "v-issue", name: "All issues", layout: "list", filters: [], sort: [] };
+const ISSUE_VIEW: View = { id: "v-issue", name: "All Issues", layout: "list", filters: [], sort: [] };
 
 beforeEach(async () => {
   await getDb().execute(sql`TRUNCATE views`);

@@ -12,7 +12,6 @@ import { Icon } from "../icons";
 import { EmptyHint } from "../props";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
-import { buttonClass } from "../ui/button";
 
 export function ViewPage({ id }: { id: string }) {
   const { views } = useAppViews();
@@ -20,7 +19,7 @@ export function ViewPage({ id }: { id: string }) {
   if (!view) {
     return (
       <Page title="View not found">
-        <EmptyHint icon="eye" title="This view does not exist" action={<Link href="/views" className="text-brand-text underline">All views</Link>} />
+        <EmptyHint icon="eye" title="This view does not exist" action={<Link href="/views" className={btn.outline}>All Views</Link>} />
       </Page>
     );
   }
@@ -29,10 +28,10 @@ export function ViewPage({ id }: { id: string }) {
 }
 
 export function NewViewPage() {
-  return <Explorer title="New view" icon={<Icon name="plus" size={15} />} defaults={PRESETS.blank} emptyHint="Add filters, then save the view." />;
+  return <Explorer title="New View" icon={<Icon name="plus" size={15} />} defaults={PRESETS.blank} emptyHint="Add filters, then save the view." newView />;
 }
 
-/** Paste a string made by “Copy view” (§4.2). It becomes a new local view; nothing is taken from the string but the view itself. */
+/** Paste a string made by “Copy View” (§4.2). It becomes a new local view; nothing is taken from the string but the view itself. */
 function ImportViewDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { upsertView } = useAppViews();
   const router = useRouter();
@@ -45,7 +44,7 @@ function ImportViewDialog({ open, onClose }: { open: boolean; onClose: () => voi
     onClose();
   };
   return (
-    <Dialog open={open} onClose={close} label="Import view">
+    <Dialog open={open} onClose={close} label="Import View">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -62,8 +61,8 @@ function ImportViewDialog({ open, onClose }: { open: boolean; onClose: () => voi
         }}
       >
         <div className="p-4">
-          <p className="text-dmd font-semibold">Import view</p>
-          <p className="mt-1 text-dsm text-muted">Paste the text from “Copy view”. It only works with a project that has the same fields.</p>
+          <p className="text-dmd font-semibold">Import View</p>
+          <p className="mt-1 text-dsm text-muted">Paste the text from “Copy View”. It only works with a project that has the same fields.</p>
           <textarea
             autoFocus
             aria-label="View text"
@@ -104,10 +103,10 @@ export function ViewsIndexPage() {
       actions={
         <>
           <button type="button" onClick={() => setImporting(true)} className={btn.ghost}>
-            Import view
+            Import View
           </button>
-          <Link href="/views/new" className={buttonClass("primary", "sm")}>
-            <Icon name="plus" size={14} /> New view
+          <Link href="/views/new" className={btn.outline}>
+            <Icon name="plus" size={14} /> New View
           </Link>
         </>
       }

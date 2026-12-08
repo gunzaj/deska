@@ -71,7 +71,7 @@ export function HomeEditBar({
   return (
     <div
       data-home-edit={id}
-      className={`mb-1 flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-line bg-surface px-1.5 py-1 shadow-raised ${dragging ? "ring-1 ring-brand-border" : ""}`}
+      className={`mb-1 flex min-w-0 flex-wrap items-center gap-1 rounded-lg border border-line bg-surface px-1.5 py-1 ${dragging ? "ring-1 ring-brand-border" : ""}`}
     >
       <span
         aria-hidden

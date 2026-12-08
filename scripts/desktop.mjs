@@ -3,6 +3,7 @@
 //
 //   pnpm desktop:dev     Electron + `next dev` (hot reload); it imports from GitHub
 //                        after onboarding, or set DESKA_DEMO_SEED=demo for sample data
+//                        (DESKA_DEMO_SEED=stress for the worst-case set)
 //   pnpm desktop:stage   build the Next standalone server and the Electron code
 //                        into desktop/build (enough to run `electron .`)
 //   pnpm desktop:build   stage, then package an ad-hoc signed universal .dmg in release/
@@ -199,6 +200,8 @@ function build() {
       // The calendar helper (CALENDAR-SPEC §2.2): Contents/Resources/deska-calendar.
       { from: path.join(root, "desktop", "build", "calendar", "deska-calendar"), to: "deska-calendar" },
     ],
+    // deska:// links (DESIGN-PASS-2 §10): CFBundleURLTypes in Info.plist, as desktop/deep-link.ts names it.
+    protocols: [{ name: "Deska Link", schemes: ["deska"] }],
     asar: true,
     npmRebuild: false,
     nodeGypRebuild: false,

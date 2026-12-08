@@ -1,14 +1,16 @@
 "use client";
 
 // "Ask" (SPEC §4.9, AI4): a free-form question about one issue (the issue panel)
-// or about the issues of a list ("Ask about this list"). The answer is text with
+// or about the issues of a list ("Ask About This List", in a side panel). The answer is text with
 // issue references: a reference opens inside Deska, and nothing is ever applied, so
 // there is no Accept. AI runs only when the user asks; a stored answer stays
 // readable with AI off. An answer can be copied (its markdown) or kept as a local
-// task: the question is the title, the answer the description. "Save as checklist"
+// task: the question is the title, the answer the description. "Save as Checklist"
 // adds one sub-task per issue the answer names, to tick off one by one.
-import Link from "next/link";
+import { problemText, requestProblem } from "@/lib/client/problem";
+import { useSearchParams } from "next/navigation";
 import { Spinner } from "../ui/spinner";
+import { SettingsLink } from "../settings/settings-link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Job } from "@/lib/ai/runner";
 import { longAgo, pluralize } from "@/lib/client/format";
@@ -16,13 +18,14 @@ import { CHECKLIST_MAX, DESCRIPTION_MAX, TITLE_MAX, type Task } from "@/lib/task
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Elapsed } from "./elapsed";
+import { SuggestionMark } from "./suggestion-mark";
 import { useAiJob } from "./use-ai-job";
 import { useOpenIssue } from "../app/open-issue";
 import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
 import { openTask } from "../tasks/open-task";
 import { useTasks } from "../tasks/store";
-import { Dialog } from "../ui/dialog";
+import { SidePanel } from "../ui/side-panel";
 import { btn } from "../ui/popover";
 import { Skeleton } from "../ui/skeleton";
 import { useToast } from "../ui/toast";
@@ -56,11 +59,11 @@ const ISSUE_LINK = /^https:\/\/github\.com\/[^/?#]+\/[^/?#]+\/issues\/(\d+)(?:[/
 async function call(url: string, method: "GET" | "POST", body?: unknown): Promise<Record<string, unknown>> {
   const res = await fetch(url, { method, cache: "no-store", headers: body === undefined ? undefined : { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : `Request failed (${res.status})`);
+  if (!res.ok) throw new Error(typeof out.error === "string" ? out.error : requestProblem(res.status));
   return out;
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+const errorText = (e: unknown) => (problemText(e));
 
 /**
  * The one job a surface may have running: POST it, poll it, cancel it. On "done"
@@ -146,7 +149,7 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
   return { view, loadError, job, runError, busy, running, load, reset, run, retry, cancel, dismiss };
 }
 
-/** The question input, shared by the issue panel and the list dialog. */
+/** The question input, shared by the issue panel and the list's panel. */
 function AskForm({
   question,
   onQuestion,
@@ -195,10 +198,10 @@ function AskForm({
 }
 
 /**
- * The answer, shared by the issue panel and the list dialog (SPEC §4.9, AI4).
- * `onOpenIssue` and `onOpenTask` let the list dialog close itself first (the side
+ * The answer, shared by the issue panel and the list's panel (SPEC §4.9, AI4).
+ * `onOpenIssue` and `onOpenTask` let the list's panel close itself first (the side
  * panel opens behind a modal otherwise); the issue panel navigates to the issue's
- * page. Copy, "Save to task" and "Save as checklist" send nothing to the model or
+ * page. Copy, "Save to Task" and "Save as Checklist" send nothing to the model or
  * to GitHub.
  */
 function AskAnswer({
@@ -252,6 +255,7 @@ function AskAnswer({
       open: { title: "Open the task", run: () => openSaved(created.id) },
       action: {
         label: "Undo",
+        name: "Save Answer to Task",
         run: async () => {
           if (await remove(created.id)) setSavedTask(null);
         },
@@ -298,6 +302,7 @@ function AskAnswer({
       open: { title: "Open the checklist", run: () => openSaved(id) },
       action: {
         label: "Undo",
+        name: "Save Checklist",
         // Deleting the parent takes its sub-tasks with it.
         run: async () => {
           if (await remove(id)) setSavedChecklist(null);
@@ -351,9 +356,12 @@ function AskAnswer({
           })}
         </div>
       )}
-      <p className="text-dxs text-faint" data-ask-meta>
-        {view.provider || "AI"}
-        {view.model ? ` · ${view.model}` : ""} · {longAgo(view.createdAt)}
+      <p className="flex flex-wrap items-center gap-1.5 text-dxs text-faint" data-ask-meta>
+        <SuggestionMark provider={view.provider} model={view.model} label="AI Answer" />
+        <span>
+          {view.provider || "AI"}
+          {view.model ? ` · ${view.model}` : ""} · {longAgo(view.createdAt)}
+        </span>
       </p>
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={copy} className={btn.ghost} title="Copy the answer as markdown" data-ask-copy>
@@ -363,19 +371,19 @@ function AskAnswer({
         {savedTask ? (
           <button type="button" onClick={() => openSaved(savedTask)} className={btn.ghost} data-ask-open-task>
             <Icon name="check" size={13} />
-            Open task
+            Open Task
           </button>
         ) : (
           <button type="button" onClick={() => void save()} className={btn.ghost} disabled={saving} title="Create a local task with this question and answer" data-ask-save-task>
             <Icon name="plus" size={13} />
-            Save to task
+            Save to Task
           </button>
         )}
         {view.references.length > 0 &&
           (savedChecklist ? (
             <button type="button" onClick={() => openSaved(savedChecklist)} className={btn.ghost} data-ask-open-checklist>
               <Icon name="check" size={13} />
-              Open checklist
+              Open Checklist
             </button>
           ) : (
             <button
@@ -387,7 +395,7 @@ function AskAnswer({
               data-ask-save-checklist
             >
               <Icon name="list" size={13} />
-              Save as checklist
+              Save as Checklist
             </button>
           ))}
         {!view.fresh && (
@@ -397,7 +405,7 @@ function AskAnswer({
             </span>
             <button type="button" onClick={onRunAgain} className={btn.ghost} data-ask-run-again>
               <Icon name="refresh" size={13} />
-              Run again
+              Run Again
             </button>
           </>
         )}
@@ -474,9 +482,9 @@ function AiOff({ reason }: { reason: string | null }) {
       <p role="alert" className="text-dsm text-critical">
         {reason ?? "AI assist is off. Choose a provider in Settings → AI."}
       </p>
-      <Link href="/settings/ai" className="text-dsm font-medium text-brand hover:underline">
+      <SettingsLink page="ai" className="text-dsm font-medium text-brand hover:underline">
         Settings → AI
-      </Link>
+      </SettingsLink>
     </div>
   );
 }
@@ -541,11 +549,11 @@ type ListSubject = { numbers: number[]; total: number };
 
 const subjectOf = (rows: ClientIssue[]): ListSubject => ({ numbers: rows.slice(0, ASK_LIST_MAX).map((r) => r.number), total: rows.length });
 
-/** "Ask about this list": the list toolbar's button and dialog (SPEC §4.9, AI4). */
+/** "Ask About This List": the list toolbar's button and its side panel (SPEC §4.9, AI4). */
 export function AskList({ rows }: { rows: ClientIssue[] }) {
   const [open, setOpen] = useState(false);
-  // The subject is fixed when the dialog opens, so the answer's GET and the run's POST
-  // always name the same list (the list behind can refresh while the dialog is open).
+  // The subject is fixed when the panel opens, so the answer's GET and the run's POST
+  // always name the same list (the list beside it can refresh while the panel is open).
   const [subject, setSubject] = useState<ListSubject | null>(null);
   const subjectRef = useRef<ListSubject | null>(null);
   const [question, setQuestion] = useState("");
@@ -564,7 +572,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
   const ready = view?.ai.ready ?? false;
   const openIssue = useOpenIssue();
 
-  const openDialog = useCallback(() => {
+  const openPanel = useCallback(() => {
     const next = subjectOf(rows);
     subjectRef.current = next;
     setSubject(next);
@@ -581,7 +589,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
     reset();
   }, [reset]);
 
-  /** A reference opens the side panel: the dialog steps out of its way first (Tidy Inbox does the same). */
+  /** A reference opens the issue panel: this one steps out of its way first (Tidy Inbox does the same). */
   const openReference = useCallback(
     (number: number) => {
       close();
@@ -590,7 +598,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
     [close, openIssue],
   );
 
-  /** The saved task opens in the side panel: the dialog steps out of its way too. */
+  /** The saved task opens in the task panel: this one steps out of its way too. */
   const openSavedTask = useCallback(
     (id: string) => {
       close();
@@ -599,26 +607,34 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
     [close],
   );
 
+  // An issue or a task opened from the list takes the panel's place.
+  const params = useSearchParams();
+  const otherPanel = params.has("issue") || params.has("task");
+  useEffect(() => {
+    if (otherPanel) close();
+  }, [otherPanel, close]);
+
   const total = subject?.total ?? rows.length;
 
   return (
     <>
       <button
         type="button"
-        onClick={openDialog}
+        onClick={openPanel}
         className={btn.outline}
         disabled={rows.length === 0}
         title={rows.length === 0 ? "This list is empty" : "Ask the model a question about this list"}
         data-ask-list
       >
         <Icon name="message" size={13} />
-        Ask about this list
+        Ask About This List
       </button>
-      <Dialog open={open} onClose={close} label="Ask about this list" width={520}>
-        <div className="max-h-[80vh] space-y-3 overflow-y-auto p-4" data-ask-list-dialog>
+      {/* Beside the list, not over it: the list it answers about stays in sight (DESIGN-PASS-2 §9). */}
+      <SidePanel open={open} onClose={close} label="Ask About This List" returnTo="[data-ask-list]">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4" data-ask-list-panel>
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-dmd font-semibold">Ask about this list</p>
+              <h2 className="text-dmd font-semibold outline-none">Ask About This List</h2>
               <p className="text-dxs text-faint">{pluralize(total, "issue")}</p>
             </div>
             <button type="button" onClick={close} aria-label="Close" className={btn.icon}>
@@ -640,7 +656,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                 </p>
                 <button type="button" onClick={() => void load()} className={btn.outline} data-ask-retry>
                   <Icon name="refresh" size={13} />
-                  Try again
+                  Try Again
                 </button>
               </div>
             ) : (
@@ -680,7 +696,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
             </>
           )}
         </div>
-      </Dialog>
+      </SidePanel>
     </>
   );
 }

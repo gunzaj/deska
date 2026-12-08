@@ -1,4 +1,4 @@
-// S1: the "Sync now" throttle and lock; no cron entry on /api/sync-now.
+// S1: the "Sync Now" throttle and lock; no cron entry on /api/sync-now.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));

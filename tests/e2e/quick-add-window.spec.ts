@@ -36,7 +36,7 @@ test("an empty title is not saved; Esc outside the desktop app does nothing", as
   await input.press("Escape");
   // The form refused the empty title: Add task stays disabled and nothing was
   // sent, so there is nothing more to wait for.
-  await expect(page.getByRole("button", { name: "Add task" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Create Task" })).toBeDisabled();
   expect(posted).toBe(false);
   await expect(input).toBeVisible();
   await context.close();
@@ -57,13 +57,13 @@ test("every property can be set with the mouse; a pick wins over the typed word"
 
   // A day of the month grid, then the time and the repeat under it.
   const schedule = page.getByRole("dialog", { name: "Schedule" });
-  await page.getByRole("button", { name: "Set due date" }).click();
+  await page.getByRole("button", { name: "Set Due Date" }).click();
   await schedule.getByLabel("Type a date").fill("2030-03-04");
   await schedule.locator('[data-date="2030-03-04"]').click();
   await expect(schedule).toHaveCount(0);
   await page.getByRole("button", { name: /^Due date:/ }).click();
   await schedule.getByLabel("Due time").fill("09:30");
-  await schedule.getByRole("button", { name: "Set repeat" }).click();
+  await schedule.getByRole("button", { name: "Set Repeat" }).click();
   await page.getByRole("group", { name: "Repeat options" }).getByRole("button", { name: /^Every week on/ }).click();
   await page.keyboard.press("Escape");
   await expect(schedule).toHaveCount(0);
@@ -77,7 +77,7 @@ test("every property can be set with the mouse; a pick wins over the typed word"
   await expect(page.getByRole("button", { name: `Project: ${projectName}` })).toBeVisible();
 
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/tasks") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Add task" }).click();
+  await page.getByRole("button", { name: "Create Task" }).click();
   expect((await saved).status()).toBe(201);
   const tasks = (await (await page.request.get("/api/tasks")).json()).tasks as Record<string, unknown>[];
   const t = tasks.find((x) => x.title === title);
@@ -92,22 +92,22 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
   const { context, page } = await as(browser);
   const controls = async (root: ReturnType<typeof page.locator>) => ({
     task: await root.getByRole("combobox", { name: "Task" }).count(),
-    due: await root.getByRole("button", { name: "Set due date" }).count(),
+    due: await root.getByRole("button", { name: "Set Due Date" }).count(),
     priority: await root.getByRole("button", { name: /^Priority:/ }).count(),
     project: await root.getByRole("button", { name: /^Project:/ }).count(),
     labels: await root.getByRole("button", { name: "Labels" }).count(),
     description: await root.getByRole("button", { name: "+ Description" }).count(),
     ai: await root.locator("[data-ai-assist]").count(),
-    another: await root.getByRole("button", { name: "Add another" }).count(),
-    add: await root.getByRole("button", { name: "Add task" }).count(),
+    another: await root.getByRole("button", { name: "Add Another" }).count(),
+    add: await root.getByRole("button", { name: "Create Task" }).count(),
   });
   await page.goto("/quick-add");
   await expect(page.getByRole("combobox", { name: "Task" })).toBeVisible();
   const floating = await controls(page.locator("[data-quick-add]"));
   await page.goto("/tasks");
-  // The sidebar's +.
-  await page.getByRole("navigation").getByRole("button", { name: "New task" }).click();
-  const dialog = page.getByRole("dialog", { name: "New task" });
+  // The window's New button.
+  await page.locator("[data-new-button]").click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
   await expect(dialog.getByRole("combobox", { name: "Task" })).toBeVisible();
   expect(floating).toEqual(await controls(dialog));
   expect(Object.values(floating).every((n) => n === 1)).toBe(true);

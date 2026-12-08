@@ -28,14 +28,14 @@ test("a task panel that fails to render shows a message with a retry, and the pa
     // The shell and the page behind the panel are still there and still answer.
     await expect(page.getByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
     await expect(page.locator("[data-page-error]")).toHaveCount(0);
-    await page.getByRole("button", { name: "New task" }).first().click();
-    await expect(page.getByRole("dialog", { name: "New task" })).toBeVisible();
+    await page.getByRole("button", { name: "New Task" }).first().click();
+    await expect(page.getByRole("dialog", { name: "New Task" })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: "New task" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "New Task" })).toHaveCount(0);
 
     // Try again mounts the panel's content again, which asks the server again.
     broken = false;
-    await failure.getByRole("button", { name: "Try again" }).click();
+    await failure.getByRole("button", { name: "Try Again" }).click();
     await expect(panel).toContainText("Task not found");
     await expect(failure).toHaveCount(0);
 
@@ -65,7 +65,7 @@ test("a page that fails to render keeps the shell: the sidebar still navigates a
     await expect(sidebar.getByRole("link", { name: /^Inbox/ })).toBeVisible();
 
     broken = false;
-    await failure.getByRole("button", { name: "Try again" }).click();
+    await failure.getByRole("button", { name: "Try Again" }).click();
     await expect(page.getByText("Nothing completed yet")).toBeVisible();
     await expect(failure).toHaveCount(0);
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { as } from "./helpers";
+import { as, newMenu } from "./helpers";
 
 // Item 12: saved task views. The store lives for the whole dev server, so every
 // test uses a unique view and task title.
@@ -28,14 +28,14 @@ test("saving a task view puts it after Completed and opens it with its filters",
   const nav = page.getByRole("navigation", { name: "Main" });
   // The four built-in lists come first, then the saved views (none yet).
   await expect(nav.getByRole("link", { name: "Completed" })).toBeVisible();
-  await page.getByRole("button", { name: "Save view" }).click();
-  const dialog = page.getByRole("dialog", { name: "Save view" });
+  await newMenu(page, "task-view");
+  const dialog = page.getByRole("dialog", { name: "Save View" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("View name").fill(name);
   await dialog.getByLabel("Project").selectOption("none");
   await dialog.getByLabel("Priority").selectOption("1");
   await dialog.getByLabel("Due").selectOption("today");
-  await dialog.getByRole("button", { name: "Save view" }).click();
+  await dialog.getByRole("button", { name: "Save View" }).click();
 
   await page.waitForURL(/\/tasks\/views\//);
   await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible();
@@ -51,8 +51,8 @@ test("saving a task view puts it after Completed and opens it with its filters",
   await expect(page.getByRole("listitem").filter({ hasText: mine })).toBeVisible();
 
   // Deleting the view leaves the tasks alone and returns to Inbox.
-  await page.getByRole("button", { name: "Delete view" }).click();
-  await page.getByRole("dialog", { name: "Delete view" }).getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Delete View" }).click();
+  await page.getByRole("dialog", { name: "Delete View" }).getByRole("button", { name: "Delete" }).click();
   await page.waitForURL(/\/tasks$/);
   await expect(nav.getByRole("link", { name })).toHaveCount(0);
   await expect(page.getByRole("listitem").filter({ hasText: mine })).toBeVisible();

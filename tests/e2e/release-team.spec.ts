@@ -104,7 +104,7 @@ async function expectNumbers(page: Page, want: { rows: number; done: string; rem
   if (want.filtered) await expect(page.locator("[data-sprint-filtered]")).toContainText(want.filtered);
   else await expect(page.locator("[data-sprint-filtered]")).toHaveCount(0);
   await page.locator("[data-release-notes-button]").click();
-  const dialog = page.getByRole("dialog", { name: "Release notes" });
+  const dialog = page.getByRole("dialog", { name: "Release Notes" });
   await expect(dialog).toContainText(`${want.notes} issue${want.notes === 1 ? "" : "s"} closed`);
   await page.keyboard.press("Escape");
 }
@@ -126,12 +126,17 @@ test("the default Team scopes the Release overview and list; changing it and tur
     await page.keyboard.press("Escape");
 
     // Core: both follow the default.
-    const menu = page.locator("[data-user-menu]").first();
-    await menu.click();
-    await expect(page.getByLabel("My default")).toBeVisible();
-    await page.getByLabel("My default").selectOption(core!.id);
-    await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam).toBe(core!.id);
-    await page.keyboard.press("Escape");
+    // Settings › Appearance holds "My default". Retried: a choice made before the page hydrated saves nothing.
+    const setDefault = async (id: string) => {
+      await page.goto("/settings/appearance");
+      await expect(async () => {
+        await page.getByLabel("My default").selectOption(id);
+        const saved = (await (await page.request.get("/api/me/prefs")).json()).defaultTeam as string | null;
+        expect(saved ?? "").toBe(id);
+      }).toPass();
+      await page.goto(release);
+    };
+    await setDefault(core!.id);
     await expect(page.locator("[data-team-scope-chip]")).toContainText("Core");
     await expectNumbers(page, { rows: 4, done: "2 / 4", remaining: "2", risk: "2", notes: 2, filtered: "4 / 4" });
     await page.locator("[data-release-notes-button]").click();
@@ -142,10 +147,7 @@ test("the default Team scopes the Release overview and list; changing it and tur
     await page.keyboard.press("Escape");
 
     // Changing the default team updates both sections.
-    await menu.click();
-    await page.getByLabel("My default").selectOption(checkout!.id);
-    await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam).toBe(checkout!.id);
-    await page.keyboard.press("Escape");
+    await setDefault(checkout!.id);
     await expect(page.locator("[data-team-scope-chip]")).toContainText("Checkout");
     await expectNumbers(page, { rows: 2, done: "1 / 2", remaining: "1", risk: "1", notes: 1, filtered: "2 / 2" });
     await page.locator("[data-release-notes-button]").click();
@@ -161,10 +163,7 @@ test("the default Team scopes the Release overview and list; changing it and tur
     await expectNumbers(page, { rows: 6, done: "3 / 6", remaining: "3", risk: "3", notes: 3 });
 
     // Clearing the default keeps both on every team.
-    await menu.click();
-    await page.getByLabel("My default").selectOption("");
-    await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam).toBeNull();
-    await page.keyboard.press("Escape");
+    await setDefault("");
     await expect(page.locator("[data-team-scope-chip]")).toHaveCount(0);
     await expectNumbers(page, { rows: 6, done: "3 / 6", remaining: "3", risk: "3", notes: 3 });
   } finally {

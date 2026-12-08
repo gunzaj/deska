@@ -26,7 +26,7 @@ test("new filters round-trip through the URL and Clear all removes them", async 
     await expect(page.getByRole("button", { name: "Remove Author filter" })).toBeVisible();
 
     // Every new filter is offered in "+ Filter".
-    await page.getByRole("button", { name: "Add filter" }).click();
+    await page.getByRole("button", { name: "Add Filter" }).click();
     // The picker is a combobox over a named dialog, with the active row announced.
     const picker = page.getByRole("dialog", { name: "Options" });
     await expect(picker).toBeVisible();
@@ -38,8 +38,14 @@ test("new filters round-trip through the URL and Clear all removes them", async 
     for (const label of ["Author", "In project", "Closed reason", "Sub-issue progress"]) await expect(page.getByRole("option", { name: new RegExp(`^${label}`) })).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: /^Clear all/ }).click();
-    await expect(page.getByRole("button", { name: /^Clear all/ })).toHaveCount(0);
+    // One filter is removed on its own chip: "Clear All" is offered from two on (DESIGN-PASS-2 §9).
+    await expect(page.getByRole("button", { name: /^Clear All/ })).toHaveCount(0);
+    await page.getByLabel("Search issues").fill("a");
+    await expect(page.getByRole("button", { name: "Clear All (2)" })).toBeVisible();
+    await page.getByRole("button", { name: "Clear All (2)" }).click();
+    await expect(page.getByRole("button", { name: /^Clear All/ })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Remove Author filter" })).toHaveCount(0);
+    await expect(page.getByLabel("Search issues")).toHaveValue("");
     await expect(rows(page)).toHaveCount(total);
   } finally {
     await context.close();
@@ -55,7 +61,7 @@ test("empty names the active filters and offers Clear filters", async ({ browser
     await expect(empty).toContainText("No issues match these filters");
     await expect(empty).toContainText("Author includes any of nobody-here");
     await expect(empty).toContainText("In project is Yes");
-    await empty.getByRole("button", { name: "Clear filters" }).click();
+    await empty.getByRole("button", { name: "Clear Filters" }).click();
     await expect(page.locator("[data-list-state]")).toHaveCount(0);
     await expect(rows(page).first()).toBeVisible();
   } finally {
@@ -94,7 +100,7 @@ test("with cached issues, a filter that matches nothing is the empty state even 
     const empty = page.locator("[data-list-state=empty]");
     await expect(empty).toContainText("No issues match these filters");
     await expect(page.locator("[data-list-state=error]")).toHaveCount(0);
-    await empty.getByRole("button", { name: "Clear filters" }).click();
+    await empty.getByRole("button", { name: "Clear Filters" }).click();
     await expect(rows(page).first()).toBeVisible();
   } finally {
     await context.close();
@@ -182,7 +188,7 @@ test("No type, Has type and a type value replace each other", async ({ browser }
     const type = (data.meta.issueTypes as { id: string; name: string }[]).find((t) => issues.some((i) => i.ty === t.id))!;
     const chips = page.getByRole("button", { name: "Remove Type filter" });
     const pick = async (name: RegExp) => {
-      await page.getByRole("button", { name: "Add filter" }).click();
+      await page.getByRole("button", { name: "Add Filter" }).click();
       await page.getByRole("option", { name: /^Type/ }).click();
       await page.getByRole("option", { name }).click();
     };

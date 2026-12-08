@@ -15,12 +15,26 @@ const bridge: DeskaBridge = {
     set: (patch) => invoke("deska:desktop-set", patch && typeof patch === "object" ? { ...patch } : {}),
     chooseBackupFolder: () => invoke("deska:backup-folder-choose"),
     clearBackupFolder: () => invoke("deska:backup-folder-clear"),
+    testNotification: () => invoke("deska:desktop-test-notification"),
+    reveal: (what) => invoke("deska:desktop-reveal", String(what)),
+    checkForUpdates: () => invoke("deska:desktop-check-updates"),
   },
+  onNavigate: (listener) => {
+    const handler = (_e: unknown, path: unknown) => typeof path === "string" && path.startsWith("/") && listener(path);
+    ipcRenderer.on("deska:navigate", handler);
+    return () => void ipcRenderer.removeListener("deska:navigate", handler);
+  },
+  hideWindow: () => invoke("deska:window-hide"),
   quickAdd: { close: () => invoke("deska:quick-add-close"), resize: (height) => invoke("deska:quick-add-resize", Number(height)) },
   onOpenTask: (listener) => {
     const handler = (_e: unknown, id: unknown) => typeof id === "string" && listener(id);
     ipcRenderer.on("deska:open-task", handler);
     return () => void ipcRenderer.removeListener("deska:open-task", handler);
+  },
+  onOpenIssue: (listener) => {
+    const handler = (_e: unknown, n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n > 0 && listener(n);
+    ipcRenderer.on("deska:open-issue", handler);
+    return () => void ipcRenderer.removeListener("deska:open-issue", handler);
   },
   onHistoryStep: (listener) => {
     const handler = (_e: unknown, dir: unknown, from: unknown) => {
@@ -28,6 +42,30 @@ const bridge: DeskaBridge = {
     };
     ipcRenderer.on("deska:history-step", handler);
     return () => void ipcRenderer.removeListener("deska:history-step", handler);
+  },
+  menu: {
+    setState: (state) => invoke("deska:menu-state", state && typeof state === "object" ? { ...state } : {}),
+    onCommand: (listener) => {
+      // Main sends only listed commands; the page's own runner ignores anything else.
+      const handler = (_e: unknown, command: unknown, arg: unknown) => {
+        if (typeof command === "string") listener(command as Parameters<typeof listener>[0], typeof arg === "string" ? arg : undefined);
+      };
+      ipcRenderer.on("deska:menu-command", handler);
+      return () => void ipcRenderer.removeListener("deska:menu-command", handler);
+    },
+  },
+  onWindowActive: (listener) => {
+    const handler = (_e: unknown, active: unknown) => listener(active !== false);
+    ipcRenderer.on("deska:window-active", handler);
+    return () => void ipcRenderer.removeListener("deska:window-active", handler);
+  },
+  accent: {
+    get: () => invoke("deska:accent-get"),
+    onChange: (listener) => {
+      const handler = (_e: unknown, accent: unknown) => listener(typeof accent === "string" ? accent : null);
+      ipcRenderer.on("deska:accent-changed", handler);
+      return () => void ipcRenderer.removeListener("deska:accent-changed", handler);
+    },
   },
   token: {
     set: (token) => invoke("deska:token-set", String(token)),
@@ -44,6 +82,7 @@ const bridge: DeskaBridge = {
     clear: () => invoke("deska:transcribe-key-clear"),
     status: () => invoke("deska:transcribe-key-status"),
   },
+  contextMenu: { show: (items) => invoke("deska:context-menu", Array.isArray(items) ? items : []) },
   github: {
     status: () => invoke("deska:github-status"),
     useCli: () => invoke("deska:github-use-cli"),
@@ -64,5 +103,5 @@ const bridge: DeskaBridge = {
 
 contextBridge.exposeInMainWorld(
   "deska",
-  Object.freeze({ ...bridge, token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
+  Object.freeze({ ...bridge, menu: Object.freeze(bridge.menu), contextMenu: Object.freeze(bridge.contextMenu), token: Object.freeze(bridge.token), desktop: Object.freeze(bridge.desktop), quickAdd: Object.freeze(bridge.quickAdd), github: Object.freeze(bridge.github), calendar: Object.freeze(bridge.calendar), aiKey: Object.freeze(bridge.aiKey), transcribeKey: Object.freeze(bridge.transcribeKey) }),
 );

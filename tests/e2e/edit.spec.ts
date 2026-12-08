@@ -67,11 +67,11 @@ test("conflict: Keep theirs shows GitHub's value; Overwrite resends with the new
   const panel = await openBug(page);
   await panel.getByRole("button", { name: "Priority: change" }).click();
   await page.getByRole("option", { name: /High/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit conflict" });
+  const dialog = page.getByRole("dialog", { name: "Edit Conflict" });
   await expect(dialog.getByText("Changed on GitHub by someone")).toBeVisible();
   await expect(dialog.getByTestId("conflict-theirs")).toHaveText(/Low/);
   await expect(dialog.getByTestId("conflict-yours")).toHaveText(/High/);
-  await dialog.getByRole("button", { name: "Keep theirs" }).click();
+  await dialog.getByRole("button", { name: "Keep Theirs" }).click();
   await expect(panel.getByRole("button", { name: "Priority: change" })).toContainText(/Low/);
 
   // Again (someone changed it once more), this time overwriting.
@@ -79,7 +79,7 @@ test("conflict: Keep theirs shows GitHub's value; Overwrite resends with the new
   await page.getByRole("option", { name: /High/ }).click();
   await expect.poll(() => sent.length).toBe(2);
   expect(sent[1]).toMatchObject({ base: LOW, next: HIGH });
-  await page.getByRole("dialog", { name: "Edit conflict" }).getByRole("button", { name: "Overwrite" }).click();
+  await page.getByRole("dialog", { name: "Edit Conflict" }).getByRole("button", { name: "Overwrite" }).click();
   await expect.poll(() => sent.length).toBe(3);
   expect(sent[2]).toMatchObject({ field: "priority", base: MEDIUM, next: HIGH });
   await expect(panel.getByRole("button", { name: "Priority: change" })).toContainText(/High/);
@@ -161,8 +161,8 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   // aria-disabled, not disabled: still focusable for the tooltip, so force the click.
   await pickers.first().click({ force: true });
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: /Close issue/ })).toHaveAttribute("title", "Editing is off for this deployment");
-  await panel.getByRole("button", { name: /Close issue/ }).click({ force: true });
+  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveAttribute("title", "Editing is off for this deployment");
+  await panel.getByRole("button", { name: /Close Issue/ }).click({ force: true });
   expect(sent).toEqual([]);
   await context.close();
 });

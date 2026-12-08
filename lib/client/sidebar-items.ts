@@ -28,8 +28,14 @@ function sortByKeys<T extends Keyed>(items: T[], stored: readonly string[] | und
   return [...items].sort((a, b) => (at.get(a.key) ?? Infinity) - (at.get(b.key) ?? Infinity));
 }
 
-/** Every item once: in Favorites when starred, otherwise in its own section, each list in its stored order. */
-export function arrangeSidebar<T extends Keyed>(items: T[], layout: SidebarLayout | null | undefined): SidebarLists<T> {
+/**
+ * Every item once: in Favorites when starred, otherwise in its own section,
+ * each list in its stored order. An item hidden on its own (`hiddenItems`) is
+ * in neither; it keeps its star and its slot for when it is shown again.
+ */
+export function arrangeSidebar<T extends Keyed>(all: T[], layout: SidebarLayout | null | undefined): SidebarLists<T> {
+  const gone = new Set(layout?.hiddenItems ?? []);
+  const items = gone.size ? all.filter((i) => !gone.has(i.key)) : all;
   const favs = favoriteKeys(layout);
   const starred = new Set(favs);
   const sections = {} as Record<SidebarSection, T[]>;
@@ -62,6 +68,12 @@ function place(keys: string[], key: string, target: string | null, after: boolea
   const at = target === null ? -1 : out.indexOf(target);
   out.splice(at < 0 ? out.length : at + (after ? 1 : 0), 0, key);
   return out;
+}
+
+/** Hide one item, or show it again. Keys of things that no longer exist are dropped on the way. */
+export function setItemHidden(layout: SidebarLayout | null | undefined, key: string, hidden: boolean, exists: (key: string) => boolean): string[] {
+  const kept = (layout?.hiddenItems ?? []).filter((k) => k !== key && (BUILT_IN.has(k) || exists(k)));
+  return hidden ? [...kept, key] : kept;
 }
 
 type Change = Pick<SidebarLayout, "favorites" | "items">;

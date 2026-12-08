@@ -16,7 +16,7 @@ import { viewSchema } from "./view";
 export const LIST_PREFS_LIMIT = 100;
 export const LIST_KEY_MAX = 120;
 
-export const listStateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true });
+export const listStateSchema = viewSchema.pick({ filters: true, sort: true, groupBy: true, layout: true, boardColumnsField: true, columns: true, columnWidths: true });
 export type ListState = z.infer<typeof listStateSchema>;
 export type ListPrefs = Record<string, ListState>;
 

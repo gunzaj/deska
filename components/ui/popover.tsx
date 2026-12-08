@@ -35,6 +35,11 @@ export function useLayer(open: boolean): () => boolean {
  */
 const Nest = createContext("");
 
+/** The corner of a popover that touches its trigger: where it grows from and shrinks to. */
+export function popoverOrigin(above: boolean, align: "start" | "end"): string {
+  return `${above ? "bottom" : "top"} ${align === "end" ? "right" : "left"}`;
+}
+
 /**
  * Floating panel anchored to a trigger, rendered in a portal so overflow on
  * scroll containers never clips it. Flips above / shifts left near edges.
@@ -61,7 +66,7 @@ export function Popover({
   label?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ top: number; left: number; maxH: number } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; maxH: number; above: boolean } | null>(null);
   const isTop = useLayer(open);
   // Callers pass inline handlers; a ref keeps the listeners below from re-subscribing every render.
   const close = useRef(onClose);
@@ -85,7 +90,7 @@ export function Popover({
     const flip = h > below && above > below;
     const maxH = Math.max(160, flip ? above : below);
     const top = flip ? Math.max(8, a.top - 4 - Math.min(h, maxH)) : a.bottom + 4;
-    setPos({ top, left, maxH });
+    setPos({ top, left, maxH, above: flip });
   }, [anchor, align]);
 
   useLayoutEffect(() => {
@@ -162,7 +167,7 @@ export function Popover({
       data-popover=""
       data-closing={closing ? "" : undefined}
       data-popover-within={around || undefined}
-      className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl border border-line bg-popover shadow-pop`}
+      className={`${closing ? "anim-pop-out" : "anim-pop"} fixed z-50 flex flex-col overflow-hidden rounded-xl bg-popover shadow-pop`}
       // Until it is placed the panel is transparent, not `visibility: hidden`:
       // a hidden input can't take focus, so `autoFocus` inside would be lost.
       style={{
@@ -170,6 +175,9 @@ export function Popover({
         left: pos?.left ?? 0,
         width,
         maxHeight: pos?.maxH,
+        // It grows out of its trigger (DESIGN-PASS-2 §8.5), from whichever side that is.
+        transformOrigin: popoverOrigin(pos?.above ?? false, align),
+        ["--pop-y" as string]: pos?.above ? "4px" : undefined,
         opacity: pos ? undefined : 0,
         pointerEvents: pos && !closing ? undefined : "none",
       }}

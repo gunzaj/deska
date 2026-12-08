@@ -39,10 +39,10 @@ export function localApi<T>(origin: string, secret: string, method: "GET" | "POS
 /**
  * The database is open in another process (db/lock.ts). Nothing is wrong with
  * it, so the only choices are to try again or quit: restoring or starting
- * empty here would move a healthy database aside. True for "Try again".
+ * empty here would move a healthy database aside. True for "Try Again".
  */
 async function askInUse(error: string | null): Promise<boolean> {
-  const buttons = ["Try again", "Quit"];
+  const buttons = ["Try Again", "Quit"];
   const { response } = await dialog.showMessageBox({
     type: "warning",
     title: "Deska",
@@ -53,7 +53,7 @@ async function askInUse(error: string | null): Promise<boolean> {
     cancelId: 1,
     noLink: true,
   });
-  return buttons[response] === "Try again";
+  return buttons[response] === "Try Again";
 }
 
 /**

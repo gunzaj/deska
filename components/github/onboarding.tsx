@@ -3,6 +3,7 @@
 // Onboarding (SPEC D3, D4, D15). Step 1: use the GitHub CLI's login or paste
 // a token, see who it belongs to and what it can read. Step 2: the repository and org project,
 // and which project field is Status, Priority, Sprint and the dimensions.
+import { problemText } from "@/lib/client/problem";
 import { useEffect, useState } from "react";
 import type { ConnectionStatus } from "@/lib/github/token-states";
 import type { SetupState } from "@/lib/server/project-setup";
@@ -18,11 +19,11 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [changing, setChanging] = useState(false);
   useEffect(() => {
-    loadSetup().then(setSetup, (e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    loadSetup().then(setSetup, (e: unknown) => setError(problemText(e)));
   }, []);
   return (
     <main className="min-h-dvh overflow-auto p-6">
-      <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8 shadow-modal">
+      <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8">
         <Logo size={36} />
         <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">Step 2 of 2 · Project and fields</p>
         <h1 className="mt-1 text-dlg font-medium tracking-tight">Choose your project</h1>
@@ -55,7 +56,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
                 Continue
               </button>
               <button type="button" onClick={() => setChanging(true)} className="font-medium text-brand-text hover:underline">
-                Choose another project
+                Choose Another Project
               </button>
             </div>
           </div>
@@ -65,7 +66,7 @@ function ProjectStep({ onBack }: { onBack: () => void }) {
           </div>
         ) : null}
         <button type="button" onClick={onBack} className="mt-6 text-dsm font-medium text-brand-text hover:underline">
-          Back to the token
+          Back to the Token
         </button>
       </div>
     </main>
@@ -85,7 +86,7 @@ export function Onboarding() {
   // The GitHub CLI source with something wrong (not installed, logged out, a missing scope, refused).
   const cliProblem = !!status && status.source === "gh" && status.state !== "ok";
 
-  /** "Check again": main reads the GitHub CLI's token again, then GitHub is asked. */
+  /** "Check Again": main reads the GitHub CLI's token again, then GitHub is asked. */
   async function checkAgain() {
     setChecking(true);
     await window.deska?.github?.recheck().catch(() => null);
@@ -106,7 +107,7 @@ export function Onboarding() {
 
   return (
     <main className="min-h-dvh overflow-auto p-6">
-      <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8 shadow-modal">
+      <div className="mx-auto w-full max-w-xl rounded-2xl border border-line bg-surface p-8">
         <Logo size={36} />
         <p className="mt-5 text-dxs font-medium uppercase tracking-wide text-faint">Step 1 of 2 · GitHub sign-in</p>
         <h1 className="mt-1 text-dlg font-medium tracking-tight">Connect GitHub</h1>
@@ -123,7 +124,7 @@ export function Onboarding() {
             <TokenSummary status={status} />
             {cliProblem && (
               <button type="button" disabled={checking} onClick={() => void checkAgain()} className={buttonClass("outline", "md")}>
-                {checking ? "Checking…" : "Check again"}
+                {checking ? "Checking…" : "Check Again"}
               </button>
             )}
           </div>
@@ -134,7 +135,7 @@ export function Onboarding() {
             <TokenSummary status={status!} />
             {cliProblem && (
               <button type="button" disabled={checking} onClick={() => void checkAgain()} className={buttonClass("outline", "md")}>
-                {checking ? "Checking…" : "Check again"}
+                {checking ? "Checking…" : "Check Again"}
               </button>
             )}
             <div className="flex flex-wrap items-center gap-3">
@@ -146,7 +147,7 @@ export function Onboarding() {
                 Continue
               </button>
               <button type="button" onClick={() => setReplacing(true)} className="text-dsm font-medium text-brand-text hover:underline">
-                {status?.source === "gh" ? "Paste a token instead" : "Use a different token"}
+                {status?.source === "gh" ? "Paste a Token Instead" : "Use a Different Token"}
               </button>
             </div>
           </div>
@@ -164,7 +165,7 @@ export function Onboarding() {
             ) : null}
             <section aria-labelledby="paste-token" className="space-y-2">
               <h2 id="paste-token" className="text-dsm font-semibold">
-                {cliProblem ? "Paste a token instead" : cli?.cli === "ok" ? "Or paste a token" : "Paste a token"}
+                {cliProblem ? "Paste a Token Instead" : cli?.cli === "ok" ? "Or paste a token" : "Paste a token"}
               </h2>
               <TokenForm
                 onChecked={(s) => {
@@ -214,7 +215,7 @@ function SkipGithub() {
     <div className="mt-8 border-t border-line pt-5">
       <p className="text-dsm text-muted">Just want to manage tasks? You can connect GitHub later from the sidebar.</p>
       <button type="button" disabled={busy} onClick={() => void skip()} data-skip-github className={`mt-2 ${buttonClass("outline", "md")}`}>
-        {busy ? "Opening…" : "Skip, use tasks only"}
+        {busy ? "Opening…" : "Skip, Use Tasks Only"}
       </button>
       {error && (
         <p role="alert" className="mt-2 text-dsm text-critical">

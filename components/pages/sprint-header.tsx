@@ -41,7 +41,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
             {stats.done} / {stats.counted}
             {stats.pct != null && <span className="ml-2 text-dmd text-muted">{stats.pct}%</span>}
             {stats.pct === 100 && (
-              <span data-sprint-complete className="anim-celebrate ml-3 inline-flex items-center gap-1 rounded-full bg-brand-soft px-2 py-0.5 text-dxs font-semibold text-brand-text">
+              <span data-sprint-complete className="anim-celebrate ml-3 inline-flex items-center gap-1 rounded-full bg-ok-soft px-2 py-0.5 text-dxs font-semibold text-ok-text">
                 <Icon name="check" size={12} />
                 Sprint complete
               </span>
@@ -90,7 +90,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
         </dl>
       </div>
       <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`}>
-        {stats.counted > 0 && <span className="block h-full rounded-full bg-brand-border" style={{ width: `${stats.pct}%` }} />}
+        {stats.counted > 0 && <span className="block h-full rounded-full bg-ok" style={{ width: `${stats.pct}%` }} />}
       </div>
       {elapsed != null && (
         <div className="relative mt-1 h-0.5 rounded-full bg-active" title={`${Math.round(elapsed * 100)}% of the sprint's time has passed`}>

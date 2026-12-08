@@ -59,7 +59,7 @@ describe("built-in list defaults (ADR-001)", async () => {
   });
 
   it("refuses a malformed key or state", async () => {
-    expect((await patch({ key: "My issues", state: MY_STATE })).status).toBe(400);
+    expect((await patch({ key: "My Issues", state: MY_STATE })).status).toBe(400);
     expect((await patch({ key: "my", state: { ...MY_STATE, layout: "calendar" } })).status).toBe(400);
     expect((await patch({ key: "my", state: MY_STATE, extra: 1 })).status).toBe(400);
     expect((await patch({ key: "my" })).status).toBe(400);

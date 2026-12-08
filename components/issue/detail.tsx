@@ -26,6 +26,7 @@ import { Relationships } from "./relationships";
 import { useMediaRefresh } from "./media-refresh";
 import { CommentBox, type PostedComment } from "./comment-box";
 import { MissingIssue } from "./missing";
+import { SettingsLink } from "../settings/settings-link";
 
 // Client cache so flipping between issues with j/k is instant on revisit.
 const detailCache = new Map<number, { at: number; detail: IssueDetail }>();
@@ -75,9 +76,9 @@ function Prop({ label, children, className = "" }: { label: string; children: Re
 
 function Skeleton() {
   return (
-    <div role="status" className="animate-pulse space-y-2.5" aria-label="Loading">
+    <div role="status" className="space-y-2.5" aria-label="Loading">
       {[92, 78, 85, 60].map((w) => (
-        <div key={w} className="h-3 rounded bg-active" style={{ width: `${w}%` }} />
+        <div key={w} data-skeleton className="anim-skeleton h-3 rounded bg-active" style={{ width: `${w}%` }} />
       ))}
     </div>
   );
@@ -86,9 +87,9 @@ function Skeleton() {
 /** In place of a deleted field's values (§4.1): say so and link to the mapping. */
 function MissingField() {
   return (
-    <Link href="/settings/project" data-missing-field className="text-dsm font-medium text-warning hover:underline">
+    <SettingsLink page="project" data-missing-field className="text-dsm font-medium text-warning hover:underline">
       {MISSING_FIELD}
-    </Link>
+    </SettingsLink>
   );
 }
 
@@ -185,7 +186,7 @@ function Properties({ issue }: { issue: ClientIssue }) {
   );
 }
 
-/** "Assign to me" and Close / Reopen (W2). */
+/** "Assign to Me" and Close / Reopen (W2). */
 function IssueActions({ issue }: { issue: ClientIssue }) {
   const { data, viewer } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
@@ -201,7 +202,7 @@ function IssueActions({ issue }: { issue: ClientIssue }) {
           onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
           className={btn.ghost}
         >
-          <Icon name="user" size={13} /> Assign to me
+          <Icon name="user" size={13} /> Assign to Me
         </button>
       )}
       <span className="flex-1" />
@@ -214,7 +215,7 @@ function IssueActions({ issue }: { issue: ClientIssue }) {
       >
         {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
         <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
-        {issue.state === "open" ? "Close issue" : "Reopen issue"}
+        {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
       </button>
     </div>
   );
@@ -334,6 +335,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   // A video whose signed URL expired gets a new one; the next visit starts from that rendering.
   const media = useMediaRefresh<HTMLDivElement>(number, (fresh) => detailCache.set(number, { at: Date.now(), detail: fresh }));
 
+  const Title = mode === "page" ? "h1" : "h2";
   // Not cached (closed before the import window, usually): fetch it from GitHub.
   if (!issue) return <MissingIssue number={number} onClose={onClose} />;
 
@@ -355,7 +357,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
     void reload();
   };
   const copy = () => {
-    void navigator.clipboard?.writeText(demo ? window.location.href : issue.url);
+    // Always the GitHub address: the window's own is 127.0.0.1 on a port that changes at every launch.
+    void navigator.clipboard?.writeText(issue.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 1200);
   };
@@ -382,11 +385,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             ))}
           </nav>
         ) : null}
-        <span className="shrink-0 font-mono text-dxs text-faint">#{issue.number}</span>
+        <span className="shrink-0 text-dxs tabular-nums text-faint">#{issue.number}</span>
         <span className="flex-1" />
         <WatchStar kind="issue" id={issue.nodeId} />
         <SeenOnOpen kind="issue" id={issue.nodeId} />
-        <button type="button" onClick={copy} title={demo ? "Copy link to this page" : "Copy GitHub link"} className={btn.icon}>
+        <button type="button" onClick={copy} title="Copy GitHub link" className={btn.icon}>
           <Icon name={copied ? "check" : "link"} size={15} />
         </button>
         {mode === "peek" && (
@@ -412,7 +415,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       <div ref={media} className="min-h-0 flex-1 overflow-y-auto">
         <div className={`space-y-6 px-5 py-5 ${mode === "page" ? "mx-auto max-w-3xl md:px-8" : ""}`}>
           <header>
-            <h2 className="text-dlg font-semibold tracking-tight">{issue.title}</h2>
+            {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
+            <Title className="text-dlg font-semibold tracking-tight">{issue.title}</Title>
             <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
               <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
               <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
@@ -448,7 +452,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
 
           <SubIssues issue={issue} />
 
-          <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5 shadow-raised">
+          <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5">
             <h3 className="mb-2 text-dsm font-semibold text-muted">Description</h3>
             {loading && !detail ? (
               <Skeleton />

@@ -95,7 +95,7 @@ If added, it is a second provider behind the same `events` shape: `https` only, 
 - Today's **timed tasks** (from C2 on) show in the same grid, styled as tasks (checkbox, priority colour), not as events.
 - Clicking an event opens a small popover: title, time, calendar, location, number of attendees, "Join" (allowlisted meeting link, **[Default C-G]**) and "Open in Calendar". Nothing is editable.
 - "Open planner" links to `/planner` (C2). Arrows step to tomorrow and back.
-- The Header context line (`HOME-SPEC.md` §3.3) gains "N meetings today" when the calendar is on.
+- ~~The Header context line (`HOME-SPEC.md` §3.3) gains "N meetings today" when the calendar is on.~~ Superseded by design pass 2 (DP1, SPEC §4.10): the meetings are counted in the panel only.
 - Not connected: the panel shows one line, "See your meetings here", and "Connect calendars". Hidden for good from the panel's ⋯ menu (Customize Home).
 
 ### 3.3 Refresh
@@ -236,7 +236,7 @@ Tests: unit for the pairing rules and the generic fields; e2e with the fixture h
 | C5-A | What does a link store? | The event's ID, the occurrence (below) and a **copy** of its title, start, end, all-day flag and calendar ID, so the chip reads "Weekly sync · Thu 10:00" outside the read window or with access off. Amends C-F. |
 | C5-B | A repeating meeting | A link names **one occurrence** (the event ID plus EventKit's `occurrenceDate`, which stays when that occurrence is moved). The helper reports an occurrence moved on its own (detached from its series) as repeating too, so it keeps its key. A single meeting is its ID alone, so it is still found after a move. |
 | C5-C | Ways to link | Task panel "Link meeting"; the meeting's popover on Home ("Add task", and the meeting's tasks with checkboxes); compose ("Link meeting" and `@` in the typed line); dropping a task on a meeting in the Home panel. |
-| C5-D | Due date | **Untouched.** The link is only a reference, like an issue link. |
+| C5-D | Due date | A link is only a reference, like an issue link: linking a meeting to a task that exists, and a meeting that moves, leave the due date **untouched**. **[Changed after 1.5.4, on feedback]** A task started from a meeting's popover ("Add task") opens quick add with the due date and time **prefilled to the meeting's start** (the date alone when it is all day), to change or clear before saving. |
 | C5-E | Drop on a meeting | **Links only**; the task's date and time stay. A drop on free grid space still plans the task (C2). While a task is dragged, meetings narrow to 70 % of their column, so a slot a meeting fills still has a strip beside it to plan the task in. |
 | C5-F | Quick-add trigger | `@`, then the meeting's title; picking one makes it a chip and removes the word. |
 | C5-G | What the pickers offer | Today and the next 14 days, meetings not over yet, soonest first. A past meeting cannot be linked. |

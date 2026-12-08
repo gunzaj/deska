@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, Logo } from "../icons";
 import { CreateIssue } from "../issue/create-issue";
@@ -16,21 +16,77 @@ import { DefaultScopeProvider } from "./team-scope";
 import { NotificationsProvider } from "../tasks/notifications";
 import { TasksProvider } from "../tasks/store";
 import { useAppData } from "./provider";
+import { CommandCenter } from "./commands";
+import { ContextMenuProvider } from "./context-menu";
+import { RowMenus } from "./row-menus";
 import { CommandPalette } from "./palette";
 import { PanelDismiss } from "./panel-dismiss";
 import { GlobalShortcuts } from "./shortcuts";
 import { Sidebar } from "./sidebar";
+import { SidebarEdge } from "./sidebar-edge";
 import { StatusBanners } from "./status-banner";
 import { ConnectionBanner, ConnectionProvider } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { TabsProvider, TabStrip, TabUrlSync } from "./tabs";
+import { WindowTools } from "./window-tools";
+import { initUiState, parseUiState, setUiState, uiState } from "@/lib/client/ui-state";
+import { STANDARD_SIZE, shownWidth, type SidebarSize } from "@/lib/client/sidebar-size";
+import { SettingsDialog } from "../settings/settings-dialog";
 
 /**
  * Linear-style frame: a quiet sidebar on the page colour and the content in an
  * inset raised panel. On narrow screens the sidebar becomes a drawer.
  */
-export function AppShell({ children, savedTabs = null, persistTabs = false }: { children: ReactNode; savedTabs?: unknown; persistTabs?: boolean }) {
+export function AppShell({
+  children,
+  version,
+  savedTabs = null,
+  persistTabs = false,
+  savedUi = null,
+}: {
+  children: ReactNode;
+  /** Shown in Settings. */
+  version: string;
+  savedTabs?: unknown;
+  persistTabs?: boolean;
+  /** Where the window was last time (the desktop app); null in a browser, which keeps it in `localStorage`. */
+  savedUi?: unknown;
+}) {
+  // Before anything below reads it (the Home tab, ⌘K's recent issues).
+  initUiState(savedUi);
   const [drawer, setDrawer] = useState(false);
+  // View › Hide Sidebar (⌃⌘S), remembered across launches. The server draws it shown or hidden as saved; a browser reads its own storage once it is up.
+  const [sidebarShown, setSidebarShown] = useState(() => !(savedUi != null && parseUiState(savedUi).sidebarHidden));
+  // Its width, and whether it is the rail (icons only): dragged by its edge, View › Collapse Sidebar to Icons (⌥⌘S), kept the same way.
+  const [sidebarSize, setSidebarSize] = useState<SidebarSize>(() => {
+    if (savedUi == null) return STANDARD_SIZE;
+    const saved = parseUiState(savedUi);
+    return { collapsed: saved.sidebarCollapsed, width: saved.sidebarWidth };
+  });
+  useEffect(() => {
+    if (savedUi != null) return;
+    const stored = uiState();
+    if (stored.sidebarHidden) setSidebarShown(false);
+    if (stored.sidebarCollapsed || stored.sidebarWidth != null) setSidebarSize({ collapsed: stored.sidebarCollapsed, width: stored.sidebarWidth });
+  }, [savedUi]);
+  /** `done` is false while the edge is still being dragged: drawn, not saved yet. */
+  const resizeSidebar = (next: SidebarSize, done: boolean) => {
+    setSidebarSize(next);
+    if (done) setUiState({ sidebarCollapsed: next.collapsed, sidebarWidth: next.width });
+  };
+  /** Full or icons only. From a hidden sidebar it comes back as the rail: that is what was asked for. */
+  const toggleRail = () => {
+    const collapsed = sidebarShown ? !sidebarSize.collapsed : true;
+    setSidebarSize({ ...sidebarSize, collapsed });
+    setUiState(sidebarShown ? { sidebarCollapsed: collapsed } : { sidebarCollapsed: collapsed, sidebarHidden: false });
+    if (!sidebarShown) setSidebarShown(true);
+  };
+  const rail = sidebarSize.collapsed;
+  const toggleSidebar = () =>
+    setSidebarShown((shown) => {
+      setUiState({ sidebarHidden: shown });
+      return !shown;
+    });
   const path = usePathname();
   const tasksOnly = useTasksOnly();
   useEffect(() => setDrawer(false), [path]);
@@ -44,25 +100,40 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
             <SnoozeProvider>
             <DefaultScopeProvider>
             <WatchProvider>
-            <div className="flex h-dvh overflow-hidden">
-              <aside className="hidden w-[232px] shrink-0 md:block">
-                <Sidebar />
+            <ContextMenuProvider>
+            <div className="flex h-dvh overflow-hidden" data-app-shell data-sidebar={sidebarShown ? "shown" : "hidden"}>
+              <aside className={`relative hidden shrink-0 flex-col ${sidebarShown ? "md:flex" : ""}`} style={{ width: shownWidth(sidebarSize) }} data-app-sidebar data-sidebar-size={rail ? "rail" : "full"}>
+                {/* The Mac window's title bar runs through here: room for the traffic lights, and a place to drag the window by. */}
+                <div aria-hidden data-titlebar-space data-window-drag className="hidden shrink-0" />
+                <div className="min-h-0 flex-1">
+                  <Sidebar rail={rail} onToggleRail={toggleRail} />
+                </div>
+                <SidebarEdge size={sidebarSize} onChange={resizeSidebar} />
               </aside>
 
               <MobileDrawer open={drawer} onClose={() => setDrawer(false)}>
                 <Sidebar onNavigate={() => setDrawer(false)} />
               </MobileDrawer>
 
-              <div className="flex min-w-0 flex-1 flex-col md:py-2 md:pr-2">
-                <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 md:hidden">
-                  <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
-                    <Icon name="sidebar" size={16} />
-                  </button>
-                  <Logo size={20} />
-                  <span className="font-semibold">Deska</span>
+              <div className={`flex min-w-0 flex-1 flex-col md:py-2 md:pr-2 ${sidebarShown ? "" : "md:pl-2"}`} data-app-content>
+                {/*
+                  The top of the window: the tabs, and at the right the window's tools (New, search, the bell).
+                  A narrow screen has the menu button and the tools in one row, and the tabs under it.
+                */}
+                <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto]" data-window-top>
+                  <div className="col-start-1 row-start-1 flex h-11 items-center gap-2 border-b border-line pl-3 md:hidden" data-mobile-bar data-window-drag>
+                    <button type="button" aria-label="Open menu" onClick={() => setDrawer(true)} className="grid size-8 place-items-center rounded-md hover:bg-hover active:bg-active">
+                      <Icon name="sidebar" size={16} />
+                    </button>
+                    <Logo size={20} />
+                    <span className="font-semibold">Deska</span>
+                  </div>
+                  <WindowTools className="col-start-2 row-start-1 h-11 border-b border-line pl-2 pr-3 md:h-9 md:items-end md:border-b-0 md:pb-1 md:pr-0" />
+                  <div className="col-span-2 row-start-2 min-w-0 md:col-span-1 md:col-start-1 md:row-start-1">
+                    <TabStrip />
+                  </div>
                 </div>
-                <TabStrip />
-                <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-xl md:border md:border-line md:shadow-raised">
+                <main className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface md:rounded-xl md:border md:border-line">
                   <StatusBanners />
                   {!tasksOnly && <ConnectionBanner />}
                   {!tasksOnly && <SampleBanner />}
@@ -74,12 +145,17 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
                 <IssuePeek />
                 <TaskPeek />
                 <PanelDismiss />
+                <CommandCenter sidebarShown={sidebarShown} sidebarCollapsed={rail} onToggleSidebar={toggleSidebar} onToggleRail={toggleRail} />
+                <NavigateFromMain />
               </Suspense>
               <ComposeTask />
               <CreateIssue />
+              <SettingsDialog version={version} />
               <CommandPalette />
               <GlobalShortcuts />
+              <RowMenus />
             </div>
+            </ContextMenuProvider>
             </WatchProvider>
             </DefaultScopeProvider>
             </SnoozeProvider>
@@ -89,6 +165,13 @@ export function AppShell({ children, savedTabs = null, persistTabs = false }: { 
     </ConnectionProvider>
     </TabsProvider>
   );
+}
+
+/** Main asks this window to go to a page of the app: a `deska://` link that names one. */
+function NavigateFromMain() {
+  const router = useRouter();
+  useEffect(() => window.deska?.onNavigate?.((to) => router.push(to)), [router]);
+  return null;
 }
 
 /**
@@ -132,6 +215,7 @@ function SampleBanner() {
 /** Standard page frame: header row (title + actions), optional toolbar, scrolling body. */
 export function Page({
   title,
+  titleAs: Title = "h1",
   icon,
   actions,
   toolbar,
@@ -139,6 +223,8 @@ export function Page({
   children,
 }: {
   title: ReactNode;
+  /** `div` when the page's content carries its own h1 (Home's greeting): one h1 per page. */
+  titleAs?: "h1" | "div";
   icon?: ReactNode;
   actions?: ReactNode;
   toolbar?: ReactNode;
@@ -150,7 +236,7 @@ export function Page({
     <>
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
         {icon && <span className="text-faint">{icon}</span>}
-        <h1 className="min-w-0 flex-1 truncate text-dmd font-semibold">{title}</h1>
+        <Title className="min-w-0 flex-1 truncate text-dmd font-semibold">{title}</Title>
         {actions && <div className="flex shrink-0 items-center gap-1.5">{actions}</div>}
       </header>
       {summary}

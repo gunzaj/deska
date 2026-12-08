@@ -183,7 +183,7 @@ test("a token missing Projects read names the permission, never an empty list", 
   await page.goto("/issues");
   const main = page.getByRole("main");
   await expect(main.getByText("This token is missing a permission: Organization → Projects: Read").last()).toBeVisible({ timeout: 20_000 });
-  await expect(main.getByRole("link", { name: "Open Settings" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Open Settings" })).toBeVisible();
   await expect(page.getByText("No issues here")).toHaveCount(0);
   await context.close();
 });
@@ -199,7 +199,7 @@ test("Settings shows the owner, permissions, expiry and read-only status; discon
   const perms = page.getByRole("list", { name: "Detected permissions" });
   await expect(perms.locator('[data-permission="projects"]')).toContainText("Granted");
   await expect(perms.locator('[data-permission="issueTypes"]')).toContainText("Not granted (optional)");
-  await expect(page.getByRole("heading", { name: "Replace token" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Replace Token" })).toBeVisible();
 
   await page.getByRole("button", { name: "Disconnect GitHub…" }).click();
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();

@@ -156,6 +156,9 @@ test("390px: Home stacks its tiles and panels in one column", async ({ browser }
   expect(new Set(boxes.map((b) => b.left)).size).toBe(1);
   expect(Math.max(...boxes.map((b) => b.right))).toBeLessThanOrEqual(390);
   expect(boxes.map((b) => b.top)).toEqual([...boxes.map((b) => b.top)].sort((a, b) => a - b));
-  await expect(page.locator("[data-home-tile]").first()).toBeVisible();
+  // The summary line wraps instead of pushing the page sideways.
+  const line = await page.locator("[data-home-summary]").boundingBox();
+  expect(line!.x + line!.width).toBeLessThanOrEqual(390);
+  await expect(page.locator('[data-home-count="sprint"]')).toBeVisible();
   await context.close();
 });

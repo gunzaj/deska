@@ -22,7 +22,7 @@ test("closing the panel right after typing keeps the title and the description",
   const panel = page.getByRole("complementary", { name: "Task" });
 
   // Description: type and close at once, without Save.
-  await panel.getByRole("button", { name: "Add description…" }).click();
+  await panel.getByRole("button", { name: "Add Description…" }).click();
   await panel.getByLabel("Description").fill("Half-written **notes**");
   await panel.getByRole("button", { name: "Close task" }).click();
   await expect(panel).toHaveCount(0);
@@ -46,8 +46,8 @@ test("the description saves while typing, and Esc keeps the text", async ({ brow
   const id = await newTask(page, unique("Autosave while typing"), { description: "First draft" });
   await page.goto(`/tasks?task=${id}`);
   const panel = page.getByRole("complementary", { name: "Task" });
-  await panel.getByRole("button", { name: "Edit description" }).click();
-  // Exact: the rendered text is a button labelled "Edit description".
+  await panel.getByRole("button", { name: "Edit Description" }).click();
+  // Exact: the rendered text is a button labelled "Edit Description".
   const editor = panel.getByLabel("Description", { exact: true });
   await expect(panel.getByRole("button", { name: "Save" })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Cancel" })).toHaveCount(0);
@@ -62,7 +62,7 @@ test("the description saves while typing, and Esc keeps the text", async ({ brow
   await editor.pressSequentially("!");
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: "Edit description" })).toHaveText("First draft and more!");
+  await expect(panel.getByRole("button", { name: "Edit Description" })).toHaveText("First draft and more!");
   await expect.poll(async () => (await stored(page, id)).description).toBe("First draft and more!");
 
   // Esc in the title keeps the typed title too; an empty title is not saved.
@@ -88,7 +88,7 @@ test("a save that fails keeps the text, also after closing the panel", async ({ 
   await page.route("**/api/tasks/*", (route) =>
     route.request().method() === "PATCH" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "boom" }) }) : route.fallback(),
   );
-  await panel.getByRole("button", { name: "Add description…" }).click();
+  await panel.getByRole("button", { name: "Add Description…" }).click();
   const editor = panel.getByLabel("Description");
   await editor.fill("Must not be lost");
   await expect(panel.getByRole("status").filter({ hasText: "Not saved" })).toBeVisible();
@@ -120,8 +120,8 @@ test("an unsent comment, a comment edit and a sub-task line come back when the t
 
   await panel.getByLabel("Add sub-task").fill("Half a sub-task");
   await thread.getByLabel("Write a comment").fill("Not sent yet");
-  await thread.getByRole("button", { name: "Edit comment" }).click();
-  await thread.getByLabel("Edit comment").fill("Posted note, reworded");
+  await thread.getByRole("button", { name: "Edit Comment" }).click();
+  await thread.getByLabel("Edit Comment").fill("Posted note, reworded");
   await panel.getByRole("button", { name: "Close task" }).click();
   await expect(panel).toHaveCount(0);
 
@@ -135,7 +135,7 @@ test("an unsent comment, a comment edit and a sub-task line come back when the t
   await expect(panel.getByLabel("Title")).toHaveValue(title);
   await expect(panel.getByLabel("Add sub-task")).toHaveValue("Half a sub-task");
   await expect(thread.getByLabel("Write a comment")).toHaveValue("Not sent yet");
-  await expect(thread.getByLabel("Edit comment")).toHaveValue("Posted note, reworded");
+  await expect(thread.getByLabel("Edit Comment")).toHaveValue("Posted note, reworded");
 
   // Nothing was sent: the comment is unchanged, and sending clears the drafts.
   await thread.getByRole("button", { name: "Cancel" }).click();
@@ -149,6 +149,6 @@ test("an unsent comment, a comment edit and a sub-task line come back when the t
   await page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: title, exact: true }).first().click();
   await expect(panel.getByLabel("Add sub-task")).toHaveValue("");
   await expect(thread.getByLabel("Write a comment")).toHaveValue("");
-  await expect(thread.getByLabel("Edit comment")).toHaveCount(0);
+  await expect(thread.getByLabel("Edit Comment")).toHaveCount(0);
   await context.close();
 });

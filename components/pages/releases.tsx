@@ -65,12 +65,12 @@ function ReleaseCard({ r, phase, issues }: { r: ClientRelease; phase: Phase; iss
   return (
     <Link
       href={`/releases/${r.id}`}
-      className={`group block rounded-xl border bg-surface p-4 shadow-raised transition-colors hover:border-line-field ${phase === "current" ? "border-brand-border/60" : "border-line"}`}
+      className={`group block rounded-xl border bg-surface p-4 transition-colors hover:border-line-field ${phase === "current" ? "border-brand-border/60" : "border-line"}`}
     >
       <div className="flex items-center gap-2">
         <Icon name="calendar" size={15} className={phase === "current" ? "text-brand-text" : "text-faint"} />
         <h2 className="text-dmd font-semibold">Release {r.title}</h2>
-        {phase === "current" && <span className="rounded-full bg-brand-soft px-1.5 text-d2xs font-semibold text-brand-text">Current</span>}
+        {phase === "current" && <span className="rounded-full bg-brand-soft px-1.5 text-dxs font-semibold text-brand-text">Current</span>}
         <span className="flex-1" />
         <Icon name="chevronRight" size={14} className="text-faint transition-transform group-hover:translate-x-0.5" />
       </div>

@@ -190,7 +190,7 @@ export function QuickAddInput({
           id={listboxId}
           role="listbox"
           aria-label="Suggestions"
-          className="anim-pop absolute left-0 top-full z-10 mt-1 w-72 overflow-hidden rounded-xl border border-line bg-popover p-1 shadow-pop"
+          className="anim-pop absolute left-0 top-full z-10 mt-1 w-72 overflow-hidden rounded-xl bg-popover p-1 shadow-pop"
         >
           {items.map((s, i) => (
             <button

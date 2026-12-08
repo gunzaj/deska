@@ -19,6 +19,9 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
       [["⌘", "K"], "Command palette: search issues, pages, actions"],
       [["?"], "Show keyboard shortcuts"],
       [["Q"], "Quick add a task"],
+      [["⌘", "Z"], "Undo the last action (⌘ ⇧ Z does it again)"],
+      [["⌘", "F"], "Search this list"],
+      [["⌃", "⌘", "S"], "Show or hide the sidebar"],
       [["Esc"], "Close dialog / clear search"],
     ],
   },
@@ -27,9 +30,9 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["G", "H"], "Home"],
       [["G", "T"], "Triage"],
-      [["G", "M"], "My issues"],
-      [["G", "D"], "Tasks inbox"],
-      [["G", "I"], "All issues"],
+      [["G", "M"], "My Issues"],
+      [["G", "D"], "Tasks Inbox"],
+      [["G", "I"], "All Issues"],
       [["G", "B"], "Backlog"],
       [["G", "R"], "Current release"],
       [["G", "E"], "Epics"],
@@ -41,6 +44,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
     keys: [
       [["⌘", "click"], "Open an issue or page in a background tab (also middle-click)"],
       [["⌘", "⇧", "click"], "Open in a new tab and switch to it"],
+      [["⌘", "T"], "New tab (desktop app)"],
       [["⌘", "W"], "Close tab"],
       [["⌘", "⇧", "T"], "Reopen closed tab"],
       [["⌘", "1", "–", "9"], "Go to tab"],
@@ -51,6 +55,21 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
   {
     title: "Issue lists",
     keys: ISSUE_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]),
+  },
+  {
+    // The Issue menu's shortcuts: they act on the ticked rows, else the open issue, else the focused row.
+    title: "Focused, selected or open issue",
+    keys: [
+      [["⌘", "↵"], "Open in a new tab"],
+      [["⌘", "⇧", "O"], "Open on GitHub"],
+      [["⌘", "⇧", "A"], "Add to Tasks"],
+      [["⌘", "⇧", "M"], "Move to sprint"],
+      [["⌘", "C"], "Copy the row: text, GitHub address and link"],
+      [["⌘", "⌥", "C"], "Copy link"],
+      [["⌘", "⇧", "C"], "Copy number"],
+      [["⌘", "⇧", "W"], "Watch, or stop watching"],
+      [["⌘", "⇧", "I"], "Suggest labels and priority (when AI assist is on)"],
+    ],
   },
   {
     title: "Open issue: relationships",
@@ -75,7 +94,7 @@ const GROUPS: { title: string; keys: [string[], string][] }[] = [
   },
   {
     title: "Task lists",
-    keys: TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]),
+    keys: [...TASK_LIST_HELP.map((h): [string[], string] => [h.keys, h.label]), [["⌘", "↵"], "Complete the focused or open task"], [["⌘", "⌫"], "Delete the focused or open task (Undo brings it back)"], [["Right-click"], "The row's menu"]],
   },
 ];
 
@@ -167,11 +186,11 @@ export function GlobalShortcuts() {
   }, [router, data.meta.currentReleaseId, openCompose]);
 
   return (
-    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard shortcuts" width={560}>
+    <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard Shortcuts" width={560} instant>
       <div className="flex items-center justify-between border-b border-line px-4 py-3">
-        <p className="text-dmd font-semibold">Keyboard shortcuts</p>
+        <p className="text-dmd font-semibold">Keyboard Shortcuts</p>
         <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(PALETTE_EVENT))} className="text-dxs text-faint hover:text-fg">
-          Open palette
+          Open Palette
         </button>
       </div>
       <div className="grid gap-x-8 gap-y-5 p-4 sm:grid-cols-2">

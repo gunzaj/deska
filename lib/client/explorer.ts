@@ -4,6 +4,7 @@ import { dimFieldId, isDimKey, MISSING_FIELD } from "../sync/field-map";
 import { closedReason, runView, subProgressBucket, type ViewContext } from "../views/engine";
 import { CLOSED_REASON_VALUES, IN_PROJECT_VALUES, SUB_PROGRESS_VALUES, type Filter, type View } from "../views/view";
 import { BUCKET_LABEL, BUCKET_ORDER, sprintBucket, type SprintBucket } from "./sprint-bucket";
+import { plainName } from "./format";
 import type { ClientDimension, ClientIssue, ClientMeta, DimKey, SingleSelectKey } from "./types";
 
 export type Layout = View["layout"];
@@ -111,9 +112,11 @@ export type ExplorerState = {
   layout: Layout;
   boardColumnsField?: BoardField;
   columns?: string[];
+  /** Table columns someone resized (lib/client/table-columns.ts). */
+  columnWidths?: Record<string, number>;
 };
 
-export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" | "boardColumnsField" | "columns">): ExplorerState {
+export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" | "boardColumnsField" | "columns" | "columnWidths">): ExplorerState {
   return {
     filters: v.filters,
     sort: v.sort,
@@ -121,6 +124,7 @@ export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" 
     layout: v.layout,
     ...(v.boardColumnsField ? { boardColumnsField: v.boardColumnsField } : {}),
     ...(v.columns ? { columns: v.columns } : {}),
+    ...(v.columnWidths && Object.keys(v.columnWidths).length ? { columnWidths: v.columnWidths } : {}),
   };
 }
 
@@ -129,7 +133,7 @@ export function stateOf(v: Pick<View, "filters" | "sort" | "groupBy" | "layout" 
  * grouping switched off) are cleared rather than kept from the old view.
  */
 export function applyState(view: View, s: ExplorerState): View {
-  return { ...view, ...s, groupBy: s.groupBy, boardColumnsField: s.boardColumnsField, columns: s.columns };
+  return { ...view, ...s, groupBy: s.groupBy, boardColumnsField: s.boardColumnsField, columns: s.columns, columnWidths: s.columnWidths };
 }
 
 /** Stable comparison that ignores key order and absent-vs-undefined. */
@@ -142,6 +146,8 @@ export function sameState(a: ExplorerState, b: ExplorerState): boolean {
       l: s.layout,
       b: s.boardColumnsField ?? null,
       c: s.columns ?? null,
+      // Sorted, so the order two columns were dragged in does not make two states.
+      w: Object.entries(s.columnWidths ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)),
     });
   return norm(a) === norm(b);
 }
@@ -358,7 +364,8 @@ export function groupIssues(rows: ClientIssue[], groupBy: string | undefined, me
   const add = (key: string, label: string, color: string | null | undefined, r: ClientIssue) => {
     let g = map.get(key);
     if (!g) {
-      g = { key, label, color, field: groupBy, rows: [] };
+      // Option names carry emoji ("📋 To do"); a header reads "To do", as on Home.
+      g = { key, label: plainName(label) || label, color, field: groupBy, rows: [] };
       map.set(key, g);
     }
     g.rows.push(r);
@@ -440,7 +447,7 @@ export function boardColumns(rows: ClientIssue[], field: BoardField, meta: Clien
     const have = new Set(groups.map((g) => g.key));
     const empties: Group[] = optionsOf(meta, field)
       .filter((o) => !have.has(o.id))
-      .map((o) => ({ key: o.id, label: o.name, color: o.color, field, rows: [] }));
+      .map((o) => ({ key: o.id, label: plainName(o.name) || o.name, color: o.color, field, rows: [] }));
     const all = [...groups, ...empties];
     return all.sort((a, b) => optionRank(meta, field, a.key) - optionRank(meta, field, b.key));
   }

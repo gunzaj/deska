@@ -7,7 +7,6 @@ import { labelNameOf } from "@/lib/client/task-optimistic";
 import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
 import { EmptyHint } from "../props";
-import { Dialog } from "../ui/dialog";
 import { ErrorBoundary, PanelError } from "../ui/error-boundary";
 import { btn } from "../ui/popover";
 import { Skeleton } from "../ui/skeleton";
@@ -20,7 +19,7 @@ import { RemindersEditor } from "./schedule";
 import { useToday } from "./notifications";
 import { LabelPicker, ProjectPicker } from "./organize";
 import { SectionPicker } from "./sections";
-import { closeTask, openTask, TASK_PARAM } from "./open-task";
+import { closeTask, openTask, PICK_DATE_EVENT, TASK_PARAM } from "./open-task";
 import { useTasks } from "./store";
 import { usePanelFocus } from "../app/panel-focus";
 import { usePresence } from "../ui/presence";
@@ -66,7 +65,7 @@ export function TaskPeek() {
       aria-hidden={closing || undefined}
       inert={closing}
       // A panel on its way out sits under the one coming in (task → issue, issue → task).
-      className={`${closing ? "anim-slide-out pointer-events-none z-[29]" : "anim-slide z-30"} fixed inset-0 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:border md:border-line md:shadow-modal md:before:pointer-events-none md:before:absolute md:before:inset-y-0 md:before:-left-4 md:before:w-4 md:before:bg-gradient-to-l md:before:from-black/20 md:before:to-transparent md:before:content-['']`}
+      className={`${closing ? "anim-slide-out pointer-events-none z-[29]" : "anim-slide z-30"} fixed inset-0 flex flex-col bg-surface md:bottom-3 md:top-[calc(0.75rem+var(--tab-strip-h,0px))] md:left-auto md:right-3 md:w-[min(40rem,calc(100vw-260px))] md:rounded-xl md:shadow-modal`}
     >
       {/* A broken task shows a message in the panel; the list behind it keeps working. */}
       {id && (
@@ -132,9 +131,9 @@ function TaskPanel({ id }: { id: string }) {
       <>
         <PanelTop />
         {missing ? (
-          <EmptyHint icon="alert" title="Task not found" hint="It was deleted." />
+          <EmptyHint icon="alert" title="Task not found" hint="It was deleted." action={<button type="button" onClick={closeTask} className={btn.outline}>Close</button>} />
         ) : failed ? (
-          <EmptyHint icon="alert" title="Could not load the task" hint="Check the connection and open it again." />
+          <EmptyHint icon="alert" title="Could not load the task" hint="Check the connection and open it again." action={<button type="button" onClick={closeTask} className={btn.outline}>Close</button>} />
         ) : (
           <div role="status" aria-busy="true" className="space-y-3 p-5">
             <span className="sr-only">Loading task…</span>
@@ -198,7 +197,6 @@ function TaskBody({
   const [title, setTitle] = useState(() => getTaskDraft(task.id, "title") ?? task.title);
   const [desc, setDesc] = useState(() => getTaskDraft(task.id, "description") ?? task.description);
   const [editingDesc, setEditingDesc] = useState(() => desc !== task.description);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const titleEl = useRef<HTMLTextAreaElement>(null);
   const descEl = useRef<HTMLTextAreaElement>(null);
   const { tasks, labels, sections, toggleComplete } = useTasks();
@@ -281,10 +279,17 @@ function TaskBody({
       <PanelTop>
         {task.recurrence && !done && (
           <button type="button" onClick={() => void update(task.id, { completed: true, endRecurrence: true })} className={btn.ghost} title="Stop repeating and complete">
-            <Icon name="check" size={13} /> Complete forever
+            <Icon name="check" size={13} /> Complete Forever
           </button>
         )}
-        <button type="button" onClick={() => setConfirmDelete(true)} className={btn.icon} aria-label="Delete task" title="Delete task">
+        <button
+          type="button"
+          // No question first: the toast offers Undo, and so does Edit › Undo after it.
+          onClick={() => void remove(task.id).then((ok) => ok && closeTask())}
+          className={btn.icon}
+          aria-label="Delete Task"
+          title="Delete Task"
+        >
           <Icon name="trash" size={14} />
         </button>
       </PanelTop>
@@ -346,7 +351,7 @@ function TaskBody({
                 </p>
               </div>
             ) : task.description ? (
-              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit description">
+              <button type="button" onClick={() => setEditingDesc(true)} className="block w-full rounded-lg text-left hover:bg-hover active:bg-active" aria-label="Edit Description">
                 {html != null ? (
                   <div className="gh-markdown px-1 py-1" dangerouslySetInnerHTML={{ __html: html }} />
                 ) : (
@@ -355,7 +360,7 @@ function TaskBody({
               </button>
             ) : (
               <button type="button" onClick={() => setEditingDesc(true)} className="text-dsm text-faint hover:text-muted">
-                Add description…
+                Add Description…
               </button>
             )}
           </div>
@@ -386,6 +391,7 @@ function TaskBody({
                 today={today}
                 now={now}
                 done={done}
+                openOn={PICK_DATE_EVENT}
                 onChange={(p) =>
                   void update(task.id, {
                     ...(p.date !== undefined ? { dueDate: p.date } : {}),
@@ -432,32 +438,6 @@ function TaskBody({
 
         <TaskComments taskId={task.id} />
       </div>
-
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} label="Delete task" width={400}>
-        <div className="p-4">
-          <p className="text-dmd font-semibold">Delete this task?</p>
-          <p className="mt-1 text-muted">
-            “{task.title}” will be removed.
-          </p>
-          <div className="mt-4 flex justify-end gap-1.5">
-            <button type="button" onClick={() => setConfirmDelete(false)} className={btn.outline}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmDelete(false);
-                void remove(task.id).then((ok) => {
-                  if (ok) closeTask();
-                });
-              }}
-              className="inline-flex h-7 items-center rounded-md bg-[var(--prio-1)] px-2.5 text-dsm font-semibold text-white hover:opacity-90"
-            >
-              Delete
-            </button>
-          </div>
-        </div>
-      </Dialog>
     </>
   );
 }

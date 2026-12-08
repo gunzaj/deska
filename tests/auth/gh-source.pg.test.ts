@@ -88,7 +88,7 @@ describe("a 401 on the GitHub CLI's token (§2.3)", () => {
     const s = await connectionStatus();
     expect(s).toMatchObject({ state: "invalid", source: "gh", message: MESSAGES.invalid });
     expect(asked).toHaveLength(1);
-    // Asking again (the banner's poll, "Check again" without main) never re-reads a second time.
+    // Asking again (the banner's poll, "Check Again" without main) never re-reads a second time.
     expect((await connectionStatus({ refresh: true })).state).toBe("invalid");
     noteSyncProblem("invalid");
     expect(asked).toHaveLength(1);
@@ -137,7 +137,7 @@ describe("the GitHub CLI source without a token (§3.3)", () => {
   it("the user it last was keeps the app open over the cached data", async () => {
     setLocalToken(FRESH, "user", GH_OK);
     expect(await getViewerLogin()).toBe("alice");
-    // Logged out of the CLI while Deska runs (seen on wake, or on "Check again").
+    // Logged out of the CLI while Deska runs (seen on wake, or on "Check Again").
     setLocalToken(null, "launch", { source: "gh", cli: "logged-out" });
     expect(await getViewerLogin()).toBe("alice");
     // "Disconnect GitHub" turns the source off: no user, onboarding.

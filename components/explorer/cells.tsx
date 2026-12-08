@@ -27,7 +27,7 @@ export function useCells() {
         <PriorityIcon option={option("priority", i.priorityId)} total={nPriority} />
       </span>
     ),
-    id: (i: ClientIssue) => <span className="font-mono text-dxs tabular-nums text-faint">#{i.number}</span>,
+    id: (i: ClientIssue) => <span className="text-dxs tabular-nums text-faint">#{i.number}</span>,
     /** A mapped dimension's value (`dim:<fieldId>`), as a chip titled with the field's name. */
     dim: (key: DimKey, i: ClientIssue) => {
       const v = i.dims[dimFieldId(key)];

@@ -106,8 +106,8 @@ test("✨ on a typed line gives chips that only name the existing project and la
     await page.goto("/tasks");
     // The suggestion's names come from the task store: wait for it to have loaded.
     await expect(page.locator('[data-drop-target="project"]').filter({ hasText: projectName })).toBeVisible();
-    await page.getByRole("button", { name: "New task" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New task" });
+    await page.getByRole("button", { name: "New Task" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New Task" });
     const input = dialog.getByRole("combobox", { name: "Task" });
     await input.fill(title);
     await dialog.locator("[data-ai-assist]").click();
@@ -118,7 +118,7 @@ test("✨ on a typed line gives chips that only name the existing project and la
     await expect(chips).toContainText("P2 High");
     expect(sent).toContain(title);
 
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Create Task" }).click();
     const panel = page.getByRole("complementary", { name: "Task" });
     await expect(panel.getByLabel("Title")).toHaveValue(`${title} (AI)`);
     const saved = await savedTask(page, `${title} (AI)`);
@@ -134,15 +134,16 @@ test("Enter without ✨ sends no AI request and saves the plain parse", async ({
   const title = unique("Call the dentist");
   const aiRequests: string[] = [];
   page.on("request", (r) => {
-    if (r.url().includes("/api/ai/")) aiRequests.push(r.url());
+    // /api/ai/status only reads the local setting (the menu bar greys its AI items by it): nothing goes to a model.
+    if (r.url().includes("/api/ai/") && !r.url().endsWith("/api/ai/status")) aiRequests.push(r.url());
   });
   try {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "New task" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New task" });
+    await page.getByRole("button", { name: "New Task" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New Task" });
     const input = dialog.getByRole("combobox", { name: "Task" });
     await input.fill(`${title} tomorrow high`);
-    await dialog.getByRole("button", { name: "Add task" }).click();
+    await dialog.getByRole("button", { name: "Create Task" }).click();
     const panel = page.getByRole("complementary", { name: "Task" });
     await expect(panel.getByLabel("Title")).toHaveValue(title);
     const saved = await savedTask(page, title);
@@ -166,8 +167,8 @@ test("a failed provider call says AI unavailable and Enter saves the plain parse
   });
   try {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "New task" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New task" });
+    await page.getByRole("button", { name: "New Task" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New Task" });
     const input = dialog.getByRole("combobox", { name: "Task" });
     await input.fill(`${title} tomorrow`);
     await dialog.locator("[data-ai-assist]").click();
@@ -196,8 +197,8 @@ test("✨ with AI off shows the reason and sends no job", async ({ browser }) =>
   });
   try {
     await page.goto("/tasks");
-    await page.getByRole("button", { name: "New task" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "New task" });
+    await page.getByRole("button", { name: "New Task" }).first().click();
+    const dialog = page.getByRole("dialog", { name: "New Task" });
     await dialog.getByRole("combobox", { name: "Task" }).fill(title);
     await dialog.locator("[data-ai-assist]").click();
     await expect(dialog.locator("[data-ai-assist-error]")).toContainText("Choose a provider");

@@ -13,7 +13,7 @@ export function WatchStar({ kind, id, className = "" }: { kind: WatchKind; id: s
       type="button"
       onClick={() => void toggle(kind, id)}
       aria-pressed={on}
-      aria-label={on ? "Stop watching" : "Watch"}
+      aria-label={on ? "Stop Watching" : "Watch"}
       title={on ? "Watching: see what changes on the Watching page. Click to stop." : "Watch this to see what changes"}
       data-watch-star
       className={`grid size-7 place-items-center rounded-md hover:bg-hover active:bg-active ${on ? "text-warning" : "text-faint hover:text-fg"} ${className}`}

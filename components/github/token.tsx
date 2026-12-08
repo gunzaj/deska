@@ -4,6 +4,7 @@
 // and Settings. The token goes from this field straight into the preload
 // bridge (SPEC §2.3): never over HTTP, never into state that outlives the
 // submit, never back out of main.
+import { problemText } from "@/lib/client/problem";
 import { useEffect, useState, type FormEvent } from "react";
 import type { GithubAuthStatus } from "@/desktop/bridge";
 import { GH_COMMANDS, PERMISSIONS, type ConnectionStatus, type PermissionResult } from "@/lib/github/token-states";
@@ -15,7 +16,7 @@ const NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new";
 
 /** Electron wraps a rejection from main as "Error invoking remote method '…': Error: <message>". */
 function bridgeError(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String(e);
+  const msg = problemText(e);
   return msg.replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, "") || "Deska couldn't save the token.";
 }
 

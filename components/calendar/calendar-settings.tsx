@@ -3,6 +3,7 @@
 // Settings → Calendar (CALENDAR-SPEC §3.1): the one permission click, the
 // calendars to show, and the drawing rules. Reading stays on this Mac; prefs
 // are one `app_settings` value and travel with backups.
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CalendarInfo } from "@/lib/calendar/types";
 import { Icon } from "../icons";
@@ -22,7 +23,7 @@ export function CalendarSettings() {
     try {
       setView(await readCalendarSettings());
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMessage({ kind: "error", text: problemText(e) });
     }
   }, []);
   useEffect(() => void load(), [load]);
@@ -34,7 +35,7 @@ export function CalendarSettings() {
       const text = await fn();
       if (text) setMessage({ kind: "ok", text });
     } catch (e) {
-      setMessage({ kind: "error", text: e instanceof Error ? e.message : String(e) });
+      setMessage({ kind: "error", text: problemText(e) });
     } finally {
       setBusy(false);
     }
@@ -115,7 +116,7 @@ export function CalendarSettings() {
               }
               className={buttonClass("primary", "md")}
             >
-              Connect calendars
+              Connect Calendars
             </button>
           </div>
         ) : (

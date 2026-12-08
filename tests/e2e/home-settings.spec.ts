@@ -18,7 +18,7 @@ test("Start page: My issues makes Deska open on My issues; Today on Today; Home 
   await done;
   await page.goto("/");
   await expect(page).toHaveURL(/\/my$/);
-  await expect(page.getByRole("heading", { name: "My issues" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
 
   await page.goto("/settings/general");
   await expect(page.getByLabel("Start page")).toHaveValue("my");
@@ -86,8 +86,8 @@ test("Customize Home: drag a panel, resize it and hide one; the layout survives 
   await page.reload();
   await expect.poll(panels).toEqual(["work", "changes", "sprint", "epics", "calendar", "attention"]);
   await expect(widget("work")).toHaveAttribute("data-size", "full");
-  // The tiles are not part of the layout.
-  await expect(page.locator("[data-home-tile]")).toHaveCount(5);
+  // The summary line is not part of the layout.
+  await expect(page.locator("[data-home-summary]")).toBeVisible();
 
   await page.getByRole("button", { name: "Customize Home" }).click();
   done = saved(page);

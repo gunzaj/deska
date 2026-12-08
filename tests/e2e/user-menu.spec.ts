@@ -5,12 +5,14 @@ import { as, resetSharedSettings } from "./helpers";
 test.beforeEach(({ request }) => resetSharedSettings(request));
 test.afterEach(({ request }) => resetSharedSettings(request));
 
-// The user menu: theme and "My default", a default value of a mapped dimension
-// (here the fixtures' Team field) that lists and Insights filter by (§4.1, §4.2).
+// Settings › Appearance (the user menu, until the sidebar became navigation only:
+// DESIGN-PASS-2 §9): light or dark, the accent colour and "My default", a default
+// value of a mapped dimension (here the fixtures' Team field) that lists and
+// Insights filter by (§4.1, §4.2).
 
 const reset = (page: Page) => page.request.patch("/api/me/prefs", { data: { defaultTeam: null } });
 
-test("My default filters lists and Insights by default; the chip switches it off; theme lives in the menu", async ({ browser }) => {
+test("My default filters lists and Insights by default; the chip switches it off; appearance and accent are in Settings", async ({ browser }) => {
   const { context, page } = await as(browser);
   try {
     const data = await (await page.request.get("/api/data")).json();
@@ -27,15 +29,13 @@ test("My default filters lists and Insights by default; the chip switches it off
     const before = await rows.count();
     await expect(page.locator("[data-team-scope-chip]")).toHaveCount(0);
 
-    // Open the menu, pick the team.
-    const menu = page.locator("[data-user-menu]").first();
+    // Pick the team in Settings › Appearance. Retried: a choice made before the page hydrated is not saved.
+    await page.goto("/settings/appearance");
     await expect(async () => {
-      await menu.click();
-      await expect(page.getByLabel("My default")).toBeVisible({ timeout: 1500 });
+      await page.getByLabel("My default").selectOption(team!.id);
+      await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam, { timeout: 2_000 }).toBe(team!.id);
     }).toPass();
-    await page.getByLabel("My default").selectOption(team!.id);
-    await expect.poll(async () => (await (await page.request.get("/api/me/prefs")).json()).defaultTeam).toBe(team!.id);
-    await page.keyboard.press("Escape");
+    await page.goto("/issues");
 
     // The list is filtered, with a chip to turn it off.
     await expect(page.locator("[data-team-scope-chip]")).toBeVisible();
@@ -59,42 +59,135 @@ test("My default filters lists and Insights by default; the chip switches it off
     await page.goto(`/issues?s=${s}`);
     await expect(page.locator("[data-team-scope-chip]")).toHaveCount(0);
 
-    // Theme is in the menu now.
-    await page.locator("[data-user-menu]").first().click();
+    // Light or dark is in Settings › Appearance, and nowhere in the sidebar.
+    await expect(page.locator("[data-user-menu]")).toHaveCount(0);
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     const saved = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Dark" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+    // Retried: a click before the page hydrated changes nothing.
+    await expect(async () => {
+      await page.getByRole("radio", { name: "Dark" }).click();
+      await expect(page.locator("html")).toHaveAttribute("data-theme", "dark", { timeout: 1_500 });
+    }).toPass();
     // Stored in the app's settings (ADR-001), not localStorage: a fresh load renders it from the server.
     expect((await saved).status()).toBe(200);
     await page.evaluate(() => localStorage.clear());
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
-    await page.locator("[data-user-menu]").first().click();
+    // Settings is a dialog: a reload shows the page behind it, so open it again.
+    await page.goto("/settings/appearance");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     const back = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
     await page.getByRole("radio", { name: "System" }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /./);
     await back;
 
-    // The colour theme sits beside it: a swatch re-tints the page at once, is
+    // The accent colour sits beside it: a swatch re-tints the page at once, is
     // stored the same way, and Deska (the default) is the attribute being absent.
     const brand = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
     const defaultBrand = await brand();
     const themed = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Bitcoin" }).click();
-    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "bitcoin");
+    await page.getByRole("radio", { name: "Amber" }).click();
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
     expect(await brand()).not.toBe(defaultBrand);
     expect((await themed).status()).toBe(200);
     await page.reload();
-    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "bitcoin");
-    await page.locator("[data-user-menu]").first().click();
-    await expect(page.getByRole("radio", { name: "Bitcoin" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("radio", { name: "Amber" })).toHaveAttribute("aria-checked", "true");
     const plain = page.waitForResponse((r) => r.url().endsWith("/api/settings/theme") && r.request().method() === "POST");
-    await page.getByRole("radio", { name: "Deska" }).click();
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
     await expect(page.locator("html")).not.toHaveAttribute("data-color-theme", /./);
     expect(await brand()).toBe(defaultBrand);
     await plain;
   } finally {
     await reset(page);
+    await context.close();
+  }
+});
+
+// The desktop app's Settings is its own window (D-09) with its own page: what
+// is picked there shows in the main window at once, not at the next launch.
+test("the appearance and the colour picked in one window show in the app's other windows at once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const other = await context.newPage();
+  try {
+    await other.goto("/my");
+    await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.goto("/settings/appearance");
+    await expect(page.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
+    // Retried as one step: either page may not have hydrated at the first click.
+    await expect(async () => {
+      await page.getByRole("radio", { name: "Deska", exact: true }).click();
+      await page.getByRole("radio", { name: "Amber" }).click();
+      await expect(other.locator("html")).toHaveAttribute("data-color-theme", "amber", { timeout: 1_500 });
+    }).toPass();
+    await expect(page.locator("html")).toHaveAttribute("data-color-theme", "amber");
+    const brand = (p: typeof page) => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand").trim());
+    expect(await brand(other)).toBe(await brand(page));
+
+    await page.getByRole("radio", { name: "Dark" }).click();
+    await expect(other.locator("html")).toHaveAttribute("data-theme", "dark");
+    await page.getByRole("radio", { name: "System" }).click();
+    await expect(other.locator("html")).not.toHaveAttribute("data-theme", /./);
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
+    await expect(other.locator("html")).not.toHaveAttribute("data-color-theme", /./);
+  } finally {
+    await reset(page);
+    await context.close();
+  }
+});
+
+// DESIGN-PASS-2 D-02: "Mac Accent" follows the accent colour of System Settings.
+// The desktop app reports the colour; the page derives its tokens, saves the
+// colour, and the server then draws the next page in it.
+test("Mac Accent draws the page in the system's accent, follows a change, and Deska puts the green back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    // The bridge's accent part only, as the desktop app's preload exposes it.
+    await page.addInitScript(() => {
+      const w = window as unknown as { deska: unknown; __accent?: (a: string | null) => void };
+      w.deska = {
+        accent: {
+          get: async () => "bf5af2ff",
+          onChange: (l: (a: string | null) => void) => {
+            w.__accent = l;
+            return () => {};
+          },
+        },
+      };
+    });
+    const inline = (name: string) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
+    await page.goto("/settings/appearance");
+    const mac = page.getByRole("radio", { name: "Mac Accent" });
+    await expect(mac).toBeVisible();
+    // The colour the app reported is saved, whichever theme is on.
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).macAccent).toBe("#bf5af2");
+    expect(await inline("--brand")).toBe("");
+
+    await expect(async () => {
+      await mac.click();
+      await expect(page.locator("html")).toHaveAttribute("data-color-theme", "mac", { timeout: 1_500 });
+    }).toPass();
+    expect(await inline("--brand")).toBe("light-dark(#bf5af2, #bf5af2)");
+    await expect(page.locator("[data-accent-note]")).toContainText("follows System Settings");
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).colorTheme).toBe("mac");
+
+    // The server draws the next page in it: no green first.
+    const html = await (await page.request.get("/settings/appearance")).text();
+    expect(html).toContain('data-mac-accent="#bf5af2"');
+    expect(html).toMatch(/--brand:\s*light-dark\(#bf5af2/);
+
+    // The accent changes in System Settings: the page follows at once and saves it.
+    await page.evaluate(() => (window as unknown as { __accent(a: string): void }).__accent("32d74bff"));
+    await expect.poll(() => inline("--brand")).toBe("light-dark(#32d74b, #32d74b)");
+    await expect.poll(async () => (await (await page.request.get("/api/settings/theme")).json()).macAccent).toBe("#32d74b");
+
+    // Deska green is still a choice, and takes the system colour off the page.
+    await page.getByRole("radio", { name: "Deska", exact: true }).click();
+    await expect(page.locator("html")).not.toHaveAttribute("data-color-theme", /./);
+    expect(await inline("--brand")).toBe("");
+  } finally {
     await context.close();
   }
 });

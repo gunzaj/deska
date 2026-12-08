@@ -1,13 +1,27 @@
-// UI pass §5: three durations and two easings, as tokens, and nothing in the
-// shared animation classes that is not one of them. The exit of a dialog, a
-// popover, a panel or the drawer lasts exactly one token, read off the page.
-import { readFileSync } from "node:fs";
+// UI pass §5 and DESIGN-PASS-2 §8: three durations and two curves, as tokens,
+// and nothing in the shared animation classes that is not one of them. What the
+// keyboard changes does not animate; reduced motion fades instead of freezing.
+// The exit of a dialog, a popover, a panel or the drawer lasts exactly one
+// token, read off the page.
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { keyMeansKeyboard, pointerMoved } from "@/components/app/input-modality";
+import { popoverOrigin } from "@/components/ui/popover";
 import { motionMs, parseDuration, restoreField, STILL_CSS, type Field } from "@/components/ui/presence";
+import { ROW_H } from "@/lib/density";
 
-const TOKENS = readFileSync(path.join(process.cwd(), "app/styles/tokens.css"), "utf8");
-const GLOBALS = readFileSync(path.join(process.cwd(), "app/globals.css"), "utf8");
+const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf8");
+const TOKENS = read("app/styles/tokens.css");
+const GLOBALS = read("app/globals.css");
+
+/** Every `.tsx` and `.ts` file under `dir`, as paths from the repository root. */
+function sources(dir: string): string[] {
+  return readdirSync(path.join(process.cwd(), dir), { withFileTypes: true }).flatMap((e) => {
+    const at = `${dir}/${e.name}`;
+    return e.isDirectory() ? sources(at) : /\.tsx?$/.test(e.name) ? [at] : [];
+  });
+}
 
 /** The declarations of every `selector { … }` rule in `css`, innermost block only. */
 function rules(css: string, selector: RegExp): string[] {
@@ -16,20 +30,27 @@ function rules(css: string, selector: RegExp): string[] {
 }
 
 describe("motion tokens", () => {
-  it("defines the three durations and two easings of §5", () => {
+  it("defines the three durations and the two curves", () => {
     const root = rules(TOKENS, /^:root$/).join("\n");
     expect(root).toMatch(/--dur-1:\s*100ms/);
     expect(root).toMatch(/--dur-2:\s*160ms/);
     expect(root).toMatch(/--dur-3:\s*240ms/);
-    expect(root).toMatch(/--ease-out:\s*cubic-bezier\(0\.2, 0, 0, 1\)/);
+    // One curve for what enters and leaves; the other only for movement within the screen.
+    expect(root).toMatch(/--ease-out:\s*cubic-bezier\(0\.23, 1, 0\.32, 1\)/);
     expect(root).toMatch(/--ease-in-out:\s*cubic-bezier\(0\.4, 0, 0\.2, 1\)/);
+    expect(root).toMatch(/--motion:\s*1;/);
   });
 
-  it("collapses the durations to zero under reduced motion, at the token layer", () => {
+  it("makes reduced motion gentler, not none, at the token layer", () => {
     const at = TOKENS.indexOf("@media (prefers-reduced-motion: reduce)");
     expect(at).toBeGreaterThan(-1);
     const block = TOKENS.slice(at, TOKENS.indexOf("@theme", at));
-    for (const t of ["--dur-1", "--dur-2", "--dur-3"]) expect(block).toMatch(new RegExp(`${t}:\\s*0ms`));
+    // Nothing travels, and every fade takes the shortest step. No duration is zero.
+    expect(block).toMatch(/--motion:\s*0;/);
+    expect(block).toMatch(/--dur-2:\s*100ms/);
+    expect(block).toMatch(/--dur-3:\s*100ms/);
+    expect(block).not.toMatch(/--dur-1/);
+    expect(block).not.toMatch(/:\s*0ms/);
   });
 
   it("makes a bare transition-* class fade on the tokens", () => {
@@ -37,14 +58,128 @@ describe("motion tokens", () => {
     expect(TOKENS).toMatch(/--default-transition-timing-function:\s*var\(--ease-out\)/);
   });
 
-  it("keeps literal durations and easings out of the enter, exit and toast classes", () => {
-    const names = ["pop", "slide", "fade", "pop-out", "slide-out", "fade-out", "toast-in", "toast-out"];
+  it("keeps literal durations and easings out of the shared animation classes", () => {
+    const names = ["pop", "slide", "fade", "pop-out", "slide-out", "fade-out", "toast-in", "toast-out", "row-collapse", "glide", "check-fill"];
     for (const name of names) {
       const [body] = rules(GLOBALS, new RegExp(`^\\.anim-${name}$`));
       expect(body, `.anim-${name}`).toBeDefined();
       expect(body, `.anim-${name}`).toMatch(/var\(--dur-[123]\) var\(--ease-(?:out|in-out)\)/);
       expect(body, `.anim-${name}`).not.toMatch(/\d+m?s\b|ease-in(?!-out)|\sease-out|cubic-bezier/);
     }
+  });
+
+  it("uses the one curve for everything that enters or leaves, and the other only for the glide", () => {
+    for (const name of ["pop", "slide", "fade", "pop-out", "slide-out", "fade-out", "toast-in", "toast-out", "row-collapse", "check-fill"]) {
+      const [body] = rules(GLOBALS, new RegExp(`^\\.anim-${name}$`));
+      expect(body, `.anim-${name}`).toMatch(/var\(--ease-out\)/);
+    }
+    expect(rules(GLOBALS, /^\.anim-glide$/)[0]).toMatch(/var\(--ease-in-out\)/);
+  });
+
+  it("multiplies every distance and scale of an entrance or exit by --motion", () => {
+    const bare = GLOBALS.replace(/\/\*[\s\S]*?\*\//g, "");
+    for (const name of ["pop", "slide", "pop-out", "slide-out", "toast-in", "toast-out", "glide", "celebrate"]) {
+      const at = bare.indexOf(`@keyframes deska-${name} {`);
+      expect(at, name).toBeGreaterThan(-1);
+      const frames = bare.slice(at, bare.indexOf("\n}\n", at));
+      const moves = [...frames.matchAll(/transform:\s*([^;]+);/g)].map((m) => m[1]!).filter((v) => v !== "none" && v !== "scale(1)");
+      expect(moves.length, name).toBeGreaterThan(0);
+      for (const v of moves) expect(v, `${name}: ${v}`).toContain("var(--motion)");
+    }
+    // A collapsing row keeps its height when nothing may move.
+    expect(bare).toMatch(/height:\s*calc\(var\(--row-from\) \* \(1 - var\(--motion\)\)\)/);
+  });
+
+  it("never turns animations off for reduced motion, so a spinner keeps turning", () => {
+    const bare = GLOBALS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const star = rules(bare, /^\*,\s*\*::before,\s*\*::after$/).join("\n");
+    expect(star).toMatch(/transition-property:\s*color, background-color/);
+    expect(star).not.toMatch(/animation/);
+    expect(star).not.toMatch(/transition:\s*none/);
+  });
+
+  it("fades nothing that the keyboard changed", () => {
+    const bare = GLOBALS.replace(/\/\*[\s\S]*?\*\//g, "");
+    const [body] = rules(bare, /^html\[data-input="keyboard"\] \.transition-colors,\s*\.transition-colors:is\(\[data-focused\], \[aria-selected="true"\], :focus-visible\)$/);
+    expect(body).toMatch(/transition-property:\s*none !important/);
+  });
+
+  it("has no completion pop left, and no overshoot on the check", () => {
+    expect(GLOBALS).not.toMatch(/deska-check-pop|anim-check-pop/);
+    const bits = read("components/tasks/bits.tsx");
+    expect(bits).not.toMatch(/setTimeout|matchMedia|CHECK_POP/);
+    // The task is completed on the click itself, before any animation.
+    expect(bits).toMatch(/collapseOnLeave\(row, fillCheck\);\s*onToggle\(\);/);
+  });
+
+  it("gives the row height and the skeleton delay one home", () => {
+    const root = rules(TOKENS, /^:root$/).join("\n");
+    expect(root).toMatch(new RegExp(`--row-h:\\s*${ROW_H}px`));
+    expect(root).toMatch(/--skeleton-delay:\s*200ms/);
+    expect(rules(GLOBALS, /^\.anim-skeleton$/)[0]).toMatch(/deska-late 0s linear var\(--skeleton-delay\) backwards/);
+    const skeleton = read("components/ui/skeleton.tsx");
+    expect(skeleton).toContain("h-[var(--row-h)]");
+    expect(skeleton).toContain("anim-skeleton");
+    expect(skeleton).not.toContain("animate-pulse");
+  });
+});
+
+describe("motion in the components", () => {
+  const files = sources("components");
+
+  it("asks the reduced-motion media query nowhere: the tokens own it", () => {
+    for (const f of files) expect(read(f), f).not.toMatch(/prefers-reduced-motion/);
+  });
+
+  it("has no literal duration or easing class left", () => {
+    for (const f of files) expect(read(f), f).not.toMatch(/\bduration-\d|\bduration-\[\d|\bease-(?:in|out|linear)\b(?!-)/);
+  });
+
+  it("does not grow a tab on hover or fade a tab switch", () => {
+    const tabs = read("components/app/tabs.tsx");
+    expect(tabs).not.toMatch(/transition-\[width\]|hover:w-/);
+    const tab = tabs.slice(tabs.indexOf('role="tab"'), tabs.indexOf('<Icon name={isPinned && !compact'));
+    expect(tab).not.toContain("transition-colors");
+  });
+
+  it("opens the palette, Quick Add and the shortcuts sheet with no animation", () => {
+    expect(read("components/app/palette.tsx")).toMatch(/<Dialog .*label="Command Palette".* instant>/);
+    expect(read("components/tasks/compose.tsx")).toMatch(/<Dialog .*label="New Task".* instant>/);
+    expect(read("components/app/shortcuts.tsx")).toMatch(/<Dialog .*label="Keyboard Shortcuts".* instant>/);
+  });
+
+  it("marks the focused row, so its highlight is never a fade", () => {
+    expect(read("components/explorer/layouts.tsx").match(/data-focused=\{focused \? "" : undefined\}/g)).toHaveLength(2);
+    expect(read("components/explorer/board.tsx")).toContain('data-focused={focused ? "" : undefined}');
+    expect(read("components/tasks/task-row.tsx")).toContain('data-focused={active ? "" : undefined}');
+  });
+
+  it("reads the toast's exit off the token", () => {
+    expect(read("components/ui/toast.tsx")).toContain('motionMs("--dur-2")');
+  });
+});
+
+describe("what was used last", () => {
+  it("takes any key but a bare modifier as the keyboard", () => {
+    for (const k of ["j", "k", "Enter", "Escape", "Tab", "ArrowDown", " "]) expect(keyMeansKeyboard(k), k).toBe(true);
+    for (const k of ["Shift", "Meta", "Control", "Alt", "CapsLock"]) expect(keyMeansKeyboard(k), k).toBe(false);
+  });
+
+  it("takes a move as the pointer only when the pointer itself moved", () => {
+    // The first one has nothing to compare with; the page scrolling under a still pointer sends the same place again.
+    expect(pointerMoved(null, { x: 10, y: 10 })).toBe(false);
+    expect(pointerMoved({ x: 10, y: 10 }, { x: 10, y: 10 })).toBe(false);
+    expect(pointerMoved({ x: 10, y: 10 }, { x: 11, y: 10 })).toBe(true);
+    expect(pointerMoved({ x: 10, y: 10 }, { x: 10, y: 9 })).toBe(true);
+  });
+});
+
+describe("where a popover grows from", () => {
+  it("is the corner that touches its trigger", () => {
+    expect(popoverOrigin(false, "start")).toBe("top left");
+    expect(popoverOrigin(false, "end")).toBe("top right");
+    expect(popoverOrigin(true, "start")).toBe("bottom left");
+    expect(popoverOrigin(true, "end")).toBe("bottom right");
   });
 });
 

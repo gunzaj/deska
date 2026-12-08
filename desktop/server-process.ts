@@ -12,7 +12,7 @@ import { serverEnv } from "./gh";
 const LAUNCH_COOKIE = "deska_launch"; // lib/desktop/guard.ts
 const LOOPBACK_API = /^http:\/\/127\.0\.0\.1:\d{2,5}$/; // lib/config.ts
 /** Sample data for tests and dev only (D5): the app itself fills its cache from GitHub. */
-const SAMPLE_SEEDS = ["demo", "fixtures", "alt", "alt-no-sprint"];
+const SAMPLE_SEEDS = ["demo", "fixtures", "alt", "alt-no-sprint", "stress"];
 
 export type Server = {
   origin: string;

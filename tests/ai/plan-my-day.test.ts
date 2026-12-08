@@ -1,4 +1,4 @@
-// SPEC §4.9, AI3: "Plan my day". The schema is built per request with enums
+// SPEC §4.9, AI3: "Plan My Day". The schema is built per request with enums
 // of the real candidate task IDs and issue numbers; untrusted titles go in <data>
 // blocks; a plan only becomes an edit when the user accepts an item. Pure: no
 // database.

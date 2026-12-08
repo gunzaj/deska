@@ -1,7 +1,7 @@
 // SPEC §4.11: what identifies a linked meeting, how a chip names it, and what
 // an AI input says about it. Pure; fictional meetings only.
 import { describe, expect, it } from "vitest";
-import { eventKey, meetingEnded, meetingForAi, meetingKey, meetingRefOf, meetingRefSchema, meetingWhen, pickableMeetings, sameCopy, uniqueMeetings } from "@/lib/calendar/meeting-link";
+import { eventKey, meetingEnded, meetingForAi, meetingDue, meetingKey, meetingRefOf, meetingRefSchema, meetingWhen, pickableMeetings, sameCopy, uniqueMeetings } from "@/lib/calendar/meeting-link";
 import type { CalendarEvent } from "@/lib/calendar/types";
 
 const ev = (over: Partial<CalendarEvent> = {}): CalendarEvent => ({
@@ -102,6 +102,14 @@ describe("how a meeting reads", () => {
     expect(meetingWhen({ start: "2026-12-10T08:00:00Z", allDay: true }, "America/Los_Angeles", now)).toBe("Thu 10 Dec · all day");
     expect(meetingWhen({ start: "2026-12-03T23:00:00Z", allDay: true }, "Europe/Prague", now)).toBe("Tomorrow · all day");
     expect(meetingWhen({ start: "2026-12-02T23:00:00Z", allDay: true }, "Europe/Prague", now)).toBe("Today · all day");
+  });
+
+  it("a task made for a meeting is due when the meeting starts, in the viewer's zone", () => {
+    expect(meetingDue({ start: "2026-12-04T09:00:00Z", allDay: false }, "Europe/Prague")).toEqual({ dueDate: "2026-12-04", dueTime: "10:00" });
+    // Late in the evening in UTC is already the next day in Tokyo.
+    expect(meetingDue({ start: "2026-12-04T16:30:00Z", allDay: false }, "Asia/Tokyo")).toEqual({ dueDate: "2026-12-05", dueTime: "01:30" });
+    // All day: the date alone, read where the viewer is.
+    expect(meetingDue({ start: "2026-12-09T23:00:00Z", allDay: true }, "Europe/Prague")).toEqual({ dueDate: "2026-12-10", dueTime: null });
   });
 
   it("is over once its end has passed", () => {

@@ -8,6 +8,7 @@ import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { GH_COMMANDS, type ConnectionStatus } from "@/lib/github/token-states";
 import { Icon } from "../icons";
+import { SettingsLink } from "../settings/settings-link";
 
 type ConnectionCtx = {
   status: ConnectionStatus | null;
@@ -44,7 +45,7 @@ export function ConnectionProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (refresh: boolean) => {
     last.current = Date.now();
     if (refresh) setChecking(true);
-    // "Check again" with the GitHub CLI source: main reads its token again first (SPEC §2.3).
+    // "Check Again" with the GitHub CLI source: main reads its token again first (SPEC §2.3).
     if (refresh && source.current === "gh") await window.deska?.github?.recheck().catch(() => null);
     const s = await fetchConnection(refresh);
     if (s) {
@@ -144,18 +145,18 @@ export function ConnectionBanner() {
       ) : status.source === "gh" ? (
         // The GitHub CLI's token isn't replaced here: the way out is another source.
         status.state === "gh-not-found" || status.state === "gh-logged-out" || status.state === "invalid" || status.state === "awaiting-approval" ? (
-          <Link href="/settings/github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+          <SettingsLink page="github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
             Paste a token instead
-          </Link>
+          </SettingsLink>
         ) : null
       ) : status.state === "invalid" || status.expiryWarning ? (
-        <Link href="/settings/github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
-          Replace token
-        </Link>
+        <SettingsLink page="github" className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active">
+          Replace Token
+        </SettingsLink>
       ) : null}
       {problem && status.state !== "missing" && (status.state !== "invalid" || status.source === "gh") && (
         <button type="button" disabled={checking} onClick={() => void recheck()} className="rounded-md px-2 py-0.5 font-medium hover:bg-hover active:bg-active disabled:opacity-60">
-          {checking ? "Checking…" : "Check again"}
+          {checking ? "Checking…" : "Check Again"}
         </button>
       )}
       <button type="button" aria-label="Dismiss" title="Dismiss" onClick={dismiss} className="rounded-md p-1 hover:bg-hover active:bg-active">

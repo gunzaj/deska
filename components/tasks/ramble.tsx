@@ -4,6 +4,7 @@
 // into tasks, review one editable row per task, then create them in one batch.
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
+import { problemText } from "@/lib/client/problem";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
@@ -55,7 +56,7 @@ function rowOf(task: RambleTaskSuggestion): Row {
 /** A failed parse keeps the transcript: one row the user can still create. */
 function fallbackRow(transcript: string): Row {
   const line = transcript.trim().split("\n")[0]?.trim() ?? "";
-  return { ...newRow(), title: line.slice(0, 256) || "New task" };
+  return { ...newRow(), title: line.slice(0, 256) || "New Task" };
 }
 
 export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -143,7 +144,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         }
       } catch (e) {
         if (s !== session.current) return;
-        setError(e instanceof Error ? e.message : String(e));
+        setError(problemText(e));
         setRows([fallbackRow(text)]);
         setPhase("review");
       }
@@ -178,7 +179,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       await parse(text);
     } catch (e) {
       if (s !== session.current) return;
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setPhase("ready");
     }
   }, [parse]);
@@ -229,7 +230,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
   usePoll(poll, { every: 800, enabled: phase === "parsing" && !!jobId });
 
   async function cancelParse() {
-    // Cancelling stops the job; the transcript stays for "Read transcript".
+    // Cancelling stops the job; the transcript stays for "Read Transcript".
     session.current += 1;
     if (jobId) await fetch(`/api/ai/jobs/${jobId}/cancel`, { method: "POST" }).catch(() => null);
     setJob(null);
@@ -322,7 +323,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       close();
     } catch (e) {
       if (s !== session.current) return;
-      setError(e instanceof Error ? e.message : String(e));
+      setError(problemText(e));
       setPhase("review");
     }
   }
@@ -364,7 +365,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
               Cancel
             </button>
             <button type="button" disabled={!transcript.trim()} onClick={() => void parse(transcript)} className={btn.outline} data-ramble-parse>
-              Read transcript
+              Read Transcript
             </button>
           </div>
         </div>
@@ -377,7 +378,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
             {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")} · up to two minutes
           </p>
           <button type="button" onClick={stopRecording} className={btn.primary} data-ramble-stop>
-            <Icon name="check" size={14} /> Stop and transcribe
+            <Icon name="check" size={14} /> Stop and Transcribe
           </button>
         </div>
       )}
@@ -422,7 +423,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
           </label>
           <div className="flex justify-end">
             <button type="button" disabled={!transcript.trim() || phase === "creating"} onClick={() => void parse(transcript)} className={btn.ghost} data-ramble-reparse>
-              <Icon name="refresh" size={13} /> Read again
+              <Icon name="refresh" size={13} /> Read Again
             </button>
           </div>
           <div className="max-h-[45vh] space-y-2 overflow-y-auto">
@@ -511,7 +512,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
               className={btn.ghost}
               data-ramble-add
             >
-              <Icon name="plus" size={13} /> Add task
+              <Icon name="plus" size={13} /> Add Task
             </button>
             <div className="flex gap-1.5">
               <button type="button" onClick={close} className={btn.ghost}>
