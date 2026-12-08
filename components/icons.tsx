@@ -81,6 +81,8 @@ export function Icon({ name, size = 16, className = "", ...rest }: { name: IconN
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
+      // Names the glyph for the stylesheet: a few icons answer the pointer (UI pass §5, "Icons that move").
+      data-icon={name}
       className={`shrink-0 ${className}`}
       {...rest}
     >

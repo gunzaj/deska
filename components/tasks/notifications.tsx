@@ -24,6 +24,8 @@ import { usePoll } from "@/lib/client/poll";
 type NotesCtx = {
   list: AppNotification[];
   unread: number;
+  /** How many polls have brought new unread entries since the page loaded: the bell rings when it goes up. */
+  rings: number;
   markRead: (ids: string[] | "all") => Promise<void>;
 };
 
@@ -140,6 +142,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const openNotification = useOpenNotification();
   const [list, setList] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [rings, setRings] = useState(0);
   const [prefs, setPrefsState] = useState<Prefs>({ tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null });
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   // The latest list and count, for the mark-read rollback.
@@ -168,6 +171,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       setList(body.list);
       setUnread(body.unread);
       if (fresh.length) {
+        setRings((r) => r + 1);
         // Someone assigned or completed something: refresh the task list too.
         if (fresh.some((n) => n.kind !== "reminder" && n.kind !== "watch_digest")) void reload();
         // The desktop app shows reminders natively from its main process (D12): a second banner from the page would double them.
@@ -262,7 +266,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (undo.defaultTeam !== undefined) cacheTeam(undo.defaultTeam);
   }, []);
 
-  const value = useMemo<NotesCtx>(() => ({ list, unread, markRead }), [list, unread, markRead]);
+  const value = useMemo<NotesCtx>(() => ({ list, unread, rings, markRead }), [list, unread, rings, markRead]);
   const tz = prefs.tz ?? browserTz();
   const prefsValue = useMemo<PrefsCtx>(() => ({ prefs, tz, setPrefs, loaded: prefsLoaded }), [prefs, tz, setPrefs, prefsLoaded]);
   return (
@@ -276,7 +280,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
 /** The bell, with the unread count and the notification list: before Back and Forward (tabs.tsx), and in the window tools on a narrow screen. */
 export function NotificationBell() {
-  const { list, unread, markRead } = useNotifications();
+  const { list, unread, rings, markRead } = useNotifications();
   const openNotification = useOpenNotification();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -290,7 +294,8 @@ export function NotificationBell() {
         title="Notifications"
         className="relative grid size-7 place-items-center rounded-md text-muted hover:bg-hover active:bg-active hover:text-fg"
       >
-        <Icon name="bell" size={15} />
+        {/* A new unread entry rings the bell once; the key restarts the ring for the next one. The first load rings nothing. */}
+        <Icon key={rings} name="bell" size={15} className={rings ? "anim-bell-ring" : undefined} />
         {unread > 0 && (
           <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[var(--prio-1)] px-1 text-d2xs font-semibold tabular-nums text-white">
             {unread > 99 ? "99+" : unread}
