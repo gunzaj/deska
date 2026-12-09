@@ -78,7 +78,7 @@ describe("motion tokens", () => {
 
   it("multiplies every distance and scale of an entrance or exit by --motion", () => {
     const bare = GLOBALS.replace(/\/\*[\s\S]*?\*\//g, "");
-    for (const name of ["pop", "slide", "pop-out", "slide-out", "toast-in", "toast-out", "glide", "celebrate"]) {
+    for (const name of ["pop", "slide", "pop-out", "slide-out", "toast-in", "toast-out", "glide", "celebrate", "bell-ring"]) {
       const at = bare.indexOf(`@keyframes deska-${name} {`);
       expect(at, name).toBeGreaterThan(-1);
       const frames = bare.slice(at, bare.indexOf("\n}\n", at));
@@ -121,6 +121,44 @@ describe("motion tokens", () => {
     expect(skeleton).toContain("h-[var(--row-h)]");
     expect(skeleton).toContain("anim-skeleton");
     expect(skeleton).not.toContain("animate-pulse");
+  });
+});
+
+describe("icons that move", () => {
+  const bare = GLOBALS.replace(/\/\*[\s\S]*?\*\//g, "");
+
+  it("names every icon for the stylesheet", () => {
+    expect(read("components/icons.tsx")).toMatch(/data-icon=\{name\}/);
+  });
+
+  it("turns the refresh arrow and the plus on a button's hover, on the tokens, and only as far as --motion allows", () => {
+    expect(rules(bare, /^button > svg:is\(\[data-icon="refresh"\], \[data-icon="plus"\]\)$/)[0]).toMatch(/transition:\s*transform var\(--dur-2\) var\(--ease-out\)/);
+    for (const icon of ["refresh", "plus"]) {
+      const [body] = rules(bare, new RegExp(`^button:hover:not\\(:disabled\\) > svg\\[data-icon="${icon}"\\]`));
+      expect(body, icon).toMatch(/transform:\s*rotate\(calc\(90deg \* var\(--motion\)\)\)/);
+    }
+    // A sync glyph that is spinning keeps its spin.
+    expect(bare).toMatch(/svg\[data-icon="refresh"\]:not\(\.animate-spin\)/);
+  });
+
+  it("flickers the AI bolt on hover with opacity only, so Reduce Motion keeps it", () => {
+    const [body] = rules(bare, /^button:hover:not\(:disabled\) > svg\[data-icon="zap"\]$/);
+    expect(body).toMatch(/animation:\s*deska-flicker var\(--dur-3\) var\(--ease-out\)/);
+    const at = bare.indexOf("@keyframes deska-flicker {");
+    const frames = bare.slice(at, bare.indexOf("\n}\n", at));
+    expect(frames).toMatch(/opacity/);
+    expect(frames).not.toMatch(/transform/);
+  });
+
+  it("rings the bell on a new unread entry, never on the first load, with a colour that Reduce Motion keeps", () => {
+    const [body] = rules(bare, /^\.anim-bell-ring$/);
+    expect(body).toMatch(/deska-bell-ring 600ms var\(--ease-in-out\)/);
+    expect(body).toMatch(/deska-bell-colour 600ms var\(--ease-out\)/);
+    const notes = read("components/tasks/notifications.tsx");
+    // Counted only when a poll after the first brings unread entries the page had not seen.
+    expect(notes).toMatch(/const fresh = seen\.current \? /);
+    expect(notes).toMatch(/if \(fresh\.length\) \{\s*setRings\(\(r\) => r \+ 1\);/);
+    expect(notes).toMatch(/<Icon key=\{rings\} name="bell" size=\{15\} className=\{rings \? "anim-bell-ring" : undefined\} \/>/);
   });
 });
 

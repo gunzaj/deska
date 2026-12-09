@@ -220,6 +220,73 @@ html[data-input="keyboard"] .transition-colors,
   animation: deska-glide var(--dur-2) var(--ease-in-out);
 }
 
+/* Icons that move (UI pass §5). A few glyphs answer the pointer: the refresh
+   arrow and the plus turn a little on a button's hover, and the AI bolt flickers.
+   They turn inside their own box, so nothing around them moves; under Reduce
+   Motion nothing turns and the bolt still flickers. A spinning sync glyph keeps
+   its spin. Icon names come from `data-icon` (components/icons.tsx). */
+button > svg:is([data-icon="refresh"], [data-icon="plus"]) {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+button:hover:not(:disabled) > svg[data-icon="refresh"]:not(.animate-spin) {
+  transform: rotate(calc(90deg * var(--motion)));
+}
+button:hover:not(:disabled) > svg[data-icon="plus"] {
+  transform: rotate(calc(90deg * var(--motion)));
+}
+@keyframes deska-flicker {
+  30% {
+    opacity: 0.35;
+  }
+  55% {
+    opacity: 1;
+  }
+  75% {
+    opacity: 0.6;
+  }
+}
+button:hover:not(:disabled) > svg[data-icon="zap"] {
+  color: var(--brand-text);
+  animation: deska-flicker var(--dur-3) var(--ease-out);
+}
+
+/* The bell rings once when a poll brings a new unread entry (never on the first
+   load). It swings from its top; under Reduce Motion it only takes the brand
+   colour for the same time, so the arrival is still seen. */
+@keyframes deska-bell-ring {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: rotate(calc(14deg * var(--motion)));
+  }
+  30% {
+    transform: rotate(calc(-12deg * var(--motion)));
+  }
+  45% {
+    transform: rotate(calc(8deg * var(--motion)));
+  }
+  60% {
+    transform: rotate(calc(-4deg * var(--motion)));
+  }
+  75% {
+    transform: rotate(calc(2deg * var(--motion)));
+  }
+}
+@keyframes deska-bell-colour {
+  10%,
+  70% {
+    color: var(--brand-text);
+  }
+}
+.anim-bell-ring {
+  transform-origin: 50% 10%;
+  animation:
+    deska-bell-ring 600ms var(--ease-in-out),
+    deska-bell-colour 600ms var(--ease-out);
+}
+
 /* Settings search: the row a result pointed at keeps a brand outline briefly,
    so the eye finds it without the page having to scroll to the top. */
 @keyframes deska-setting-flash {
