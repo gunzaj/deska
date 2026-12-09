@@ -40,6 +40,7 @@ function PageLoading() {
 const lazyPage = <P extends object>(load: () => Promise<ComponentType<P>>) => dynamic(load, { loading: PageLoading });
 const General = lazyPage(() => import("../tasks/general-settings").then((m) => m.GeneralSettings));
 const Appearance = lazyPage(() => import("./appearance-settings").then((m) => m.AppearanceSettings));
+const Notifications = lazyPage(() => import("./notification-settings").then((m) => m.NotificationSettings));
 const Github = lazyPage(() => import("../github/settings").then((m) => m.GithubSettings));
 const Writes = lazyPage(() => import("../github/writes-settings").then((m) => m.WritesSettings));
 const Close = lazyPage(() => import("../github/close-settings").then((m) => m.CloseSettings));
@@ -55,6 +56,8 @@ function PageBody({ id }: { id: SettingsPageId }) {
       return <General />;
     case "appearance":
       return <Appearance />;
+    case "notifications":
+      return <Notifications />;
     case "github":
       // Signing in, writing back, and what a close sets: all three are about the GitHub account.
       return (

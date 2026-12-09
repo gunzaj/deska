@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // The Postgres task store: one row per task, with its links, reminders,
 // placements, labels, comments, completions, notifications and preferences in
 // their own tables. All of it belongs to this install (§4.6).
-import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   notifications as notificationsTable,
@@ -19,8 +19,8 @@ import {
   tasks as tasksTable,
   userPrefs,
 } from "@/db/schema";
-import type { AppNotification, Prefs, Priority, Reminder, TaskComment, TaskLink, TaskMeeting } from "./model";
-import { COMPLETED_LIMIT, DEFAULT_PREFS, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import type { AppNotification, NotificationTopic, Prefs, Priority, Reminder, TaskComment, TaskLink, TaskMeeting } from "./model";
+import { COMPLETED_LIMIT, DEFAULT_PREFS, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 /**
  * The transaction `locked()` opened, if this call runs inside one (S9), else
@@ -598,7 +598,7 @@ export class PostgresTaskRepo implements TaskRepo {
   async addNotification(n: NewNotification) {
     const rows = await conn()
       .insert(notificationsTable)
-      .values({ login: n.login, kind: n.kind, taskId: n.taskId, title: n.title, dedupeKey: n.dedupeKey })
+      .values({ login: n.login, kind: n.kind, taskId: n.taskId, title: n.title, dedupeKey: n.dedupeKey, topic: topicOf(n), occurrence: n.occurrence ?? null, readAt: n.read ? new Date() : null })
       .onConflictDoNothing({ target: notificationsTable.dedupeKey })
       .returning({ id: notificationsTable.id });
     return rows.length > 0;
@@ -607,10 +607,31 @@ export class PostgresTaskRepo implements TaskRepo {
     const rows = await conn().select({ at: notificationsTable.createdAt }).from(notificationsTable).where(eq(notificationsTable.dedupeKey, dedupeKey)).limit(1);
     return rows[0] ? rows[0].at.toISOString() : null;
   }
-  async notifications(login: string, limit: number) {
+  async notifications(login: string, limit: number, muted: readonly NotificationTopic[] = []) {
     const db = conn();
     // A deleted task's notifications drop out. A digest has no task, so the joined row is null: it stays.
-    const mine = and(eq(notificationsTable.login, login), isNull(tasksTable.deletedAt));
+    const mine = and(
+      eq(notificationsTable.login, login),
+      isNull(tasksTable.deletedAt),
+      // A reminder for a task, or an occurrence, that is done drops out too.
+      or(
+        ne(notificationsTable.kind, "reminder"),
+        and(
+          isNull(tasksTable.completedAt),
+          or(
+            isNull(notificationsTable.occurrence),
+            notExists(
+              db
+                .select({ one: sql`1` })
+                .from(taskCompletions)
+                .where(and(eq(taskCompletions.taskId, notificationsTable.taskId), eq(taskCompletions.dueDate, notificationsTable.occurrence))),
+            ),
+          ),
+        ),
+      ),
+      // And whatever Settings → Notifications turned off.
+      muted.length ? or(isNull(notificationsTable.topic), notInArray(notificationsTable.topic, [...muted])) : undefined,
+    );
     const [rows, unread] = await Promise.all([
       db
         .select({ n: notificationsTable })
@@ -648,7 +669,9 @@ export class PostgresTaskRepo implements TaskRepo {
   async prefs(login: string) {
     const rows = await conn().select().from(userPrefs).where(eq(userPrefs.login, login)).limit(1);
     const r = rows[0];
-    return r ? { tz: r.tz, browserNotifications: r.browserNotifications, sidebar: r.sidebar ?? null, defaultTeam: r.defaultTeam ?? null, startPage: r.startPage ?? null, home: r.home ?? null } : { ...DEFAULT_PREFS };
+    return r
+      ? { tz: r.tz, browserNotifications: r.browserNotifications, sidebar: r.sidebar ?? null, defaultTeam: r.defaultTeam ?? null, startPage: r.startPage ?? null, home: r.home ?? null, notify: r.notify ?? null }
+      : { ...DEFAULT_PREFS };
   }
   async setPrefs(login: string, p: Partial<Prefs>) {
     const next = { ...(await this.prefs(login)), ...p };

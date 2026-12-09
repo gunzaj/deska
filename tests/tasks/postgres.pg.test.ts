@@ -228,10 +228,36 @@ describe("PostgresTaskRepo", () => {
     expect(after.list.map((n) => n.kind)).toEqual(["watch_digest"]);
   });
 
+  it("hides a reminder once its task or its occurrence is completed, and muted topics", async () => {
+    const once = row({ creator: "dn", dueDate: "2026-12-09" });
+    const daily = row({ creator: "dn", dueDate: "2026-12-09" });
+    await repo.insert(once);
+    await repo.insert(daily);
+    await repo.addNotification({ login: "dn", kind: "reminder", taskId: once.id, title: "once", dedupeKey: `o-${once.id}`, occurrence: "2026-12-09" });
+    await repo.addNotification({ login: "dn", kind: "reminder", taskId: daily.id, title: "daily", dedupeKey: `d-${daily.id}`, occurrence: "2026-12-09", topic: "issue_task" });
+    await repo.addNotification({ login: "dn", kind: "watch_digest", taskId: null, title: "digest", dedupeKey: `w-${daily.id}` });
+    expect((await repo.notifications("dn", 10)).unread).toBe(3);
+
+    await repo.update(once.id, { completedAt: new Date().toISOString() });
+    // An occurrence of a recurring task: the completion row for that date.
+    await repo.addCompletion(daily.id, "dn", "2026-12-09");
+    const after = await repo.notifications("dn", 10);
+    expect(after.list.map((n) => n.title)).toEqual(["digest"]);
+    expect(after.unread).toBe(1);
+    // A later occurrence of the same task shows.
+    await repo.addNotification({ login: "dn", kind: "reminder", taskId: daily.id, title: "daily again", dedupeKey: `d2-${daily.id}`, occurrence: "2026-12-10", topic: "issue_task" });
+    expect((await repo.notifications("dn", 10)).list.map((n) => n.title)).toEqual(["daily again", "digest"]);
+    expect((await repo.notifications("dn", 10, ["issue_task", "watch"])).list).toEqual([]);
+    expect((await repo.notifications("dn", 10, ["task"])).unread).toBe(2);
+    // A muted topic's reminder is made already read.
+    await repo.addNotification({ login: "dn", kind: "reminder", taskId: daily.id, title: "quiet", dedupeKey: `q-${daily.id}`, occurrence: "2026-12-11", read: true });
+    expect((await repo.notifications("dn", 10)).list.find((n) => n.title === "quiet")?.readAt).toBeTruthy();
+  });
+
   it("stores prefs per login", async () => {
-    expect(await repo.prefs("pp")).toEqual({ tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null });
+    expect(await repo.prefs("pp")).toEqual({ tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null, notify: null });
     await repo.setPrefs("pp", { tz: "Europe/Prague" });
-    expect(await repo.setPrefs("pp", { browserNotifications: true })).toEqual({ tz: "Europe/Prague", browserNotifications: true, sidebar: null, defaultTeam: null, startPage: null, home: null });
+    expect(await repo.setPrefs("pp", { browserNotifications: true })).toEqual({ tz: "Europe/Prague", browserNotifications: true, sidebar: null, defaultTeam: null, startPage: null, home: null, notify: null });
     const sidebar = { order: ["views" as const, "tasks" as const], hidden: ["labels" as const] };
     await repo.setPrefs("pp", { sidebar });
     expect((await repo.prefs("pp")).sidebar).toEqual(sidebar);
@@ -247,7 +273,7 @@ describe("PostgresTaskRepo", () => {
     // Another setting leaves them alone; null puts the defaults back.
     await repo.setPrefs("hp", { tz: "UTC" });
     expect(await repo.prefs("hp")).toMatchObject({ startPage: "today", home, tz: "UTC" });
-    expect(await repo.setPrefs("hp", { startPage: null, home: null })).toMatchObject({ startPage: null, home: null });
+    expect(await repo.setPrefs("hp", { startPage: null, home: null })).toMatchObject({ startPage: null, home: null, notify: null });
   });
 
   it("stores comments in order and soft-deletes them", async () => {

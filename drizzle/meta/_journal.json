@@ -92,6 +92,13 @@
       "when": 1796289626294,
       "tag": "0012_c_meeting_links",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796802922018,
+      "tag": "0013_notify_settings",
+      "breakpoints": true
     }
   ]
 }

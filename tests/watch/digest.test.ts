@@ -74,6 +74,21 @@ describe("watch digest (F6)", () => {
     expect((await notificationsFor(VIEW_LOGIN, new Date("2026-10-25T14:30:00Z"))).list.filter((n) => n.kind === "watch_digest")).toHaveLength(1);
   });
 
+  it("leaves out the watched kinds Settings → Notifications turned off", async () => {
+    await addWatch(LOGIN, "issue", issueNode, new Date("2026-10-27T08:00:00Z"));
+    await change(new Date("2026-10-27T09:00:00Z"));
+    await setPrefs(LOGIN, { notify: { tasks: true, issueTasks: true, watchedIssues: false, watchedViews: true } });
+    try {
+      expect(await fireWatchDigest(LOGIN, new Date("2026-10-27T12:00:00Z"))).toBe(false);
+      // Turned back on: counted at once, not after the digest's pause.
+      await setPrefs(LOGIN, { notify: null });
+      const digests = (await notificationsFor(LOGIN, new Date("2026-10-27T12:01:00Z"))).list.filter((n) => n.kind === "watch_digest");
+      expect(digests.map((n) => n.title)).toContain("1 watched item changed");
+    } finally {
+      await setPrefs(LOGIN, { notify: null });
+    }
+  });
+
   it("is not made for someone else's watches", async () => {
     await addWatch(LOGIN, "issue", issueNode, new Date("2026-10-13T08:00:00Z"));
     await change(new Date("2026-10-13T09:00:00Z"));

@@ -11,6 +11,7 @@ import type { ReminderItem, TodaySummary, TrayTask } from "../../desktop/bridge"
 import { LOCAL_OWNER } from "../local-owner";
 import { readSyncState } from "../sync/runtime";
 import { localToday } from "../tasks/dates";
+import { mutedTopics } from "../tasks/model";
 import { fireReminders } from "../tasks/notify";
 import { taskRepo } from "../tasks/repo";
 import { listTasks } from "../tasks/service";
@@ -52,7 +53,8 @@ async function zone(): Promise<string> {
  */
 export async function reminderTick(state: ReminderState, now = new Date(), tz?: string): Promise<{ items: ReminderItem[]; badge: number | null }> {
   await fireReminders(now, LOCAL_OWNER);
-  const { list } = await taskRepo().notifications(LOCAL_OWNER, 50);
+  // What Settings → Notifications turned off raises no banner either.
+  const { list } = await taskRepo().notifications(LOCAL_OWNER, 50, mutedTopics((await taskRepo().prefs(LOCAL_OWNER)).notify));
   const items: ReminderItem[] = [];
   for (const n of list) {
     if (n.kind !== "reminder" || !n.taskId || n.readAt || state.delivered.has(n.id)) continue;
