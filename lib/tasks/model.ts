@@ -342,6 +342,36 @@ export function moveHomePanel<T extends { id: HomePanel }>(rows: T[], from: Home
   return next;
 }
 
+/**
+ * What a person wants to be told about (Settings → Notifications). Reminders
+ * split by whether the task is linked to a GitHub issue; the watchlist digest
+ * by what is watched. Off means no bell entry and no banner.
+ */
+export const NOTIFY_KEYS = ["tasks", "issueTasks", "watchedIssues", "watchedViews"] as const;
+export type NotifyKey = (typeof NOTIFY_KEYS)[number];
+export type NotifySettings = Record<NotifyKey, boolean>;
+export const DEFAULT_NOTIFY: NotifySettings = { tasks: true, issueTasks: true, watchedIssues: true, watchedViews: true };
+const notifySchema = z.object({ tasks: z.boolean(), issueTasks: z.boolean(), watchedIssues: z.boolean(), watchedViews: z.boolean() }).strict();
+
+/** The saved setting, with anything unset (or never saved) on. */
+export const notifySettings = (n: Partial<NotifySettings> | null | undefined): NotifySettings => ({ ...DEFAULT_NOTIFY, ...n });
+
+/**
+ * The group a notification belongs to, kept on its row: a reminder for a task
+ * of your own, one for a task linked to a GitHub issue, or the watchlist digest.
+ */
+export type NotificationTopic = "task" | "issue_task" | "watch";
+
+/** The topics the settings turn off: their notifications neither show in the bell nor raise a banner. */
+export function mutedTopics(n: Partial<NotifySettings> | null | undefined): NotificationTopic[] {
+  const s = notifySettings(n);
+  const out: NotificationTopic[] = [];
+  if (!s.tasks) out.push("task");
+  if (!s.issueTasks) out.push("issue_task");
+  if (!s.watchedIssues && !s.watchedViews) out.push("watch");
+  return out;
+}
+
 export const prefsSchema = z
   .object({
     tz: tz.nullable(),
@@ -350,10 +380,20 @@ export const prefsSchema = z
     defaultTeam: z.string().min(1).max(100).nullable(),
     startPage: z.enum(START_PAGES).nullable(),
     home: homeSchema.nullable(),
+    notify: notifySchema.nullable(),
   })
   .partial()
   .strict();
-export type Prefs = { tz: string | null; browserNotifications: boolean; sidebar: SidebarLayout | null; defaultTeam: string | null; startPage: StartPage | null; home: HomeLayout | null };
+export type Prefs = {
+  tz: string | null;
+  browserNotifications: boolean;
+  sidebar: SidebarLayout | null;
+  defaultTeam: string | null;
+  startPage: StartPage | null;
+  home: HomeLayout | null;
+  /** Which notifications to get; null = all of them. */
+  notify: NotifySettings | null;
+};
 
 /** Only reminders and the watchlist digest make notifications (§4.6). */
 export type NotificationKind = "reminder" | "watch_digest";

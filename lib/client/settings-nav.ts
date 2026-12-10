@@ -4,10 +4,10 @@
 // a search result can open the page and point at the thing it found.
 // Everything here is plain data, so it is testable without React.
 
-export type SettingsPageId = "general" | "appearance" | "github" | "project" | "calendar" | "ai" | "desktop" | "data";
+export type SettingsPageId = "general" | "appearance" | "notifications" | "github" | "project" | "calendar" | "ai" | "desktop" | "data";
 
 /** The icons a settings page may use (a subset of `IconName`, kept here to stay free of JSX). */
-export type SettingsPageIcon = "sliders" | "sun" | "git" | "layers" | "calendar" | "zap" | "monitor" | "box";
+export type SettingsPageIcon = "sliders" | "sun" | "bell" | "git" | "layers" | "calendar" | "zap" | "monitor" | "box";
 
 export type SettingsPage = {
   id: SettingsPageId;
@@ -45,6 +45,7 @@ const GENERAL: SettingsPage = {
 export const SETTINGS_PAGES: SettingsPage[] = [
   GENERAL,
   { id: "appearance", label: "Appearance", path: "/settings/appearance", icon: "sun", keywords: "theme dark light mode colour color accent team default scope" },
+  { id: "notifications", label: "Notifications", path: "/settings/notifications", icon: "bell", keywords: "reminders bell alerts watching watched digest mute personal tasks github issues views" },
   { id: "github", label: "GitHub", path: "/settings/github", icon: "git", keywords: "token sign in login cli writes closing disconnect connection repository" },
   { id: "project", label: "Project and fields", path: "/settings/project", icon: "layers", keywords: "repository project fields mapping status priority sprint dimension reload" },
   { id: "calendar", label: "Calendar", path: "/settings/calendar", icon: "calendar", keywords: "meetings events week working hours declined connect macos" },
@@ -66,6 +67,12 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "appearance-mode", page: "appearance", label: "Appearance", description: "System follows the Mac's light or dark setting.", keywords: "theme dark light mode night" },
   { id: "appearance-accent", page: "appearance", label: "Accent colour", description: "The colour of links, the New button and selection. Mac Accent follows System Settings.", keywords: "theme color green blue brand tint mac system" },
   { id: "default-scope", page: "appearance", label: "My default", description: "Lists, triage, the backlog and Insights start filtered to this value.", keywords: "team dimension filter scope" },
+
+  // Notifications
+  { id: "notify-tasks", page: "notifications", label: "Reminders for your own tasks", description: "Reminders for tasks that are not linked to a GitHub issue.", keywords: "personal private reminder due alert mute" },
+  { id: "notify-issue-tasks", page: "notifications", label: "Reminders for tasks linked to GitHub issues", description: "Reminders for tasks that link a GitHub issue.", keywords: "issue ticket reminder due alert mute" },
+  { id: "notify-watched-issues", page: "notifications", label: "Watched issues", description: "The daily digest counts changes on issues you watch.", keywords: "watching watchlist digest tickets changes" },
+  { id: "notify-watched-views", page: "notifications", label: "Watched views", description: "The daily digest counts changes in views you watch.", keywords: "watching watchlist digest saved views changes" },
 
   // GitHub
   { id: "github-signin", page: "github", label: "Sign-in source", description: "The token Deska uses, who owns it and what it can do.", keywords: "account auth owner scopes expiry connection" },

@@ -1,8 +1,8 @@
 // The in-memory task store: demo fixtures, tests, and any run with no database
 // directory. It follows the same contract as the Postgres store (SPEC §12).
 import { meetingKey } from "../calendar/meeting-link";
-import type { AppNotification, Prefs, TaskComment, TaskMeeting } from "./model";
-import { DEFAULT_PREFS, capCompleted, copy, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import type { AppNotification, NotificationTopic, Prefs, TaskComment, TaskMeeting } from "./model";
+import { DEFAULT_PREFS, capCompleted, copy, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 export class MemoryTaskRepo implements TaskRepo {
   map = new Map<string, StoredTask>();
@@ -13,7 +13,7 @@ export class MemoryTaskRepo implements TaskRepo {
   labelLinkSet = new Set<string>(); // `${taskId}|${labelId}`
   completions: { taskId: string; login: string; dueDate: string | null; at: string }[] = [];
   commentList: (TaskComment & { deleted: boolean; deletedAt?: string })[] = [];
-  notes: (AppNotification & { login: string; dedupeKey: string })[] = [];
+  notes: (AppNotification & { login: string; dedupeKey: string; topic: NotificationTopic | null; occurrence: string | null })[] = [];
   prefMap = new Map<string, Prefs>();
 
   async dueCount(login: string, today: string) {
@@ -260,19 +260,28 @@ export class MemoryTaskRepo implements TaskRepo {
   }
   async addNotification(n: NewNotification) {
     if (this.notes.some((x) => x.dedupeKey === n.dedupeKey)) return false;
-    this.notes.push({ ...n, id: crypto.randomUUID(), createdAt: new Date().toISOString(), readAt: null });
+    const { read, ...rest } = n;
+    const createdAt = new Date().toISOString();
+    this.notes.push({ ...rest, topic: topicOf(n), occurrence: n.occurrence ?? null, id: crypto.randomUUID(), createdAt, readAt: read ? createdAt : null });
     return true;
   }
   async notificationAt(dedupeKey: string) {
     return this.notes.find((x) => x.dedupeKey === dedupeKey)?.createdAt ?? null;
   }
-  async notifications(login: string, limit: number) {
-    // Only notifications for tasks that still exist (a deleted task's drop out).
-    const mine = this.notes
-      .filter((n) => n.login === login && (n.taskId === null || (this.map.get(n.taskId) != null && !this.map.get(n.taskId)!.deletedAt)))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  async notifications(login: string, limit: number, muted: readonly NotificationTopic[] = []) {
+    const shown = (n: (typeof this.notes)[number]) => {
+      if (n.topic && muted.includes(n.topic)) return false;
+      if (n.taskId === null) return true;
+      // A deleted task's notifications drop out.
+      const t = this.map.get(n.taskId);
+      if (!t || t.deletedAt) return false;
+      // So does a reminder for a task, or an occurrence, that is done.
+      if (n.kind !== "reminder") return true;
+      return !t.completedAt && !(n.occurrence && this.completions.some((c) => c.taskId === n.taskId && c.dueDate === n.occurrence));
+    };
+    const mine = this.notes.filter((n) => n.login === login && shown(n)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
-      list: mine.slice(0, limit).map(({ login: _l, dedupeKey: _d, ...n }) => n),
+      list: mine.slice(0, limit).map(({ login: _l, dedupeKey: _d, topic: _t, occurrence: _o, ...n }) => n),
       unread: mine.filter((n) => !n.readAt).length,
     };
   }

@@ -1,7 +1,7 @@
 // The task store's contract: the types it moves, the interface the service
 // uses, and the few rules both stores share. Two implementations follow it, the
 // in-memory store and the Postgres one.
-import type { AppNotification, Prefs, TaskComment, TaskCore, TaskLabel, TaskMeeting, TaskProject, TaskSection } from "./model";
+import type { AppNotification, NotificationTopic, Prefs, TaskComment, TaskCore, TaskLabel, TaskMeeting, TaskProject, TaskSection } from "./model";
 
 export type StoredTask = TaskCore & { deletedAt: string | null };
 /** The occurrence a link names: the event and, for a repeating meeting, the occurrence's original date. */
@@ -17,7 +17,19 @@ export type StoredCompletion = { taskId: string; dueDate: string | null; at: str
 
 /** Most hits a task search returns. */
 export const SEARCH_LIMIT = 20;
-export type NewNotification = Omit<AppNotification, "id" | "createdAt" | "readAt"> & { login: string; dedupeKey: string };
+export type NewNotification = Omit<AppNotification, "id" | "createdAt" | "readAt"> & {
+  login: string;
+  dedupeKey: string;
+  /** Its group in Settings → Notifications; unset: "watch" for a digest, "task" for a reminder. */
+  topic?: NotificationTopic;
+  /** A reminder's occurrence (the task's due date when it fired): completing that occurrence hides it. */
+  occurrence?: string | null;
+  /** Made already read: its topic is turned off, so it only holds the dedupe key. */
+  read?: boolean;
+};
+
+/** A notification's topic when the caller named none. */
+export const topicOf = (n: NewNotification): NotificationTopic => n.topic ?? (n.kind === "watch_digest" ? "watch" : "task");
 
 /** Completed tasks returned per list call; older ones stay in the DB. */
 export const COMPLETED_LIMIT = 200;
@@ -134,14 +146,18 @@ export interface TaskRepo {
   addNotification(n: NewNotification): Promise<boolean>;
   /** When the notification with this dedupe key was created, or null. */
   notificationAt(dedupeKey: string): Promise<string | null>;
-  notifications(login: string, limit: number): Promise<{ list: AppNotification[]; unread: number }>;
+  /**
+   * The newest notifications and the unread count. Left out: those of a deleted
+   * task, a reminder whose task or occurrence was completed, and any in `muted`.
+   */
+  notifications(login: string, limit: number, muted?: readonly NotificationTopic[]): Promise<{ list: AppNotification[]; unread: number }>;
   markRead(login: string, ids: string[] | "all"): Promise<void>;
 
   prefs(login: string): Promise<Prefs>;
   setPrefs(login: string, p: Partial<Prefs>): Promise<Prefs>;
 }
 
-export const DEFAULT_PREFS: Prefs = { tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null };
+export const DEFAULT_PREFS: Prefs = { tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null, notify: null };
 
 export function capCompleted<T extends { completedAt: string | null }>(list: T[]): T[] {
   const open = list.filter((t) => !t.completedAt);

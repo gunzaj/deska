@@ -8,6 +8,7 @@ import { localTime, localToday } from "@/lib/tasks/dates";
 import type { AppNotification, Prefs, SidebarLayout } from "@/lib/tasks/model";
 import { Icon, type IconName } from "../icons";
 import { btn, Popover } from "../ui/popover";
+import { SettingsLink } from "../settings/settings-link";
 import { openTask } from "./open-task";
 import { useTasks } from "./store";
 import { isUnauthorized } from "@/lib/client/session";
@@ -138,12 +139,12 @@ function cacheSidebar(layout: SidebarLayout | null) {
 }
 
 export function NotificationsProvider({ children }: { children: ReactNode }) {
-  const { reload } = useTasks();
+  const { reload, tasks } = useTasks();
   const openNotification = useOpenNotification();
   const [list, setList] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
   const [rings, setRings] = useState(0);
-  const [prefs, setPrefsState] = useState<Prefs>({ tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null });
+  const [prefs, setPrefsState] = useState<Prefs>({ tz: null, browserNotifications: false, sidebar: null, defaultTeam: null, startPage: null, home: null, notify: null });
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   // The latest list and count, for the mark-read rollback.
   const listRef = useRef(list);
@@ -229,6 +230,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // Visibility and focus fire together when a tab returns: one poll, not two.
   usePoll(poll, { every: POLL_MS });
+
+  // Completing a task (or an occurrence, which moves its date) takes its
+  // reminders out of the bell: ask again now rather than at the next poll.
+  const doneKey = useMemo(() => tasks.map((t) => `${t.id}:${t.completedAt ? "x" : (t.dueDate ?? "")}`).join(","), [tasks]);
+  const lastDoneKey = useRef(doneKey);
+  useEffect(() => {
+    if (lastDoneKey.current === doneKey) return;
+    lastDoneKey.current = doneKey;
+    if (seen.current) void poll();
+  }, [doneKey, poll]);
 
   const markRead = useCallback(async (ids: string[] | "all") => {
     pollSeq.current++;
@@ -335,14 +346,14 @@ export function NotificationBell() {
             </button>
           ))}
         </div>
-        <NotificationSettings />
+        <NotificationSettings onOpenSettings={() => setOpen(false)} />
       </Popover>
     </>
   );
 }
 
-/** Browser notifications, at the bottom of the bell popover. */
-function NotificationSettings() {
+/** Browser notifications and the way to Settings → Notifications, at the bottom of the bell popover. */
+function NotificationSettings({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { prefs, setPrefs } = usePrefs();
   const permission = typeof Notification === "undefined" ? "unsupported" : Notification.permission;
   // Read after mount: the server render has no window.deska.
@@ -356,6 +367,9 @@ function NotificationSettings() {
   };
   return (
     <div className="space-y-2 border-t border-line px-3 py-2.5 text-dsm">
+      <SettingsLink page="notifications" onClick={onOpenSettings} className="text-dxs text-brand-text hover:underline">
+        Choose which notifications you get
+      </SettingsLink>
       {desktop ? (
         <p className="text-dxs text-faint">Reminders also appear as macOS notifications. Turn them off in Settings → Desktop.</p>
       ) : (

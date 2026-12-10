@@ -1,7 +1,7 @@
 // Full v1 schema from SPEC §7. Key rule: everything references issues.id
 // (internal uuid), never GitHub node IDs or numbers directly.
 import { sql } from "drizzle-orm";
-import type { HomeLayout, ProjectSource, SidebarLayout, StartPage } from "../lib/tasks/model";
+import type { HomeLayout, NotificationTopic, NotifySettings, ProjectSource, SidebarLayout, StartPage } from "../lib/tasks/model";
 import {
   type AnyPgColumn,
   boolean,
@@ -528,6 +528,10 @@ export const notifications = pgTable(
     dedupeKey: text("dedupe_key").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /** task | issue_task | watch: its group in Settings → Notifications. Null on rows made before the setting. */
+    topic: text("topic").$type<NotificationTopic>(),
+    /** A reminder's occurrence: the task's due date when it fired. Completing that occurrence hides it. */
+    occurrence: date("occurrence", { mode: "string" }),
   },
   (t) => [uniqueIndex("notifications_dedupe_uniq").on(t.dedupeKey), index("notifications_login_idx").on(t.login, t.readAt, t.createdAt)],
 );
@@ -545,6 +549,8 @@ export const userPrefs = pgTable("user_prefs", {
   startPage: text("start_page").$type<StartPage>(),
   /** Home's panel order and hidden panels (HOME-SPEC §5); null = default. */
   home: jsonb("home").$type<HomeLayout>(),
+  /** Which notifications to get (Settings → Notifications); null = all. */
+  notify: jsonb("notify").$type<NotifySettings>(),
 });
 
 // Comments on a task (SPEC §12.7). Deska-only; visibility follows the task.
