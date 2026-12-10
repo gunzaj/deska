@@ -30,3 +30,18 @@ export function withViewerToday(wire: WireData, today: string): WireData {
   if (wire.meta.today === today) return wire;
   return { ...wire, meta: { ...wire.meta, today, ...releasesOn(wire.meta.releases, today) } };
 }
+
+/** How many ended Releases a "pick a Release" list keeps (the form for a new issue, the issue panel, bulk edit). */
+export const RECENT_RELEASES = 3;
+
+/**
+ * The Releases worth offering in a "pick a Release" list, in the order to offer
+ * them: the current one, then every later one soonest first, then the last
+ * `RECENT_RELEASES` that ended, newest first. Older ones are left out, except
+ * `keepId` (the issue's own Release), which stays in its place by date.
+ */
+export function releaseChoices(releases: readonly ClientRelease[], today: string, keepId?: string | null): ClientRelease[] {
+  const sorted = [...releases].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const ended = sorted.filter((r) => r.endDate <= today).reverse();
+  return [...sorted.filter((r) => r.endDate > today), ...ended.filter((r, i) => i < RECENT_RELEASES || r.id === keepId)];
+}
