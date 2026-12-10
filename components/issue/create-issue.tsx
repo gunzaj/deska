@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { rankChoices, refreshFrequentSoon } from "@/lib/client/frequent";
 import { plainName } from "@/lib/client/format";
+import { releaseChoices } from "@/lib/client/today";
 import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Icon, type IconName } from "../icons";
@@ -63,7 +64,7 @@ export function CreateIssue() {
     const rows: { key: string; label: string; options: { id: string; name: string }[] }[] = [];
     if (meta.mapping.status) rows.push({ key: "status", label: "Status", options: meta.fields.status });
     if (meta.mapping.priority) rows.push({ key: "priority", label: "Priority", options: meta.fields.priority });
-    if (meta.mapping.sprint) rows.push({ key: "release", label: "Release", options: meta.releases.map((r) => ({ id: r.id, name: r.title })) });
+    if (meta.mapping.sprint) rows.push({ key: "release", label: "Release", options: releaseChoices(meta.releases, meta.today).map((r) => ({ id: r.id, name: r.id === meta.currentReleaseId ? `${r.title} (current)` : r.title })) });
     for (const d of meta.dimensions) if (!d.missing) rows.push({ key: d.key, label: d.name, options: d.options });
     return rows;
   }, [meta]);
