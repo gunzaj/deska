@@ -2,7 +2,7 @@
 
 // A property in the issue panel that opens a picker (W2). Options come from
 // the discovered metadata, by ID, shown with their current names.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "../ui/spinner";
 import type { EditField } from "@/lib/client/edit";
 import { inOrder, rankChoices } from "@/lib/client/frequent";
@@ -18,6 +18,9 @@ import { useIssueEdits } from "./edits";
 import { useFrequentChoices } from "./use-frequent";
 
 const NONE = "__none";
+
+/** Reveal a shortcut's target even from the Activity tab. */
+export const RevealOverview = createContext<((expandFields: boolean) => void) | null>(null);
 
 /** Ask the open issue panel to open one of its pickers (the a/p/r keys, U3). */
 export const OPEN_PICKER_EVENT = "deska:open-picker";
@@ -119,6 +122,7 @@ export function pickValue(issue: ClientIssue, field: EditField, id: string): unk
 }
 
 export function FieldPicker({ issue, field, label, children }: { issue: ClientIssue; field: EditField; label: string; children: ReactNode }) {
+  const reveal = useContext(RevealOverview);
   const { edit, isPending, disabledReason } = useIssueEdits();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -138,13 +142,14 @@ export function FieldPicker({ issue, field, label, children }: { issue: ClientIs
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<{ nodeId: string; field: EditField }>).detail;
       if (d.nodeId === issue.nodeId && d.field === field && !disabledReason) {
+        reveal?.(true);
         anchor.current?.focus();
         show();
       }
     };
     window.addEventListener(OPEN_PICKER_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_PICKER_EVENT, onOpen);
-  }, [issue.nodeId, field, disabledReason]);
+  }, [issue.nodeId, field, disabledReason, reveal]);
 
   return (
     <>

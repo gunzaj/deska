@@ -21,6 +21,9 @@ test("the panel shows progress and lists the children, one linking to GitHub", a
   const section = page.getByRole("region", { name: "Sub-issues" });
   await expect(section).toBeVisible();
   await expect(section.locator("[data-sub-progress]")).toHaveText("0% · 0/1");
+  const progress = section.getByRole("progressbar", { name: "Sub-issues completed" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "0");
+  await expect(progress).toHaveAttribute("aria-valuemax", "1");
   await expect(section.locator("[data-sub-issue='101']")).toContainText("Sub: dashboard widget");
   await expect(section.getByRole("link", { name: "Open #101 on GitHub" })).toHaveAttribute("href", /\/issues\/101$/);
   await context.close();

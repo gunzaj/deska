@@ -197,6 +197,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
           placeholder="e.g. Specs to finish"
           className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
         />
+        <p className="mt-1.5 text-dxs text-muted">Start the name with an emoji to use it as the sidebar icon.</p>
         <div className="mt-3 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Colour">
           {TASK_COLORS.map((c) => (
             <button

@@ -12,6 +12,10 @@ export type UiState = {
   recent: number[];
   settingsPage: string | null;
   homeTab: string | null;
+  compactTasks?: boolean;
+  hideDailyProgress?: boolean;
+  /** Only projects explicitly marked for progress have a defined scope. */
+  progressProjects?: string[];
   sidebarHidden: boolean;
   /** Icons only (lib/client/sidebar-size.ts). */
   sidebarCollapsed: boolean;
@@ -28,10 +32,21 @@ const name = (v: unknown): string | null => (typeof v === "string" && /^[a-z][a-
 export function parseUiState(raw: unknown): UiState {
   const o = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const recent = Array.isArray(o.recent) ? [...new Set(o.recent.filter((n): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) < 1e9))].slice(0, RECENT_MAX) : [];
-  return { recent, settingsPage: name(o.settingsPage), homeTab: name(o.homeTab), sidebarHidden: o.sidebarHidden === true, sidebarCollapsed: o.sidebarCollapsed === true, sidebarWidth: sidebarWidth(o.sidebarWidth) };
+  const projects = Array.isArray(o.progressProjects) ? [...new Set(o.progressProjects.filter((id): id is string => typeof id === "string" && /^[a-z0-9-]{1,64}$/i.test(id)))].slice(0, 500) : [];
+  return {
+    recent, settingsPage: name(o.settingsPage), homeTab: name(o.homeTab),
+    sidebarHidden: o.sidebarHidden === true, sidebarCollapsed: o.sidebarCollapsed === true, sidebarWidth: sidebarWidth(o.sidebarWidth),
+    ...(o.compactTasks === true && { compactTasks: true }),
+    ...(o.hideDailyProgress === true && { hideDailyProgress: true }),
+    ...(projects.length && { progressProjects: projects }),
+  };
 }
 
-const STORAGE: Record<keyof UiState, string> = { recent: "deska-recent", settingsPage: SETTINGS_LAST_PAGE_KEY, homeTab: "deska.home.tab", sidebarHidden: "deska.sidebar.hidden", sidebarCollapsed: "deska.sidebar.collapsed", sidebarWidth: "deska.sidebar.width" };
+const STORAGE: Record<keyof UiState, string> = {
+  recent: "deska-recent", settingsPage: SETTINGS_LAST_PAGE_KEY, homeTab: "deska.home.tab",
+  sidebarHidden: "deska.sidebar.hidden", sidebarCollapsed: "deska.sidebar.collapsed", sidebarWidth: "deska.sidebar.width",
+  compactTasks: "deska.tasks.compact", hideDailyProgress: "deska.tasks.hideDailyProgress", progressProjects: "deska.tasks.progressProjects",
+};
 const SAVE_DELAY_MS = 300;
 
 /** Non-null in the desktop app: the state the server handed over, kept in memory and saved back. */
@@ -64,6 +79,9 @@ function fromStorage(): UiState {
     raw.sidebarCollapsed = localStorage.getItem(STORAGE.sidebarCollapsed) === "1";
     const width = localStorage.getItem(STORAGE.sidebarWidth);
     raw.sidebarWidth = width === null ? null : Number(width);
+    raw.compactTasks = localStorage.getItem(STORAGE.compactTasks) === "1";
+    raw.hideDailyProgress = localStorage.getItem(STORAGE.hideDailyProgress) === "1";
+    raw.progressProjects = JSON.parse(localStorage.getItem(STORAGE.progressProjects) ?? "[]");
   } catch {
     // Storage is blocked or holds something else: the defaults.
   }
@@ -93,7 +111,7 @@ export function setUiState(patch: Partial<UiState>, send: typeof fetch = (...a) 
   try {
     for (const [key, value] of Object.entries(patch) as [keyof UiState, unknown][]) {
       if (value === null) localStorage.removeItem(STORAGE[key]);
-      else localStorage.setItem(STORAGE[key], key === "recent" ? JSON.stringify(value) : typeof value === "boolean" ? (value ? "1" : "0") : String(value));
+      else localStorage.setItem(STORAGE[key], Array.isArray(value) ? JSON.stringify(value) : typeof value === "boolean" ? (value ? "1" : "0") : String(value));
     }
   } catch {
     // Private mode or a full disk: the next visit starts from the defaults.

@@ -88,6 +88,7 @@ describe("colour has jobs", () => {
       "components/pages/home-panels.tsx", // the sprint's done share, "Sprint complete"
       "components/pages/sprint-header.tsx", // the same on the sprint page
       "components/tasks/bits.tsx", // the completed check
+      "components/tasks/list-options.tsx", // only the completed portion of daily and scoped project work
     ]);
     const users = COMPONENTS.filter(({ text }) => /\b(text|bg|border|ring|fill|stroke)-ok\b|\b(text|bg)-ok-(text|soft)\b|var\(--ok/.test(text)).map((s) => s.file);
     expect(users.filter((f) => !allowed.has(f))).toEqual([]);

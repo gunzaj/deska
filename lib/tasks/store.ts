@@ -14,6 +14,8 @@ export type StoredLabel = TaskLabel & { owner: string };
 export type StoredSection = TaskSection & { owner: string };
 /** A logged occurrence of a recurring task. */
 export type StoredCompletion = { taskId: string; dueDate: string | null; at: string };
+/** A project or a local day with its half-open UTC interval. */
+export type ProgressScope = { projectId: string } | { today: string; start: Date; end: Date };
 
 /** Most hits a task search returns. */
 export const SEARCH_LIMIT = 20;
@@ -38,6 +40,8 @@ export interface TaskRepo {
   list(): Promise<StoredTask[]>;
   /** The Today badge count (`dueCount`'s definition) without loading the tasks. */
   dueCount(login: string, today: string): Promise<number>;
+  /** Exact count, independent of the list and Completed view limits. */
+  doneCount(login: string, scope: ProgressScope): Promise<number>;
   /** Live tasks by ID, in no particular order. */
   getMany(ids: string[]): Promise<StoredTask[]>;
   get(id: string): Promise<StoredTask | null>;

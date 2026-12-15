@@ -20,7 +20,7 @@ import {
   userPrefs,
 } from "@/db/schema";
 import type { AppNotification, NotificationTopic, Prefs, Priority, Reminder, TaskComment, TaskLink, TaskMeeting } from "./model";
-import { COMPLETED_LIMIT, DEFAULT_PREFS, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import { COMPLETED_LIMIT, DEFAULT_PREFS, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type ProgressScope, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 /**
  * The transaction `locked()` opened, if this call runs inside one (S9), else
@@ -235,6 +235,29 @@ export class PostgresTaskRepo implements TaskRepo {
         ),
       );
     return Number(rows[0]?.n ?? 0);
+  }
+  async doneCount(login: string, scope: ProgressScope) {
+    const db = conn();
+    const placement = and(eq(taskPlacements.taskId, tasksTable.id), eq(taskPlacements.login, login));
+    if ("projectId" in scope) {
+      const [row] = await db.select({ n: count() }).from(tasksTable)
+        .innerJoin(taskPlacements, placement)
+        .where(and(eq(taskPlacements.projectId, scope.projectId), isNull(tasksTable.deletedAt), isNull(tasksTable.parentId), isNotNull(tasksTable.completedAt)));
+      return row?.n ?? 0;
+    }
+    const { today, start, end } = scope;
+    // UNION counts each (task, due date) once even if both sources name it.
+    const occurrences = db.select({ id: taskCompletions.taskId, due: taskCompletions.dueDate }).from(taskCompletions)
+      .where(and(lte(taskCompletions.dueDate, today), gte(taskCompletions.at, start), lt(taskCompletions.at, end)))
+      .union(db.select({ id: tasksTable.id, due: tasksTable.dueDate }).from(tasksTable)
+        .where(and(lte(tasksTable.dueDate, today), gte(tasksTable.completedAt, start), lt(tasksTable.completedAt, end))))
+      .as("occurrences");
+    const [row] = await db.select({ n: count() }).from(occurrences)
+      .innerJoin(tasksTable, eq(tasksTable.id, occurrences.id))
+      .leftJoin(taskPlacements, placement)
+      .leftJoin(taskProjects, and(eq(taskProjects.id, taskPlacements.projectId), eq(taskProjects.ownerLogin, login)))
+      .where(and(isNull(tasksTable.deletedAt), isNull(taskProjects.archivedAt)));
+    return row?.n ?? 0;
   }
   async getMany(ids: string[]) {
     const valid = ids.filter(isUuid);

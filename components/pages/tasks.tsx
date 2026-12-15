@@ -26,6 +26,8 @@ import { useComposeDefaults, useTasks, type ComposePrefill } from "../tasks/stor
 import { TidyInbox } from "../tasks/tidy-inbox";
 import { useToast } from "../ui/toast";
 import { GroupSection, subCounts, TaskRow } from "../tasks/task-row";
+import { TaskProgress, useListOptions, type ProgressScope } from "../tasks/list-options";
+import "./tasks.css";
 
 /**
  * `keepEmpty` keeps a header when the group has no tasks: Upcoming's days, and a project that also lists GitHub items.
@@ -47,6 +49,8 @@ type ViewDef = {
   withSubtasks?: boolean;
   /** Show tasks filed in archived projects (only that project's own page does). */
   withArchived?: boolean;
+  openOnly?: boolean;
+  progress?: ProgressScope;
   filter: (t: Task, c: Ctx) => boolean;
   group: (open: Task[], c: Ctx) => Group[];
   prefill?: (c: Ctx) => ComposePrefill;
@@ -99,6 +103,7 @@ function TaskList({ def }: { def: ViewDef }) {
   const { tasks, projects, loaded, openCompose, update, updateSection } = useTasks();
   const { toast } = useToast();
   const [showDone, setShowDone] = useState(false);
+  const { compact, progress, controls } = useListOptions(def.progress);
   const [dragId, setDragId] = useState<string | null>(null);
   const textDrop = useTextDrop(def.textDrop === true);
   // Roving focus (U2): the row Tab reaches.
@@ -118,8 +123,9 @@ function TaskList({ def }: { def: ViewDef }) {
         def.filter(t, c),
     );
     const open = scoped.filter((t) => !t.completedAt).sort(def.manual ? (a, b) => a.position - b.position : compareTasks);
-    return { groups: def.group(open, c).filter((g) => g.tasks.length || g.keepEmpty), done: scoped.filter((t) => t.completedAt).sort(compareCompleted) };
-  }, [tasks, def, c, archived]);
+    const done = !def.openOnly && showDone ? scoped.filter((t) => t.completedAt).sort(compareCompleted) : [];
+    return { groups: def.group(open, c).filter((g) => g.tasks.length || g.keepEmpty), done };
+  }, [tasks, def, c, archived, showDone]);
 
   const openCount = groups.reduce((n, g) => n + g.tasks.length, 0);
   const prefill = def.prefill?.(c) ?? {};
@@ -203,11 +209,12 @@ function TaskList({ def }: { def: ViewDef }) {
   const [rowCap, setRowCap] = useState(ROWS_PER_PAGE);
   useEffect(() => setRowCap(ROWS_PER_PAGE), [def]);
   const more = useCallback(() => setRowCap((n) => n + ROWS_PER_PAGE), []);
-  const totalRows = groups.reduce((n, g) => n + g.tasks.length, 0) + (showDone ? done.length : 0);
+  const shown = groups.filter((g) => !g.section?.collapsed);
+  const totalRows = shown.reduce((n, g) => n + g.tasks.length, 0) + done.length;
   const windowed = useMemo(() => {
     let left = rowCap;
     const out = groups.map((g) => {
-      const tasks = left > 0 ? g.tasks.slice(0, left) : [];
+      const tasks = left > 0 && !g.section?.collapsed ? g.tasks.slice(0, left) : [];
       left -= tasks.length;
       return { group: g, tasks };
     });
@@ -216,7 +223,6 @@ function TaskList({ def }: { def: ViewDef }) {
   }, [groups, done, showDone, rowCap]);
 
   // A collapsed section hides its rows: Tab must land on one that is shown.
-  const shown = groups.filter((g) => !g.section?.collapsed);
   const firstOpenId = shown.find((g) => g.tasks.length)?.tasks[0]?.id ?? null;
   const tabTaskId = focusTaskId && shown.some((g) => g.tasks.some((t) => t.id === focusTaskId)) ? focusTaskId : firstOpenId;
 
@@ -224,18 +230,21 @@ function TaskList({ def }: { def: ViewDef }) {
     <Page
       title={def.title}
       icon={def.icon}
+      summary={loaded && progress && def.progress ? <TaskProgress scope={def.progress} open={openCount} /> : null}
       actions={
         <>
+          {def.openOnly && loaded && <span data-open-count className="rounded-md bg-field px-2 py-1 text-dxs font-medium tabular-nums text-muted">{openCount} open</span>}
           {def.actions}
-          <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide Completed" : "Show Completed"} title={showDone ? "Hide Completed" : "Show Completed"}>
+          {controls}
+          {!def.openOnly && <button type="button" onClick={() => setShowDone((s) => !s)} className={btn.ghost} aria-pressed={showDone} aria-label={showDone ? "Hide Completed" : "Show Completed"} title={showDone ? "Hide Completed" : "Show Completed"}>
             <Icon name="circleCheck" size={14} />
             <span className="hidden sm:inline">{showDone ? "Hide Completed" : "Show Completed"}</span>
-          </button>
+          </button>}
         </>
       }
     >
       {/* Inbox takes text dropped from another app, or an issue row: Quick Add opens with it. */}
-      <div {...(def.textDrop ? textDrop.handlers : {})} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
+      <div {...(def.textDrop ? textDrop.handlers : {})} data-task-density={compact ? "compact" : "comfortable"} data-long-list={totalRows > ROWS_PER_PAGE ? "" : undefined} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
       <TaskErrorBanner />
       {def.banner}
       {!loaded ? (
@@ -380,9 +389,39 @@ export function TaskInboxPage() {
   return <TaskList def={def} />;
 }
 
+const ALL_DEF: ViewDef = {
+  title: "All Tasks",
+  icon: <Icon name="list" size={15} />,
+  openOnly: true,
+  withSubtasks: true,
+  filter: (t) => !t.completedAt,
+  group: (open, { today }) => {
+    const overdue: Task[] = [], due: Task[] = [], upcoming: Task[] = [], undated: Task[] = [];
+    for (const task of open) {
+      const date = task.dueDate;
+      if (!date) undated.push(task);
+      else if (date < today) overdue.push(task);
+      else if (date === today) due.push(task);
+      else upcoming.push(task);
+    }
+    return [
+      { key: "overdue", title: "Overdue", tasks: overdue },
+      { key: "today", title: "Today", tasks: due },
+      { key: "upcoming", title: "Upcoming", tasks: upcoming },
+      { key: "undated", title: "No date", tasks: undated },
+    ];
+  },
+  empty: { title: "No open tasks", hint: "New tasks from Inbox and active projects appear here.", icon: "list" },
+};
+
+export function TaskAllPage() {
+  return <TaskList def={ALL_DEF} />;
+}
+
 /** Overdue plus due today (§12.8). */
 const TODAY_DEF: ViewDef = {
   title: "Today",
+  progress: "today",
   icon: <Icon name="star" size={15} />,
   withSubtasks: true,
   filter: (t, c) => t.dueDate != null && t.dueDate <= c.today,
@@ -440,6 +479,7 @@ export function TaskProjectPage({ id }: { id: string }) {
           title: project.name,
           icon: <ColorDot color={project.color} size={10} />,
           withArchived: true,
+          progress: project.archived ? undefined : { projectId: id },
           manual: true,
           hideProject: true,
           filter: (t) => t.projectId === id,

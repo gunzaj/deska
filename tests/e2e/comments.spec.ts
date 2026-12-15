@@ -49,6 +49,46 @@ async function freshThread(page: Page, html: string) {
   return () => reads;
 }
 
+test("issue tabs keep reading positions, primary fields and the comment draft on a narrow screen", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 390, height: 700 } });
+  await writesOn(page);
+  await page.route(/\/api\/issues\/102$/, (route) => route.fulfill({ json: {
+    number: 102, body: "Details\n".repeat(60), bodyHtml: null,
+    comments: Array.from({ length: 20 }, (_, i) => ({
+      id: String(i), author: "bob", createdAt: new Date().toISOString(), body: "Update", bodyHtml: null, url: null,
+    })),
+  } }));
+  await page.goto("/backlog?issue=102");
+  const panel = page.getByRole("complementary", { name: "Issue #102" });
+  const overview = panel.getByRole("tab", { name: "Overview" });
+  const activity = panel.getByRole("tab", { name: "Activity" });
+  const content = panel.getByRole("tabpanel");
+  const box = panel.getByRole("textbox", { name: "Add a comment" });
+  await expect(overview).toHaveAttribute("aria-selected", "true");
+  await expect(content.getByRole("region", { name: "Tasks" })).toBeVisible();
+  await expect(content.locator("[data-issue-description]")).toContainText("Details");
+  await box.fill("Draft");
+  await content.evaluate((el) => (el.scrollTop = 200));
+  await overview.press("ArrowRight");
+  await expect(activity).toBeFocused();
+  await expect(content).toHaveAccessibleName("Activity");
+  for (const name of ["Status", "Assignees", "Priority"]) {
+    await expect(panel.getByRole("button", { name: `${name}: change` })).toBeInViewport();
+  }
+  await content.evaluate((el) => (el.scrollTop = 100));
+  await expect(box).toBeInViewport();
+  await expect(box).toHaveValue("Draft");
+  await activity.press("Home");
+  await expect(overview).toBeFocused();
+  expect(await content.evaluate((el) => el.scrollTop)).toBe(200);
+  await overview.press("End");
+  expect(await content.evaluate((el) => el.scrollTop)).toBe(100);
+  await activity.press("ArrowLeft");
+  await expect(overview).toBeFocused();
+  await expect(box).toHaveValue("Draft");
+  await context.close();
+});
+
 test("with writes off the comment box is disabled and says why", async ({ browser }) => {
   const { context, page } = await as(browser);
   const panel = await openBug(page);

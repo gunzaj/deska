@@ -17,6 +17,8 @@ import { ColorDot } from "../tasks/organize";
 import { useToday } from "../tasks/notifications";
 import { useTasks } from "../tasks/store";
 import { GroupSection } from "../tasks/task-row";
+import { useListOptions } from "../tasks/list-options";
+import "./tasks.css";
 import { useToast } from "../ui/toast";
 import { btn } from "../ui/popover";
 
@@ -25,6 +27,7 @@ export function TaskCompletedPage() {
   const { projects, sections, update } = useTasks();
   const { toast } = useToast();
   const { today, tz } = useToday();
+  const { compact, controls } = useListOptions();
   const [items, setItems] = useState<CompletedItem[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastLoad = useRef(0);
@@ -53,7 +56,7 @@ export function TaskCompletedPage() {
   };
 
   return (
-    <Page title="Completed" icon={<Icon name="circleCheck" size={15} />}>
+    <Page title="Completed" icon={<Icon name="circleCheck" size={15} />} actions={controls}>
       <TaskErrorBanner />
       {error && (
         <div role="alert" data-list-state="error" className="flex items-center gap-2 border-b border-line bg-banner-warning px-4 py-2 text-dsm text-warning">
@@ -75,13 +78,14 @@ export function TaskCompletedPage() {
           <EmptyHint icon="circleCheck" title="Nothing completed yet" hint={`Tasks you complete in the last ${COMPLETED_DAYS} days show up here.`} action={<Link href="/tasks/today" className={btn.outline}>Go to Today</Link>} />
         </div>
       ) : (
-        days.map((d) => (
+        <div data-task-density={compact ? "compact" : "comfortable"}>
+        {days.map((d) => (
           <GroupSection key={d.day} title={d.title} count={d.items.length}>
             {d.items.map((it) => {
               const project = it.task.projectId ? projects.find((p) => p.id === it.task.projectId) : null;
               const section = it.task.sectionId ? sections.find((s) => s.id === it.task.sectionId) : null;
               return (
-                <li key={it.key} data-completed-row={it.task.id} className="flex min-h-11 items-center gap-3 border-b border-line-soft px-4 py-2.5 hover:bg-hover active:bg-active">
+                <li key={it.key} data-completed-row={it.task.id} className={`flex items-center gap-3 border-b border-line-soft px-4 hover:bg-hover active:bg-active ${compact ? "min-h-8 py-1.5" : "min-h-11 py-2.5"}`}>
                   {it.occurrence ? (
                     <button
                       type="button"
@@ -96,15 +100,14 @@ export function TaskCompletedPage() {
                   ) : (
                     <TaskCheck done priority={it.task.priority} title={it.task.title} onToggle={() => void reopen(it)} />
                   )}
-                  <button type="button" onClick={() => openTask(it.task.id)} className="min-w-0 flex-1 truncate text-left text-dmd text-muted line-through decoration-faint">
+                  <button type="button" onClick={() => openTask(it.task.id)} className="min-w-0 flex-1 truncate text-left text-dsm text-muted line-through decoration-faint">
                     {it.task.title}
                   </button>
                   {it.occurrence && <span className="shrink-0 text-dxs text-faint">repeat · due {it.occurrence}</span>}
                   {project && (
-                    <span className="inline-flex shrink-0 items-center gap-1 text-dxs text-faint">
+                    <span className="inline-flex max-w-[30%] items-center gap-1 text-dxs text-faint">
                       <ColorDot color={project.color} size={7} />
-                      {project.name}
-                      {section ? ` / ${section.name}` : ""}
+                      <span className="truncate">{project.name}{section ? ` / ${section.name}` : ""}</span>
                     </span>
                   )}
                   <time dateTime={it.at} className="shrink-0 text-dxs tabular-nums text-faint">
@@ -114,7 +117,8 @@ export function TaskCompletedPage() {
               );
             })}
           </GroupSection>
-        ))
+        ))}
+        </div>
       )}
     </Page>
   );

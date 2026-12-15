@@ -26,7 +26,7 @@ test("saving a task view puts it after Completed and opens it with its filters",
 
   await page.goto("/tasks");
   const nav = page.getByRole("navigation", { name: "Main" });
-  // The four built-in lists come first, then the saved views (none yet).
+  // Built-in lists come first, then saved views (none yet).
   await expect(nav.getByRole("link", { name: "Completed" })).toBeVisible();
   await newMenu(page, "task-view");
   const dialog = page.getByRole("dialog", { name: "Save View" });
@@ -42,8 +42,8 @@ test("saving a task view puts it after Completed and opens it with its filters",
   await expect(page.getByRole("listitem").filter({ hasText: mine })).toBeVisible();
   await expect(page.getByText(other)).toHaveCount(0);
   await expect(nav.getByRole("link", { name })).toBeVisible();
-  // Saved task views sit in the Tasks section, right after the four built-in lists (HOME-SPEC §2.1).
-  await expect.poll(() => nav.locator('[data-sidebar-section="Tasks"]').getByRole("link").evaluateAll((els) => els.slice(0, 5).map((e) => e.querySelector("span")?.textContent ?? ""))).toEqual(["Inbox", "Today", "Upcoming", "Completed", name]);
+  // Saved views follow the built-in task lists.
+  await expect.poll(() => nav.locator('[data-sidebar-section="Tasks"]').getByRole("link").evaluateAll((els) => els.slice(0, 6).map((e) => e.querySelector("span")?.textContent ?? ""))).toEqual(["Inbox", "All Tasks", "Today", "Upcoming", "Completed", name]);
 
   // It survives a reload: the view is in the sidebar and its filter still runs.
   await page.reload();

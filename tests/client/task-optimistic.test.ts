@@ -119,8 +119,10 @@ describe("sidebar counts (T-8)", () => {
       task({ id: "c", projectId: "p1", completedAt: "2026-10-02T00:00:00.000Z" }),
       task({ id: "d" }),
       task({ id: "e", parentId: "d" }),
+      task({ id: "f", projectId: "archived" }),
     ];
-    const c = sidebarCounts(tasks, [{ id: "p1", archived: false }], "2026-10-12");
+    const c = sidebarCounts(tasks, [{ id: "p1", archived: false }, { id: "archived", archived: true }], "2026-10-12");
+    expect(c.all).toBe(4); // Both open sub-tasks, no completed or archived tasks.
     const rows = tasks.filter((t) => t.projectId === "p1" && !t.parentId && !t.completedAt).length;
     expect(c.perProject.get("p1")).toBe(rows);
     expect(c.inbox).toBe(1);

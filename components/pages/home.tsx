@@ -6,7 +6,9 @@
 import Link from "next/link";
 import { useMasonry } from "./home-masonry";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { HomeLandscape } from "./home-landscape";
+import "./home.css";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { useCalendar } from "../calendar/use-calendar";
 import { CUSTOMIZE_HOME_EVENT, greetingLine, homeModel, longDate, SUMMARY_NOTHING, summaryIsQuiet } from "@/lib/client/home";
@@ -151,36 +153,33 @@ export function HomePage() {
       }
     >
       <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6" data-home>
-        <div>
-          {hello && (
-            <h1 className="text-dlg font-semibold tracking-tight" data-home-greeting>
-              {hello}
-            </h1>
-          )}
-          {/* Each fact once, each a link to the page that owns it. A zero count is left out, not shown as a "0". */}
-          <p className={`flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-dsm text-muted ${hello ? "mt-0.5" : ""}`} data-home-summary>
-            <span>{longDate(today)}</span>
-            {/* Not before the tasks are here: an unread list is not an empty one. */}
-            {loaded && summaryIsQuiet(model.summary) && (
-              <>
-                <span aria-hidden>·</span>
-                <span data-home-summary-nothing>{SUMMARY_NOTHING}</span>
-              </>
+        <div className="home-brief relative isolate overflow-hidden rounded-card border border-line bg-surface px-5 py-4" data-home-summary>
+          <HomeLandscape />
+          <div className="home-copy">
+            {hello && (
+              <h1 className="text-dlg font-semibold tracking-tight" data-home-greeting>
+                {hello}
+              </h1>
             )}
-            {model.summary.map((part) => (
-              <Fragment key={part.id}>
-                <span aria-hidden>·</span>
+            <time dateTime={today} className={hello ? "text-dsm text-muted" : "text-dlg font-semibold tracking-tight"}>
+              {longDate(today)}
+            </time>
+            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-dsm text-muted">
+              {/* Not before the tasks are here: an unread list is not an empty one. */}
+              {loaded && summaryIsQuiet(model.summary) && <span data-home-summary-nothing>{SUMMARY_NOTHING}</span>}
+              {model.summary.map((part) => (
                 <Link
+                  key={part.id}
                   href={part.href}
                   data-home-count={part.id}
-                  className={`inline-flex items-center gap-1 rounded-sm font-semibold underline-offset-2 hover:underline ${part.critical ? "text-critical" : "text-fg"}`}
+                  className={`inline-flex min-w-0 items-center gap-1.5 rounded-sm font-medium underline-offset-2 hover:underline ${part.critical ? "text-critical" : "text-fg"}`}
                 >
-                  {part.critical && <Icon name="clock" size={12} />}
-                  {part.text}
+                  <Icon name={part.critical ? "clock" : part.id === "due" ? "calendar" : part.id === "triage" ? "inbox" : "flag"} size={14} className="shrink-0" />
+                  <span className="wrap-anywhere">{part.text}</span>
                 </Link>
-              </Fragment>
-            ))}
-          </p>
+              ))}
+            </p>
+          </div>
         </div>
 
         {editing && (

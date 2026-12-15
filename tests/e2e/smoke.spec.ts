@@ -126,13 +126,16 @@ test("clicking a row opens the side panel with description and comments; Esc clo
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("heading", { name: "Sub: dashboard widget" })).toBeVisible();
   await expect(panel.getByText("Child")).toBeVisible();
+  if (testInfo.project.name !== "e2e-db") {
+    await expect(panel.getByText("Sample issue. The title, description, and assignees are generated for preview.")).toBeVisible();
+  }
+  await panel.getByRole("tab", { name: "Activity" }).click();
   // Comments come from GitHub; demo data fakes a thread, the Postgres run
   // (no GitHub token) shows the cached description with a note.
   if (testInfo.project.name === "e2e-db") await expect(panel.getByText(/cached description/)).toBeVisible();
   else {
     await expect(panel.getByText("1 comment")).toBeVisible();
     await expect(panel.getByRole("link", { name: "GitHub" })).toHaveCount(0);
-    await expect(panel.getByText("Sample issue. The title, description, and assignees are generated for preview.")).toBeVisible();
   }
   await expect(panel.getByRole("button", { name: /Epic: dashboard overhaul|dashboard overhaul/ }).first()).toBeVisible();
   await page.keyboard.press("Escape");

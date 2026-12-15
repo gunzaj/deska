@@ -235,6 +235,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/views": "Views",
   "/settings": "Settings",
   "/tasks": "Inbox",
+  "/tasks/all": "All Tasks",
   "/tasks/today": "Today",
   "/tasks/upcoming": "Upcoming",
   "/tasks/completed": "Completed",
@@ -254,6 +255,7 @@ function pageIcon(path: string): IconName {
   if (path === "/insights") return "chart";
   if (path.startsWith("/settings")) return "sliders";
   if (path === "/tasks") return "inbox";
+  if (path === "/tasks/all") return "list";
   if (path === "/tasks/today") return "star";
   if (path === "/tasks/upcoming") return "calendar";
   if (path === "/tasks/completed") return "circleCheck";

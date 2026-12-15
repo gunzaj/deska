@@ -14,6 +14,7 @@ import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { Icon } from "../icons";
 import { ErrorBoundary, PanelError } from "../ui/error-boundary";
+import { PanelTitle } from "../pages/home-panels";
 import { btn } from "../ui/popover";
 import { EventPopover } from "./event-popover";
 import { MeetingTasks, tasksByMeeting } from "./meeting-links";
@@ -125,7 +126,7 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
   return (
     <section aria-label="Calendar" data-home-panel="calendar" data-calendar-state={connected ? "connected" : denied ? "denied" : unavailable ? "unavailable" : "not-connected"} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex min-h-10 items-center gap-2 border-b border-line px-4 py-1.5">
-        <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
+        <PanelTitle id="calendar">{title}</PanelTitle>
         <span className="min-w-0 truncate text-dxs text-faint" data-calendar-date>
           {/* A later day is titled by its weekday already. */}
           {shortDate(day, day <= addDays(today, 1))}

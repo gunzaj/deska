@@ -91,6 +91,7 @@ test("labels are added and removed as deltas, never the full set", async ({ brow
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
+  await panel.getByRole("button", { name: "More fields" }).click();
   await panel.getByRole("button", { name: "Labels: change" }).click();
   await page.getByRole("option", { name: "UI" }).click();
   await expect.poll(() => sent.length).toBe(1);
@@ -111,6 +112,7 @@ test("the labels picker lists the issue's labels, then the most used ones, and k
   await page.route("**/api/me/frequent", (route) => route.fulfill({ contentType: "application/json", json: { labels: ["LA_2"], assignees: [] } }));
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
+  await panel.getByRole("button", { name: "More fields" }).click();
   const trigger = panel.getByRole("button", { name: "Labels: change" });
   await trigger.click();
   const options = page.getByRole("option");
@@ -131,6 +133,7 @@ test("a picker opens with the caret in its search field and keeps it there betwe
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
+  await panel.getByRole("button", { name: "More fields" }).click();
   const trigger = panel.getByRole("button", { name: "Labels: change" });
   await trigger.click();
   const search = page.getByPlaceholder("Set labels…");
@@ -152,6 +155,11 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const pickers = panel.getByRole("button", { name: /: change$/ });
+  await expect(pickers).toHaveCount(3);
+  const more = panel.getByRole("button", { name: "More fields" });
+  await expect(more).toHaveAttribute("aria-expanded", "false");
+  await more.click();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
   // Status, Priority, Assignees, Release, the one mapped dimension (Team), Type, Milestone, Labels.
   await expect(pickers).toHaveCount(8);
   for (const b of await pickers.all()) {
@@ -167,6 +175,19 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   await context.close();
 });
 
+test("the release shortcut reveals secondary fields from Activity", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const panel = await openBug(page);
+  await panel.getByRole("tab", { name: "Activity" }).click();
+  await page.keyboard.press("r");
+  await expect(panel.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel.getByRole("button", { name: "More fields" })).toHaveAttribute("aria-expanded", "true");
+  await expect(panel.getByRole("button", { name: "Release: change" })).toBeInViewport();
+  await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
+  await context.close();
+});
+
 test("the dimension, Release, Type and Milestone pickers each write their field and show the new value", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
@@ -174,6 +195,7 @@ test("the dimension, Release, Type and Milestone pickers each write their field 
   const panel = await openBug(page);
 
   // The mapped dimension (#102 has no Team): dim:<field ID>, base null.
+  await panel.getByRole("button", { name: "More fields" }).click();
   await panel.getByRole("button", { name: "Team: change" }).click();
   await page.getByRole("option", { name: /Checkout/ }).click();
   await expect.poll(() => sent.length).toBe(1);

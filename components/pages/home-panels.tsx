@@ -25,13 +25,30 @@ import { btn } from "../ui/popover";
 import { PANEL_LABELS } from "./home-customize";
 import { setUiState, uiState } from "@/lib/client/ui-state";
 
-/** Which "My work" tab was last open; a local read, never sent anywhere. */
+const panelIcons = {
+  work: ["circleCheck", "bg-brand-soft text-brand-text"],
+  sprint: ["flag", "bg-info-soft text-info"],
+  attention: ["bell", "bg-warning-soft text-warning"],
+  changes: ["eye", "bg-info-soft text-info"],
+  epics: ["layers", "bg-violet-soft text-violet"],
+  calendar: ["calendar", "bg-violet-soft text-violet"],
+} as const;
+
+export function PanelTitle({ id, children }: { id: HomePanel; children: ReactNode }) {
+  const [icon, colors] = panelIcons[id];
+  return (
+    <h2 className="flex min-w-0 items-center gap-2 text-dmd font-semibold">
+      <Icon name={icon} size={26} className={`rounded-lg p-1.5 ${colors}`} />
+      <span className="truncate">{children}</span>
+    </h2>
+  );
+}
 
 export function Panel({ id, title, meta, action, children }: { id: HomePanel; title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <section aria-label={PANEL_LABELS[id]} data-home-panel={id} className="min-w-0 overflow-hidden rounded-xl border border-line bg-surface">
       <header className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-1.5">
-        <h2 className="min-w-0 truncate text-dmd font-semibold">{title}</h2>
+        <PanelTitle id={id}>{title}</PanelTitle>
         {meta && <span className="min-w-0 truncate text-dxs text-faint">{meta}</span>}
         {action && <span className="ml-auto flex shrink-0 items-center gap-1.5">{action}</span>}
       </header>
@@ -111,7 +128,7 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
       <div
         role="tablist"
         aria-label="My work"
-        className="flex gap-0.5 overflow-x-auto border-b border-line px-2.5 py-1.5"
+        className="flex gap-1 overflow-x-auto border-b border-line-soft px-3 py-2"
         onKeyDown={(e) => {
           const at = tabs.findIndex((t) => t.id === tab.id);
           const to = e.key === "ArrowRight" ? at + 1 : e.key === "ArrowLeft" ? at - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null;
@@ -132,10 +149,10 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
             aria-controls="home-tabpanel"
             tabIndex={t.id === tab.id ? 0 : -1}
             onClick={() => pick(t.id)}
-            className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-dsm font-medium ${t.id === tab.id ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}
+            className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-dsm font-medium ${t.id === tab.id ? "bg-brand-soft text-brand-text" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}
           >
             {t.label}
-            <span className="tabular-nums text-faint" data-tab-count>
+            <span className="min-w-4 rounded-md bg-field px-1 text-d2xs tabular-nums" data-tab-count>
               {t.kind === "tasks" && !loaded ? "…" : t.count}
             </span>
           </button>

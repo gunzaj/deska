@@ -29,6 +29,7 @@ import { useAppData, useAppSync, useAppViews } from "./provider";
 import { useConnection } from "./connection";
 import { useTasksOnly } from "./tasks-only";
 import { CUSTOMIZE_SIDEBAR_EVENT, CustomizeSidebarDialog, useSidebarLayout } from "./sidebar-customize";
+import "./sidebar.css";
 
 /** One sidebar link. `home` is the section it belongs to while it is not a favorite. */
 type NavItem = {
@@ -37,8 +38,9 @@ type NavItem = {
   href: string;
   label: string;
   icon?: IconName;
-  /** A colored dot instead of an icon (projects, labels, the dimension's options). */
+  /** A colored dot instead of an icon (labels and the dimension's options). */
   dot?: ReactNode;
+  projectColor?: string;
   count?: number;
   match?: (p: string) => boolean;
   /** Dropping a task here files, schedules or labels it. */
@@ -76,6 +78,34 @@ const lowerHalf = (e: DragEvent) => {
   return e.clientY > r.top + r.height / 2;
 };
 const dropLine = "pointer-events-none absolute inset-x-1 z-10 h-0.5 rounded-full bg-[var(--brand-border)]";
+
+// Keep the original name for menus, drops and assistive technology. A leading
+// emoji can be a whole grapheme (skin tone, flag, joined sequence, etc.).
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+function ProjectName({ name, color, rail, id }: { name: string; color: string; rail?: boolean; id?: string }) {
+  const first = graphemes.segment(name).containing(0)?.segment ?? "";
+  const emoji = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u20e3]/u.test(first) ? first : "";
+  return (
+    <>
+      <span
+        aria-hidden
+        title={rail ? undefined : "Start the project name with an emoji to use it as the sidebar icon."}
+        className="relative grid size-4 shrink-0 place-items-center text-dmd"
+      >
+        {emoji}
+        {emoji ? (
+          <span className="absolute -bottom-0.5 -right-0.5 grid rounded-full ring-1 ring-sunken">
+            <ColorDot color={color} size={6} />
+          </span>
+        ) : <ColorDot color={color} />}
+      </span>
+      <span id={id} className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>
+        {emoji && <span className="sr-only">{emoji}</span>}{name.slice(emoji.length)}
+      </span>
+    </>
+  );
+}
 
 /** A sidebar link: drag it to reorder its list or onto Favorites; the star adds it to Favorites or takes it out. */
 function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; onNavigate?: () => void }) {
@@ -131,19 +161,21 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         data-drop-target={item.drop?.kind}
         // The rail has no room for the name: it is the tooltip, with the count.
         title={rail ? (count > 0 ? `${item.label} (${count.toLocaleString()})` : item.label) : undefined}
-        className={`flex h-7 items-center rounded-md text-dsm font-medium transition-colors ${rail ? "justify-center" : "gap-2 px-2"} ${
-          active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"
-        } ${item.drop && drop.over ? "ring-2 ring-brand-border bg-brand-soft" : ""} ${dnd.drag?.key === item.key ? "opacity-50" : ""}`}
+        className={`sidebar-link text-dsm ${item.drop && drop.over ? "ring-2 ring-brand-border bg-brand-soft" : ""} ${dnd.drag?.key === item.key ? "opacity-50" : ""}`}
       >
-        {item.icon ? (
-          <Icon name={item.icon} size={15} className={active ? "text-fg" : "text-faint group-hover/row:text-muted"} />
+        {item.projectColor != null ? (
+          <ProjectName name={item.label} color={item.projectColor} rail={rail} id={labelId} />
         ) : (
-          <span className="grid size-[15px] shrink-0 place-items-center">{item.dot}</span>
+          <>
+            {item.icon ? <Icon name={item.icon} size={rail ? 18 : 16} /> : (
+              <span className="grid size-4 shrink-0 place-items-center">{item.dot}</span>
+            )}
+            <span id={labelId} className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
+          </>
         )}
-        <span id={labelId} className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>{item.label}</span>
         {/* The star takes the count's place while the row is hovered. */}
-        {count > 0 && !rail && (
-          <span className="text-dxs tabular-nums text-faint group-hover/row:invisible group-has-[button:focus-visible]/row:invisible">{count.toLocaleString()}</span>
+        {count > 0 && (
+          <span className={rail ? "sr-only" : "min-w-4 text-center text-d2xs font-normal tabular-nums text-muted group-hover/row:opacity-0 group-focus-within/row:opacity-0"}>{count.toLocaleString()}</span>
         )}
       </Link>
       {!rail && <button
@@ -155,9 +187,9 @@ function NavRow({ item, list, onNavigate }: { item: NavItem; list: SidebarList; 
         aria-label={favorite ? "Unfavorite" : "Favorite"}
         aria-describedby={labelId}
         title={favorite ? "Remove from favorites" : "Add to favorites"}
-        className="absolute right-1 top-1 grid size-5 place-items-center rounded text-faint opacity-0 hover:bg-active hover:text-fg focus-visible:opacity-100 group-hover/row:opacity-100"
+        className="absolute right-1 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-md text-muted opacity-0 hover:bg-active hover:text-fg group-focus-within/row:opacity-100 group-hover/row:opacity-100"
       >
-        <Icon name="star" size={12} fill={favorite ? "currentColor" : "none"} />
+        <Icon name="star" size={14} fill={favorite ? "currentColor" : "none"} />
       </button>}
     </div>
   );
@@ -195,41 +227,35 @@ function NavList({ list, items, onNavigate, children }: { list: SidebarList; ite
 function ArchivedLink({ href, label, color, onNavigate }: { href: string; label: string; color: string; onNavigate?: () => void }) {
   const active = usePathname() === href;
   return (
-    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className={`flex h-7 items-center gap-2 rounded-md px-2 text-dsm font-medium transition-colors ${active ? "bg-active text-fg" : "text-muted hover:bg-hover active:bg-active hover:text-fg"}`}>
-      <span className="grid size-[15px] place-items-center">
-        <ColorDot color={color} size={8} />
-      </span>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
+    <Link href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} className="sidebar-link text-dsm">
+      <ProjectName name={label} color={color} />
     </Link>
   );
 }
 
 /** A sidebar section (Favorites, Tasks, Projects, Labels, GitHub, Views, the dimension): a collapsible heading and its rows. */
-function Section({ title, children, action, first }: { title: string; children: React.ReactNode; action?: React.ReactNode; first?: boolean }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(true);
   const rail = useContext(RailContext);
   // The rail has no headings and nothing to fold: a line between the groups.
   if (rail)
     return (
-      <div className="mt-2 space-y-px border-t border-line pt-2 first:mt-0 first:border-t-0 first:pt-0" role="group" aria-label={title} data-sidebar-section={title}>
+      <div role="group" aria-label={title} data-sidebar-section={title}>
         {children}
       </div>
     );
   return (
-    <div className={first ? "" : "mt-3"} role="group" aria-label={title} data-sidebar-section={title}>
-      <div className="group flex h-6 items-center px-2">
-        <h2 className="flex flex-1">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-1 items-center gap-1 text-dxs font-medium text-faint hover:text-muted">
-            {title}
-            <Icon name="chevronRight" size={12} className={`opacity-0 transition-transform group-hover:opacity-100 group-focus-within:opacity-100 ${open ? "rotate-90" : ""}`} />
-          </button>
-        </h2>
-        {action}
-      </div>
+    <div role="group" aria-label={title} data-sidebar-section={title}>
+      <h2>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="group flex h-6 w-full items-center justify-between gap-1 rounded-md px-2 text-dxs font-semibold text-muted hover:bg-hover hover:text-fg">
+          <span className="truncate">{title}</span>
+          <Icon name="chevronRight" size={14} className={`transition-transform ${open ? "rotate-90 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" : ""}`} />
+        </button>
+      </h2>
       {/* The height animates: the rows stay mounted, hidden from the pointer and
           from assistive tech (and from Tab) while the section is closed. */}
       <div className={`grid transition-[grid-template-rows] duration-[var(--dur-3)] ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`}>
-        <div className="overflow-hidden">
+        <div className="min-h-0 min-w-0 overflow-clip [overflow-clip-margin:3px]">
           <div className="mt-0.5 space-y-px" inert={!open} aria-hidden={!open}>
             {children}
           </div>
@@ -302,14 +328,15 @@ export function Sidebar({
   const taskItems: NavItem[] = [
     ...(tasksOnly ? [page("tasks", "/home", "Home", "home")] : []),
     page("tasks", "/tasks", "Inbox", "inbox", { count: taskCounts.inbox, match: (p) => p === "/tasks", drop: { kind: "inbox" } }),
+    page("tasks", "/tasks/all", "All Tasks", "list", { count: taskCounts.all }),
     page("tasks", "/tasks/today", "Today", "star", { count: taskCounts.due, drop: { kind: "today" } }),
     page("tasks", "/tasks/upcoming", "Upcoming", "calendar", { drop: { kind: "upcoming" } }),
     page("tasks", "/tasks/completed", "Completed", "circleCheck"),
-    // Saved task views (item 12) come after the four built-in lists.
+    // Saved task views (item 12) come after the built-in lists.
     ...taskViews.map((v) => page("tasks", `/tasks/views/${v.id}`, v.name, "sliders")),
     ...projects
       .filter((p) => !p.archived)
-      .map((p): NavItem => ({ key: projectKey(p.id), home: "projects", href: projectKey(p.id), label: p.name, dot: <ColorDot color={p.color} size={8} />, count: taskCounts.perProject.get(p.id), drop: { kind: "project", id: p.id, name: p.name } })),
+      .map((p): NavItem => ({ key: projectKey(p.id), home: "projects", href: projectKey(p.id), label: p.name, projectColor: p.color, count: taskCounts.perProject.get(p.id), drop: { kind: "project", id: p.id, name: p.name } })),
     ...labels.map((l): NavItem => ({ key: `/tasks/l/${l.id}`, home: "labels", href: `/tasks/l/${l.id}`, label: l.name, dot: <ColorDot color={l.color} size={8} shape="tag" />, count: taskCounts.perLabel.get(l.id), drop: { kind: "label", name: l.name } })),
   ];
   const githubItems: NavItem[] = [
@@ -405,8 +432,8 @@ export function Sidebar({
       <Section key="projects" title="Projects">
         <NavList list="projects" items={rows("projects")} onNavigate={onNavigate} />
         {projects.some((p) => p.archived) && (
-          <details className="px-2 text-dxs text-faint">
-            <summary className="cursor-pointer py-1 hover:text-muted">Archived</summary>
+          <details className="text-dxs text-muted">
+            <summary className="cursor-pointer px-2 py-1 hover:text-fg">Archived</summary>
             {projects
               .filter((p) => p.archived)
               .map((p) => (
@@ -473,7 +500,7 @@ export function Sidebar({
 
       <nav
         aria-label="Main"
-        className="mt-3 min-h-0 flex-1 overflow-y-auto pr-0.5"
+        className="mt-3 -mx-1 min-h-0 flex-1 overflow-y-auto p-1"
         onDragLeave={(e) => {
           // The pointer left the sidebar: no list would take the drop.
           if (!(e.relatedTarget instanceof Node) || !e.currentTarget.contains(e.relatedTarget)) setOver(null);
@@ -482,7 +509,7 @@ export function Sidebar({
         <NavDndContext.Provider value={dnd}>
           {/* The rail shows what has rows to show: no hints, no empty groups. */}
           {(!rail || lists.favorites.length > 0) && (
-            <Section title="Favorites" first>
+            <Section title="Favorites">
               <NavList list="favorites" items={lists.favorites} onNavigate={onNavigate}>
                 {lists.favorites.length === 0 && <p className="px-2 py-1 text-dxs text-faint">Star a page, or drag it here, to keep it on top</p>}
               </NavList>
@@ -497,10 +524,10 @@ export function Sidebar({
         {sectionFor && <SectionDialog open onClose={() => setSectionFor(null)} projectId={sectionFor} />}
       </nav>
 
-      <div className="mt-2 space-y-1.5 border-t border-line pt-2.5">
+      <div className="mt-2 space-y-px border-t border-line pt-2">
         {tasksOnly ? (
-          <Link href="/onboarding" onClick={onNavigate} title={rail ? "Connect GitHub" : undefined} className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}>
-            <Icon name="plus" size={13} className="text-faint" />
+          <Link href="/onboarding" onClick={onNavigate} title={rail ? "Connect GitHub" : undefined} className="sidebar-link text-dsm">
+            <Icon name="plus" size={rail ? 18 : 16} />
             <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Connect GitHub</span>
           </Link>
         ) : (
@@ -515,9 +542,9 @@ export function Sidebar({
             openSettings();
           }}
           title={rail ? "Settings" : undefined}
-          className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg ${rail ? "justify-center" : "gap-2 px-2"}`}
+          className="sidebar-link text-dsm"
         >
-          <Icon name="sliders" size={13} className="text-faint" />
+          <Icon name="sliders" size={rail ? 18 : 16} />
           <span className={rail ? "sr-only" : "min-w-0 flex-1 truncate"}>Settings</span>
         </button>
       </div>
@@ -573,11 +600,11 @@ function SyncChip({ demo, rail }: { demo: boolean; rail: boolean }) {
       }
       data-sync-chip
       data-sync-stale={stale ? "" : undefined}
-      className={`flex h-7 w-full items-center rounded-md text-left text-dxs text-muted transition-colors hover:bg-hover active:bg-active ${rail ? "justify-center" : "gap-2 px-2"}`}
+      className="sidebar-link text-dxs font-normal"
     >
       <span
         aria-hidden
-        className={`size-1.5 shrink-0 rounded-full ${
+        className={`mx-1 size-2 shrink-0 rounded-full ${
           sync.error ? "bg-critical" : sync.rateLimited || syncWarn || stale ? "bg-warning" : sync.lastSync || demo ? "bg-ok" : "bg-faint"
         }`}
       />

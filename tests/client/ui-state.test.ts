@@ -15,6 +15,12 @@ function fakeStorage() {
 }
 
 describe("parseUiState", () => {
+  it("keeps task list preferences sparse and tracks only distinct, valid projects", () => {
+    expect(parseUiState({ compactTasks: true, hideDailyProgress: true, progressProjects: ["p1", "p1", null, "../x"] }))
+      .toEqual({ ...DEFAULT_UI_STATE, compactTasks: true, hideDailyProgress: true, progressProjects: ["p1"] });
+    expect(parseUiState({ compactTasks: "true", hideDailyProgress: false, progressProjects: [] })).toEqual(DEFAULT_UI_STATE);
+  });
+
   it("keeps what is well formed", () => {
     const s = { recent: [101, 5], settingsPage: "desktop", homeTab: "upcoming", sidebarHidden: true, sidebarCollapsed: true, sidebarWidth: 300 };
     expect(parseUiState(s)).toEqual(s);
