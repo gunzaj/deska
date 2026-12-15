@@ -30,6 +30,7 @@ test("changes show between the comments, in the order they happened", async ({ b
   await page.goto("/backlog");
   await page.getByText("Bug: crash on start").click();
   const panel = page.getByRole("complementary", { name: "Issue #102" });
+  await panel.getByRole("tab", { name: "Activity" }).click();
   await expect(panel.getByText("1 comment · 3 changes")).toBeVisible();
 
   const rows = panel.locator("ol > li");
@@ -61,6 +62,7 @@ test("a history that could not be read leaves the comments and says why", async 
   await page.goto("/backlog");
   await page.getByText("Bug: crash on start").click();
   const panel = page.getByRole("complementary", { name: "Issue #102" });
+  await panel.getByRole("tab", { name: "Activity" }).click();
   await expect(panel.locator("[data-events-error]")).toContainText("Could not load the issue's history");
   await expect(panel.getByText("On it.")).toBeVisible();
   await expect(panel.getByText("1 comment", { exact: true })).toBeVisible();

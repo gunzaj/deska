@@ -14,7 +14,7 @@ export const CURRENT_KEY = "current";
 export const DEFAULT_FAVORITES: readonly string[] = ["/home", "/triage", "/my", "/watching"];
 
 /** Built-in pages. They can be absent for a while (no Sprint field, tasks-only mode), so their slots are kept. */
-const BUILT_IN = new Set([...DEFAULT_FAVORITES, "/tasks", "/tasks/today", "/tasks/upcoming", "/tasks/completed", "/issues", "/backlog", "/releases", CURRENT_KEY, "/epics", "/insights"]);
+const BUILT_IN = new Set([...DEFAULT_FAVORITES, "/tasks", "/tasks/all", "/tasks/today", "/tasks/upcoming", "/tasks/completed", "/issues", "/backlog", "/releases", CURRENT_KEY, "/epics", "/insights"]);
 
 export type Keyed = { key: string; home: SidebarSection };
 export type SidebarLists<T> = { favorites: T[]; sections: Record<SidebarSection, T[]> };

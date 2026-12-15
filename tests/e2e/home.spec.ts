@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, showOnlyTask } from "./helpers";
 
 // HOME-SPEC §3 and §4, and design pass 2 (DP1): the Home page on the fixture
 // project. The task store and the watchlist are shared by every spec on this
@@ -133,6 +133,13 @@ test("a greeting with the first name when GitHub knows it; it is then the page's
   await expect(greeting).toHaveText(/^Good (morning|afternoon|evening), Alice$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/, Alice$/);
+  const summary = page.locator("[data-home-summary]");
+  await expect(summary.locator("time")).toHaveAttribute("datetime", await localDay(page));
+  await expect(summary.locator("svg.home-landscape")).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(summary.locator("svg.home-landscape")).toBeHidden();
+  await expect(summary.locator('[data-home-count="sprint"]')).toBeVisible();
+  expect(await summary.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await context.close();
 });
 
@@ -236,11 +243,10 @@ test("completing a task on Home updates the summary line and the sidebar; Undo r
   const { context, page } = await as(browser);
   const title = unique("Home task");
   await page.goto("/home");
-  const today = await page.evaluate(() => new Date().toLocaleDateString("en-CA"));
-  // Overdue, so it is among the first rows whatever else is due today.
-  const due = new Date(`${today}T00:00:00Z`);
-  due.setUTCFullYear(due.getUTCFullYear() - 1);
-  expect((await page.request.post("/api/tasks", { data: { title, dueDate: due.toISOString().slice(0, 10), priority: 1, links: [101] } })).status()).toBe(201);
+  const created = await page.request.post("/api/tasks", { data: { title, dueDate: await localDay(page, -1), priority: 1, links: [101] } });
+  expect(created.status()).toBe(201);
+  const { task } = await created.json();
+  await showOnlyTask(page, task.id);
   await openHome(page);
   const panel = page.locator('[data-home-panel="work"]');
   await panel.getByRole("tab", { name: /Today/ }).click();
@@ -408,6 +414,11 @@ test("panels are packed by their real height at 1280 px, with one gap between th
       expect(overlap, `${a.name} / ${b.name}`).toBeLessThanOrEqual(1);
     }
   }
+  // A single panel resizing after load updates its own span.
+  const epics = grid.locator('[data-home-widget="epics"]');
+  const before = await epics.evaluate((el) => el.getBoundingClientRect().height);
+  await epics.evaluate((el) => { (el.firstElementChild as HTMLElement).style.paddingBottom = "40px"; });
+  await expect.poll(() => epics.evaluate((el) => el.getBoundingClientRect().height)).toBe(before + 40);
   // Below 900 px the grid is one column on ordinary rows: the inline styles go.
   await page.setViewportSize({ width: 800, height: 900 });
   await expect.poll(() => grid.evaluate((el) => (el as HTMLElement).style.gridAutoRows)).toBe("");

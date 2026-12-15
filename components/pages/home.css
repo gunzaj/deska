@@ -1,0 +1,44 @@
+[data-home] {
+  container-type: inline-size;
+}
+
+.home-brief {
+  display: grid;
+  align-items: center;
+  min-height: 112px;
+  background: linear-gradient(105deg, var(--surface), color-mix(in srgb, var(--surface), var(--brand) 7%));
+}
+
+.home-copy {
+  overflow-wrap: anywhere;
+  margin-right: 37%;
+}
+
+.home-landscape {
+  position: absolute;
+  z-index: -1;
+  right: 0;
+  width: 48%;
+  height: 100%;
+  mask-image: linear-gradient(to right, transparent 2%, black 44%);
+  pointer-events: none;
+}
+
+@container (width < 760px) {
+  .home-landscape {
+    display: none;
+  }
+
+  .home-copy {
+    margin-right: 0;
+  }
+
+  .home-brief {
+    min-height: 0;
+  }
+}
+
+[data-home-panel] > header {
+  min-height: 46px;
+  background: color-mix(in srgb, var(--bg) 42%, var(--surface));
+}

@@ -120,7 +120,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
   return (
     <form
       data-comment-box
-      className="mt-4 flex gap-3"
+      className="flex gap-3"
       onSubmit={(e) => {
         e.preventDefault();
         void send();
@@ -134,7 +134,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
           value={queued ? queued.body : text}
           disabled={off}
           readOnly={busy}
-          rows={3}
+          rows={off ? 1 : 2}
           maxLength={65_536}
           onChange={(e) => write(e.target.value)}
           onKeyDown={(e) => {
@@ -143,9 +143,9 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
               void send();
             }
           }}
-          className="block min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-dmd outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:opacity-60"
+          className="block max-h-[18dvh] min-h-9 w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-dmd outline-none placeholder:text-faint focus:border-[var(--focus)] disabled:resize-none disabled:opacity-60"
         />
-        <div className="mt-2 flex min-h-7 items-center gap-2">
+        <div className="mt-1.5 flex min-h-7 flex-wrap items-center gap-2">
           <p className="flex min-w-0 items-center gap-1.5 text-dxs text-faint" role={queued ? "status" : undefined}>
             {off ? (
               <>

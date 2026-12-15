@@ -22,6 +22,17 @@ export async function as(browser: Browser, login = "alice", options: BrowserCont
   return { context, page: await context.newPage() };
 }
 
+/** Other specs' overdue tasks can fill all eight Home slots on a reused
+ * server. Isolate the browser's list, keeping real task edits and Undo. */
+export async function showOnlyTask(page: Page, id: string) {
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const list = await response.json();
+    await route.fulfill({ response, json: { ...list, tasks: list.tasks.filter((t: { id: string }) => t.id === id) } });
+  });
+}
+
 /**
  * Type into the Task field of the quick-add window (/quick-add).
  *

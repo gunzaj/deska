@@ -2,7 +2,7 @@
 // directory. It follows the same contract as the Postgres store (SPEC §12).
 import { meetingKey } from "../calendar/meeting-link";
 import type { AppNotification, NotificationTopic, Prefs, TaskComment, TaskMeeting } from "./model";
-import { DEFAULT_PREFS, capCompleted, copy, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import { DEFAULT_PREFS, capCompleted, copy, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type ProgressScope, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 export class MemoryTaskRepo implements TaskRepo {
   map = new Map<string, StoredTask>();
@@ -26,6 +26,31 @@ export class MemoryTaskRepo implements TaskRepo {
       n++;
     }
     return n;
+  }
+  async doneCount(login: string, scope: ProgressScope) {
+    const project = (id: string) => this.place.get(`${id}|${login}`)?.projectId;
+    if ("projectId" in scope) {
+      let done = 0;
+      for (const t of this.map.values()) {
+        if (!t.deletedAt && !t.parentId && t.completedAt && project(t.id) === scope.projectId) done++;
+      }
+      return done;
+    }
+    const { today, start, end } = scope;
+    const done = new Set<string>();
+    const record = (id: string, due: string | null, at: string | null) => {
+      if (!due || due > today || !at) return;
+      const time = Date.parse(at);
+      if (time < start.getTime() || time >= end.getTime()) return;
+      const task = this.map.get(id);
+      if (!task || task.deletedAt) return;
+      const p = this.projectMap.get(project(id) ?? "");
+      if (p?.owner === login && p.archived) return;
+      done.add(`${id}|${due}`);
+    };
+    for (const t of this.map.values()) record(t.id, t.dueDate, t.completedAt);
+    for (const c of this.completions) record(c.taskId, c.dueDate, c.at);
+    return done.size;
   }
   async getMany(ids: string[]) {
     return ids.flatMap((id) => {

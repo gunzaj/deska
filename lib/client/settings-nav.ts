@@ -88,6 +88,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
   { id: "project-change", page: "project", label: "Change Project", description: "Pick another repository and project.", keywords: "switch repo repository" },
   { id: "project-fields", page: "project", label: "Field mapping", description: "Which project field is Status, Priority, Sprint and the rest.", keywords: "status priority sprint dimension map fields" },
   { id: "project-reload", page: "project", label: "Reload Fields", description: "Read the project's fields from GitHub again.", keywords: "refresh rename missing remap" },
+  { id: "issue-fields", page: "project", label: "Fields in the issue panel", description: "The fields an issue shows above its description.", keywords: "hide show milestone labels type release priority assignees properties visible" },
 
   // Calendar
   { id: "calendar-connect", page: "calendar", label: "Connect Calendars", description: "Let Deska read the calendars in Calendar.app.", keywords: "macos permission access google icloud exchange" },

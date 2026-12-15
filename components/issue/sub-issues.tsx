@@ -111,14 +111,14 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
   const partial = !live.loading && (live.failed || (total != null && live.items.length < total));
   const sorted = [...live.items].sort((a, b) => (a.state === b.state ? a.number - b.number : a.state === "open" ? -1 : 1));
   return (
-    <section aria-label="Sub-issues" data-sub-issues>
-      <h3 className="mb-2 flex items-center gap-2 text-dsm font-semibold text-muted">
+    <section aria-label="Sub-issues" data-sub-issues className="border-t border-line-soft pt-4">
+      <h3 className="mb-2 flex flex-wrap items-center gap-2 text-dsm font-semibold">
         Sub-issues
         <span className="font-normal tabular-nums text-faint" title={p.kind === "counted" ? PROGRESS_TOOLTIP : undefined} data-sub-progress={p.kind}>
           {progressText(p)}
         </span>
         {p.kind === "counted" ? (
-          <span className="h-1.5 w-20 overflow-hidden rounded-full bg-active" title={PROGRESS_TOOLTIP}>
+          <span role="progressbar" aria-label="Sub-issues completed" aria-valuenow={p.done} aria-valuemax={p.total} className="h-1.5 min-w-12 max-w-40 flex-1 overflow-hidden rounded-full bg-active" title={PROGRESS_TOOLTIP}>
             <span className="block h-full rounded-full bg-ok" style={{ width: `${p.pct}%` }} />
           </span>
         ) : null}
@@ -155,7 +155,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
                     {s.title}
                   </button>
                 )}
-                {status ? <span className="hidden shrink-0 text-dxs text-faint sm:inline">{status.name}</span> : null}
+                {status ? <span className="hidden max-w-[28%] truncate text-dxs text-faint @min-[28rem]:inline">{status.name}</span> : null}
                 <a href={s.url} target="_blank" rel="noreferrer" aria-label={`Open #${s.number} on GitHub`} title="Open on GitHub" className="shrink-0 text-faint hover:text-fg">
                   <Icon name="external" size={13} />
                 </a>

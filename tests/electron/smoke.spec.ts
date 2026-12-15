@@ -579,8 +579,8 @@ test.describe("desktop shell", () => {
         await expect(win.locator("#map-priority")).toHaveValue("PVTSSF_acme_urgency");
         await expect(win.locator("#map-sprint")).toHaveValue("PVTIF_acme_cycle");
         await expect(win.locator("[data-priority-preview]")).toContainText("P0 › P1 › P2");
-        await expect(win.getByRole("checkbox", { name: /^Squad/ })).toBeChecked();
-        await expect(win.getByRole("checkbox", { name: /^Surface/ })).toBeChecked();
+        await expect(win.locator("[data-mapping-form]").getByRole("checkbox", { name: /^Squad/ })).toBeChecked();
+        await expect(win.locator("[data-mapping-form]").getByRole("checkbox", { name: /^Surface/ })).toBeChecked();
         await expect(win.getByRole("checkbox", { name: "Estimate" })).toHaveCount(0);
         // "Status options that also count as done": empty by default.
         await expect(win.getByRole("checkbox", { name: "Shipped" })).not.toBeChecked();
@@ -629,7 +629,8 @@ test.describe("desktop shell", () => {
       const ops = github.orgProjects.find((p) => p.number === 3)!;
       ops.fields = ops.fields.filter((f) => f.id !== "PVTSSF_acme_surface").map((f) => (f.id === "PVTSSF_acme_squad" ? { ...f, name: "Crew" } : f));
       await win.getByRole("button", { name: "Reload Fields" }).click();
-      await expect(win.getByRole("checkbox", { name: /^Crew/ })).toBeChecked({ timeout: 30_000 });
+      // In the mapping form: "Fields in the issue panel" below it lists Crew too.
+      await expect(win.locator("[data-mapping-form]").getByRole("checkbox", { name: /^Crew/ })).toBeChecked({ timeout: 30_000 });
       await expect(win.locator("[data-mapping-form] [data-missing-field]")).toContainText("Missing field — remap");
       await expect(win.locator("[data-missing-summary]")).toContainText("Surface");
       const after = (await data()).meta;

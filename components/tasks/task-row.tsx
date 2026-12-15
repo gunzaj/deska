@@ -4,13 +4,14 @@ import { useSearchParams } from "next/navigation";
 import { memo, useRef, type ReactNode } from "react";
 import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
-import { DueChip, PriorityFlag, TaskCheck } from "./bits";
+import { DueChip, TaskCheck } from "./bits";
 import { LinkChip } from "./links";
 import { MeetingChip } from "../calendar/meeting-links";
 import { meetingKey } from "@/lib/calendar/meeting-link";
 import { openTask, TASK_PARAM } from "./open-task";
-import { ColorDot, LabelChip } from "./organize";
+import { LabelChip } from "./organize";
 import { RescheduleChip } from "./reschedule";
+import { TaskRowActions } from "./task-row-actions";
 import { useTasks } from "./store";
 import { TASK_LIST_KEYS } from "@/lib/client/shortcuts";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
@@ -70,11 +71,10 @@ function TaskRowView({
   onMove?: (id: string, dir: -1 | 1) => void;
 }) {
   const handleDown = useRef(false);
-  const { toggleComplete, projects, labels } = useTasks();
+  const { toggleComplete, labels } = useTasks();
   const params = useSearchParams();
   const active = params.get(TASK_PARAM) === task.id;
   const done = Boolean(task.completedAt);
-  const project = !hideProject && task.projectId ? projects.find((p) => p.id === task.projectId) : null;
   const myLabels = task.labels.map((id) => labels.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => l != null);
   return (
     <li
@@ -106,7 +106,7 @@ function TaskRowView({
         drag.setOver(false);
         drag.onDrop();
       }}
-      className={`group flex min-h-11 cursor-pointer items-start gap-3 border-b border-line-soft px-4 py-2.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover active:bg-active"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
+      className={`group flex min-h-11 cursor-pointer items-start gap-2.5 border-b border-line-soft px-4 py-2.5 in-data-[task-density=compact]:min-h-8 in-data-[task-density=compact]:py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${active ? "bg-active" : "hover:bg-hover active:bg-active"} ${drag?.over ? "shadow-[inset_0_2px_0_var(--brand-border)]" : ""}`}
       data-peek-row
       data-task-row={task.id}
       tabIndex={tabbable ? 0 : -1}
@@ -146,12 +146,12 @@ function TaskRowView({
       <span className="pt-px">
         <TaskCheck done={done} priority={task.priority} title={task.title} onToggle={() => toggleComplete(task)} />
       </span>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 in-data-[task-density=compact]:flex in-data-[task-density=compact]:flex-wrap in-data-[task-density=compact]:items-center in-data-[task-density=compact]:gap-x-3">
         {parentTitle && <p className="truncate text-dxs text-faint">{parentTitle} ›</p>}
         <button
           type="button"
           data-peek-title
-          className={`block w-fit max-w-full truncate text-left text-dsm ${done ? "text-faint line-through" : ""}`}
+          className={`block w-fit max-w-full truncate text-left text-dsm transition-colors ${done ? "text-faint line-through decoration-current/50" : "font-medium text-fg"}`}
           onClick={(e) => {
             e.stopPropagation();
             openTask(task.id);
@@ -159,7 +159,7 @@ function TaskRowView({
         >
           {task.title}
         </button>
-        <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden">
+        <div className={`mt-1 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 empty:hidden in-data-[task-density=compact]:mt-0 ${done ? "text-faint" : "text-muted"}`}>
           {task.dueDate &&
             (done ? (
               <DueChip date={task.dueDate} time={task.dueTime} repeat={Boolean(task.recurrence)} today={today} now={now} done />
@@ -167,7 +167,7 @@ function TaskRowView({
               <RescheduleChip task={task as Task & { dueDate: string }} today={today} now={now} />
             ))}
           {subs && subs.total > 0 && (
-            <span className="inline-flex items-center gap-1 text-dxs text-faint" title="Sub-tasks done">
+            <span className="inline-flex items-center gap-1 text-dxs tabular-nums" title="Sub-tasks done">
               <Icon name="list" size={12} />
               {subs.done}/{subs.total}
             </span>
@@ -184,7 +184,7 @@ function TaskRowView({
           {task.description && <Icon name="message" size={12} className="text-faint" aria-label="Has description" />}
         </div>
       </div>
-      <span className="flex shrink-0 items-center gap-2 pt-0.5">
+      <span className="-my-0.5 flex shrink-0 items-center gap-1">
         {drag && (
           // HTML5 drag does nothing on touch screens: a handle that follows the finger instead.
           <button
@@ -214,13 +214,7 @@ function TaskRowView({
             <Icon name="grip" size={16} />
           </button>
         )}
-        {project && (
-          <span className="inline-flex items-center gap-1 text-dxs text-faint">
-            <ColorDot color={project.color} size={7} />
-            {project.name}
-          </span>
-        )}
-        {task.priority < 4 && <PriorityFlag priority={task.priority} />}
+        <TaskRowActions task={task} today={today} hideProject={hideProject} />
       </span>
     </li>
   );

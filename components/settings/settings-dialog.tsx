@@ -17,6 +17,7 @@ import {
   type SettingsMatch,
   type SettingsPageId,
 } from "@/lib/client/settings-nav";
+import { useTasksOnly } from "../app/tasks-only";
 import { Icon } from "../icons";
 import { fieldClass } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -45,12 +46,14 @@ const Github = lazyPage(() => import("../github/settings").then((m) => m.GithubS
 const Writes = lazyPage(() => import("../github/writes-settings").then((m) => m.WritesSettings));
 const Close = lazyPage(() => import("../github/close-settings").then((m) => m.CloseSettings));
 const Project = lazyPage(() => import("../github/project-settings").then((m) => m.ProjectSettings));
+const IssueFields = lazyPage(() => import("./issue-field-settings").then((m) => m.IssueFieldSettings));
 const Calendar = lazyPage(() => import("../calendar/calendar-settings").then((m) => m.CalendarSettings));
 const Ai = lazyPage(() => import("../github/ai-settings").then((m) => m.AiSettingsSection));
 const Desktop = lazyPage(() => import("../github/desktop-settings").then((m) => m.DesktopSettings));
 const Data = lazyPage(() => import("../github/local-data-settings").then((m) => m.LocalDataSettings));
 
 function PageBody({ id }: { id: SettingsPageId }) {
+  const tasksOnly = useTasksOnly();
   switch (id) {
     case "general":
       return <General />;
@@ -72,7 +75,17 @@ function PageBody({ id }: { id: SettingsPageId }) {
         </div>
       );
     case "project":
-      return <Project />;
+      // What the project's fields are, then which of them an issue shows.
+      return (
+        <div>
+          <Project />
+          {!tasksOnly && (
+            <div className="mt-8 border-t border-line pt-8">
+              <IssueFields />
+            </div>
+          )}
+        </div>
+      );
     case "calendar":
       return <Calendar />;
     case "ai":

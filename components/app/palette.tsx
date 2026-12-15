@@ -166,6 +166,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       { id: "nav:watching", section: "Go to", label: "Watching", keywords: "starred follow changes watchlist", icon: ico("star"), run: go("/watching") },
       { id: "nav:my", section: "Go to", label: "My Issues", icon: ico("user"), hint: <Kbd>G M</Kbd>, run: go("/my") },
       { id: "nav:tasks", section: "Go to", label: "Tasks Inbox", keywords: "todo to-do my tasks", icon: ico("inbox"), hint: <Kbd>G D</Kbd>, run: go("/tasks") },
+      { id: "nav:all-tasks", section: "Go to", label: "All Tasks", keywords: "open tasks todo projects", icon: ico("list"), run: go("/tasks/all") },
       { id: "nav:today", section: "Go to", label: "Tasks Due Today", keywords: "todo today overdue", icon: ico("star"), run: go("/tasks/today") },
       { id: "nav:upcoming", section: "Go to", label: "Upcoming Tasks", keywords: "todo week schedule", icon: ico("calendar"), run: go("/tasks/upcoming") },
       { id: "nav:completed", section: "Go to", label: "Completed Tasks", keywords: "todo done finished history", icon: ico("circleCheck"), run: go("/tasks/completed") },

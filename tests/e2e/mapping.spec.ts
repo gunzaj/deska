@@ -15,7 +15,8 @@ test("Settings shows the project and the suggested mapping by field ID, with dim
   // Low, Medium, High: the last option reads as the highest.
   await expect(page.getByRole("radio", { name: "Last option is the highest priority" })).toBeChecked();
   await expect(page.locator("[data-priority-preview]")).toContainText("High › Medium › Low");
-  await expect(page.getByRole("checkbox", { name: /^Team/ })).toBeChecked();
+  // In the mapping form: "Fields in the issue panel" below it has a Team checkbox too.
+  await expect(page.locator("[data-mapping-form]").getByRole("checkbox", { name: /^Team/ })).toBeChecked();
   // Changing the order previews it without saving.
   await page.getByRole("radio", { name: "First option is the highest priority" }).check();
   await expect(page.locator("[data-priority-preview]")).toContainText("Low › Medium › High");

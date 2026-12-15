@@ -3,8 +3,10 @@
 import { SubIssues } from "./sub-issues";
 import { Spinner } from "../ui/spinner";
 import Link from "next/link";
-import { EDITING_OFF } from "@/lib/client/edit";
-import { Fragment, useCallback, useEffect, useState, type ReactNode } from "react";
+import { EDITING_OFF, type EditField } from "@/lib/client/edit";
+import { useHiddenIssueFields } from "@/lib/client/issue-fields";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { formatDate, longAgo, plainName } from "@/lib/client/format";
 import type { ClientIssue, IssueComment, IssueDetail, IssueEvent, IssueEventKind } from "@/lib/client/types";
 import { MISSING_FIELD } from "@/lib/sync/field-map";
@@ -22,7 +24,7 @@ import { PossibleDuplicates } from "./duplicates";
 import { IssueAiSuggestion } from "./ai-suggestion";
 import { IssueAsk } from "../ai/ask";
 import { FieldPicker } from "./field-picker";
-import { Relationships } from "./relationships";
+import { Relationships, RevealOverview } from "./relationships";
 import { useMediaRefresh } from "./media-refresh";
 import { CommentBox, type PostedComment } from "./comment-box";
 import { MissingIssue } from "./missing";
@@ -65,11 +67,12 @@ export function useIssueDetail(number: number | null) {
   return { ...state, reload };
 }
 
-function Prop({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
+/** One field of the grid above the tabs: its name over its value. `wrap` lets a long value (labels) take more lines. */
+function Prop({ label, children, wrap, className = "" }: { label: string; children: ReactNode; wrap?: boolean; className?: string }) {
   return (
-    <div className={`flex min-h-8 items-center gap-2 ${className}`}>
-      <dt className="w-[5.5rem] shrink-0 text-dsm text-faint">{label}</dt>
-      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-dsm">{children}</dd>
+    <div className={`min-w-0 ${wrap ? "[&_button>span]:flex-wrap" : "[&_button]:flex-nowrap [&_button]:overflow-hidden"} ${className}`}>
+      <dt className="text-dxs text-muted">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-1 text-dsm">{children}</dd>
     </div>
   );
 }
@@ -93,47 +96,65 @@ function MissingField() {
   );
 }
 
-function Properties({ issue }: { issue: ClientIssue }) {
-  const { option, data } = useAppData();
-  const { meta } = data;
+/** Written out, so Tailwind sees the class names. */
+const LABEL_SPAN = ["", "col-span-1", "col-span-2", "col-span-3"];
+const LABEL_SPAN_WIDE = ["", "@min-[44rem]:col-span-1", "@min-[44rem]:col-span-2", "@min-[44rem]:col-span-3", "@min-[44rem]:col-span-4"];
+
+/**
+ * Every field of the issue, above the tabs so it stays in place while the
+ * description or the thread scrolls. Settings → Project and fields leaves out
+ * the ones a project does not use; Status is always here.
+ */
+function Fields({ issue }: { issue: ClientIssue }) {
+  const { option, data: { meta } } = useAppData();
   const c = useCells();
+  const hidden = useHiddenIssueFields();
+  const shown = (field: EditField) => !hidden.includes(field);
   const none = <span className="text-faint">—</span>;
+  // Labels are the one value that wraps: they take what is left of the last row
+  // (the grid has three columns, four in a wide panel), or a row of their own.
+  const before = 1 + ["assignees", "priority", "type", "milestone"].filter((f) => shown(f as EditField)).length + (meta.mapping.sprint && shown("release") ? 1 : 0) + meta.dimensions.filter((d) => shown(d.key)).length;
+  const labelSpan = `${LABEL_SPAN[3 - (before % 3)]} ${LABEL_SPAN_WIDE[4 - (before % 4)]}`;
   return (
-    <>
-    <dl className="grid gap-x-6 sm:grid-cols-2">
+    <dl data-issue-fields className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 rounded-lg bg-bg/60 px-3 py-2 @min-[44rem]:grid-cols-4">
       <Prop label="Status">
         {meta.mapping.status?.missing ? (
           <MissingField />
         ) : (
           <FieldPicker issue={issue} field="status" label="Status">
             {c.status(issue)}
-            {issue.state === "closed" ? `Closed${issue.stateReason === "not_planned" ? " · not planned" : ""}` : (issue.statusName ?? none)}
+            <span className="truncate">{issue.state === "closed" ? `Closed${issue.stateReason === "not_planned" ? " · not planned" : ""}` : (issue.statusName ?? none)}</span>
           </FieldPicker>
         )}
       </Prop>
-      <Prop label="Priority">
-        {meta.mapping.priority?.missing ? (
-          <MissingField />
-        ) : (
-          <FieldPicker issue={issue} field="priority" label="Priority">
-            {c.priority(issue)}
-            {issue.priorityName ?? none}
+      {shown("assignees") && (
+        <Prop label="Assignees" className="@container/assignees">
+          <FieldPicker issue={issue} field="assignees" label="Assignees">
+            {issue.assignees.length ? (
+              <>
+                {c.assignee(issue)}
+                <span className="truncate">{issue.assignees.join(", ")}</span>
+              </>
+            ) : (
+              none
+            )}
           </FieldPicker>
-        )}
-      </Prop>
-      <Prop label="Assignees">
-        <FieldPicker issue={issue} field="assignees" label="Assignees">
-          {issue.assignees.length ? (
-            <>
-              {c.assignee(issue)}
-              <span className="truncate">{issue.assignees.join(", ")}</span>
-            </>
+          <AssignToMe issue={issue} />
+        </Prop>
+      )}
+      {shown("priority") && (
+        <Prop label="Priority">
+          {meta.mapping.priority?.missing ? (
+            <MissingField />
           ) : (
-            none
+            <FieldPicker issue={issue} field="priority" label="Priority">
+              {c.priority(issue)}
+              <span className="truncate">{issue.priorityName ?? none}</span>
+            </FieldPicker>
           )}
-        </FieldPicker>
-      </Prop>
-      {meta.mapping.sprint && (
+        </Prop>
+      )}
+      {meta.mapping.sprint && shown("release") && (
         <Prop label="Release">
           {meta.mapping.sprint.missing ? (
             <MissingField />
@@ -144,7 +165,7 @@ function Properties({ issue }: { issue: ClientIssue }) {
           )}
         </Prop>
       )}
-      {meta.dimensions.map((d) => {
+      {meta.dimensions.filter((d) => shown(d.key)).map((d) => {
         const v = issue.dims[d.id];
         return (
           <Prop key={d.id} label={d.name}>
@@ -155,7 +176,7 @@ function Properties({ issue }: { issue: ClientIssue }) {
                 {v ? (
                   <>
                     <OptionDot color={option(d.key, v.id)?.color} />
-                    {plainName(v.name ?? "Missing option") || v.name}
+                    <span className="truncate">{plainName(v.name ?? "Missing option") || v.name}</span>
                   </>
                 ) : (
                   none
@@ -165,63 +186,86 @@ function Properties({ issue }: { issue: ClientIssue }) {
           </Prop>
         );
       })}
-      <Prop label="Type">
-        <FieldPicker issue={issue} field="type" label="Type">
-          {c.type(issue) ?? none}
-        </FieldPicker>
-      </Prop>
-      <Prop label="Milestone">
-        <FieldPicker issue={issue} field="milestone" label="Milestone">
-          {issue.milestoneName ?? none}
-        </FieldPicker>
-      </Prop>
-      <Prop label="Labels" className="sm:col-span-2">
-        <FieldPicker issue={issue} field="labels" label="Labels">
-          {c.labels(issue, 30) ?? none}
-        </FieldPicker>
-      </Prop>
+      {shown("type") && (
+        <Prop label="Type">
+          <FieldPicker issue={issue} field="type" label="Type">
+            {c.type(issue) ?? none}
+          </FieldPicker>
+        </Prop>
+      )}
+      {shown("milestone") && (
+        <Prop label="Milestone">
+          <FieldPicker issue={issue} field="milestone" label="Milestone">
+            <span className="truncate">{issue.milestoneName ?? none}</span>
+          </FieldPicker>
+        </Prop>
+      )}
+      {shown("labels") && (
+        <Prop label="Labels" wrap className={labelSpan}>
+          <FieldPicker issue={issue} field="labels" label="Labels">
+            {c.labels(issue, 30) ?? none}
+          </FieldPicker>
+        </Prop>
+      )}
     </dl>
-    <Relationships issue={issue} />
-    </>
   );
 }
 
-/** "Assign to Me" and Close / Reopen (W2). */
-function IssueActions({ issue }: { issue: ClientIssue }) {
-  const { data, viewer } = useAppData();
+/** "Assign to Me", beside the assignees it adds to (W2). Its words show while the field has room for them. */
+function AssignToMe({ issue }: { issue: ClientIssue }) {
+  const { viewer } = useAppData();
+  const { edit, disabledReason } = useIssueEdits();
+  if (issue.assignees.some((a) => a.toLowerCase() === viewer.toLowerCase())) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Assign to Me"
+      aria-disabled={disabledReason ? true : undefined}
+      title={disabledReason ?? "Add yourself as an assignee"}
+      onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
+      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover hover:text-fg active:bg-active"}`}
+    >
+      <Icon name="user" size={12} />
+      {/* In a narrow cell the names come first: the icon alone, with the words as its name and tooltip. */}
+      <span className="hidden @min-[9.5rem]/assignees:inline">Assign to Me</span>
+    </button>
+  );
+}
+
+/** Close / Reopen (W2). */
+function CloseIssue({ issue }: { issue: ClientIssue }) {
+  const { data } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
-  const mine = issue.assignees.some((a) => a.toLowerCase() === viewer.toLowerCase());
   const closeBlocked = issue.state === "open" ? (data.meta.closeBlocked ?? null) : null;
   return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t border-line-soft pb-0.5 pt-2">
-      {!mine && (
-        <button
-          type="button"
-          aria-disabled={disabledReason ? true : undefined}
-          title={disabledReason ?? "Add yourself as an assignee"}
-          onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
-          className={btn.ghost}
-        >
-          <Icon name="user" size={13} /> Assign to Me
-        </button>
-      )}
-      <span className="flex-1" />
-      <button
-        type="button"
-        aria-disabled={disabledReason || closeBlocked ? true : undefined}
-        title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
-        onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
-        className={btn.outline}
-      >
-        {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
-        <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
-        {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
-      </button>
-    </div>
+    <button
+      type="button"
+      aria-disabled={disabledReason || closeBlocked ? true : undefined}
+      title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
+      onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
+      className={`${btn.outline} ml-auto`}
+    >
+      {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
+      <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
+      {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
+    </button>
   );
+}
+
+/** Rendered Markdown checklists can have plain text siblings instead of labels. */
+function useChecklistLabels(html?: string | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!html?.includes("<input")) return;
+    for (const box of ref.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"]:not([aria-label]):not([aria-labelledby])') ?? []) {
+      if (!box.labels?.length) box.setAttribute("aria-label", box.closest("li")?.textContent?.trim() || "Checklist item");
+    }
+  }, [html]);
+  return ref;
 }
 
 function Comment({ author, avatarUrl, createdAt, html, text, url }: { author: string; avatarUrl: string | null; createdAt: string; html: string | null; text: string; url: string | null }) {
+  const markdown = useChecklistLabels(html);
   const when = <span className="text-faint" title={new Date(createdAt).toLocaleString()}>{longAgo(createdAt)}</span>;
   return (
     <li className="flex gap-3">
@@ -236,7 +280,7 @@ function Comment({ author, avatarUrl, createdAt, html, text, url }: { author: st
           ) : when}
         </div>
         {html ? (
-          <div className="gh-markdown px-3 py-2.5" dangerouslySetInnerHTML={{ __html: html }} />
+          <div ref={markdown} className="gh-markdown px-3 py-2.5" dangerouslySetInnerHTML={{ __html: html }} />
         ) : (
           <p className="whitespace-pre-wrap px-3 py-2.5 text-dmd">{text}</p>
         )}
@@ -321,8 +365,17 @@ function ancestry(issue: ClientIssue, byNodeId: Map<string, ClientIssue>): Clien
   return out;
 }
 
+const tabs = ["Overview", "Activity"] as const;
+type IssueTab = (typeof tabs)[number];
+
 export function IssueDetailView({ number, mode, onClose }: { number: number; mode: "peek" | "page"; onClose?: () => void }) {
   const { data, byNumber, byNodeId, avatarOf } = useAppData();
+  const id = useId();
+  const [tab, setTab] = useState<IssueTab>("Overview");
+  const activityPanel = useRef<HTMLDivElement>(null);
+  const column = `mx-auto w-full px-5 ${mode === "page" ? "max-w-3xl md:px-8" : ""}`;
+  // A relationship shortcut needs its anchor on screen before the picker is placed.
+  const revealOverview = useCallback(() => flushSync(() => setTab("Overview")), []);
   // A description image opens larger (improvement 2); the dialog closes on Esc.
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const demo = data.meta.demo;
@@ -334,6 +387,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   const [copied, setCopied] = useState(false);
   // A video whose signed URL expired gets a new one; the next visit starts from that rendering.
   const media = useMediaRefresh<HTMLDivElement>(number, (fresh) => detailCache.set(number, { at: Date.now(), detail: fresh }));
+  const description = useChecklistLabels(detail?.bodyHtml);
 
   const Title = mode === "page" ? "h1" : "h2";
   // Not cached (closed before the import window, usually): fetch it from GitHub.
@@ -354,7 +408,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       const mine: IssueComment = { id: made.id, author: data.meta.viewer, avatarUrl: null, createdAt: new Date().toISOString(), bodyHtml: null, body: made.body, url: made.url };
       setPosted((p) => ({ number, comments: [...(p.number === number ? p.comments : []), mine] }));
     }
-    void reload();
+    setTab("Activity");
+    void reload().then(() => {
+      const panel = activityPanel.current;
+      if (panel && !panel.hidden) panel.scrollTop = panel.scrollHeight;
+    });
   };
   const copy = () => {
     // Always the GitHub address: the window's own is 127.0.0.1 on a port that changes at every launch.
@@ -364,8 +422,8 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-1 border-b border-line px-3">
+    <div ref={media} className="@container flex h-full min-h-0 flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-1 border-b border-line-soft px-3">
         {ancestors.length ? (
           <nav aria-label="Parent issues" className="flex min-w-0 items-center" data-ancestry>
             {ancestors.map((a, i) => (
@@ -412,78 +470,112 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
         )}
       </div>
 
-      <div ref={media} className="min-h-0 flex-1 overflow-y-auto">
-        <div className={`space-y-6 px-5 py-5 ${mode === "page" ? "mx-auto max-w-3xl md:px-8" : ""}`}>
-          <header>
-            {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
-            <Title className="text-dlg font-semibold tracking-tight">{issue.title}</Title>
-            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
-              <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
-              <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
-              {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
-            </p>
-          </header>
-
-          <div className="rounded-xl border border-line bg-bg/40 px-3 py-1.5">
-            <Properties issue={issue} />
-            <IssueActions issue={issue} />
-            {demo ? (
-              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
-                <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
-              </p>
-            ) : !data.meta.writeMode ? (
-              <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
-                <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
-                <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
-                  GitHub
-                </a>
-                ; they sync back within minutes.
-              </p>
-            ) : null}
-          </div>
-
-          <IssueAiSuggestion number={issue.number} />
-
-          <IssueAsk number={issue.number} />
-
-          <LinkedTasks nodeId={issue.nodeId} number={issue.number} />
-
-          <PossibleDuplicates number={issue.number} />
-
-          <SubIssues issue={issue} />
-
-          <section data-issue-description className="rounded-xl border border-line bg-surface px-3 py-2.5">
-            <h3 className="mb-2 text-dsm font-semibold text-muted">Description</h3>
-            {loading && !detail ? (
-              <Skeleton />
-            ) : detail?.bodyHtml ? (
-              <div
-                className="gh-markdown"
-                onClick={(e) => {
-                  const img = (e.target as Element).closest("img");
-                  if (!img) return;
-                  const src = img.getAttribute("src");
-                  if (!src) return;
-                  // GitHub wraps images in a link: the image opens, not the link.
+      <div className="shrink-0 border-b border-line">
+        <header className={`${column} pt-4`}>
+          {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
+          <Title className="max-h-[12dvh] overflow-y-auto text-dlg font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</Title>
+          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
+            <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
+            <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
+            {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
+          </p>
+          <Fields issue={issue} />
+          <div role="tablist" aria-label="Issue details" className="mt-1 flex gap-5">
+            {tabs.map((name) => (
+              <button
+                key={name}
+                type="button"
+                role="tab"
+                id={`${id}-${name}-tab`}
+                aria-controls={`${id}-${name}`}
+                aria-selected={tab === name}
+                tabIndex={tab === name ? 0 : -1}
+                onClick={() => setTab(name)}
+                onKeyDown={(e) => {
+                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
                   e.preventDefault();
-                  setLightbox({ src, alt: img.getAttribute("alt") ?? "" });
+                  e.stopPropagation();
+                  const next = e.key === "Home" || (e.key !== "End" && name === "Activity") ? "Overview" : "Activity";
+                  setTab(next);
+                  document.getElementById(`${id}-${next}-tab`)?.focus();
                 }}
-                dangerouslySetInnerHTML={{ __html: detail.bodyHtml }}
-              />
-            ) : detail?.body ? (
-              <p className="whitespace-pre-wrap text-dmd">{detail.body}</p>
-            ) : error ? (
-              <p className="text-critical">Could not load the description: {error}</p>
-            ) : (
-              <p className="text-faint">No description.</p>
-            )}
-          </section>
+                className={`flex h-10 items-center gap-2 border-b-2 text-dsm font-medium ${tab === name ? "border-brand text-fg" : "border-transparent text-muted hover:text-fg"}`}
+              >
+                {name}
+                {name === "Activity" && activity.length > 0 && (
+                  <span aria-hidden className="rounded-full bg-active px-1.5 text-dxs tabular-nums text-muted">{activity.length}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </header>
+      </div>
 
-          <Dialog open={lightbox != null} onClose={() => setLightbox(null)} label={lightbox?.alt ? `Image: ${lightbox.alt}` : "Image"} width={1100}>
-            {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full bg-bg object-contain" />}
-          </Dialog>
+      {/* Independent scrollers keep both reading positions and mounted editors intact. */}
+      <RevealOverview.Provider value={revealOverview}>
+        <div role="tabpanel" id={`${id}-Overview`} aria-labelledby={`${id}-Overview-tab`} hidden={tab !== "Overview"} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
+          <div className={`${column} space-y-5 pb-6 pt-3`}>
+            <div className="flex flex-wrap items-center gap-2">
+              {demo ? (
+                <p className="flex items-center gap-1.5 text-dxs text-faint">
+                  <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
+                </p>
+              ) : !data.meta.writeMode ? (
+                <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-dxs text-faint">
+                  <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
+                  <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
+                    GitHub
+                  </a>
+                  ; they sync back within minutes.
+                </p>
+              ) : null}
+              <CloseIssue issue={issue} />
+            </div>
 
-          <section>
+            <section data-issue-description className="border-t border-line-soft pt-4 [overflow-wrap:anywhere]">
+              {!/^\s*#{1,6}\s+description:?\s*$/i.test(detail?.body?.split("\n", 1)[0] ?? "") && (
+                <h3 className="mb-2 text-dsm font-semibold">Description</h3>
+              )}
+              {loading && !detail ? (
+                <Skeleton />
+              ) : detail?.bodyHtml ? (
+                <div
+                  ref={description}
+                  className="gh-markdown"
+                  onClick={(e) => {
+                    const img = (e.target as Element).closest("img");
+                    if (!img) return;
+                    const src = img.getAttribute("src");
+                    if (!src) return;
+                    // GitHub wraps images in a link: the image opens, not the link.
+                    e.preventDefault();
+                    setLightbox({ src, alt: img.getAttribute("alt") ?? "" });
+                  }}
+                  dangerouslySetInnerHTML={{ __html: detail.bodyHtml }}
+                />
+              ) : detail?.body ? (
+                <p className="whitespace-pre-wrap text-dmd">{detail.body}</p>
+              ) : error ? (
+                <p className="text-critical">Could not load the description: {error}</p>
+              ) : (
+                <p className="text-faint">No description.</p>
+              )}
+            </section>
+
+            <Dialog open={lightbox != null} onClose={() => setLightbox(null)} label={lightbox?.alt ? `Image: ${lightbox.alt}` : "Image"} width={1100}>
+              {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full bg-bg object-contain" />}
+            </Dialog>
+
+            <SubIssues issue={issue} />
+            <LinkedTasks nodeId={issue.nodeId} number={issue.number} />
+            <Relationships issue={issue} />
+            <IssueAiSuggestion number={issue.number} />
+            <IssueAsk number={issue.number} />
+            <PossibleDuplicates number={issue.number} />
+          </div>
+        </div>
+        <div ref={activityPanel} role="tabpanel" id={`${id}-Activity`} aria-labelledby={`${id}-Activity-tab`} hidden={tab !== "Activity"} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
+          <section className={`${column} py-5`}>
             <h3 className="mb-3 flex items-center gap-2 text-dsm font-semibold text-muted">
               Activity
               {detail && (
@@ -499,8 +591,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             {detail?.eventsError && (
               <p data-events-error className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.eventsError}</p>
             )}
+            {error && <p className="mb-3 text-dsm text-critical">Could not load activity: {error}</p>}
             {loading && !detail ? (
               <Skeleton />
+            ) : !activity.length && !error && !detail?.commentsError && !detail?.eventsError ? (
+              <p className="text-dsm text-faint">No activity yet.</p>
             ) : (
               <ol className="space-y-3">
                 {activity.map(({ comment: cm, event: ev }) =>
@@ -512,8 +607,12 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
                 )}
               </ol>
             )}
-            <CommentBox key={issue.number} issue={issue} onPosted={onPosted} />
           </section>
+        </div>
+      </RevealOverview.Provider>
+      <div className="max-h-[30dvh] shrink-0 overflow-y-auto border-t border-line">
+        <div className={`${column} py-3`}>
+          <CommentBox key={issue.number} issue={issue} onPosted={onPosted} />
         </div>
       </div>
     </div>

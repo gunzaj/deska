@@ -41,13 +41,23 @@ export function useMasonry<T extends HTMLElement>(key: string) {
       grid.style.rowGap = on ? "0px" : "";
       // Every span includes the gap below its panel; the last row's is taken back.
       grid.style.marginBottom = on ? `-${GAP}px` : "";
-      for (const el of items) {
-        const inner = el.firstElementChild;
-        el.style.gridRowEnd = on && inner ? `span ${rowSpan(inner.getBoundingClientRect().height)}` : "";
-      }
+      // Batch initial measurements before writing any spans to avoid forcing
+      // a new grid layout between each pair of panels.
+      const spans = items.map(({ firstElementChild: inner }) => on && inner ? `span ${rowSpan(inner.getBoundingClientRect().height)}` : "");
+      items.forEach((el, i) => { el.style.gridRowEnd = spans[i]!; });
     };
-    const observer = new ResizeObserver(layout);
-    for (const el of items) if (el.firstElementChild) observer.observe(el.firstElementChild);
+    const observer = new ResizeObserver((entries) => {
+      if (!mq.matches) return;
+      // A tab change normally affects only one panel. The observer already
+      // measured it; don't read every panel's bounding box again.
+      for (const entry of entries) {
+        const item = entry.target.parentElement;
+        if (item?.parentElement !== grid) continue;
+        const height = entry.borderBoxSize[0]?.blockSize ?? entry.target.getBoundingClientRect().height;
+        item.style.gridRowEnd = `span ${rowSpan(height)}`;
+      }
+    });
+    for (const el of items) if (el.firstElementChild) observer.observe(el.firstElementChild, { box: "border-box" });
     mq.addEventListener("change", layout);
     layout();
     return () => {

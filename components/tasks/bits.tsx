@@ -95,7 +95,7 @@ function fillCheck(copy: HTMLElement): void {
 const TONE: Record<DueTone, string> = {
   overdue: "text-critical",
   today: "text-brand-text",
-  soon: "text-[var(--prio-2)]",
+  soon: "text-warning",
   later: "text-muted",
 };
 

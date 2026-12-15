@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { as, resetSharedSettings } from "./helpers";
+import { as, resetSharedSettings, showOnlyTask } from "./helpers";
 
 // HOME-SPEC §3.2 + CALENDAR-SPEC §3.2, §3.5: the Home Calendar panel with
 // fixture events. The API is answered here, so the spec never needs the macOS
@@ -233,6 +233,7 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   const created = await page.request.post("/api/tasks", { data: { title, dueDate: new Date().toLocaleDateString("en-CA") } });
   expect(created.status()).toBe(201);
   const { task } = (await created.json()) as { task: { id: string } };
+  await showOnlyTask(page, task.id);
   const stored = async () => ((await (await page.request.get("/api/tasks")).json()) as { tasks: { id: string; dueDate: string | null; dueTime: string | null; durationMin: number | null }[] }).tasks.find((t) => t.id === task.id);
 
   // Off macOS, Alt+← / Alt+→ are also Back and Forward: a focused block must keep them.

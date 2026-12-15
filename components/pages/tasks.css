@@ -1,0 +1,46 @@
+/* Project actions wrap below the title rather than pushing it out of a
+   narrow pane. Keep all commands reachable without horizontal scrolling. */
+header:has(> div > [data-list-appearance]) {
+  height: auto;
+  min-height: 48px;
+  flex-wrap: wrap;
+  padding-block: 8px;
+  row-gap: 4px;
+}
+
+header:has(> div > [data-list-appearance]) > h1 {
+  min-width: 7rem;
+}
+
+header > div:has(> [data-list-appearance]) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+header > div:has(> [data-list-appearance]) select {
+  max-width: 10rem;
+}
+
+[data-task-density] > section > h2 {
+  height: 36px;
+  background: color-mix(in srgb, var(--bg) 60%, var(--surface));
+  color: var(--fg);
+}
+
+[data-task-density] > section > h2 > span:first-of-type {
+  padding: 0 5px;
+  border-radius: var(--radius-control);
+  background: var(--field);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Let Chromium skip off-screen row layout and paint on long lists. Native
+   find, keyboard navigation, drag targets and variable-height rows stay intact. */
+[data-long-list] [data-task-row]:not(:focus-within) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56px;
+}
+
+[data-long-list][data-task-density="compact"] [data-task-row] {
+  contain-intrinsic-block-size: auto 36px;
+}

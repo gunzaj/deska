@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { SIDEBAR } from "@/lib/client/sidebar-size";
-import { parseUiState } from "@/lib/client/ui-state";
+import { HIDDEN_FIELDS_MAX, ISSUE_FIELD, parseUiState } from "@/lib/client/ui-state";
 import { route } from "@/lib/server/route";
 import { readUiState, saveUiState } from "@/lib/settings";
 
@@ -11,6 +11,10 @@ const body = z
     recent: z.array(z.number().int().positive()).max(50),
     settingsPage: z.string().max(40).nullable(),
     homeTab: z.string().max(40).nullable(),
+    compactTasks: z.boolean(),
+    hideDailyProgress: z.boolean(),
+    progressProjects: z.array(z.string().regex(/^[a-z0-9-]{1,64}$/i)).max(500),
+    hiddenIssueFields: z.array(z.string().regex(ISSUE_FIELD)).max(HIDDEN_FIELDS_MAX),
     sidebarHidden: z.boolean(),
     sidebarCollapsed: z.boolean(),
     sidebarWidth: z.number().int().min(SIDEBAR.min).max(SIDEBAR.max).nullable(),
