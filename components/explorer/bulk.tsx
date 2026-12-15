@@ -11,6 +11,7 @@ import { bulkConfirmText, bulkEdit, describeChange, lateTally, lateText, queuedT
 import { dimensionOf, sprintOn } from "@/lib/client/explorer";
 import { rankChoices } from "@/lib/client/frequent";
 import { isDimKey } from "@/lib/sync/field-map";
+import { releaseChoices } from "@/lib/client/today";
 import type { ClientIssue, ClientMeta, DimKey } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Icon, type IconName } from "../icons";
@@ -94,7 +95,7 @@ export function BulkBar({
       }
       case "release":
         return [
-          ...[...meta.releases].reverse().map((r) => ({ id: r.id, label: r.title, hint: r.id === meta.currentReleaseId ? "current" : r.id === meta.nextReleaseId ? "next" : undefined })),
+          ...releaseChoices(meta.releases, meta.today).map((r) => ({ id: r.id, label: r.title, hint: r.id === meta.currentReleaseId ? "current" : r.id === meta.nextReleaseId ? "next" : undefined })),
           { id: NONE, label: "No release", icon: <Icon name="x" size={12} className="text-faint" /> },
         ];
       // Adding: the choices added most often come first (§4.8). Removing keeps the plain order.

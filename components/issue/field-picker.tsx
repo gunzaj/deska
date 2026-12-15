@@ -8,6 +8,7 @@ import type { EditField } from "@/lib/client/edit";
 import { inOrder, rankChoices } from "@/lib/client/frequent";
 import { dimensionOf } from "@/lib/client/explorer";
 import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
+import { releaseChoices } from "@/lib/client/today";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
@@ -59,8 +60,7 @@ export function usePickItems(issue: ClientIssue, field: EditField): { items: Pic
       return {
         multi: false,
         items: [
-          ...[...meta.releases]
-            .reverse()
+          ...releaseChoices(meta.releases, meta.today, issue.releaseId)
             .map((r) => ({ id: r.id, label: r.title, checked: r.id === issue.releaseId, hint: r.id === meta.currentReleaseId ? "current" : r.id === meta.nextReleaseId ? "next" : undefined, icon: <Icon name="calendar" size={13} className="text-faint" /> })),
           none("No release", issue.releaseId == null),
         ],
