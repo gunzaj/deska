@@ -3,7 +3,8 @@
 import { SubIssues } from "./sub-issues";
 import { Spinner } from "../ui/spinner";
 import Link from "next/link";
-import { EDITING_OFF } from "@/lib/client/edit";
+import { EDITING_OFF, type EditField } from "@/lib/client/edit";
+import { useHiddenIssueFields } from "@/lib/client/issue-fields";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { formatDate, longAgo, plainName } from "@/lib/client/format";
@@ -22,8 +23,8 @@ import { SeenOnOpen, WatchStar } from "../watch/star";
 import { PossibleDuplicates } from "./duplicates";
 import { IssueAiSuggestion } from "./ai-suggestion";
 import { IssueAsk } from "../ai/ask";
-import { FieldPicker, RevealOverview } from "./field-picker";
-import { Relationships } from "./relationships";
+import { FieldPicker } from "./field-picker";
+import { Relationships, RevealOverview } from "./relationships";
 import { useMediaRefresh } from "./media-refresh";
 import { CommentBox, type PostedComment } from "./comment-box";
 import { MissingIssue } from "./missing";
@@ -66,11 +67,12 @@ export function useIssueDetail(number: number | null) {
   return { ...state, reload };
 }
 
-function Prop({ label, children, primary, className = "" }: { label: string; children: ReactNode; primary?: boolean; className?: string }) {
+/** One field of the grid above the tabs: its name over its value. `wrap` lets a long value (labels) take more lines. */
+function Prop({ label, children, wrap, className = "" }: { label: string; children: ReactNode; wrap?: boolean; className?: string }) {
   return (
-    <div className={primary ? "min-w-0" : `flex min-h-8 items-center gap-2 ${className}`}>
-      <dt className={primary ? "text-dxs text-muted" : "w-[5.5rem] shrink-0 text-dsm text-faint"}>{label}</dt>
-      <dd className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-dsm">{children}</dd>
+    <div className={`min-w-0 ${wrap ? "[&_button>span]:flex-wrap" : "[&_button]:flex-nowrap [&_button]:overflow-hidden"} ${className}`}>
+      <dt className="text-dxs text-muted">{label}</dt>
+      <dd className="flex min-w-0 items-center gap-1 text-dsm">{children}</dd>
     </div>
   );
 }
@@ -94,14 +96,28 @@ function MissingField() {
   );
 }
 
-function PrimaryFields({ issue }: { issue: ClientIssue }) {
-  const { data } = useAppData();
-  const { meta } = data;
+/** Written out, so Tailwind sees the class names. */
+const LABEL_SPAN = ["", "col-span-1", "col-span-2", "col-span-3"];
+const LABEL_SPAN_WIDE = ["", "@min-[44rem]:col-span-1", "@min-[44rem]:col-span-2", "@min-[44rem]:col-span-3", "@min-[44rem]:col-span-4"];
+
+/**
+ * Every field of the issue, above the tabs so it stays in place while the
+ * description or the thread scrolls. Settings → Project and fields leaves out
+ * the ones a project does not use; Status is always here.
+ */
+function Fields({ issue }: { issue: ClientIssue }) {
+  const { option, data: { meta } } = useAppData();
   const c = useCells();
+  const hidden = useHiddenIssueFields();
+  const shown = (field: EditField) => !hidden.includes(field);
   const none = <span className="text-faint">—</span>;
+  // Labels are the one value that wraps: they take what is left of the last row
+  // (the grid has three columns, four in a wide panel), or a row of their own.
+  const before = 1 + ["assignees", "priority", "type", "milestone"].filter((f) => shown(f as EditField)).length + (meta.mapping.sprint && shown("release") ? 1 : 0) + meta.dimensions.filter((d) => shown(d.key)).length;
+  const labelSpan = `${LABEL_SPAN[3 - (before % 3)]} ${LABEL_SPAN_WIDE[4 - (before % 4)]}`;
   return (
-    <dl className="mt-3 grid grid-cols-3 gap-3 rounded-lg bg-bg/60 px-3 py-2 [&_button]:flex-nowrap [&_button]:overflow-hidden">
-      <Prop primary label="Status">
+    <dl data-issue-fields className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 rounded-lg bg-bg/60 px-3 py-2 @min-[44rem]:grid-cols-4">
+      <Prop label="Status">
         {meta.mapping.status?.missing ? (
           <MissingField />
         ) : (
@@ -111,39 +127,34 @@ function PrimaryFields({ issue }: { issue: ClientIssue }) {
           </FieldPicker>
         )}
       </Prop>
-      <Prop primary label="Assignees">
-        <FieldPicker issue={issue} field="assignees" label="Assignees">
-          {issue.assignees.length ? (
-            <>
-              {c.assignee(issue)}
-              <span className="truncate">{issue.assignees.join(", ")}</span>
-            </>
-          ) : (
-            none
-          )}
-        </FieldPicker>
-      </Prop>
-      <Prop primary label="Priority">
-        {meta.mapping.priority?.missing ? (
-          <MissingField />
-        ) : (
-          <FieldPicker issue={issue} field="priority" label="Priority">
-            {c.priority(issue)}
-            <span className="truncate">{issue.priorityName ?? none}</span>
+      {shown("assignees") && (
+        <Prop label="Assignees" className="@container/assignees">
+          <FieldPicker issue={issue} field="assignees" label="Assignees">
+            {issue.assignees.length ? (
+              <>
+                {c.assignee(issue)}
+                <span className="truncate">{issue.assignees.join(", ")}</span>
+              </>
+            ) : (
+              none
+            )}
           </FieldPicker>
-        )}
-      </Prop>
-    </dl>
-  );
-}
-
-function MoreFields({ issue }: { issue: ClientIssue }) {
-  const { option, data: { meta } } = useAppData();
-  const c = useCells();
-  const none = <span className="text-faint">—</span>;
-  return (
-    <dl className="grid gap-x-6 border-b border-line-soft pb-3 @min-[32rem]:grid-cols-2">
-      {meta.mapping.sprint && (
+          <AssignToMe issue={issue} />
+        </Prop>
+      )}
+      {shown("priority") && (
+        <Prop label="Priority">
+          {meta.mapping.priority?.missing ? (
+            <MissingField />
+          ) : (
+            <FieldPicker issue={issue} field="priority" label="Priority">
+              {c.priority(issue)}
+              <span className="truncate">{issue.priorityName ?? none}</span>
+            </FieldPicker>
+          )}
+        </Prop>
+      )}
+      {meta.mapping.sprint && shown("release") && (
         <Prop label="Release">
           {meta.mapping.sprint.missing ? (
             <MissingField />
@@ -154,7 +165,7 @@ function MoreFields({ issue }: { issue: ClientIssue }) {
           )}
         </Prop>
       )}
-      {meta.dimensions.map((d) => {
+      {meta.dimensions.filter((d) => shown(d.key)).map((d) => {
         const v = issue.dims[d.id];
         return (
           <Prop key={d.id} label={d.name}>
@@ -165,7 +176,7 @@ function MoreFields({ issue }: { issue: ClientIssue }) {
                 {v ? (
                   <>
                     <OptionDot color={option(d.key, v.id)?.color} />
-                    {plainName(v.name ?? "Missing option") || v.name}
+                    <span className="truncate">{plainName(v.name ?? "Missing option") || v.name}</span>
                   </>
                 ) : (
                   none
@@ -175,56 +186,69 @@ function MoreFields({ issue }: { issue: ClientIssue }) {
           </Prop>
         );
       })}
-      <Prop label="Type">
-        <FieldPicker issue={issue} field="type" label="Type">
-          {c.type(issue) ?? none}
-        </FieldPicker>
-      </Prop>
-      <Prop label="Milestone">
-        <FieldPicker issue={issue} field="milestone" label="Milestone">
-          {issue.milestoneName ?? none}
-        </FieldPicker>
-      </Prop>
-      <Prop label="Labels" className="@min-[32rem]:col-span-2">
-        <FieldPicker issue={issue} field="labels" label="Labels">
-          {c.labels(issue, 30) ?? none}
-        </FieldPicker>
-      </Prop>
+      {shown("type") && (
+        <Prop label="Type">
+          <FieldPicker issue={issue} field="type" label="Type">
+            {c.type(issue) ?? none}
+          </FieldPicker>
+        </Prop>
+      )}
+      {shown("milestone") && (
+        <Prop label="Milestone">
+          <FieldPicker issue={issue} field="milestone" label="Milestone">
+            <span className="truncate">{issue.milestoneName ?? none}</span>
+          </FieldPicker>
+        </Prop>
+      )}
+      {shown("labels") && (
+        <Prop label="Labels" wrap className={labelSpan}>
+          <FieldPicker issue={issue} field="labels" label="Labels">
+            {c.labels(issue, 30) ?? none}
+          </FieldPicker>
+        </Prop>
+      )}
     </dl>
   );
 }
 
-/** "Assign to Me" and Close / Reopen (W2). */
-function IssueActions({ issue }: { issue: ClientIssue }) {
-  const { data, viewer } = useAppData();
+/** "Assign to Me", beside the assignees it adds to (W2). Its words show while the field has room for them. */
+function AssignToMe({ issue }: { issue: ClientIssue }) {
+  const { viewer } = useAppData();
+  const { edit, disabledReason } = useIssueEdits();
+  if (issue.assignees.some((a) => a.toLowerCase() === viewer.toLowerCase())) return null;
+  return (
+    <button
+      type="button"
+      aria-label="Assign to Me"
+      aria-disabled={disabledReason ? true : undefined}
+      title={disabledReason ?? "Add yourself as an assignee"}
+      onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
+      className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover hover:text-fg active:bg-active"}`}
+    >
+      <Icon name="user" size={12} />
+      {/* In a narrow cell the names come first: the icon alone, with the words as its name and tooltip. */}
+      <span className="hidden @min-[9.5rem]/assignees:inline">Assign to Me</span>
+    </button>
+  );
+}
+
+/** Close / Reopen (W2). */
+function CloseIssue({ issue }: { issue: ClientIssue }) {
+  const { data } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
-  const mine = issue.assignees.some((a) => a.toLowerCase() === viewer.toLowerCase());
   const closeBlocked = issue.state === "open" ? (data.meta.closeBlocked ?? null) : null;
   return (
-    <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-      {!mine && (
-        <button
-          type="button"
-          aria-disabled={disabledReason ? true : undefined}
-          title={disabledReason ?? "Add yourself as an assignee"}
-          onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
-          className={btn.ghost}
-        >
-          <Icon name="user" size={13} /> Assign to Me
-        </button>
-      )}
-      <button
-        type="button"
-        aria-disabled={disabledReason || closeBlocked ? true : undefined}
-        title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
-        onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
-        className={btn.outline}
-      >
-        {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
-        <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
-        {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
-      </button>
-    </div>
+    <button
+      type="button"
+      aria-disabled={disabledReason || closeBlocked ? true : undefined}
+      title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
+      onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
+      className={`${btn.outline} ml-auto`}
+    >
+      {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
+      <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
+      {issue.state === "open" ? "Close Issue" : "Reopen Issue"}
+    </button>
   );
 }
 
@@ -348,16 +372,10 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   const { data, byNumber, byNodeId, avatarOf } = useAppData();
   const id = useId();
   const [tab, setTab] = useState<IssueTab>("Overview");
-  const [expanded, setExpanded] = useState(false);
   const activityPanel = useRef<HTMLDivElement>(null);
   const column = `mx-auto w-full px-5 ${mode === "page" ? "max-w-3xl md:px-8" : ""}`;
-  // Shortcut handlers need a visible anchor before they focus and position the picker.
-  const revealOverview = useCallback((fields: boolean) => {
-    flushSync(() => {
-      setTab("Overview");
-      if (fields) setExpanded(true);
-    });
-  }, []);
+  // A relationship shortcut needs its anchor on screen before the picker is placed.
+  const revealOverview = useCallback(() => flushSync(() => setTab("Overview")), []);
   // A description image opens larger (improvement 2); the dialog closes on Esc.
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const demo = data.meta.demo;
@@ -461,7 +479,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
             {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
           </p>
-          <PrimaryFields issue={issue} />
+          <Fields issue={issue} />
           <div role="tablist" aria-label="Issue details" className="mt-1 flex gap-5">
             {tabs.map((name) => (
               <button
@@ -497,22 +515,13 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       <RevealOverview.Provider value={revealOverview}>
         <div role="tabpanel" id={`${id}-Overview`} aria-labelledby={`${id}-Overview-tab`} hidden={tab !== "Overview"} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
           <div className={`${column} space-y-5 pb-6 pt-3`}>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" className={btn.ghost} aria-expanded={expanded} aria-controls={`${id}-more`} onClick={() => setExpanded(!expanded)}>
-                  <Icon name={expanded ? "chevronDown" : "chevronRight"} size={13} /> More fields
-                </button>
-                <IssueActions issue={issue} />
-              </div>
-              <div id={`${id}-more`} hidden={!expanded}>
-                <MoreFields issue={issue} />
-              </div>
+            <div className="flex flex-wrap items-center gap-2">
               {demo ? (
-                <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
+                <p className="flex items-center gap-1.5 text-dxs text-faint">
                   <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
                 </p>
               ) : !data.meta.writeMode ? (
-                <p className="flex items-center gap-1.5 pb-0.5 pt-1 text-dxs text-faint">
+                <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-dxs text-faint">
                   <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
                   <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
                     GitHub
@@ -520,6 +529,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
                   ; they sync back within minutes.
                 </p>
               ) : null}
+              <CloseIssue issue={issue} />
             </div>
 
             <section data-issue-description className="border-t border-line-soft pt-4 [overflow-wrap:anywhere]">

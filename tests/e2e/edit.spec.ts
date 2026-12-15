@@ -91,7 +91,6 @@ test("labels are added and removed as deltas, never the full set", async ({ brow
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
-  await panel.getByRole("button", { name: "More fields" }).click();
   await panel.getByRole("button", { name: "Labels: change" }).click();
   await page.getByRole("option", { name: "UI" }).click();
   await expect.poll(() => sent.length).toBe(1);
@@ -112,7 +111,6 @@ test("the labels picker lists the issue's labels, then the most used ones, and k
   await page.route("**/api/me/frequent", (route) => route.fulfill({ contentType: "application/json", json: { labels: ["LA_2"], assignees: [] } }));
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
-  await panel.getByRole("button", { name: "More fields" }).click();
   const trigger = panel.getByRole("button", { name: "Labels: change" });
   await trigger.click();
   const options = page.getByRole("option");
@@ -133,7 +131,6 @@ test("a picker opens with the caret in its search field and keeps it there betwe
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
-  await panel.getByRole("button", { name: "More fields" }).click();
   const trigger = panel.getByRole("button", { name: "Labels: change" });
   await trigger.click();
   const search = page.getByPlaceholder("Set labels…");
@@ -155,13 +152,9 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const pickers = panel.getByRole("button", { name: /: change$/ });
-  await expect(pickers).toHaveCount(3);
-  const more = panel.getByRole("button", { name: "More fields" });
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  // Status, Priority, Assignees, Release, the one mapped dimension (Team), Type, Milestone, Labels.
+  // Status, Assignees, Priority, Release, the one mapped dimension (Team), Type, Milestone, Labels: all above the tabs.
   await expect(pickers).toHaveCount(8);
+  await expect(panel.locator("[data-issue-fields]").getByRole("button", { name: /: change$/ })).toHaveCount(8);
   for (const b of await pickers.all()) {
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await expect(b).toHaveAttribute("title", "Editing is off for this deployment");
@@ -175,16 +168,51 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   await context.close();
 });
 
-test("the release shortcut reveals secondary fields from Activity", async ({ browser }) => {
+test("every field stays above the tabs: the release shortcut opens its picker from Activity", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
   const panel = await openBug(page);
-  await panel.getByRole("tab", { name: "Activity" }).click();
-  await page.keyboard.press("r");
-  await expect(panel.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-  await expect(panel.getByRole("button", { name: "More fields" })).toHaveAttribute("aria-expanded", "true");
+  const activity = panel.getByRole("tab", { name: "Activity" });
+  await activity.click();
   await expect(panel.getByRole("button", { name: "Release: change" })).toBeInViewport();
+  await page.keyboard.press("r");
   await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
+  await expect(activity).toHaveAttribute("aria-selected", "true");
+  await context.close();
+});
+
+test("Assign to Me sits beside the assignees and adds the viewer as a delta", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const sent = await editRoute(page, done);
+  const panel = await openBug(page);
+  // #102 is somebody else's: the button is in the Assignees field, next to its picker.
+  const field = panel.locator("[data-issue-fields] > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
+  await field.getByRole("button", { name: "Assign to Me" }).click();
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toEqual(expect.objectContaining({ field: "assignees", next: { added: ["alice"], removed: [] } }));
+  await context.close();
+});
+
+test("Settings chooses the fields an issue shows; Status cannot be turned off", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const panel = await openBug(page);
+  const milestone = panel.getByRole("button", { name: "Milestone: change" });
+  await expect(milestone).toBeVisible();
+  await page.locator("[data-app-sidebar]").getByRole("button", { name: "Settings", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: "Project and fields" }).click();
+  const fields = dialog.getByRole("region", { name: "Fields in the issue panel" });
+  await expect(fields.getByRole("checkbox")).toHaveCount(7);
+  await expect(fields.getByRole("checkbox", { name: "Status" })).toHaveCount(0);
+  // The open panel follows the switch at once.
+  await fields.getByRole("checkbox", { name: "Milestone" }).uncheck();
+  await expect(milestone).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: /: change$/ })).toHaveCount(7);
+  await dialog.getByRole("button", { name: "Close Settings" }).click();
+  await page.reload();
+  await expect(panel.getByRole("button", { name: "Status: change" })).toBeVisible();
+  await expect(milestone).toHaveCount(0);
   await context.close();
 });
 
@@ -195,7 +223,6 @@ test("the dimension, Release, Type and Milestone pickers each write their field 
   const panel = await openBug(page);
 
   // The mapped dimension (#102 has no Team): dim:<field ID>, base null.
-  await panel.getByRole("button", { name: "More fields" }).click();
   await panel.getByRole("button", { name: "Team: change" }).click();
   await page.getByRole("option", { name: /Checkout/ }).click();
   await expect.poll(() => sent.length).toBe(1);

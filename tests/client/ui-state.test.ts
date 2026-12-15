@@ -2,6 +2,7 @@
 // sidebar outlive a relaunch. The desktop app keeps them on the server; a
 // browser keeps them in localStorage.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { withIssueField } from "@/lib/client/issue-fields";
 import { DEFAULT_UI_STATE, initUiState, parseUiState, RECENT_MAX, resetUiState, setUiState, uiState, withRecent } from "@/lib/client/ui-state";
 
 function fakeStorage() {
@@ -19,6 +20,15 @@ describe("parseUiState", () => {
     expect(parseUiState({ compactTasks: true, hideDailyProgress: true, progressProjects: ["p1", "p1", null, "../x"] }))
       .toEqual({ ...DEFAULT_UI_STATE, compactTasks: true, hideDailyProgress: true, progressProjects: ["p1"] });
     expect(parseUiState({ compactTasks: "true", hideDailyProgress: false, progressProjects: [] })).toEqual(DEFAULT_UI_STATE);
+  });
+
+  it("keeps the hidden issue fields: distinct, well formed, and never Status", () => {
+    expect(parseUiState({ hiddenIssueFields: ["milestone", "milestone", "status", "dim:PVTSSF_acme_squad", 5, "a b"] }))
+      .toEqual({ ...DEFAULT_UI_STATE, hiddenIssueFields: ["milestone", "dim:PVTSSF_acme_squad"] });
+    expect(parseUiState({ hiddenIssueFields: [] })).toEqual(DEFAULT_UI_STATE);
+    expect(withIssueField(["milestone"], "labels", false)).toEqual(["milestone", "labels"]);
+    expect(withIssueField(["milestone", "labels"], "milestone", true)).toEqual(["labels"]);
+    expect(withIssueField([], "status", false)).toEqual([]);
   });
 
   it("keeps what is well formed", () => {

@@ -5,8 +5,7 @@
 // menu to change them (⌥⇧P, B B, B X, B R). Edits go through the outbox like
 // any other field (SPEC §4.8); the dependency lists are read live, since sync
 // doesn't cache them.
-import { useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { RevealOverview } from "./field-picker";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Delta } from "@/lib/client/edit";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
@@ -179,6 +178,9 @@ const REMOVE_LABEL: Record<RelationMode, (n: number) => string> = {
   relatesTo: (n) => `Remove relates to #${n}`,
 };
 
+/** Shows the Overview tab, where this section is: a relationship shortcut also works from Activity. */
+export const RevealOverview = createContext<(() => void) | null>(null);
+
 /** The Relationships section: what the issue is linked to, and one menu to link more. */
 export function Relationships({ issue }: { issue: ClientIssue }) {
   const reveal = useContext(RevealOverview);
@@ -201,7 +203,7 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
         toast({ message: disabledReason });
         return;
       }
-      reveal?.(false);
+      reveal?.();
       anchor.current?.scrollIntoView({ block: "nearest" });
       setStep(d.mode);
     };

@@ -413,7 +413,7 @@ Rules: tasks never write to GitHub; a closed linked issue shows a badge but neve
 
 ## 4.8 Writes (Phase C)
 
-**Issue details.** The side panel and the full page keep the title, primary fields (Status, Assignees and Priority where available) and comment composer in place. Overview shows the description, linked tasks, sub-issue progress and relationships; More fields reveals the secondary properties. Activity contains the thread and history. Switching tabs preserves reading positions and the comment draft. The existing write gate applies in either tab.
+**Issue details.** The side panel and the full page keep the title, every field and the comment composer in place. The fields sit in one grid above the tabs, each as its name over its value: Status, Assignees, Priority, Release, the mapped dimensions, Type, Milestone, and Labels on a row of their own. Assign to Me is in the Assignees field, beside its picker, while the viewer is not an assignee. Settings → Project and fields → "Fields in the issue panel" turns any field off except Status (`ui.state.hiddenIssueFields`, as `EditField` keys); a field that is off has no picker, so its shortcut does nothing. Overview shows the description, sub-issue progress, linked tasks and relationships, with Close Issue above them. Activity contains the thread and history. Switching tabs preserves reading positions and the comment draft. The existing write gate applies in either tab.
 
 | Write | API | Milestone |
 |---|---|---|

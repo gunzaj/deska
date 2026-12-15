@@ -641,9 +641,7 @@ test.describe("desktop shell", () => {
       await win.goto(`${origin}/issues?issue=100`);
       await expect(win.locator("[data-missing-banner]")).toContainText("Surface", { timeout: 60_000 });
       const panel = win.getByRole("complementary", { name: "Issue #100" });
-      // The dimensions are secondary properties: More fields shows them (SPEC §4.8).
-      await panel.getByRole("button", { name: "More fields" }).click({ timeout: 60_000 });
-      await expect(panel.getByText("Crew", { exact: true })).toBeVisible();
+      await expect(panel.getByText("Crew", { exact: true })).toBeVisible({ timeout: 60_000 });
       await expect(panel.getByText("Falcons")).toBeVisible();
       await expect(panel.locator("[data-missing-field]")).toContainText("Missing field — remap");
 
