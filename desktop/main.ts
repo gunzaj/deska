@@ -189,6 +189,7 @@ function installMenu() {
         isPackaged: app.isPackaged,
         state: menuState,
         quickAddShortcut: shortcutActive ? prefs.shortcut : "",
+        panel: quickAddHasKeyboard(),
         showAbout,
         checkForUpdates: () => void checkForUpdates(BrowserWindow.getFocusedWindow()),
         historyStep: (dir) => historyStep(dir, "menu"),
@@ -682,6 +683,11 @@ function applyLoginItem() {
 
 let quickWindow: BrowserWindow | null = null;
 
+/** The panel is the key window: what is typed goes into it, and the menu bar must leave those keys alone. */
+function quickAddHasKeyboard(): boolean {
+  return quickWindow != null && !quickWindow.isDestroyed() && quickWindow.isVisible() && quickWindow.isFocused();
+}
+
 /** Hide the panel. It stays loaded: the next open is instant, and half-typed text is still there. */
 function hideQuickAdd() {
   if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) quickWindow.hide();
@@ -716,7 +722,13 @@ function openQuickAdd(text?: string) {
     win.show();
     win.focus();
   });
-  win.on("blur", () => hideQuickAdd());
+  // The menu bar changes before anything can be typed into the panel, and back once it goes.
+  win.on("focus", () => installMenu());
+  win.on("blur", () => {
+    hideQuickAdd();
+    installMenu();
+  });
+  win.on("hide", () => installMenu());
   // Closing it (⌘W) hides it too; it goes for good when Deska quits.
   win.on("close", (e) => {
     if (appQuitting || quitting) return;

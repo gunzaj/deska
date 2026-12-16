@@ -53,11 +53,17 @@ test.describe("desktop app", () => {
       const q = await quick;
       await q.waitForURL(/\/quick-add$/, { timeout: 60_000 });
       expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isAlwaysOnTop()).length)).toBe(1);
+      // While the panel has the keyboard the menu bar leaves its keys alone: on a
+      // Mac an "a" typed in it ran Assign… and brought the main window up.
+      const menuKeys = () => app.evaluate(({ Menu }) => ["issue.assign", "help.shortcuts", "undo", "back"].map((id) => Menu.getApplicationMenu()?.getMenuItemById(id)?.accelerator ?? null));
+      await expect.poll(menuKeys, { timeout: 30_000 }).toEqual([null, null, null, null]);
       await q.getByRole("combobox", { name: "Task" }).fill("Water the plants tomorrow high");
       await q.keyboard.press("Enter");
       // Hidden, not closed (design pass 2, §7.1): the next open is instant.
       const quickShown = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((w) => w.isAlwaysOnTop()).map((w) => w.isVisible()));
       await expect.poll(quickShown, { timeout: 30_000 }).toEqual([false]);
+      // Once it goes, the menu bar has its keys again.
+      await expect.poll(menuKeys, { timeout: 30_000 }).toEqual(["A", "Shift+/", "CmdOrCtrl+Z", "CmdOrCtrl+["]);
 
       const tasks = (await api(win, "GET", "/api/tasks")).body.tasks as { title: string; dueDate: string | null; priority: number }[];
       const saved = tasks.find((t) => t.title === "Water the plants");
