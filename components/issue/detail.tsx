@@ -12,6 +12,7 @@ import type { ClientIssue, IssueComment, IssueDetail, IssueEvent, IssueEventKind
 import { MISSING_FIELD } from "@/lib/sync/field-map";
 import { useAppData } from "../app/provider";
 import { useOpenIssue } from "../app/open-issue";
+import { useOpenIssueInTab } from "../app/tabs";
 import { useCells } from "../explorer/cells";
 import { Icon, type IconName } from "../icons";
 import { Avatar, Chip, OptionDot } from "../props";
@@ -430,6 +431,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const demo = data.meta.demo;
   const openIssue = useOpenIssue();
+  const openInTab = useOpenIssueInTab();
   const issue = byNumber.get(number);
   const { detail, error, loading, reload } = useIssueDetail(issue ? number : null);
   // Comments posted from here, shown until the re-read thread has them.
@@ -533,9 +535,22 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
           <Icon name={copied ? "check" : "link"} size={15} />
         </button>
         {mode === "peek" && (
-          <Link href={`/issues/${issue.number}`} title="Open full page" className={btn.icon}>
-            <Icon name="external" size={15} className="rotate-0" />
-          </Link>
+          <>
+            {/* Expand: the full page in this tab. A link, so ⌘-click and middle-click still open it in a tab. */}
+            <Link href={`/issues/${issue.number}`} title="Open Full Page" aria-label="Open Full Page" className={btn.icon} data-peek-expand>
+              <Icon name="expand" size={15} />
+            </Link>
+            <button
+              type="button"
+              onClick={(e) => openInTab(issue.number, e.shiftKey)}
+              title="Open in New Tab (⌘↩, ⇧-click to switch to it)"
+              aria-label="Open in New Tab"
+              className={btn.icon}
+              data-peek-new-tab
+            >
+              <Icon name="newTab" size={15} />
+            </button>
+          </>
         )}
         {demo ? null : (
           <a href={issue.url} target="_blank" rel="noreferrer" className={btn.outline} title="Open in GitHub (O)">

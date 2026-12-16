@@ -240,3 +240,27 @@ test("a pinned page tab shows only its page icon; dragging into the pinned block
   await expect(page.locator("[data-tab-id][data-pinned]")).toHaveCount(2);
   await context.close();
 });
+
+test("the side panel's Open in New Tab opens a background tab; Open Full Page expands it in this tab", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/backlog?issue=100");
+  await expect(panel(page, 100)).toBeVisible();
+
+  // New tab: in the background, the panel stays; ⇧-click on an open issue shows its tab.
+  await panel(page, 100).getByRole("button", { name: "Open in New Tab" }).click();
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(tabs(page).nth(1)).toContainText("#100");
+  await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
+  await expect(panel(page, 100)).toBeVisible();
+  await panel(page, 100).getByRole("button", { name: "Open in New Tab" }).click({ modifiers: ["Shift"] });
+  await expect(tabs(page)).toHaveCount(2);
+  await expect(page).toHaveURL(/\/issues\/100$/);
+
+  // Full page: the panel's issue becomes this tab's page.
+  await page.keyboard.press("ControlOrMeta+1");
+  await expect(panel(page, 100)).toBeVisible();
+  await panel(page, 100).getByRole("link", { name: "Open Full Page" }).click();
+  await expect(page).toHaveURL(/\/issues\/100$/);
+  await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
+  await context.close();
+});
