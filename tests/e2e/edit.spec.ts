@@ -152,9 +152,10 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const pickers = panel.getByRole("button", { name: /: change$/ });
-  // Status, Assignees, Priority, Release, the one mapped dimension (Team), Type, Milestone, Labels: all under the title.
+  // Status, Priority, Type, Release, the one mapped dimension (Team), Milestone, Assignees, Labels: all under the title.
   await expect(pickers).toHaveCount(8);
   await expect(panel.locator("[data-issue-fields]").getByRole("button", { name: /: change$/ })).toHaveCount(8);
+  await expect(panel.locator("[data-issue-fields] dt")).toHaveText(["Status", "Priority", "Type", "Release", "Team", "Milestone", "Assignees", "Labels"]);
   for (const b of await pickers.all()) {
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await expect(b).toHaveAttribute("title", "Editing is off for this deployment");
@@ -219,6 +220,17 @@ test("Assign to Me sits beside the assignees and adds the viewer as a delta", as
   const panel = await openBug(page);
   // #102 is somebody else's: the button is in the Assignees field, next to its picker.
   const field = panel.locator("[data-issue-fields] dl > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
+  // Assignees come last in the grid and take the rest of their row: the name is whole and Assign to Me is right after it.
+  const [cell, status, names, me] = await Promise.all([
+    field.boundingBox(),
+    panel.locator("[data-issue-fields] dl > div").first().boundingBox(),
+    field.getByRole("button", { name: "Assignees: change" }).boundingBox(),
+    field.getByRole("button", { name: "Assign to Me" }).boundingBox(),
+  ]);
+  expect(cell!.width).toBeGreaterThan(status!.width * 1.9);
+  expect(me!.x - (names!.x + names!.width)).toBeLessThan(16);
+  await expect(field.getByText("bob")).toBeVisible();
+  expect(await field.getByText("bob").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await field.getByRole("button", { name: "Assign to Me" }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toEqual(expect.objectContaining({ field: "assignees", next: { added: ["alice"], removed: [] } }));

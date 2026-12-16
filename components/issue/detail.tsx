@@ -96,6 +96,10 @@ function MissingField() {
   );
 }
 
+/** The columns left in a row after `n % columns` cells; written out, so Tailwind sees the class names. One left is too few: a full row. */
+const REST_OF_3 = ["col-span-3", "col-span-2", "col-span-3"];
+const REST_OF_4 = ["@min-[44rem]:col-span-4", "@min-[44rem]:col-span-3", "@min-[44rem]:col-span-2", "@min-[44rem]:col-span-4"];
+
 /**
  * Every field of the issue in one card, pinned so it stays in place while the
  * description or the thread scrolls. Settings → Project and fields leaves out
@@ -109,6 +113,11 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
   const hidden = useHiddenIssueFields();
   const shown = (field: EditField) => !hidden.includes(field);
   const none = <span className="text-faint">—</span>;
+  // Assignees come last and take what is left of their row (the grid has three
+  // columns, four in a wide panel), so a name, its picture and Assign to Me fit.
+  // With one column left they start a row of their own.
+  const before = 1 + ["priority", "type", "milestone"].filter((f) => shown(f as EditField)).length + (meta.mapping.sprint && shown("release") ? 1 : 0) + meta.dimensions.filter((d) => shown(d.key)).length;
+  const assigneeSpan = `${REST_OF_3[before % 3]} ${REST_OF_4[before % 4]}`;
   return (
     <div data-issue-fields className="mt-3 rounded-lg bg-bg/60 px-3 py-2">
     <dl className="grid grid-cols-3 gap-x-3 gap-y-2 @min-[44rem]:grid-cols-4">
@@ -122,21 +131,6 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
           </FieldPicker>
         )}
       </Prop>
-      {shown("assignees") && (
-        <Prop label="Assignees" className="@container/assignees">
-          <FieldPicker issue={issue} field="assignees" label="Assignees">
-            {issue.assignees.length ? (
-              <>
-                {c.assignee(issue)}
-                <span className="truncate">{issue.assignees.join(", ")}</span>
-              </>
-            ) : (
-              none
-            )}
-          </FieldPicker>
-          <AssignToMe issue={issue} />
-        </Prop>
-      )}
       {shown("priority") && (
         <Prop label="Priority">
           {meta.mapping.priority?.missing ? (
@@ -147,6 +141,13 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
               <span className="truncate">{issue.priorityName ?? none}</span>
             </FieldPicker>
           )}
+        </Prop>
+      )}
+      {shown("type") && (
+        <Prop label="Type">
+          <FieldPicker issue={issue} field="type" label="Type">
+            {c.type(issue) ?? none}
+          </FieldPicker>
         </Prop>
       )}
       {meta.mapping.sprint && shown("release") && (
@@ -181,18 +182,27 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
           </Prop>
         );
       })}
-      {shown("type") && (
-        <Prop label="Type">
-          <FieldPicker issue={issue} field="type" label="Type">
-            {c.type(issue) ?? none}
-          </FieldPicker>
-        </Prop>
-      )}
       {shown("milestone") && (
         <Prop label="Milestone">
           <FieldPicker issue={issue} field="milestone" label="Milestone">
             <span className="truncate">{issue.milestoneName ?? none}</span>
           </FieldPicker>
+        </Prop>
+      )}
+      {/* The picker is as wide as its names, so Assign to Me stays beside them in a wide cell. */}
+      {shown("assignees") && (
+        <Prop label="Assignees" className={`@container/assignees [&>dd>button:first-child]:flex-initial ${assigneeSpan}`}>
+          <FieldPicker issue={issue} field="assignees" label="Assignees">
+            {issue.assignees.length ? (
+              <>
+                {c.assignee(issue)}
+                <span className="truncate">{issue.assignees.join(", ")}</span>
+              </>
+            ) : (
+              none
+            )}
+          </FieldPicker>
+          <AssignToMe issue={issue} />
         </Prop>
       )}
     </dl>

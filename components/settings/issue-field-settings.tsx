@@ -11,12 +11,13 @@ export function IssueFieldSettings() {
   const { meta } = useAppData().data;
   const hidden = useHiddenIssueFields();
   const fields: { key: EditField; label: string }[] = [
-    { key: "assignees", label: "Assignees" },
+    // The order of the issue panel's own card.
     { key: "priority", label: "Priority" },
+    { key: "type", label: "Type" },
     ...(meta.mapping.sprint ? [{ key: "release" as const, label: "Release" }] : []),
     ...meta.dimensions.map((d) => ({ key: d.key, label: d.name })),
-    { key: "type", label: "Type" },
     { key: "milestone", label: "Milestone" },
+    { key: "assignees", label: "Assignees" },
     { key: "labels", label: "Labels" },
   ];
   return (
