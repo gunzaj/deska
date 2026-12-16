@@ -152,7 +152,7 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const pickers = panel.getByRole("button", { name: /: change$/ });
-  // Status, Assignees, Priority, Release, the one mapped dimension (Team), Type, Milestone, Labels: all above the tabs.
+  // Status, Assignees, Priority, Release, the one mapped dimension (Team), Type, Milestone, Labels: all under the title.
   await expect(pickers).toHaveCount(8);
   await expect(panel.locator("[data-issue-fields]").getByRole("button", { name: /: change$/ })).toHaveCount(8);
   for (const b of await pickers.all()) {
@@ -168,16 +168,29 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   await context.close();
 });
 
-test("every field stays above the tabs: the release shortcut opens its picker from Activity", async ({ browser }) => {
+test("the fields stay pinned over the thread: the release shortcut opens its picker from the activity", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
   const panel = await openBug(page);
-  const activity = panel.getByRole("tab", { name: "Activity" });
-  await activity.click();
+  await panel.getByRole("button", { name: /^Jump to activity/ }).click();
   await expect(panel.getByRole("button", { name: "Release: change" })).toBeInViewport();
   await page.keyboard.press("r");
   await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
-  await expect(activity).toHaveAttribute("aria-selected", "true");
+  await context.close();
+});
+
+test("in a short window the fields scroll with the issue, and a shortcut brings its field back", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 1100, height: 600 } });
+  await writesOn(page);
+  await page.route(/\/api\/issues\/102$/, (route) => route.fulfill({ json: { number: 102, body: "Details\n".repeat(80), bodyHtml: null, comments: [], commentsError: null, events: [], eventsError: null, source: "github" } }));
+  const panel = await openBug(page);
+  const release = panel.getByRole("button", { name: "Release: change" });
+  await expect(panel.locator("[data-issue-description]")).toContainText("Details");
+  await panel.locator("[data-issue-body]").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(release).not.toBeInViewport();
+  await page.keyboard.press("r");
+  await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
+  await expect(release).toBeInViewport();
   await context.close();
 });
 

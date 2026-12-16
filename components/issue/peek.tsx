@@ -75,7 +75,9 @@ export function IssuePeek() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
-      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      // Escape belongs to a field being typed in; a radio (the activity filter) has no use for it.
+      const radio = el?.tagName === "INPUT" && (el as HTMLInputElement).type === "radio";
+      if (el && !radio && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
       if (document.querySelector('[role="dialog"]')) return;
       closePeek();
     };

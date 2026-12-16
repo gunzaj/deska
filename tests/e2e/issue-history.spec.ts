@@ -30,7 +30,6 @@ test("changes show between the comments, in the order they happened", async ({ b
   await page.goto("/backlog");
   await page.getByText("Bug: crash on start").click();
   const panel = page.getByRole("complementary", { name: "Issue #102" });
-  await panel.getByRole("tab", { name: "Activity" }).click();
   await expect(panel.getByText("1 comment · 3 changes")).toBeVisible();
 
   const rows = panel.locator("ol > li");
@@ -40,6 +39,16 @@ test("changes show between the comments, in the order they happened", async ({ b
   await expect(rows.nth(2)).toContainText("On it.");
   await expect(rows.nth(3)).toHaveText(/bob\s*mentioned this in\s*Fix start #7/);
   await expect(panel.locator("[data-issue-event]")).toHaveCount(3);
+
+  // History: the changes alone, in the same order; Comments: the comment alone.
+  const filters = panel.getByRole("radiogroup", { name: "Filter activity" });
+  await filters.getByRole("radio", { name: "History" }).check();
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(0)).toHaveText(/alice\s*added\s*bug\s*mobile/);
+  await expect(rows.nth(2)).toHaveText(/bob\s*mentioned this in\s*Fix start #7/);
+  await filters.getByRole("radio", { name: "Comments" }).check();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.nth(0)).toContainText("On it.");
   await context.close();
 });
 
@@ -62,9 +71,16 @@ test("a history that could not be read leaves the comments and says why", async 
   await page.goto("/backlog");
   await page.getByText("Bug: crash on start").click();
   const panel = page.getByRole("complementary", { name: "Issue #102" });
-  await panel.getByRole("tab", { name: "Activity" }).click();
   await expect(panel.locator("[data-events-error]")).toContainText("Could not load the issue's history");
   await expect(panel.getByText("On it.")).toBeVisible();
   await expect(panel.getByText("1 comment", { exact: true })).toBeVisible();
+  // A history that failed is not an empty one: the warning stays, and nothing says "No history yet."
+  const filters = panel.getByRole("radiogroup", { name: "Filter activity" });
+  await filters.getByRole("radio", { name: "History" }).check();
+  await expect(panel.locator("[data-events-error]")).toBeVisible();
+  await expect(panel.locator("[data-activity-empty]")).toHaveCount(0);
+  await filters.getByRole("radio", { name: "Comments" }).check();
+  await expect(panel.locator("[data-events-error]")).toHaveCount(0);
+  await expect(panel.getByText("On it.")).toBeVisible();
   await context.close();
 });

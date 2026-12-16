@@ -129,7 +129,6 @@ test("clicking a row opens the side panel with description and comments; Esc clo
   if (testInfo.project.name !== "e2e-db") {
     await expect(panel.getByText("Sample issue. The title, description, and assignees are generated for preview.")).toBeVisible();
   }
-  await panel.getByRole("tab", { name: "Activity" }).click();
   // Comments come from GitHub; demo data fakes a thread, the Postgres run
   // (no GitHub token) shows the cached description with a note.
   if (testInfo.project.name === "e2e-db") await expect(panel.getByText(/cached description/)).toBeVisible();

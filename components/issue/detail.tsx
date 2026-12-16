@@ -24,7 +24,7 @@ import { PossibleDuplicates } from "./duplicates";
 import { IssueAiSuggestion } from "./ai-suggestion";
 import { IssueAsk } from "../ai/ask";
 import { FieldPicker } from "./field-picker";
-import { Relationships, RevealOverview } from "./relationships";
+import { Relationships } from "./relationships";
 import { useMediaRefresh } from "./media-refresh";
 import { CommentBox, type PostedComment } from "./comment-box";
 import { MissingIssue } from "./missing";
@@ -365,17 +365,53 @@ function ancestry(issue: ClientIssue, byNodeId: Map<string, ClientIssue>): Clien
   return out;
 }
 
-const tabs = ["Overview", "Activity"] as const;
-type IssueTab = (typeof tabs)[number];
+type ActivityFilter = "all" | "comments" | "history";
+const FILTERS: { id: ActivityFilter; label: string; empty: string }[] = [
+  { id: "all", label: "All", empty: "No activity yet." },
+  { id: "comments", label: "Comments", empty: "No comments yet." },
+  { id: "history", label: "History", empty: "No history yet." },
+];
+
+/**
+ * The activity filter each issue was left on, per surface (panel or page), for
+ * this session only: a filter, never issue text or a draft. Another project
+ * starts empty, and the oldest entries go first.
+ */
+const FILTER_MEMORY_MAX = 200;
+const filterMemory = { repo: "", byIssue: new Map<string, ActivityFilter>() };
+
+function rememberedFilter(repo: string, key: string): ActivityFilter {
+  return filterMemory.repo === repo ? (filterMemory.byIssue.get(key) ?? "all") : "all";
+}
+
+function rememberFilter(repo: string, key: string, filter: ActivityFilter): void {
+  if (filterMemory.repo !== repo) {
+    filterMemory.repo = repo;
+    filterMemory.byIssue.clear();
+  }
+  filterMemory.byIssue.delete(key);
+  if (filter !== "all") filterMemory.byIssue.set(key, filter);
+  const oldest = filterMemory.byIssue.keys().next();
+  if (filterMemory.byIssue.size > FILTER_MEMORY_MAX && !oldest.done) filterMemory.byIssue.delete(oldest.value);
+}
+
+/** The fields stay pinned while the window is at least this tall; in a shorter one they scroll with the issue, to leave room to read. */
+const PIN_FIELDS = "[@media(min-height:720px)]:sticky [@media(min-height:720px)]:top-0";
 
 export function IssueDetailView({ number, mode, onClose }: { number: number; mode: "peek" | "page"; onClose?: () => void }) {
   const { data, byNumber, byNodeId, avatarOf } = useAppData();
   const id = useId();
-  const [tab, setTab] = useState<IssueTab>("Overview");
-  const activityPanel = useRef<HTMLDivElement>(null);
+  const memoryKey = `${mode}:${number}`;
+  const [filter, setFilterState] = useState<ActivityFilter>(() => rememberedFilter(data.meta.repo, memoryKey));
+  const setFilter = (next: ActivityFilter) => {
+    rememberFilter(data.meta.repo, memoryKey, next);
+    setFilterState(next);
+  };
+  // One scroller for the whole issue: the description runs into the thread.
+  const body = useRef<HTMLDivElement>(null);
+  const fieldsBar = useRef<HTMLDivElement>(null);
+  const activityHeading = useRef<HTMLHeadingElement>(null);
   const column = `mx-auto w-full px-5 ${mode === "page" ? "max-w-3xl md:px-8" : ""}`;
-  // A relationship shortcut needs its anchor on screen before the picker is placed.
-  const revealOverview = useCallback(() => flushSync(() => setTab("Overview")), []);
   // A description image opens larger (improvement 2); the dialog closes on Esc.
   const [lightbox, setLightbox] = useState<{ src: string; alt: string } | null>(null);
   const demo = data.meta.demo;
@@ -403,15 +439,42 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   const activity = [...comments.map((comment) => ({ at: comment.createdAt, comment, event: null })), ...events.map((event) => ({ at: event.createdAt, comment: null, event }))].sort(
     (a, b) => Date.parse(a.at) - Date.parse(b.at),
   );
+  const shown = filter === "comments" ? activity.filter((a) => a.comment) : filter === "history" ? activity.filter((a) => a.event) : activity;
+  // "No comments yet" is only true when GitHub answered: a source that failed says so instead.
+  const commentsRead = detail != null && !detail.commentsError;
+  const historyRead = detail != null && !detail.eventsError;
+  const sourceRead = !error && (filter === "comments" ? commentsRead : filter === "history" ? historyRead : commentsRead && historyRead);
+
+  /** To the Activity heading, under the pinned fields. The filter, the draft and the URL stay as they are. */
+  const jumpToActivity = () => {
+    const scroller = body.current;
+    const heading = activityHeading.current;
+    if (!scroller || !heading) return;
+    const bar = fieldsBar.current;
+    const pinned = bar && getComputedStyle(bar).position === "sticky" ? bar.getBoundingClientRect().height : 0;
+    const top = heading.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop - pinned - 12;
+    // The motion token decides (it is 0 under Reduce Motion): then the jump is a cut, not a glide.
+    const still = getComputedStyle(scroller).getPropertyValue("--motion").trim() === "0";
+    scroller.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+    heading.focus({ preventScroll: true });
+  };
+  const toEnd = () => {
+    if (body.current) body.current.scrollTop = body.current.scrollHeight;
+  };
   const onPosted = (made: PostedComment | null) => {
-    if (made) {
-      const mine: IssueComment = { id: made.id, author: data.meta.viewer, avatarUrl: null, createdAt: new Date().toISOString(), bodyHtml: null, body: made.body, url: made.url };
-      setPosted((p) => ({ number, comments: [...(p.number === number ? p.comments : []), mine] }));
-    }
-    setTab("Activity");
+    // Rendered before the scroll below: the new comment is the last thing in the thread.
+    flushSync(() => {
+      if (made) {
+        const mine: IssueComment = { id: made.id, author: data.meta.viewer, avatarUrl: null, createdAt: new Date().toISOString(), bodyHtml: null, body: made.body, url: made.url };
+        setPosted((p) => ({ number, comments: [...(p.number === number ? p.comments : []), mine] }));
+      }
+      // History has no comments: show the one just written.
+      if (filter === "history") setFilter("comments");
+    });
+    // Shown once. The re-read that follows changes nothing the reader sees, so it never moves them.
+    if (made) toEnd();
     void reload().then(() => {
-      const panel = activityPanel.current;
-      if (panel && !panel.hidden) panel.scrollTop = panel.scrollHeight;
+      if (!made) requestAnimationFrame(toEnd);
     });
   };
   const copy = () => {
@@ -445,6 +508,11 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
         ) : null}
         <span className="shrink-0 text-dxs tabular-nums text-faint">#{issue.number}</span>
         <span className="flex-1" />
+        <button type="button" onClick={jumpToActivity} data-jump-activity title="Jump to activity" aria-label={`Jump to activity${activity.length ? ` (${activity.length})` : ""}`} className={btn.ghost}>
+          <Icon name="message" size={13} />
+          <span className="hidden @min-[26rem]:inline">Activity</span>
+          {activity.length > 0 && <span aria-hidden className="rounded-full bg-active px-1.5 text-dxs tabular-nums text-muted">{activity.length}</span>}
+        </button>
         <WatchStar kind="issue" id={issue.nodeId} />
         <SeenOnOpen kind="issue" id={issue.nodeId} />
         <button type="button" onClick={copy} title="Copy GitHub link" className={btn.icon}>
@@ -470,135 +538,127 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
         )}
       </div>
 
-      <div className="shrink-0 border-b border-line">
-        <header className={`${column} pt-4`}>
-          {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
-          <Title className="max-h-[12dvh] overflow-y-auto text-dlg font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</Title>
-          <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
-            <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
-            <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
-            {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
-          </p>
-          <Fields issue={issue} />
-          <div role="tablist" aria-label="Issue details" className="mt-1 flex gap-5">
-            {tabs.map((name) => (
-              <button
-                key={name}
-                type="button"
-                role="tab"
-                id={`${id}-${name}-tab`}
-                aria-controls={`${id}-${name}`}
-                aria-selected={tab === name}
-                tabIndex={tab === name ? 0 : -1}
-                onClick={() => setTab(name)}
-                onKeyDown={(e) => {
-                  if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-                  e.preventDefault();
-                  e.stopPropagation();
-                  const next = e.key === "Home" || (e.key !== "End" && name === "Activity") ? "Overview" : "Activity";
-                  setTab(next);
-                  document.getElementById(`${id}-${next}-tab`)?.focus();
-                }}
-                className={`flex h-10 items-center gap-2 border-b-2 text-dsm font-medium ${tab === name ? "border-brand text-fg" : "border-transparent text-muted hover:text-fg"}`}
-              >
-                {name}
-                {name === "Activity" && activity.length > 0 && (
-                  <span aria-hidden className="rounded-full bg-active px-1.5 text-dxs tabular-nums text-muted">{activity.length}</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </header>
-      </div>
+      <header className={`${column} shrink-0 pb-1 pt-4`}>
+        {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
+        <Title className="max-h-[12dvh] overflow-y-auto text-dlg font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</Title>
+        <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
+          <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
+          <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
+          {issue.closedAt && <> · closed {formatDate(issue.closedAt)}</>}
+        </p>
+      </header>
 
-      {/* Independent scrollers keep both reading positions and mounted editors intact. */}
-      <RevealOverview.Provider value={revealOverview}>
-        <div role="tabpanel" id={`${id}-Overview`} aria-labelledby={`${id}-Overview-tab`} hidden={tab !== "Overview"} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
-          <div className={`${column} space-y-5 pb-6 pt-3`}>
-            <div className="flex flex-wrap items-center gap-2">
-              {demo ? (
-                <p className="flex items-center gap-1.5 text-dxs text-faint">
-                  <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
-                </p>
-              ) : !data.meta.writeMode ? (
-                <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-dxs text-faint">
-                  <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
-                  <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
-                    GitHub
-                  </a>
-                  ; they sync back within minutes.
-                </p>
-              ) : null}
-              <CloseIssue issue={issue} />
-            </div>
-
-            <section data-issue-description className="border-t border-line-soft pt-4 [overflow-wrap:anywhere]">
-              {!/^\s*#{1,6}\s+description:?\s*$/i.test(detail?.body?.split("\n", 1)[0] ?? "") && (
-                <h3 className="mb-2 text-dsm font-semibold">Description</h3>
-              )}
-              {loading && !detail ? (
-                <Skeleton />
-              ) : detail?.bodyHtml ? (
-                <div
-                  ref={description}
-                  className="gh-markdown"
-                  onClick={(e) => {
-                    const img = (e.target as Element).closest("img");
-                    if (!img) return;
-                    const src = img.getAttribute("src");
-                    if (!src) return;
-                    // GitHub wraps images in a link: the image opens, not the link.
-                    e.preventDefault();
-                    setLightbox({ src, alt: img.getAttribute("alt") ?? "" });
-                  }}
-                  dangerouslySetInnerHTML={{ __html: detail.bodyHtml }}
-                />
-              ) : detail?.body ? (
-                <p className="whitespace-pre-wrap text-dmd">{detail.body}</p>
-              ) : error ? (
-                <p className="text-critical">Could not load the description: {error}</p>
-              ) : (
-                <p className="text-faint">No description.</p>
-              )}
-            </section>
-
-            <Dialog open={lightbox != null} onClose={() => setLightbox(null)} label={lightbox?.alt ? `Image: ${lightbox.alt}` : "Image"} width={1100}>
-              {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full bg-bg object-contain" />}
-            </Dialog>
-
-            <SubIssues issue={issue} />
-            <LinkedTasks nodeId={issue.nodeId} number={issue.number} />
-            <Relationships issue={issue} />
-            <IssueAiSuggestion number={issue.number} />
-            <IssueAsk number={issue.number} />
-            <PossibleDuplicates number={issue.number} />
+      {/* One scroller: what the issue is linked to, the description, then the thread. */}
+      <div ref={body} data-issue-body role="group" aria-label="Issue details" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
+        <div ref={fieldsBar} data-issue-fields-bar className={`z-10 border-b border-line bg-surface ${PIN_FIELDS}`}>
+          <div className={`${column} pb-3`}>
+            <Fields issue={issue} />
           </div>
         </div>
-        <div ref={activityPanel} role="tabpanel" id={`${id}-Activity`} aria-labelledby={`${id}-Activity-tab`} hidden={tab !== "Activity"} tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
-          <section className={`${column} py-5`}>
-            <h3 className="mb-3 flex items-center gap-2 text-dsm font-semibold text-muted">
-              Activity
-              {detail && (
-                <span className="font-normal text-faint">
-                  {comments.length} comment{comments.length === 1 ? "" : "s"}
-                  {events.length ? ` · ${events.length} change${events.length === 1 ? "" : "s"}` : ""}
-                </span>
-              )}
-            </h3>
-            {detail?.commentsError && (
-              <p className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.commentsError}</p>
+        <div className={`${column} space-y-5 pb-6 pt-3`}>
+          <div className="flex flex-wrap items-center gap-2">
+            {demo ? (
+              <p className="flex items-center gap-1.5 text-dxs text-faint">
+                <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
+              </p>
+            ) : !data.meta.writeMode ? (
+              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-dxs text-faint">
+                <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
+                <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
+                  GitHub
+                </a>
+                ; they sync back within minutes.
+              </p>
+            ) : null}
+            <CloseIssue issue={issue} />
+          </div>
+
+          {/* What the issue is linked to comes before what it says: these are short, and acted on more often than read. */}
+          <Relationships issue={issue} />
+          <IssueAiSuggestion number={issue.number} />
+          <IssueAsk number={issue.number} />
+          <LinkedTasks nodeId={issue.nodeId} number={issue.number} />
+          <PossibleDuplicates number={issue.number} />
+          <SubIssues issue={issue} />
+
+          <section data-issue-description className="border-t border-line-soft pt-4 [overflow-wrap:anywhere]">
+            {!/^\s*#{1,6}\s+description:?\s*$/i.test(detail?.body?.split("\n", 1)[0] ?? "") && (
+              <h3 className="mb-2 text-dsm font-semibold">Description</h3>
             )}
-            {detail?.eventsError && (
+            {loading && !detail ? (
+              <Skeleton />
+            ) : detail?.bodyHtml ? (
+              <div
+                ref={description}
+                className="gh-markdown"
+                onClick={(e) => {
+                  const img = (e.target as Element).closest("img");
+                  if (!img) return;
+                  const src = img.getAttribute("src");
+                  if (!src) return;
+                  // GitHub wraps images in a link: the image opens, not the link.
+                  e.preventDefault();
+                  setLightbox({ src, alt: img.getAttribute("alt") ?? "" });
+                }}
+                dangerouslySetInnerHTML={{ __html: detail.bodyHtml }}
+              />
+            ) : detail?.body ? (
+              <p className="whitespace-pre-wrap text-dmd">{detail.body}</p>
+            ) : error ? (
+              <p className="text-critical">Could not load the description: {error}</p>
+            ) : (
+              <p className="text-faint">No description.</p>
+            )}
+          </section>
+
+          <Dialog open={lightbox != null} onClose={() => setLightbox(null)} label={lightbox?.alt ? `Image: ${lightbox.alt}` : "Image"} width={1100}>
+            {lightbox && <img src={lightbox.src} alt={lightbox.alt} className="max-h-[80vh] w-full bg-bg object-contain" />}
+          </Dialog>
+
+          <section aria-labelledby={`${id}-activity`} data-issue-activity className="border-t border-line-soft pt-4">
+            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+              <h3 ref={activityHeading} id={`${id}-activity`} tabIndex={-1} className="flex items-center gap-2 rounded-sm text-dsm font-semibold outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+                Activity
+                {detail && (
+                  <span className="font-normal text-faint">
+                    {comments.length} comment{comments.length === 1 ? "" : "s"}
+                    {events.length ? ` · ${events.length} change${events.length === 1 ? "" : "s"}` : ""}
+                  </span>
+                )}
+              </h3>
+              {/* Radios, not tabs: the same list, narrowed. Arrow keys move the choice; the group is one Tab stop. */}
+              <div
+                role="radiogroup"
+                aria-label="Filter activity"
+                className="ml-auto inline-flex gap-1 rounded-lg bg-hover p-1"
+                // The list's own arrow keys must not also act on the page behind.
+                onKeyDown={(e) => e.key.startsWith("Arrow") && e.stopPropagation()}
+              >
+                {FILTERS.map((f) => (
+                  <label
+                    key={f.id}
+                    className={`relative flex h-6 cursor-pointer items-center rounded-md px-2 text-dxs font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-focus ${filter === f.id ? "bg-surface text-fg shadow-raised" : "text-muted hover:text-fg"}`}
+                  >
+                    <input type="radio" name={`${id}-filter`} value={f.id} checked={filter === f.id} onChange={() => setFilter(f.id)} className="absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0" />
+                    {f.label}
+                  </label>
+                ))}
+              </div>
+            </div>
+            {filter !== "history" && detail?.commentsError && (
+              <p data-comments-error className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.commentsError}</p>
+            )}
+            {filter !== "comments" && detail?.eventsError && (
               <p data-events-error className="mb-3 rounded-lg bg-banner-warning px-3 py-2 text-dsm text-warning">{detail.eventsError}</p>
             )}
             {error && <p className="mb-3 text-dsm text-critical">Could not load activity: {error}</p>}
             {loading && !detail ? (
               <Skeleton />
-            ) : !activity.length && !error && !detail?.commentsError && !detail?.eventsError ? (
-              <p className="text-dsm text-faint">No activity yet.</p>
+            ) : !shown.length ? (
+              sourceRead && <p data-activity-empty className="text-dsm text-faint">{FILTERS.find((f) => f.id === filter)?.empty}</p>
             ) : (
               <ol className="space-y-3">
-                {activity.map(({ comment: cm, event: ev }) =>
+                {shown.map(({ comment: cm, event: ev }) =>
                   cm ? (
                     <Comment key={`c-${cm.id}`} author={cm.author} avatarUrl={cm.avatarUrl ?? avatarOf(cm.author)} createdAt={cm.createdAt} html={cm.bodyHtml} text={cm.body} url={demo || !cm.url ? null : cm.url} />
                   ) : (
@@ -609,7 +669,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
             )}
           </section>
         </div>
-      </RevealOverview.Provider>
+      </div>
       <div className="max-h-[30dvh] shrink-0 overflow-y-auto border-t border-line">
         <div className={`${column} py-3`}>
           <CommentBox key={issue.number} issue={issue} onPosted={onPosted} />
