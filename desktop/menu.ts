@@ -18,6 +18,13 @@ export type MenuDeps = {
   state: MenuState;
   /** The global quick-add shortcut as an Electron accelerator; "" when none is set or another app holds it. */
   quickAddShortcut: string;
+  /**
+   * The Quick Add panel has the keyboard. On a Mac the panel's key presses
+   * still reach this menu: an "a" typed there ran Assign… in the main window
+   * and brought it forward. So no item that acts on the main window has a key
+   * then (picking one with the pointer still works), and Edit is the field's own.
+   */
+  panel?: boolean;
   showAbout: () => void;
   /** Check for Updates… (DESIGN-PASS-2 §11): main asks GitHub and shows the answer. */
   checkForUpdates: () => void;
@@ -49,7 +56,7 @@ export function menuTemplate(d: MenuDeps): Item[] {
   const s = d.state;
   /** An item that asks the page to run a command, with the shortcut the table gives it. */
   const item = (label: string, command: MenuCommand, opts: { arg?: string; enabled?: boolean; key?: string | false } & Pick<Item, "type" | "checked"> = {}): Item => {
-    const shortcut = opts.key === false ? undefined : shortcutFor(command, opts.key ?? opts.arg);
+    const shortcut = opts.key === false || d.panel ? undefined : shortcutFor(command, opts.key ?? opts.arg);
     return {
       label,
       id: opts.arg ? `${command}:${opts.arg}` : command,
@@ -115,7 +122,7 @@ export function menuTemplate(d: MenuDeps): Item[] {
       label: "Edit",
       submenu: [
         // In a text field Undo is the field's own. Elsewhere it names what it will undo.
-        ...(s.editing
+        ...(s.editing || d.panel
           ? [{ role: "undo" } satisfies Item, { role: "redo" } satisfies Item]
           : [item(s.undo ? `Undo ${s.undo}` : "Undo", "undo", { enabled: s.undo != null }), item(s.redo ? `Redo ${s.redo}` : "Redo", "redo", { enabled: s.redo != null })]),
         SEP,
@@ -153,8 +160,8 @@ export function menuTemplate(d: MenuDeps): Item[] {
     {
       label: "Go",
       submenu: [
-        { label: "Back", id: "back", accelerator: "CmdOrCtrl+[", click: () => d.historyStep(-1) },
-        { label: "Forward", id: "forward", accelerator: "CmdOrCtrl+]", click: () => d.historyStep(1) },
+        { label: "Back", id: "back", ...(d.panel ? {} : { accelerator: "CmdOrCtrl+[" }), click: () => d.historyStep(-1) },
+        { label: "Forward", id: "forward", ...(d.panel ? {} : { accelerator: "CmdOrCtrl+]" }), click: () => d.historyStep(1) },
         SEP,
         // No shortcuts here: the G-sequences stay in the page, and a menu cannot show a two-key sequence.
         ...GO_PAGES.flatMap((p): Item[] => [

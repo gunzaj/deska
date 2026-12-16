@@ -137,6 +137,23 @@ describe("the menu bar", () => {
     for (const s of SHORTCUTS) expect(item(t, s.arg ? `${s.command}:${s.arg}` : s.command).accelerator, s.command).toBe(s.accelerator);
   });
 
+  it("while the Quick Add panel has the keyboard, no key runs anything in the main window", () => {
+    // On a Mac the panel's keys reach the menu bar: an "a" typed there ran Assign… and brought the main window up.
+    const run = vi.fn();
+    const t = withState({ issue: ISSUE, task: { done: false }, writes: true, undo: "Complete Task" }, { panel: true, run });
+    const byId = itemsById(t);
+    for (const s of SHORTCUTS) expect(byId.get(s.arg ? `${s.command}:${s.arg}` : s.command)?.accelerator, s.command).toBeUndefined();
+    for (const id of ["back", "forward"]) expect(item(t, id).accelerator, id).toBeUndefined();
+    // ⌘Z undoes the typing in the panel, not the last thing done in the main window.
+    expect(itemsById(t).has("undo")).toBe(false);
+    expect(rolesIn(t)).toEqual(expect.arrayContaining(["undo", "redo", "cut", "copy", "paste", "selectAll"]));
+    // The items are all still there for the pointer, and the app's own keys stay.
+    (item(t, "issue.assign").click as () => void)();
+    expect(run).toHaveBeenCalledWith("issue.assign", undefined);
+    expect(item(t, "show-window").accelerator).toBe("CmdOrCtrl+0");
+    expect(item(t, "quick-add").accelerator).toBe("Control+Alt+Space");
+  });
+
   it("Undo names what it will undo, and is the text field's own while typing", () => {
     expect(item(withState({ undo: null }), "undo")).toMatchObject({ label: "Undo", enabled: false });
     expect(item(withState({ undo: "Complete Task" }), "undo")).toMatchObject({ label: "Undo Complete Task", enabled: true });
