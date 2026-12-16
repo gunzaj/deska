@@ -29,6 +29,8 @@ test("one Relationships section, one menu with GitHub's four options and their k
   const panel = await openBug(page);
   const rel = panel.getByRole("region", { name: "Relationships" });
   await expect(rel).toContainText("None yet");
+  // With nothing linked the card is one line: its name, "None yet" and Edit.
+  expect((await rel.boundingBox())!.height).toBeLessThan(48);
   await rel.getByRole("button", { name: "Edit Relationships" }).click();
   const options = page.getByRole("option");
   await expect(options).toHaveText([/Add Parent\s*⌥⇧P/, /Mark as Blocked By\s*BB/, /Mark as Blocking\s*BX/, /Add Relates To\s*BR/]);

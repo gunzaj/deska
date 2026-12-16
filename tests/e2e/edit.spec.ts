@@ -194,13 +194,31 @@ test("in a short window the fields scroll with the issue, and a shortcut brings 
   await context.close();
 });
 
+test("the fields are one card: labels across its last row, Close Issue at the end of it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const panel = await openBug(page);
+  const card = panel.locator("[data-issue-fields]");
+  const foot = card.locator("[data-issue-fields-foot]");
+  // Close Issue is in the card, on the labels' row, not on a row of its own under it.
+  const close = foot.getByRole("button", { name: /Close Issue/ });
+  await expect(close).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveCount(1);
+  const labels = foot.getByRole("button", { name: "Labels: change" });
+  const [c, l, b] = await Promise.all([card.boundingBox(), labels.boundingBox(), close.boundingBox()]);
+  // The labels have the card's width less the button: more of them fill the row before they add a line.
+  expect(l!.width).toBeGreaterThan(c!.width - b!.width - 60);
+  expect(b!.x + b!.width).toBeLessThanOrEqual(c!.x + c!.width);
+  expect(b!.y + b!.height).toBeLessThanOrEqual(c!.y + c!.height);
+  await context.close();
+});
+
 test("Assign to Me sits beside the assignees and adds the viewer as a delta", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   // #102 is somebody else's: the button is in the Assignees field, next to its picker.
-  const field = panel.locator("[data-issue-fields] > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
+  const field = panel.locator("[data-issue-fields] dl > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
   await field.getByRole("button", { name: "Assign to Me" }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toEqual(expect.objectContaining({ field: "assignees", next: { added: ["alice"], removed: [] } }));

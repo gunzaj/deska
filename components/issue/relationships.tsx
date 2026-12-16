@@ -276,9 +276,11 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
   }, [saving, reload]);
 
   return (
-    <section aria-label="Relationships" data-relationships className="border-t border-line-soft pb-1 pt-2 sm:col-span-2">
+    <section aria-label="Relationships" data-relationships className="rounded-lg border border-line px-3 py-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-dsm text-faint">Relationships</h3>
+        <h3 className="text-dsm font-semibold">Relationships</h3>
+        {/* Nothing linked is one line, not a block of its own. */}
+        {!groups.length && <span className="text-dsm text-faint">{rel.loading ? "Loading…" : "None yet"}</span>}
         {saving && <Spinner label="Saving" />}
         <span className="flex-1" />
         <button
@@ -290,13 +292,13 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
           aria-disabled={disabledReason ? true : undefined}
           title={disabledReason ?? "Edit Relationships"}
           onClick={() => !disabledReason && setStep("menu")}
-          className={`grid size-6 place-items-center rounded-md text-faint ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
+          className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
         >
-          <Icon name="sliders" size={14} />
+          <Icon name="sliders" size={13} /> Edit
         </button>
       </div>
       {groups.length ? (
-        <div className="mt-1 space-y-2">
+        <div className="-mx-1.5 mt-1 space-y-2">
           {groups.map((g) => (
             <div key={g.mode} data-relation={g.mode}>
               <p className="px-1.5 text-dxs text-muted">{g.heading}</p>
@@ -304,12 +306,8 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
             </div>
           ))}
         </div>
-      ) : rel.loading ? (
-        <p className="px-1.5 pt-1 text-dsm text-faint">Loading…</p>
-      ) : (
-        <p className="px-1.5 pt-1 text-dsm text-faint">None yet</p>
-      )}
-      {rel.failed ? <p className="px-1.5 pt-1 text-dsm text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
+      ) : null}
+      {rel.failed ? <p className="pt-1 text-dsm text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
       <Popover anchor={anchor} open={step != null} onClose={() => setStep(null)} width={step === "menu" ? 280 : 340}>
         {step === "menu" ? (
           <PickList

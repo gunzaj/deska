@@ -96,27 +96,22 @@ function MissingField() {
   );
 }
 
-/** Written out, so Tailwind sees the class names. */
-const LABEL_SPAN = ["", "col-span-1", "col-span-2", "col-span-3"];
-const LABEL_SPAN_WIDE = ["", "@min-[44rem]:col-span-1", "@min-[44rem]:col-span-2", "@min-[44rem]:col-span-3", "@min-[44rem]:col-span-4"];
-
 /**
- * Every field of the issue, above the tabs so it stays in place while the
+ * Every field of the issue in one card, pinned so it stays in place while the
  * description or the thread scrolls. Settings → Project and fields leaves out
- * the ones a project does not use; Status is always here.
+ * the ones a project does not use; Status is always here. The last row is the
+ * labels, across the card, with Close Issue at its end: more labels fill the
+ * row before they add a line.
  */
-function Fields({ issue }: { issue: ClientIssue }) {
+function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
   const { option, data: { meta } } = useAppData();
   const c = useCells();
   const hidden = useHiddenIssueFields();
   const shown = (field: EditField) => !hidden.includes(field);
   const none = <span className="text-faint">—</span>;
-  // Labels are the one value that wraps: they take what is left of the last row
-  // (the grid has three columns, four in a wide panel), or a row of their own.
-  const before = 1 + ["assignees", "priority", "type", "milestone"].filter((f) => shown(f as EditField)).length + (meta.mapping.sprint && shown("release") ? 1 : 0) + meta.dimensions.filter((d) => shown(d.key)).length;
-  const labelSpan = `${LABEL_SPAN[3 - (before % 3)]} ${LABEL_SPAN_WIDE[4 - (before % 4)]}`;
   return (
-    <dl data-issue-fields className="mt-3 grid grid-cols-3 gap-x-3 gap-y-2 rounded-lg bg-bg/60 px-3 py-2 @min-[44rem]:grid-cols-4">
+    <div data-issue-fields className="mt-3 rounded-lg bg-bg/60 px-3 py-2">
+    <dl className="grid grid-cols-3 gap-x-3 gap-y-2 @min-[44rem]:grid-cols-4">
       <Prop label="Status">
         {meta.mapping.status?.missing ? (
           <MissingField />
@@ -200,14 +195,23 @@ function Fields({ issue }: { issue: ClientIssue }) {
           </FieldPicker>
         </Prop>
       )}
-      {shown("labels") && (
-        <Prop label="Labels" wrap className={labelSpan}>
-          <FieldPicker issue={issue} field="labels" label="Labels">
-            {c.labels(issue, 30) ?? none}
-          </FieldPicker>
-        </Prop>
-      )}
     </dl>
+    <div data-issue-fields-foot className="mt-2 flex items-end gap-3">
+      {shown("labels") ? (
+        <dl className="min-w-0 flex-1">
+          <Prop label="Labels" wrap>
+            <FieldPicker issue={issue} field="labels" label="Labels">
+              {c.labels(issue, 30) ?? none}
+            </FieldPicker>
+          </Prop>
+        </dl>
+      ) : (
+        <span className="flex-1" />
+      )}
+      <CloseIssue issue={issue} />
+    </div>
+    {notice}
+    </div>
   );
 }
 
@@ -243,7 +247,7 @@ function CloseIssue({ issue }: { issue: ClientIssue }) {
       aria-disabled={disabledReason || closeBlocked ? true : undefined}
       title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
       onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
-      className={`${btn.outline} ml-auto`}
+      className={`${btn.outline} shrink-0`}
     >
       {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}
       <Icon name={issue.state === "open" ? "circleCheck" : "circleDot"} size={13} />
@@ -552,27 +556,27 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
       <div ref={body} data-issue-body role="group" aria-label="Issue details" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto">
         <div ref={fieldsBar} data-issue-fields-bar className={`z-10 border-b border-line bg-surface ${PIN_FIELDS}`}>
           <div className={`${column} pb-3`}>
-            <Fields issue={issue} />
+            <Fields
+              issue={issue}
+              notice={
+                demo ? (
+                  <p className="flex items-center gap-1.5 pt-1.5 text-dxs text-faint">
+                    <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
+                  </p>
+                ) : !data.meta.writeMode ? (
+                  <p className="flex min-w-0 flex-wrap items-center gap-1.5 pt-1.5 text-dxs text-faint">
+                    <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
+                    <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
+                      GitHub
+                    </a>
+                    ; they sync back within minutes.
+                  </p>
+                ) : null
+              }
+            />
           </div>
         </div>
-        <div className={`${column} space-y-5 pb-6 pt-3`}>
-          <div className="flex flex-wrap items-center gap-2">
-            {demo ? (
-              <p className="flex items-center gap-1.5 text-dxs text-faint">
-                <Icon name="lock" size={11} /> Sample issue. The title, description, and assignees are generated for preview.
-              </p>
-            ) : !data.meta.writeMode ? (
-              <p className="flex min-w-0 flex-wrap items-center gap-1.5 text-dxs text-faint">
-                <Icon name="lock" size={11} /> {data.meta.editOffReason ?? EDITING_OFF}. Change fields on{" "}
-                <a href={issue.url} target="_blank" rel="noreferrer" className="underline hover:text-muted">
-                  GitHub
-                </a>
-                ; they sync back within minutes.
-              </p>
-            ) : null}
-            <CloseIssue issue={issue} />
-          </div>
-
+        <div className={`${column} space-y-5 pb-6 pt-4`}>
           {/* What the issue is linked to comes before what it says: these are short, and acted on more often than read. */}
           <Relationships issue={issue} />
           <IssueAiSuggestion number={issue.number} />
