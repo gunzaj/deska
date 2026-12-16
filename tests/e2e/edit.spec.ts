@@ -152,9 +152,10 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   const pickers = panel.getByRole("button", { name: /: change$/ });
-  // Status, Assignees, Priority, Release, the one mapped dimension (Team), Type, Milestone, Labels: all above the tabs.
+  // Status, Priority, Type, Release, the one mapped dimension (Team), Milestone, Assignees, Labels: all under the title.
   await expect(pickers).toHaveCount(8);
   await expect(panel.locator("[data-issue-fields]").getByRole("button", { name: /: change$/ })).toHaveCount(8);
+  await expect(panel.locator("[data-issue-fields] dt")).toHaveText(["Status", "Priority", "Type", "Release", "Team", "Milestone", "Assignees", "Labels"]);
   for (const b of await pickers.all()) {
     await expect(b).toHaveAttribute("aria-disabled", "true");
     await expect(b).toHaveAttribute("title", "Editing is off for this deployment");
@@ -168,16 +169,47 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   await context.close();
 });
 
-test("every field stays above the tabs: the release shortcut opens its picker from Activity", async ({ browser }) => {
+test("the fields stay pinned over the thread: the release shortcut opens its picker from the activity", async ({ browser }) => {
   const { context, page } = await as(browser);
   await writesOn(page);
   const panel = await openBug(page);
-  const activity = panel.getByRole("tab", { name: "Activity" });
-  await activity.click();
+  await panel.getByRole("button", { name: /^Jump to activity/ }).click();
   await expect(panel.getByRole("button", { name: "Release: change" })).toBeInViewport();
   await page.keyboard.press("r");
   await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
-  await expect(activity).toHaveAttribute("aria-selected", "true");
+  await context.close();
+});
+
+test("in a short window the fields scroll with the issue, and a shortcut brings its field back", async ({ browser }) => {
+  const { context, page } = await as(browser, "alice", { viewport: { width: 1100, height: 600 } });
+  await writesOn(page);
+  await page.route(/\/api\/issues\/102$/, (route) => route.fulfill({ json: { number: 102, body: "Details\n".repeat(80), bodyHtml: null, comments: [], commentsError: null, events: [], eventsError: null, source: "github" } }));
+  const panel = await openBug(page);
+  const release = panel.getByRole("button", { name: "Release: change" });
+  await expect(panel.locator("[data-issue-description]")).toContainText("Details");
+  await panel.locator("[data-issue-body]").evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await expect(release).not.toBeInViewport();
+  await page.keyboard.press("r");
+  await expect(page.getByRole("option", { name: /Sprint 23/ })).toBeVisible();
+  await expect(release).toBeInViewport();
+  await context.close();
+});
+
+test("the fields are one card: labels across its last row, Close Issue at the end of it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const panel = await openBug(page);
+  const card = panel.locator("[data-issue-fields]");
+  const foot = card.locator("[data-issue-fields-foot]");
+  // Close Issue is in the card, on the labels' row, not on a row of its own under it.
+  const close = foot.getByRole("button", { name: /Close Issue/ });
+  await expect(close).toBeVisible();
+  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveCount(1);
+  const labels = foot.getByRole("button", { name: "Labels: change" });
+  const [c, l, b] = await Promise.all([card.boundingBox(), labels.boundingBox(), close.boundingBox()]);
+  // The labels have the card's width less the button: more of them fill the row before they add a line.
+  expect(l!.width).toBeGreaterThan(c!.width - b!.width - 60);
+  expect(b!.x + b!.width).toBeLessThanOrEqual(c!.x + c!.width);
+  expect(b!.y + b!.height).toBeLessThanOrEqual(c!.y + c!.height);
   await context.close();
 });
 
@@ -187,7 +219,18 @@ test("Assign to Me sits beside the assignees and adds the viewer as a delta", as
   const sent = await editRoute(page, done);
   const panel = await openBug(page);
   // #102 is somebody else's: the button is in the Assignees field, next to its picker.
-  const field = panel.locator("[data-issue-fields] > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
+  const field = panel.locator("[data-issue-fields] dl > div").filter({ has: page.getByRole("button", { name: "Assignees: change" }) });
+  // Assignees come last in the grid and take the rest of their row: the name is whole and Assign to Me is right after it.
+  const [cell, status, names, me] = await Promise.all([
+    field.boundingBox(),
+    panel.locator("[data-issue-fields] dl > div").first().boundingBox(),
+    field.getByRole("button", { name: "Assignees: change" }).boundingBox(),
+    field.getByRole("button", { name: "Assign to Me" }).boundingBox(),
+  ]);
+  expect(cell!.width).toBeGreaterThan(status!.width * 1.9);
+  expect(me!.x - (names!.x + names!.width)).toBeLessThan(16);
+  await expect(field.getByText("bob")).toBeVisible();
+  expect(await field.getByText("bob").evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await field.getByRole("button", { name: "Assign to Me" }).click();
   await expect.poll(() => sent.length).toBe(1);
   expect(sent[0]).toEqual(expect.objectContaining({ field: "assignees", next: { added: ["alice"], removed: [] } }));

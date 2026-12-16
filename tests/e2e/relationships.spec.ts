@@ -29,6 +29,8 @@ test("one Relationships section, one menu with GitHub's four options and their k
   const panel = await openBug(page);
   const rel = panel.getByRole("region", { name: "Relationships" });
   await expect(rel).toContainText("None yet");
+  // With nothing linked the card is one line: its name, "None yet" and Edit.
+  expect((await rel.boundingBox())!.height).toBeLessThan(48);
   await rel.getByRole("button", { name: "Edit Relationships" }).click();
   const options = page.getByRole("option");
   await expect(options).toHaveText([/Add Parent\s*⌥⇧P/, /Mark as Blocked By\s*BB/, /Mark as Blocking\s*BX/, /Add Relates To\s*BR/]);
@@ -85,11 +87,9 @@ for (const [mode, keys, heading] of [
     const panel = await openBug(page);
     const rel = panel.getByRole("region", { name: "Relationships" });
     await expect(rel).toContainText("None yet");
-    await panel.getByRole("tab", { name: "Activity" }).click();
     // Keys outside any text field (opening the panel may focus one).
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     for (const k of keys.split(" ")) await page.keyboard.press(k);
-    await expect(panel.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
     await page.getByPlaceholder(SEARCH).fill("100");
     await page.getByRole("option", { name: /#100/ }).click();
     await expect(rel.locator(`[data-relation='${mode}'] [data-related='100']`)).toBeVisible();

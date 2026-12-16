@@ -49,43 +49,91 @@ async function freshThread(page: Page, html: string) {
   return () => reads;
 }
 
-test("issue tabs keep reading positions, primary fields and the comment draft on a narrow screen", async ({ browser }) => {
+test("one view: start a reply, jump to the thread, filter it, and scroll back to the description with the draft intact", async ({ browser }) => {
   const { context, page } = await as(browser, "alice", { viewport: { width: 390, height: 700 } });
   await writesOn(page);
-  await page.route(/\/api\/issues\/102$/, (route) => route.fulfill({ json: {
-    number: 102, body: "Details\n".repeat(60), bodyHtml: null,
-    comments: Array.from({ length: 20 }, (_, i) => ({
-      id: String(i), author: "bob", createdAt: new Date().toISOString(), body: "Update", bodyHtml: null, url: null,
-    })),
-  } }));
+  let reads = 0;
+  await page.route(/\/api\/issues\/102$/, (route) => {
+    reads += 1;
+    return route.fulfill({ json: {
+      number: 102, body: "Details\n".repeat(60), bodyHtml: null,
+      comments: Array.from({ length: 20 }, (_, i) => ({
+        id: String(i), author: "bob", createdAt: new Date(Date.UTC(2026, 0, 1 + i)).toISOString(), body: `Update ${i}`, bodyHtml: null, url: null,
+      })),
+      commentsError: null,
+      events: [{ id: "e1", kind: "label", actor: "alice", avatarUrl: null, createdAt: new Date(Date.UTC(2026, 0, 1, 12)).toISOString(), parts: [{ t: "text", v: "added" }, { t: "label", v: "bug", color: "d73a4a" }] }],
+      eventsError: null,
+      source: "github",
+    } });
+  });
   await page.goto("/backlog?issue=102");
   const panel = page.getByRole("complementary", { name: "Issue #102" });
-  const overview = panel.getByRole("tab", { name: "Overview" });
-  const activity = panel.getByRole("tab", { name: "Activity" });
-  const content = panel.getByRole("tabpanel");
+  const body = panel.locator("[data-issue-body]");
+  const description = panel.locator("[data-issue-description]");
   const box = panel.getByRole("textbox", { name: "Add a comment" });
-  await expect(overview).toHaveAttribute("aria-selected", "true");
-  await expect(content.getByRole("region", { name: "Tasks" })).toBeVisible();
-  await expect(content.locator("[data-issue-description]")).toContainText("Details");
+  await expect(description).toContainText("Details");
+  // No second navigation: the description and the thread are one scroll.
+  await expect(panel.getByRole("tab")).toHaveCount(0);
+  await expect(panel.locator("[data-issue-activity] ol > li")).toHaveCount(21);
   await box.fill("Draft");
-  await content.evaluate((el) => (el.scrollTop = 200));
-  await overview.press("ArrowRight");
-  await expect(activity).toBeFocused();
-  await expect(content).toHaveAccessibleName("Activity");
-  for (const name of ["Status", "Assignees", "Priority"]) {
-    await expect(panel.getByRole("button", { name: `${name}: change` })).toBeInViewport();
-  }
-  await content.evaluate((el) => (el.scrollTop = 100));
+
+  // Jump to activity: only the issue scrolls, to the heading, which takes the focus.
+  const heading = panel.getByRole("heading", { name: /^Activity/ });
+  await panel.getByRole("button", { name: /^Jump to activity/ }).click();
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(200);
+  expect(page.url()).toContain("/backlog?issue=102");
+
+  // Comments only: the same data, narrowed, with no request and the filter still in view.
+  const filters = panel.getByRole("radiogroup", { name: "Filter activity" });
+  await expect(filters.getByRole("radio", { name: "All" })).toBeChecked();
+  const before = reads;
+  await filters.getByRole("radio", { name: "Comments" }).check();
+  await expect(panel.locator("[data-issue-activity] ol > li")).toHaveCount(20);
+  await expect(panel.locator("[data-issue-event]")).toHaveCount(0);
+  await expect(filters).toBeInViewport();
+  // The arrow keys move the choice; the group is one Tab stop.
+  await page.keyboard.press("ArrowRight");
+  await expect(filters.getByRole("radio", { name: "History" })).toBeChecked();
+  await expect(panel.locator("[data-issue-activity] ol > li")).toHaveCount(1);
+  await page.keyboard.press("ArrowLeft");
+  await expect(filters.getByRole("radio", { name: "Comments" })).toBeChecked();
+  expect(reads).toBe(before);
+  await expect(panel.getByText("20 comments · 1 change")).toBeVisible();
+
+  // Back up: the description is still there, and so is the draft.
+  await body.evaluate((el) => (el.scrollTop = 0));
+  await expect(description).toContainText("Details");
+  await expect(panel.getByRole("button", { name: "Status: change" })).toBeInViewport();
   await expect(box).toBeInViewport();
   await expect(box).toHaveValue("Draft");
-  await activity.press("Home");
-  await expect(overview).toBeFocused();
-  expect(await content.evaluate((el) => el.scrollTop)).toBe(200);
-  await overview.press("End");
-  expect(await content.evaluate((el) => el.scrollTop)).toBe(100);
-  await activity.press("ArrowLeft");
-  await expect(overview).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+  // The filter is remembered for the issue while the app stays open.
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await page.getByText("Bug: crash on start").click();
+  await expect(filters.getByRole("radio", { name: "Comments" })).toBeChecked();
   await expect(box).toHaveValue("Draft");
+  await context.close();
+});
+
+test("a comment posted from History shows in Comments, once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  await commentsRoute(page, () => posted);
+  const reads = await freshThread(page, "<p>Fixed.</p>");
+  const panel = await openBug(page);
+  const filters = panel.getByRole("radiogroup", { name: "Filter activity" });
+  await filters.getByRole("radio", { name: "History" }).check();
+  const box = panel.getByRole("textbox", { name: "Add a comment" });
+  await box.fill("Fixed.");
+  await box.press("ControlOrMeta+Enter");
+  await expect(filters.getByRole("radio", { name: "Comments" })).toBeChecked();
+  await expect.poll(reads).toBe(1);
+  await expect(panel.locator("[data-issue-activity] ol > li").filter({ hasText: "Fixed." })).toHaveCount(1);
+  await expect(panel.locator("[data-issue-activity] ol > li").filter({ hasText: "Fixed." })).toBeInViewport();
   await context.close();
 });
 

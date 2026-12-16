@@ -5,7 +5,7 @@
 // menu to change them (⌥⇧P, B B, B X, B R). Edits go through the outbox like
 // any other field (SPEC §4.8); the dependency lists are read live, since sync
 // doesn't cache them.
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Delta } from "@/lib/client/edit";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
@@ -178,12 +178,8 @@ const REMOVE_LABEL: Record<RelationMode, (n: number) => string> = {
   relatesTo: (n) => `Remove relates to #${n}`,
 };
 
-/** Shows the Overview tab, where this section is: a relationship shortcut also works from Activity. */
-export const RevealOverview = createContext<(() => void) | null>(null);
-
 /** The Relationships section: what the issue is linked to, and one menu to link more. */
 export function Relationships({ issue }: { issue: ClientIssue }) {
-  const reveal = useContext(RevealOverview);
   const { data, byNodeId } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
   const { toast } = useToast();
@@ -203,13 +199,12 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
         toast({ message: disabledReason });
         return;
       }
-      reveal?.();
       anchor.current?.scrollIntoView({ block: "nearest" });
       setStep(d.mode);
     };
     window.addEventListener(RELATION_EVENT, on);
     return () => window.removeEventListener(RELATION_EVENT, on);
-  }, [issue.number, disabledReason, toast, reveal]);
+  }, [issue.number, disabledReason, toast]);
 
   const exclude = useMemo(() => {
     if (step === "parent") {
@@ -281,9 +276,11 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
   }, [saving, reload]);
 
   return (
-    <section aria-label="Relationships" data-relationships className="border-t border-line-soft pb-1 pt-2 sm:col-span-2">
+    <section aria-label="Relationships" data-relationships className="rounded-lg border border-line px-3 py-2">
       <div className="flex items-center gap-2">
-        <h3 className="text-dsm text-faint">Relationships</h3>
+        <h3 className="text-dsm font-semibold">Relationships</h3>
+        {/* Nothing linked is one line, not a block of its own. */}
+        {!groups.length && <span className="text-dsm text-faint">{rel.loading ? "Loading…" : "None yet"}</span>}
         {saving && <Spinner label="Saving" />}
         <span className="flex-1" />
         <button
@@ -295,13 +292,13 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
           aria-disabled={disabledReason ? true : undefined}
           title={disabledReason ?? "Edit Relationships"}
           onClick={() => !disabledReason && setStep("menu")}
-          className={`grid size-6 place-items-center rounded-md text-faint ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
+          className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
         >
-          <Icon name="sliders" size={14} />
+          <Icon name="sliders" size={13} /> Edit
         </button>
       </div>
       {groups.length ? (
-        <div className="mt-1 space-y-2">
+        <div className="-mx-1.5 mt-1 space-y-2">
           {groups.map((g) => (
             <div key={g.mode} data-relation={g.mode}>
               <p className="px-1.5 text-dxs text-muted">{g.heading}</p>
@@ -309,12 +306,8 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
             </div>
           ))}
         </div>
-      ) : rel.loading ? (
-        <p className="px-1.5 pt-1 text-dsm text-faint">Loading…</p>
-      ) : (
-        <p className="px-1.5 pt-1 text-dsm text-faint">None yet</p>
-      )}
-      {rel.failed ? <p className="px-1.5 pt-1 text-dsm text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
+      ) : null}
+      {rel.failed ? <p className="pt-1 text-dsm text-muted">Couldn&apos;t load blocked by, blocking and relates to from GitHub.</p> : null}
       <Popover anchor={anchor} open={step != null} onClose={() => setStep(null)} width={step === "menu" ? 280 : 340}>
         {step === "menu" ? (
           <PickList
