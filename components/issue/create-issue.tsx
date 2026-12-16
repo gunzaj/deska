@@ -4,7 +4,8 @@
 // milestone and the mapped fields, sent as one outbox job. The local row shows
 // "pending" until GitHub confirms it (the pending strip in the lists), and the
 // issue appears once after the job re-reads it. While writes are off the form is
-// visible with the reason and Create is disabled.
+// visible with the reason and Create is disabled. Status starts at To do and the
+// viewer's "My default" team is preselected (lib/client/create-defaults.ts).
 import { problemText, requestProblem } from "@/lib/client/problem";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
@@ -13,6 +14,8 @@ import { plainName } from "@/lib/client/format";
 import { releaseChoices } from "@/lib/client/today";
 import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
+import { useDefaultScope } from "../app/team-scope";
+import { createDefaults } from "@/lib/client/create-defaults";
 import { Icon, type IconName } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn, PickList, Popover } from "../ui/popover";
@@ -45,14 +48,19 @@ export function CreateIssue() {
   const openIssue = useOpenIssue();
   const opens = (n: number) => ({ title: `Open #${n} (⌘-click: new tab)`, run: () => openIssue(n), issue: n });
   const frequent = useFrequentChoices();
+  const { defaultScope } = useDefaultScope();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(empty);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The form starts in the To do Status and the viewer's default team (the
+  // saved one, even while it is off for the session). Read at open, not at mount.
+  const defaults = useRef<Record<string, string>>({});
+  defaults.current = createDefaults(meta, defaultScope);
 
   useEffect(() => {
     const onOpen = () => {
-      setForm(empty());
+      setForm({ ...empty(), fields: { ...defaults.current } });
       setError(null);
       setOpen(true);
     };

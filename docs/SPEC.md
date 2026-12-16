@@ -834,7 +834,7 @@ All write tests use mocks. Real-GitHub verification goes in "Maintainer to-do" (
 - **Acceptance (mocks):** close sets state, reason and done Status; reopen leaves Status alone; a failed Status write after a successful close resumes on retry.
 
 ### W3 — Create issue
-- Form: title, body (markdown), Type, labels, assignees, milestone, mapped fields. **[Default]** No issue templates and no parent at create in this version. One outbox job; the local row shows "pending" until GitHub confirms.
+- Form: title, body (markdown), Type, labels, assignees, milestone, mapped fields. **[Default]** No issue templates and no parent at create in this version. **[The maintainer's request]** The form opens with Status set to the option named To do (any spelling: "Todo", "📋 To do", "To-do"), or the first Status option when none is, and with the viewer's "My default" team value (§4.2, the saved value even while it is off for the session) in its dimension; both can be changed or cleared (`lib/client/create-defaults.ts`). One outbox job; the local row shows "pending" until GitHub confirms.
 - **Acceptance (mocks):** the issue is created with all fields and appears once in Deska; a failure part-way resumes without creating a second issue.
 
 ## Phase D — After v1.0
