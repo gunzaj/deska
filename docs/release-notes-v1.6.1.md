@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.6.1
 
-A redesign of Home, the sidebar, the task lists and the issue details, a choice of which notifications you get, and a fix for typing in Quick Add. One database migration (notification settings); it runs on first launch, after the automatic backup.
+A redesign of Home, the sidebar, the task lists and the issue details, a choice of which notifications you get, quicker new issues, and a fix for typing in Quick Add. One database migration (notification settings); it runs on first launch, after the automatic backup.
 
 ### Issue details
 
@@ -15,6 +15,8 @@ A redesign of Home, the sidebar, the task lists and the issue details, a choice 
 - **Every field on top.** Status, Priority, Type, Release, your project's fields, Milestone, then Assignees, each as its name over its value. Assign to Me is in the Assignees field. On a window at least 720 px tall the fields stay in place while you scroll.
 - **Choose the fields.** Settings → Project and fields turns off the ones your project doesn't use, such as Milestone. Status is always shown.
 - **Labels and Close Issue** share the last row of the fields card. Relationships is its own card, with an Edit button.
+- **Expand or open in a tab.** The issue side panel has two buttons at the top: Open Full Page shows the issue as the whole page, and Open in New Tab opens it in a tab behind this one and keeps the panel open (⇧-click switches to the tab; ⌘↩ does the same from the keyboard).
+- **New issues start filled in.** The New Issue form opens with Status set to To do and Team set to your "My default" team (Settings → Appearance). Change either before you create the issue, or clear it.
 
 ### Home, the sidebar and tasks
 
