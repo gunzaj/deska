@@ -79,18 +79,35 @@ export const Empty = ({ children, icon = "check", action }: { children: ReactNod
   </div>
 );
 
-/** An issue row as on lists: number, title, Status, Priority. Opens the side panel. With a `note` (why the row is here) the Status shows as its icon only. */
+/** An issue row as on lists: number, title, Status, Priority. Opens the side panel. With a `note` (why the row is here) the metadata stacks cleanly below the title so narrow cards never crush the title. */
 export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode }) {
   const cells = useCells();
   const open = useOpenIssue();
+  if (note) {
+    return (
+      <li className="border-b border-line-soft last:border-b-0">
+        <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-hover active:bg-active">
+          <span className="mt-0.5 shrink-0">{cells.status(issue)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-dsm font-medium text-fg">{issue.title}</span>
+            <span className="mt-0.5 flex items-center gap-1.5 text-dxs text-faint">
+              <span className="shrink-0">{cells.id(issue)}</span>
+              <span aria-hidden>·</span>
+              {note}
+            </span>
+          </span>
+          <span className="mt-0.5 shrink-0">{cells.priority(issue)}</span>
+        </button>
+      </li>
+    );
+  }
   return (
     <li className="border-b border-line-soft last:border-b-0">
-      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover active:bg-active">
+      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left transition-colors hover:bg-hover active:bg-active">
         {cells.status(issue)}
         <span className="shrink-0">{cells.id(issue)}</span>
         <span className="min-w-0 flex-1 truncate text-dsm">{issue.title}</span>
-        {note}
-        {!note && issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
+        {issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
         <span className="shrink-0">{cells.priority(issue)}</span>
       </button>
     </li>
@@ -288,23 +305,37 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
           </ul>
         )}
       </div>
-      <div className="border-t border-line px-4 py-2.5" data-home-risk>
-        <h3 className="flex items-center gap-1.5 text-dsm font-semibold">
+      <div className="border-t border-line py-2.5" data-home-risk>
+        <h3 className="flex items-center gap-1.5 px-4 text-dsm font-semibold">
           <Icon name="flag" size={13} className={sprint.riskCount ? "text-warning" : "text-faint"} />
           At risk
           <span className="font-normal text-faint">{sprint.riskCount === 0 ? "nothing flagged" : `${sprint.riskCount} flagged`}</span>
         </h3>
         {sprint.risks.length > 0 && (
-          <ul className="mt-1.5 space-y-1">
+          <ul className="mt-1.5">
             {sprint.risks.map((r) => (
-              <li key={r.issue.nodeId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-dsm">
-                <button type="button" data-tab-issue={r.issue.number} onClick={() => open(r.issue.number)} className="min-w-0 max-w-full truncate text-left hover:underline">
-                  <span className="text-faint">#{r.issue.number}</span> {r.issue.title}
+              <li key={r.issue.nodeId}>
+                <button
+                  type="button"
+                  data-tab-issue={r.issue.number}
+                  onClick={() => open(r.issue.number)}
+                  className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 text-left text-dsm transition-colors hover:bg-hover active:bg-active"
+                >
+                  <span className="shrink-0 text-dxs tabular-nums text-faint">#{r.issue.number}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-fg">{r.issue.title}</span>
+                  <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-d2xs font-medium text-warning">
+                    {r.rules.map((x) => RISK_LABEL[x]).join(" · ")}
+                  </span>
                 </button>
-                <span className="text-dxs text-faint">{r.rules.map((x) => RISK_LABEL[x]).join(" · ")}</span>
               </li>
             ))}
-            {sprint.riskCount > sprint.risks.length && <li className="text-dxs text-faint">and {sprint.riskCount - sprint.risks.length} more</li>}
+            {sprint.riskCount > sprint.risks.length && (
+              <li className="px-4 pt-1">
+                <Link href={sprint.href} className="text-dxs font-medium text-muted hover:text-fg hover:underline">
+                  and {sprint.riskCount - sprint.risks.length} more
+                </Link>
+              </li>
+            )}
           </ul>
         )}
       </div>

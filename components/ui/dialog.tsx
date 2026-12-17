@@ -61,7 +61,7 @@ export function Dialog({
   const windowed = frame === "window";
   return createPortal(
     <div inert={closing} aria-hidden={closing || undefined} data-closing={closing ? "" : undefined} className={`fixed inset-0 z-50 flex justify-center ${windowed ? "items-center p-2 md:p-8" : "items-start p-4 pt-[12vh]"} ${closing ? "pointer-events-none" : ""}`}>
-      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : instant ? "" : "anim-fade"} absolute inset-0 cursor-default bg-underlay`} />
+      <button type="button" aria-label="Close" tabIndex={-1} onClick={onClose} className={`${closing ? "anim-fade-out" : instant ? "" : "anim-fade"} absolute inset-0 cursor-default bg-underlay backdrop-blur-[2px]`} />
       <div
         ref={panel}
         role={closing ? undefined : "dialog"}

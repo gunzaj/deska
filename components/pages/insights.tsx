@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { optionColor } from "@/lib/client/colors";
 import { encodeState, type ExplorerState } from "@/lib/client/explorer";
 import { barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekLabel, type Scope } from "@/lib/client/insights";
 import { plainName } from "@/lib/client/format";
@@ -25,12 +26,12 @@ function issuesHref(filters: Filter[], extra: Partial<ExplorerState> = {}): stri
 
 function Tile({ label, value, sub, href, tone }: { label: string; value: number; sub?: ReactNode; href: string; tone?: "warning" | "critical" }) {
   return (
-    <Link href={href} className="group rounded-xl border border-line bg-surface p-4 transition-colors hover:border-line-field">
+    <Link href={href} className="group rounded-xl border border-line bg-surface p-4 transition-[border-color,background-color] hover:border-line-field hover:bg-bg/40">
       <p className="flex items-center justify-between text-dsm text-muted">
         {label}
-        <Icon name="chevronRight" size={13} className="text-faint opacity-0 transition-opacity group-hover:opacity-100" />
+        <Icon name="chevronRight" size={13} className="text-faint opacity-0 transition-[opacity,transform] group-hover:translate-x-0.5 group-hover:opacity-100" />
       </p>
-      <p className={`mt-2 text-dlg font-medium tracking-tight tabular-nums ${tone === "critical" ? "text-critical" : tone === "warning" ? "text-warning" : ""}`}>
+      <p className={`mt-2 text-dlg font-semibold tracking-tight tabular-nums ${tone === "critical" ? "text-critical" : tone === "warning" ? "text-warning" : ""}`}>
         {value.toLocaleString()}
       </p>
       {sub && <p className="mt-1.5 text-dxs text-faint">{sub}</p>}
@@ -38,9 +39,9 @@ function Tile({ label, value, sub, href, tone }: { label: string; value: number;
   );
 }
 
-type Bar = { key: string; label: string; icon?: ReactNode; n: number; href: string };
+type Bar = { key: string; label: string; icon?: ReactNode; color?: string | null; n: number; href: string };
 
-/** Single-series horizontal bars: one hue for magnitude, identity carried by the icon. */
+/** Horizontal distribution bars: subtle full-width track, option-tinted fill when an option has a colour, count + share. */
 function BarList({ title, bars, total, note }: { title: string; bars: Bar[]; total: number; note?: string }) {
   const max = Math.max(1, ...bars.map((b) => b.n));
   const list = useRef<HTMLUListElement>(null);
@@ -64,20 +65,33 @@ function BarList({ title, bars, total, note }: { title: string; bars: Bar[]; tot
           points[to]?.focus();
         }}
       >
-        {bars.map((b) => (
-          <li key={b.key}>
-            <Link href={b.href} data-chart-point aria-label={barPointLabel(b, total)} className="group grid grid-cols-[minmax(0,9.5rem)_1fr_2.75rem] items-center gap-2.5 rounded-md px-1 py-1 hover:bg-hover active:bg-active" title={`${b.label}: ${b.n} (${Math.round((b.n / Math.max(1, total)) * 100)}%)`}>
-              <span className="flex min-w-0 items-center gap-1.5 text-dsm text-muted group-hover:text-fg">
-                {b.icon}
-                <span className="truncate">{b.label}</span>
-              </span>
-              <span className="h-3.5">
-                <span className="block h-full rounded-r-[4px] bg-series-1 transition-opacity group-hover:opacity-80" style={{ width: `${(b.n / max) * 100}%`, minWidth: b.n ? 3 : 0 }} />
-              </span>
-              <span className="text-right text-dxs tabular-nums text-muted">{b.n.toLocaleString()}</span>
-            </Link>
-          </li>
-        ))}
+        {bars.map((b) => {
+          const share = Math.round((b.n / Math.max(1, total)) * 100);
+          return (
+            <li key={b.key}>
+              <Link href={b.href} data-chart-point aria-label={barPointLabel(b, total)} className="group grid grid-cols-[minmax(0,9.5rem)_1fr_4.75rem] items-center gap-2.5 rounded-md px-1.5 py-1 transition-colors hover:bg-hover active:bg-active" title={`${b.label}: ${b.n} (${share}%)`}>
+                <span className="flex min-w-0 items-center gap-1.5 text-dsm text-muted group-hover:text-fg">
+                  {b.icon}
+                  <span className="truncate">{b.label}</span>
+                </span>
+                <span className="h-3 overflow-hidden rounded-[4px] bg-field">
+                  <span
+                    className={`block h-full rounded-[4px] transition-opacity group-hover:opacity-85 ${b.color ? "" : "bg-series-1"}`}
+                    style={{
+                      width: `${(b.n / max) * 100}%`,
+                      minWidth: b.n ? 3 : 0,
+                      backgroundColor: b.color ? optionColor(b.color) : undefined,
+                    }}
+                  />
+                </span>
+                <span className="text-right text-dxs tabular-nums text-muted">
+                  <span className="font-medium text-fg">{b.n.toLocaleString()}</span>
+                  <span className="ml-1 text-faint">{share}%</span>
+                </span>
+              </Link>
+            </li>
+          );
+        })}
         {bars.length === 0 && <li className="py-3 text-center text-dxs text-faint">No data</li>}
       </ul>
     </section>
@@ -192,6 +206,12 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
                 </span>
                 <span className="tabular-nums text-fg">{hovered.closed}</span>
               </p>
+              <p className="mt-1 flex justify-between border-t border-line-soft pt-1 text-muted">
+                <span>Net</span>
+                <span className={`tabular-nums font-medium ${hovered.created - hovered.closed > 0 ? "text-warning" : "text-fg"}`}>
+                  {hovered.created - hovered.closed > 0 ? `+${hovered.created - hovered.closed}` : hovered.created - hovered.closed}
+                </span>
+              </p>
             </div>
           )}
         </div>
@@ -293,12 +313,13 @@ export function InsightsPage() {
       key: o.id,
       label: dim ? plainName(o.name) || o.name : o.name,
       icon: field === "priority" ? <PriorityIcon option={o} total={meta.fields.priority.length} size={13} /> : <OptionDot color={o.color} size={7} />,
+      color: dim && o.color && o.color.toUpperCase() !== "GRAY" ? o.color : null,
       n: m.get(o.id) ?? 0,
       href: href([OPEN, { field, op: "in", values: [o.id] }]),
     }));
     if (dim) bars.sort((a, b) => b.n - a.n);
     const none = m.get("∅") ?? 0;
-    if (none) bars.push({ key: "∅", label: `No ${dim ? dim.name : field}`, icon: <span className="size-[7px] rounded-full border border-dashed border-faint" />, n: none, href: href([OPEN, { field, op: "empty" }]) });
+    if (none) bars.push({ key: "∅", label: `No ${dim ? dim.name : field}`, icon: <span className="size-[7px] rounded-full border border-dashed border-faint" />, color: "GRAY", n: none, href: href([OPEN, { field, op: "empty" }]) });
     return bars.filter((b) => b.n > 0 || field === "priority");
   };
   const triageDim = primaryDimension(meta);
@@ -329,8 +350,8 @@ export function InsightsPage() {
             title="Open issues by type"
             total={total}
             bars={[
-              ...meta.issueTypes.map((t) => ({ key: t.id, label: t.name, icon: <OptionDot color={t.color} size={7} />, n: s.byType.get(t.id) ?? 0, href: href([OPEN, { field: "type", op: "in", values: [t.id] }]) })),
-              { key: "∅", label: "No type", icon: <span className="size-[7px] rounded-full border border-dashed border-faint" />, n: s.byType.get("∅") ?? 0, href: href([OPEN, { field: "type", op: "empty" }]) },
+              ...meta.issueTypes.map((t) => ({ key: t.id, label: t.name, icon: <OptionDot color={t.color} size={7} />, color: t.color, n: s.byType.get(t.id) ?? 0, href: href([OPEN, { field: "type", op: "in", values: [t.id] }]) })),
+              { key: "∅", label: "No type", icon: <span className="size-[7px] rounded-full border border-dashed border-faint" />, color: "GRAY", n: s.byType.get("∅") ?? 0, href: href([OPEN, { field: "type", op: "empty" }]) },
             ].filter((b) => b.n > 0)}
           />
           <BarList
@@ -360,13 +381,17 @@ export function InsightsPage() {
             title="Open issues by label"
             note="Top 10"
             total={total}
-            bars={topN(s.byLabel, 10).map(([id, n]) => ({
-              key: id,
-              label: meta.labels.find((l) => l.id === id)?.name ?? id,
-              icon: <OptionDot color={meta.labels.find((l) => l.id === id)?.color} size={7} />,
-              n,
-              href: href([OPEN, { field: "label", op: "in", values: [id] }]),
-            }))}
+            bars={topN(s.byLabel, 10).map(([id, n]) => {
+              const label = meta.labels.find((l) => l.id === id);
+              return {
+                key: id,
+                label: label?.name ?? id,
+                icon: <OptionDot color={label?.color} size={7} />,
+                color: label?.color,
+                n,
+                href: href([OPEN, { field: "label", op: "in", values: [id] }]),
+              };
+            })}
           />
         </div>
         <p className="text-dxs text-faint">

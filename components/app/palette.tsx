@@ -384,7 +384,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           return (
             <div key={it.id}>
               {showSection && (
-                <p role="presentation" className="px-2.5 pb-1 pt-2.5 text-dxs font-semibold text-faint">
+                <p role="presentation" className="px-2.5 pb-1 pt-2.5 text-dxs font-semibold uppercase tracking-wider text-faint">
                   {it.section}
                 </p>
               )}
@@ -394,14 +394,16 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
                 id={`${listboxId}-${idx}`}
                 aria-selected={on}
                 data-idx={idx}
-                onMouseMove={() => setActiveId(it.id)}
+                onMouseMove={() => {
+                  if (!on) setActiveId(it.id);
+                }}
                 onClick={(e) => run(it, mods(e))}
                 onAuxClick={(e) => {
                   if (e.button !== 1 || !it.issue) return;
                   e.preventDefault();
                   run(it, { meta: true, shift: e.shiftKey });
                 }}
-                className={`flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-dmd transition-colors ${on ? "bg-hover" : ""}`}
+                className={`relative flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-dmd transition-colors ${on ? "bg-brand-soft text-fg before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-brand-text" : "text-muted hover:text-fg"}`}
               >
                 {it.issue ? (
                   <IssueLine issue={it.issue} />
