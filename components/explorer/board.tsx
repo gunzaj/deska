@@ -63,9 +63,10 @@ const columnJump: KeyboardCoordinateGetter = (event, { context, currentCoordinat
   return { x: currentCoordinates.x + (to.left + to.width / 2 - cx), y: currentCoordinates.y };
 };
 
-function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardField; props: DisplayProp[] }) {
+function CardBody({ issue, field, props, hideRelease }: { issue: ClientIssue; field: BoardField; props: DisplayProp[]; hideRelease?: string | null }) {
   const c = useCells();
   const has = (p: DisplayProp) => props.includes(p);
+  const showRelease = field !== "release" && has("release") && !(hideRelease && issue.releaseId === hideRelease);
   return (
     <>
       <div className="flex items-center gap-1.5">
@@ -79,10 +80,10 @@ function CardBody({ issue, field, props }: { issue: ClientIssue; field: BoardFie
           <span data-peek-title>{issue.title}</span>
         </span>
       </p>
-      <div className="mt-2 flex flex-wrap items-center gap-1">
+      <div className="mt-2 flex flex-wrap items-center gap-1 empty:hidden">
         {field !== "priority" && has("priority") && c.priority(issue)}
         {has("subissues") && c.subissues(issue)}
-        {field !== "release" && has("release") && c.release(issue)}
+        {showRelease && c.release(issue)}
         {c.dims(issue, props, field)}
         {has("parent") && c.parent(issue)}
         {has("labels") && c.labels(issue, 2)}
@@ -110,6 +111,7 @@ const BoardCard = memo(function BoardCard({
   onFocus,
   onMoveMenu,
   idPrefix = "",
+  hideRelease,
 }: {
   issue: ClientIssue;
   field: BoardField;
@@ -125,6 +127,7 @@ const BoardCard = memo(function BoardCard({
   onFocus: (navKey: string) => void;
   onMoveMenu?: (anchor: HTMLElement, issue: ClientIssue, fromKey: string | null) => void;
   idPrefix?: string;
+  hideRelease?: string | null;
 }) {
   const data: DragData = { issue, fromKey: colKey, backlog: idPrefix === "backlog:" };
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: cardDragId(issue.nodeId, colKey, idPrefix), data, disabled: !canDrag });
@@ -149,7 +152,9 @@ const BoardCard = memo(function BoardCard({
       data-peeked={peeked ? "" : undefined}
       data-focused={focused ? "" : undefined}
       onClick={() => onOpen(issue)}
-      onMouseMove={() => onFocus(navKey)}
+      onMouseMove={() => {
+        if (!focused) onFocus(navKey);
+      }}
       onKeyDown={(e) => {
         // Enter opens (dnd-kit only starts a drag on Space here).
         if (e.key === "Enter") onOpen(issue);
@@ -165,7 +170,7 @@ const BoardCard = memo(function BoardCard({
       }}
       className={`${CARD} cursor-default outline-none focus-visible:ring-2 focus-visible:ring-focus ${isDragging ? "opacity-40" : ""} ${peeked ? "border-brand-border" : focused ? "border-line-field-hover" : "border-line hover:border-line-field"}`}
     >
-      <CardBody issue={issue} field={field} props={props} />
+      <CardBody issue={issue} field={field} props={props} hideRelease={hideRelease} />
     </div>
   );
 });
@@ -344,6 +349,7 @@ export function BoardLayout({
                       onOpen={onOpen}
                       onFocus={onFocus}
                       onMoveMenu={canDrag ? openMoveMenu : undefined}
+                      hideRelease={dropRelease}
                     />
                   ))}
                   {col.rows.length > limit && (
@@ -364,8 +370,8 @@ export function BoardLayout({
       </div>
       <DragOverlay dropAnimation={null}>
         {dragging && (
-          <div className={`${CARD} w-[16.5rem] rotate-1 border-line-field-hover`}>
-            <CardBody issue={dragging.issue} field={field} props={props} />
+          <div className="w-[16.5rem] rotate-1 rounded-lg bg-popover p-2.5 shadow-pop">
+            <CardBody issue={dragging.issue} field={field} props={props} hideRelease={dropRelease} />
           </div>
         )}
       </DragOverlay>

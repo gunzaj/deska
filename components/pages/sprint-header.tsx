@@ -10,7 +10,7 @@ import type { ClientIssue, ClientRelease } from "@/lib/client/types";
 import type { Filter } from "@/lib/views/view";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
-import { OptionDot } from "../props";
+import { StatusIcon } from "../props";
 import { useScopeAdded } from "./release-risk";
 
 export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint: ClientRelease; all: ClientIssue[]; rows: ClientIssue[]; filtered: boolean; filters: Filter[] }) {
@@ -103,7 +103,7 @@ export function SprintHeader({ sprint, all, rows, filtered, filters }: { sprint:
             const o = s.id ? meta.fields.status.find((x) => x.id === s.id) : null;
             return (
               <li key={s.id ?? "none"} className="flex items-center gap-1.5">
-                <OptionDot color={o?.color} size={7} />
+                <StatusIcon option={o} total={meta.fields.status.length} size={12} />
                 {o ? plainName(o.name) || o.name : "No status"}
                 <span className="tabular-nums text-faint">{s.n}</span>
               </li>
