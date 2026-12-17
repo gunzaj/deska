@@ -158,7 +158,9 @@ export const IssueRow = memo(function IssueRow({
         if (selection?.click(issue, e, key)) return;
         onOpen(issue);
       }}
-      onMouseMove={() => onFocus(key)}
+      onMouseMove={() => {
+        if (!focused) onFocus(key);
+      }}
       onFocus={() => onFocus(key)}
       className={`group relative flex h-full cursor-default items-center gap-2.5 border-b border-line-soft px-4 text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
     >
@@ -597,7 +599,9 @@ export function TableLayout({
                 if (selection?.click(i, e, key)) return;
                 onOpen(i);
               }}
-              onMouseMove={() => onFocus(key)}
+              onMouseMove={() => {
+        if (!focused) onFocus(key);
+      }}
               className={`group absolute left-0 right-0 flex items-center border-b border-line-soft text-dsm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus ${i.number === peeked ? "" : picked ? "bg-brand-soft" : focused ? "bg-hover" : ""}`}
               style={{ top: idx * ROW_H, height: ROW_H }}
             >

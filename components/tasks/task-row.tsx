@@ -12,7 +12,7 @@ import { openTask, TASK_PARAM } from "./open-task";
 import { LabelChip } from "./organize";
 import { RescheduleChip } from "./reschedule";
 import { TaskRowActions } from "./task-row-actions";
-import { useTasks } from "./store";
+import { useTaskRowDeps } from "./store";
 import { TASK_LIST_KEYS } from "@/lib/client/shortcuts";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
 
@@ -71,11 +71,11 @@ function TaskRowView({
   onMove?: (id: string, dir: -1 | 1) => void;
 }) {
   const handleDown = useRef(false);
-  const { toggleComplete, labels } = useTasks();
+  const { toggleComplete, labelsById } = useTaskRowDeps();
   const params = useSearchParams();
   const active = params.get(TASK_PARAM) === task.id;
   const done = Boolean(task.completedAt);
-  const myLabels = task.labels.map((id) => labels.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => l != null);
+  const myLabels = task.labels.map((id) => labelsById.get(id)).filter((l): l is NonNullable<typeof l> => l != null);
   return (
     <li
       draggable={!done}

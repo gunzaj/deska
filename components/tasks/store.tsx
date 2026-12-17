@@ -60,12 +60,25 @@ type TasksCtx = {
 /** The compose dialog's state: only the dialog reads it (v5 3.10). */
 type ComposeState = { composeOpen: boolean; composePrefill: ComposePrefill };
 
+/** Narrow slice for memoized TaskRow: changes only when labels change, not on every task edit. */
+type TaskRowDeps = {
+  toggleComplete: (task: Task) => void;
+  labelsById: Map<string, TaskLabel>;
+};
+
 const Ctx = createContext<TasksCtx | null>(null);
 const ComposeContext = createContext<ComposeState | null>(null);
+const TaskRowContext = createContext<TaskRowDeps | null>(null);
 
 export function useComposeState(): ComposeState {
   const c = useContext(ComposeContext);
   if (!c) throw new Error("useComposeState outside TasksProvider");
+  return c;
+}
+
+export function useTaskRowDeps(): TaskRowDeps {
+  const c = useContext(TaskRowContext);
+  if (!c) throw new Error("useTaskRowDeps outside TasksProvider");
   return c;
 }
 
@@ -563,6 +576,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     [tasks, projects, labels, sections, loaded, loadError, error, clearError, create, update, toggleComplete, remove, reload, createProject, updateProject, createSection, updateSection, deleteSection, createLabel, updateLabel, deleteLabel, openCompose, closeCompose],
   );
   const composeValue = useMemo<ComposeState>(() => ({ composeOpen, composePrefill }), [composeOpen, composePrefill]);
+  const rowDeps = useMemo<TaskRowDeps>(
+    () => ({ toggleComplete, labelsById: new Map(labels.map((l) => [l.id, l])) }),
+    [toggleComplete, labels],
+  );
 
   const finish = (cascade: boolean) => {
     if (confirmParent) void complete(confirmParent.task, cascade);
@@ -571,6 +588,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 
   return (
     <Ctx.Provider value={value}>
+      <TaskRowContext.Provider value={rowDeps}>
       <ComposeContext.Provider value={composeValue}>
       {children}
       <Dialog open={confirmParent != null} onClose={() => setConfirmParent(null)} label="Complete Task" width={420}>
@@ -590,6 +608,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         </div>
       </Dialog>
       </ComposeContext.Provider>
+      </TaskRowContext.Provider>
     </Ctx.Provider>
   );
 }
