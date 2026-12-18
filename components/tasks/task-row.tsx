@@ -1,6 +1,5 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { memo, useRef, type ReactNode } from "react";
 import type { Task } from "@/lib/tasks/model";
 import { Icon } from "../icons";
@@ -8,11 +7,12 @@ import { DueChip, TaskCheck } from "./bits";
 import { LinkChip } from "./links";
 import { MeetingChip } from "../calendar/meeting-links";
 import { meetingKey } from "@/lib/calendar/meeting-link";
-import { openTask, TASK_PARAM } from "./open-task";
+import { useActiveTaskId } from "./active-task";
+import { openTask } from "./open-task";
 import { LabelChip } from "./organize";
 import { RescheduleChip } from "./reschedule";
 import { TaskRowActions } from "./task-row-actions";
-import { useTasks } from "./store";
+import { useTaskRowDeps } from "./store";
 import { TASK_LIST_KEYS } from "@/lib/client/shortcuts";
 import { TASK_DRAG_TYPE } from "@/lib/client/task-drop";
 
@@ -71,11 +71,10 @@ function TaskRowView({
   onMove?: (id: string, dir: -1 | 1) => void;
 }) {
   const handleDown = useRef(false);
-  const { toggleComplete, labels } = useTasks();
-  const params = useSearchParams();
-  const active = params.get(TASK_PARAM) === task.id;
+  const { toggleComplete, labelsById } = useTaskRowDeps();
+  const active = useActiveTaskId() === task.id;
   const done = Boolean(task.completedAt);
-  const myLabels = task.labels.map((id) => labels.find((l) => l.id === id)).filter((l): l is NonNullable<typeof l> => l != null);
+  const myLabels = task.labels.map((id) => labelsById.get(id)).filter((l): l is NonNullable<typeof l> => l != null);
   return (
     <li
       draggable={!done}

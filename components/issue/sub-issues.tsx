@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Spinner } from "../ui/spinner";
+import { Skeleton } from "../ui/skeleton";
 import { selfAndAncestors } from "@/lib/client/relations";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
@@ -126,7 +127,15 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
         <span className="ml-auto font-normal">{add}</span>
       </h3>
       {live.loading && !live.items.length ? (
-        <p role="status" className="text-dsm text-faint">Loading sub-issues…</p>
+        <div role="status" aria-label="Loading sub-issues" className="overflow-hidden rounded-lg border border-line">
+          {[68, 52, 60].map((w) => (
+            <div key={w} className="flex h-9 items-center gap-2.5 border-b border-line-soft px-3 last:border-b-0">
+              <Skeleton className="size-3.5 shrink-0 rounded-full" />
+              <Skeleton className="h-2.5 w-10 shrink-0" />
+              <Skeleton className="h-3" style={{ width: `${w}%` }} />
+            </div>
+          ))}
+        </div>
       ) : null}
       {sorted.length ? (
         <ul className="overflow-hidden rounded-lg border border-line">

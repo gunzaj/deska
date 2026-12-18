@@ -79,18 +79,35 @@ export const Empty = ({ children, icon = "check", action }: { children: ReactNod
   </div>
 );
 
-/** An issue row as on lists: number, title, Status, Priority. Opens the side panel. With a `note` (why the row is here) the Status shows as its icon only. */
+/** An issue row as on lists: number, title, Status, Priority. Opens the side panel. With a `note` (why the row is here) the metadata stacks cleanly below the title so narrow cards never crush the title. */
 export function IssueRow({ issue, note }: { issue: ClientIssue; note?: ReactNode }) {
   const cells = useCells();
   const open = useOpenIssue();
+  if (note) {
+    return (
+      <li className="border-b border-line-soft last:border-b-0">
+        <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-hover active:bg-active">
+          <span className="mt-0.5 shrink-0">{cells.status(issue)}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-dsm font-medium text-fg">{issue.title}</span>
+            <span className="mt-0.5 flex items-center gap-1.5 text-dxs text-faint">
+              <span className="shrink-0">{cells.id(issue)}</span>
+              <span aria-hidden>·</span>
+              {note}
+            </span>
+          </span>
+          <span className="mt-0.5 shrink-0">{cells.priority(issue)}</span>
+        </button>
+      </li>
+    );
+  }
   return (
     <li className="border-b border-line-soft last:border-b-0">
-      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-hover active:bg-active">
+      <button type="button" data-tab-issue={issue.number} data-home-issue={issue.number} onClick={() => open(issue.number)} className="flex min-h-11 w-full items-center gap-2.5 px-4 py-2 text-left transition-colors hover:bg-hover active:bg-active">
         {cells.status(issue)}
         <span className="shrink-0">{cells.id(issue)}</span>
         <span className="min-w-0 flex-1 truncate text-dsm">{issue.title}</span>
-        {note}
-        {!note && issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
+        {issue.statusName && <span className="hidden shrink-0 rounded-full border border-line px-2 text-dxs text-muted sm:inline">{plainName(issue.statusName) || issue.statusName}</span>}
         <span className="shrink-0">{cells.priority(issue)}</span>
       </button>
     </li>
@@ -200,7 +217,9 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
 
 export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
   const open = useOpenIssue();
-  const statusOptions = useAppData().data?.meta.fields.status ?? [];
+  const { data } = useAppData();
+  const statusOptions = data?.meta.fields.status ?? [];
+  const doneIds = useMemo(() => new Set(data?.meta.mapping.doneStatusIds ?? []), [data?.meta.mapping.doneStatusIds]);
   if (sprint.kind === "none") {
     return (
       <Panel
@@ -229,6 +248,18 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
     );
   }
   const { release, stats, segments } = sprint;
+  const donePct = sprintFill(stats);
+  // Active in-flight statuses: positioned strictly after the first (backlog/to-do)
+  // option and before the first Done option in project order (no hardcoded names).
+  const firstDoneIdx = statusOptions.findIndex((o) => doneIds.has(o.id));
+  const inFlightIds = new Set(
+    statusOptions
+      .slice(1, firstDoneIdx > 0 ? firstDoneIdx : statusOptions.length)
+      .filter((o) => !doneIds.has(o.id))
+      .map((o) => o.id),
+  );
+  const inFlightCount = stats.byStatus.reduce((acc, s) => (s.id && inFlightIds.has(s.id) ? acc + s.n : acc), 0);
+  const inFlightPct = stats.counted > 0 ? Math.min(100 - donePct, Math.round((inFlightCount / stats.counted) * 100)) : 0;
   return (
     <Panel
       id="sprint"
@@ -272,39 +303,74 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
             </p>
           )}
         </div>
-        {/* A neutral track; only what is done fills it. The other Statuses are in the legend. */}
-        <div className="h-2 overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`} data-home-sprint-bar>
-          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)]" style={{ width: `${sprintFill(stats)}%` }} data-home-sprint-fill />
+        {/* A neutral track; only what is done fills it. In-flight statuses sit as a thin hairline along the bottom edge. */}
+        <div
+          className="relative h-2 overflow-hidden rounded-full bg-active"
+          role="img"
+          aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`}
+          title={stats.pct == null ? "Nothing to count yet" : `${stats.done} done (${stats.pct}%)${inFlightCount > 0 ? ` · ${inFlightCount} in flight (${inFlightPct}%)` : ""} · ${stats.remaining} remaining`}
+          data-home-sprint-bar
+        >
+          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)]" style={{ width: `${donePct}%` }} data-home-sprint-fill />
+          {inFlightPct > 0 && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute bottom-0 h-[2px] rounded-r-full bg-info/50 transition-[left,width] duration-[var(--dur-3)]"
+              style={{ left: `${donePct}%`, width: `${inFlightPct}%` }}
+              data-home-sprint-inflight
+            />
+          )}
         </div>
         {segments.length > 0 && (
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
-            {segments.map((s) => (
-              <li key={s.key} className="flex items-center gap-1.5">
-                <StatusIcon option={statusOptions.find((o) => o.id === s.key)} total={statusOptions.length} size={12} />
-                {s.name}
-                <span className="tabular-nums text-faint">{s.n}</span>
-              </li>
-            ))}
+          <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
+            {segments.map((s) => {
+              const share = stats.counted > 0 ? Math.round((s.n / stats.counted) * 100) : 0;
+              return (
+                <li
+                  key={s.key}
+                  className="flex items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-hover hover:text-fg"
+                  title={`${s.name}: ${s.n} (${share}%)`}
+                >
+                  <StatusIcon option={statusOptions.find((o) => o.id === s.key)} total={statusOptions.length} size={12} />
+                  {s.name}
+                  <span className="tabular-nums text-faint">{s.n}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
-      <div className="border-t border-line px-4 py-2.5" data-home-risk>
-        <h3 className="flex items-center gap-1.5 text-dsm font-semibold">
+      <div className="border-t border-line py-2.5" data-home-risk>
+        <h3 className="flex items-center gap-1.5 px-4 text-dsm font-semibold">
           <Icon name="flag" size={13} className={sprint.riskCount ? "text-warning" : "text-faint"} />
           At risk
           <span className="font-normal text-faint">{sprint.riskCount === 0 ? "nothing flagged" : `${sprint.riskCount} flagged`}</span>
         </h3>
         {sprint.risks.length > 0 && (
-          <ul className="mt-1.5 space-y-1">
+          <ul className="mt-1.5">
             {sprint.risks.map((r) => (
-              <li key={r.issue.nodeId} className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-dsm">
-                <button type="button" data-tab-issue={r.issue.number} onClick={() => open(r.issue.number)} className="min-w-0 max-w-full truncate text-left hover:underline">
-                  <span className="text-faint">#{r.issue.number}</span> {r.issue.title}
+              <li key={r.issue.nodeId}>
+                <button
+                  type="button"
+                  data-tab-issue={r.issue.number}
+                  onClick={() => open(r.issue.number)}
+                  className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 text-left text-dsm transition-colors hover:bg-hover active:bg-active"
+                >
+                  <span className="shrink-0 text-dxs tabular-nums text-faint">#{r.issue.number}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium text-fg">{r.issue.title}</span>
+                  <span className="shrink-0 rounded-full bg-warning-soft px-2 py-0.5 text-d2xs font-medium text-warning">
+                    {r.rules.map((x) => RISK_LABEL[x]).join(" · ")}
+                  </span>
                 </button>
-                <span className="text-dxs text-faint">{r.rules.map((x) => RISK_LABEL[x]).join(" · ")}</span>
               </li>
             ))}
-            {sprint.riskCount > sprint.risks.length && <li className="text-dxs text-faint">and {sprint.riskCount - sprint.risks.length} more</li>}
+            {sprint.riskCount > sprint.risks.length && (
+              <li className="px-4 pt-1">
+                <Link href={sprint.href} className="text-dxs font-medium text-muted hover:text-fg hover:underline">
+                  and {sprint.riskCount - sprint.risks.length} more
+                </Link>
+              </li>
+            )}
           </ul>
         )}
       </div>

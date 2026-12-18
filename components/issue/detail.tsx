@@ -128,7 +128,7 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
         ) : (
           <FieldPicker issue={issue} field="status" label="Status">
             {c.status(issue)}
-            <span className="truncate">{issue.state === "closed" ? `Closed${issue.stateReason === "not_planned" ? " · not planned" : ""}` : (issue.statusName ?? none)}</span>
+            <span className="truncate">{issue.state === "closed" ? `Closed${issue.stateReason === "not_planned" ? " · not planned" : ""}` : (issue.statusName ? plainName(issue.statusName) || issue.statusName : none)}</span>
           </FieldPicker>
         )}
       </Prop>

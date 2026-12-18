@@ -164,7 +164,7 @@ export function HomePage() {
             <time dateTime={today} className={hello ? "text-dsm text-muted" : "text-dlg font-semibold tracking-tight"}>
               {longDate(today)}
             </time>
-            <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-dsm text-muted">
+            <p className="mt-2.5 flex flex-wrap items-center gap-2 text-dsm text-muted">
               {/* Not before the tasks are here: an unread list is not an empty one. */}
               {loaded && summaryIsQuiet(model.summary) && <span data-home-summary-nothing>{SUMMARY_NOTHING}</span>}
               {model.summary.map((part) => (
@@ -172,9 +172,9 @@ export function HomePage() {
                   key={part.id}
                   href={part.href}
                   data-home-count={part.id}
-                  className={`inline-flex min-w-0 items-center gap-1.5 rounded-sm font-medium underline-offset-2 hover:underline ${part.critical ? "text-critical" : "text-fg"}`}
+                  className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-dxs font-medium transition-colors ${part.critical ? "border-critical/25 bg-critical-soft/70 text-critical hover:bg-critical-soft" : "border-line bg-bg/70 text-fg hover:border-line-field hover:bg-hover"}`}
                 >
-                  <Icon name={part.critical ? "clock" : part.id === "due" ? "calendar" : part.id === "triage" ? "inbox" : "flag"} size={14} className="shrink-0" />
+                  <Icon name={part.critical ? "clock" : part.id === "due" ? "calendar" : part.id === "triage" ? "inbox" : "flag"} size={13} className="shrink-0 opacity-80" />
                   <span className="wrap-anywhere">{part.text}</span>
                 </Link>
               ))}

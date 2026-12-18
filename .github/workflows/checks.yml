@@ -254,6 +254,13 @@ jobs:
           key: swift-${{ runner.os }}-${{ hashFiles('desktop/calendar/Package.swift', 'desktop/calendar/Sources/**') }}
       - run: pnpm desktop:build
       - run: pnpm test:desktop
+      - name: Upload macOS .dmg build
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: deska-macos-dmg
+          path: release/*.dmg
+          retention-days: 7
       - name: Upload the Playwright traces
         if: failure()
         uses: actions/upload-artifact@v4
