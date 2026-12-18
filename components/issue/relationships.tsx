@@ -7,6 +7,7 @@
 // doesn't cache them.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "../ui/spinner";
+import { Skeleton } from "../ui/skeleton";
 import type { Delta } from "@/lib/client/edit";
 import { PROGRESS_TOOLTIP, progressText, subProgress } from "@/lib/client/progress";
 import { searchIssues, selfAndDescendants } from "@/lib/client/relations";
@@ -280,7 +281,14 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
       <div className="flex items-center gap-2">
         <h3 className="text-dsm font-semibold">Relationships</h3>
         {/* Nothing linked is one line, not a block of its own. */}
-        {!groups.length && <span className="text-dsm text-faint">{rel.loading ? "Loading…" : "None yet"}</span>}
+        {!groups.length &&
+          (rel.loading ? (
+            <span role="status" aria-label="Loading relationships" className="inline-flex items-center">
+              <Skeleton className="h-3 w-20" />
+            </span>
+          ) : (
+            <span className="text-dsm text-faint">None yet</span>
+          ))}
         {saving && <Spinner label="Saving" />}
         <span className="flex-1" />
         <button
