@@ -217,7 +217,9 @@ export function MyWork({ tabs }: { tabs: HomeTab[] }) {
 
 export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
   const open = useOpenIssue();
-  const statusOptions = useAppData().data?.meta.fields.status ?? [];
+  const { data } = useAppData();
+  const statusOptions = data?.meta.fields.status ?? [];
+  const doneIds = useMemo(() => new Set(data?.meta.mapping.doneStatusIds ?? []), [data?.meta.mapping.doneStatusIds]);
   if (sprint.kind === "none") {
     return (
       <Panel
@@ -246,6 +248,18 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
     );
   }
   const { release, stats, segments } = sprint;
+  const donePct = sprintFill(stats);
+  // Active in-flight statuses: positioned strictly after the first (backlog/to-do)
+  // option and before the first Done option in project order (no hardcoded names).
+  const firstDoneIdx = statusOptions.findIndex((o) => doneIds.has(o.id));
+  const inFlightIds = new Set(
+    statusOptions
+      .slice(1, firstDoneIdx > 0 ? firstDoneIdx : statusOptions.length)
+      .filter((o) => !doneIds.has(o.id))
+      .map((o) => o.id),
+  );
+  const inFlightCount = stats.byStatus.reduce((acc, s) => (s.id && inFlightIds.has(s.id) ? acc + s.n : acc), 0);
+  const inFlightPct = stats.counted > 0 ? Math.min(100 - donePct, Math.round((inFlightCount / stats.counted) * 100)) : 0;
   return (
     <Panel
       id="sprint"
@@ -289,19 +303,40 @@ export function SprintPanel({ sprint }: { sprint: HomeSprint }) {
             </p>
           )}
         </div>
-        {/* A neutral track; only what is done fills it. The other Statuses are in the legend. */}
-        <div className="h-2 overflow-hidden rounded-full bg-active" role="img" aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`} data-home-sprint-bar>
-          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)]" style={{ width: `${sprintFill(stats)}%` }} data-home-sprint-fill />
+        {/* A neutral track; only what is done fills it. In-flight statuses sit as a thin hairline along the bottom edge. */}
+        <div
+          className="relative h-2 overflow-hidden rounded-full bg-active"
+          role="img"
+          aria-label={stats.pct == null ? "Nothing to count yet" : `${stats.done} of ${stats.counted} done`}
+          title={stats.pct == null ? "Nothing to count yet" : `${stats.done} done (${stats.pct}%)${inFlightCount > 0 ? ` · ${inFlightCount} in flight (${inFlightPct}%)` : ""} · ${stats.remaining} remaining`}
+          data-home-sprint-bar
+        >
+          <span className="block h-full rounded-full bg-ok transition-[width] duration-[var(--dur-3)]" style={{ width: `${donePct}%` }} data-home-sprint-fill />
+          {inFlightPct > 0 && (
+            <span
+              aria-hidden
+              className="pointer-events-none absolute bottom-0 h-[2px] rounded-r-full bg-info/50 transition-[left,width] duration-[var(--dur-3)]"
+              style={{ left: `${donePct}%`, width: `${inFlightPct}%` }}
+              data-home-sprint-inflight
+            />
+          )}
         </div>
         {segments.length > 0 && (
-          <ul className="flex flex-wrap gap-x-3 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
-            {segments.map((s) => (
-              <li key={s.key} className="flex items-center gap-1.5">
-                <StatusIcon option={statusOptions.find((o) => o.id === s.key)} total={statusOptions.length} size={12} />
-                {s.name}
-                <span className="tabular-nums text-faint">{s.n}</span>
-              </li>
-            ))}
+          <ul className="flex flex-wrap gap-x-2.5 gap-y-1 text-dxs text-muted" aria-label="Sprint issues by Status" data-home-sprint-legend>
+            {segments.map((s) => {
+              const share = stats.counted > 0 ? Math.round((s.n / stats.counted) * 100) : 0;
+              return (
+                <li
+                  key={s.key}
+                  className="flex items-center gap-1.5 rounded-md px-1 py-0.5 transition-colors hover:bg-hover hover:text-fg"
+                  title={`${s.name}: ${s.n} (${share}%)`}
+                >
+                  <StatusIcon option={statusOptions.find((o) => o.id === s.key)} total={statusOptions.length} size={12} />
+                  {s.name}
+                  <span className="tabular-nums text-faint">{s.n}</span>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

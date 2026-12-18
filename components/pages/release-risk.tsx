@@ -84,6 +84,7 @@ function Group({ id, title, hint, issues, href }: { id: string; title: string; h
 export function ReleaseRisk({ release, issues, filters = [] }: { release: ClientRelease; issues: ClientIssue[]; filters?: Filter[] }) {
   const { data } = useAppData();
   const scope = useScopeAdded(release);
+  const [expanded, setExpanded] = useState(false);
   const risk = useMemo(
     () =>
       releaseRisk({
@@ -97,33 +98,73 @@ export function ReleaseRisk({ release, issues, filters = [] }: { release: Client
   const base = [...filters, { field: "release" as const, op: "in" as const, values: [release.id] }, { field: "state" as const, op: "in" as const, values: ["open" as const] }];
   const top = risk.topPriorityId ? [{ field: "priority" as const, op: "in" as const, values: [risk.topPriorityId] }] : [];
   const count = risk.noOwner.length + risk.scopeAdded.length;
+  const noOwnerHref = explorer([...base, ...top, { field: "assignee", op: "empty" }]);
 
   return (
-    <details open={count > 0} className="shrink-0 border-b border-line px-4 py-2" data-release-risk>
-      <summary className="flex cursor-pointer select-none items-center gap-2 text-dsm font-semibold">
-        <Icon name="flag" size={13} className={count ? "text-warning" : "text-faint"} />
-        Risk
-        <span className="font-normal text-faint">
-          {count === 0 ? "nothing flagged" : `${count} flagged`}
+    <div className="shrink-0 border-b border-line px-4 py-1.5" data-release-risk>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dxs">
+        <span className="inline-flex items-center gap-1.5 text-dsm font-semibold">
+          <Icon name="flag" size={13} className={count ? "text-warning" : "text-faint"} />
+          Risk
+          <span className="font-normal text-faint">
+            {count === 0 ? "nothing flagged" : `${count} flagged`}
+          </span>
         </span>
-      </summary>
-      <div className="mt-2 grid gap-4 pb-1 md:grid-cols-2">
-        <Group
-          id="no-owner"
-          title="Top priority, no assignee"
-          hint="Open issues with the highest Priority and nobody on them."
-          issues={risk.noOwner}
-          href={explorer([...base, ...top, { field: "assignee", op: "empty" }])}
-        />
-        <Group
-          id="scope-added"
-          title="Added after the start"
-          hint={scope.loaded ? "Issues put into this Release once it had started." : "Loading…"}
-          issues={risk.scopeAdded}
-          // No explorer link: no filter means "added after the start", so the
-          // link opened the whole Release under a count of a few.
-        />
+        {!expanded && (
+          <>
+            <span data-risk="no-owner" className="inline-flex items-center gap-1.5 rounded-full bg-bg px-2 py-0.5 text-muted">
+              Top priority, no assignee
+              <span className={`font-semibold tabular-nums ${risk.noOwner.length ? "text-warning" : "text-faint"}`} data-risk-count>
+                {risk.noOwner.length}
+              </span>
+              {risk.noOwner.length > 0 && (
+                <>
+                  <span aria-hidden className="text-faint">·</span>
+                  <Link href={noOwnerHref} className="font-medium text-brand-text hover:underline">
+                    View in explorer
+                  </Link>
+                </>
+              )}
+            </span>
+            <span data-risk="scope-added" className="inline-flex items-center gap-1.5 rounded-full bg-bg px-2 py-0.5 text-muted">
+              Added after the start
+              <span className={`font-semibold tabular-nums ${risk.scopeAdded.length ? "text-warning" : "text-faint"}`} data-risk-count>
+                {scope.loaded ? risk.scopeAdded.length : "…"}
+              </span>
+            </span>
+          </>
+        )}
+        {count > 0 && (
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            aria-expanded={expanded}
+            className="ml-auto inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-dxs font-medium text-muted transition-colors hover:bg-hover active:bg-active hover:text-fg"
+          >
+            {expanded ? "Hide Issues" : "Show Issues"}
+            <Icon name={expanded ? "chevronUp" : "chevronDown"} size={12} />
+          </button>
+        )}
       </div>
-    </details>
+      {expanded && (
+        <div className="mt-2 grid gap-4 pb-1 md:grid-cols-2">
+          <Group
+            id="no-owner"
+            title="Top priority, no assignee"
+            hint="Open issues with the highest Priority and nobody on them."
+            issues={risk.noOwner}
+            href={noOwnerHref}
+          />
+          <Group
+            id="scope-added"
+            title="Added after the start"
+            hint={scope.loaded ? "Issues put into this Release once it had started." : "Loading…"}
+            issues={risk.scopeAdded}
+            // No explorer link: no filter means "added after the start", so the
+            // link opened the whole Release under a count of a few.
+          />
+        </div>
+      )}
+    </div>
   );
 }
