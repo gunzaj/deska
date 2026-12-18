@@ -14,7 +14,7 @@ import { usePresence } from "../ui/presence";
 import { WatchProvider } from "../watch/store";
 import { DefaultScopeProvider } from "./team-scope";
 import { NotificationsProvider } from "../tasks/notifications";
-import { ActiveTaskProvider } from "../tasks/active-task";
+import { ActiveTaskProvider, ActiveTaskSync } from "../tasks/active-task";
 import { TasksProvider } from "../tasks/store";
 import { useAppData } from "./provider";
 import { CommandCenter } from "./commands";
@@ -143,6 +143,7 @@ export function AppShell({
                 </main>
               </div>
               <Suspense>
+                <ActiveTaskSync />
                 <TabUrlSync />
                 <IssuePeek />
                 <TaskPeek />
