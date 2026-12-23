@@ -24,6 +24,38 @@
   pointer-events: none;
 }
 
+/*
+ * A finished day (SPEC §4.10): the landscape is in evening light, sun low. Only
+ * the last task done with Home open (`live`) turns it slowly; opening Home on a
+ * finished day, an Undo and a task done from the keyboard switch it at once.
+ * 1.2 s is outside the --dur steps on purpose (UI-PASS "Still literal"): it is
+ * the light changing behind the page, not an answer to a click.
+ */
+.home-evening {
+  opacity: 0;
+}
+
+[data-home-finished] .home-evening {
+  opacity: 1;
+}
+
+[data-home-finished] .home-sun {
+  transform: translateY(24px);
+}
+
+[data-home-finished="live"] .home-evening {
+  transition: opacity 1.2s var(--ease-in-out);
+}
+
+[data-home-finished="live"] .home-sun {
+  /* Under Reduce Motion it does not travel: it is low at once, under the fade. */
+  transition: transform calc(1.2s * var(--motion)) var(--ease-in-out);
+}
+
+html[data-input="keyboard"] :is(.home-evening, .home-sun) {
+  transition: none;
+}
+
 @container (width < 760px) {
   .home-landscape {
     display: none;

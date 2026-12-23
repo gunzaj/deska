@@ -70,3 +70,49 @@ test("plan page with writes on: Move all sends one edit per carried-over issue",
   expect(sent.every((s) => s.field === "release")).toBe(true);
   await context.close();
 });
+
+for (const writes of [false, true]) {
+  test(`picking leftovers previews the next Release's load before anything moves (writes ${writes ? "on" : "off"})`, async ({ browser }) => {
+    const { context, page } = await as(browser);
+    await page.route("**/api/data", async (route) => {
+      const headers = { ...route.request().headers() };
+      delete headers["if-none-match"];
+      const res = await route.fetch({ headers });
+      const json = await res.json();
+      json.meta.writeMode = writes;
+      json.meta.nextReleaseId = CURRENT;
+      const open = json.issues.filter((i: { o: number; rl?: string }) => i.o === 1 && i.rl !== CURRENT).slice(0, 2);
+      open.forEach((i: { rl?: string; as?: unknown }) => {
+        i.rl = PREVIOUS;
+        delete i.as;
+      });
+      await route.fulfill({ response: res, json, headers: { ...res.headers(), etag: "" } });
+    });
+    const sent = await editRoute(page, done);
+    await page.goto("/releases/plan");
+    const next = page.locator('section[aria-label^="Next: "]');
+    await expect(next.locator("[data-plan-preview]")).toHaveText(/^Select leftovers/);
+    const open = Number(/(\d+) open/.exec(await next.locator("[data-plan-counts]").innerText())![1]);
+    const top = (await page.locator("[data-carry-row]").first().boundingBox())!.y;
+    await page.locator("[data-carry-row]").first().getByRole("checkbox").click();
+    await expect(next.locator("[data-plan-preview]")).toHaveText(`With 1 selected: ${open} → ${open + 1} open`);
+    // The list does not move under the pointer.
+    expect((await page.locator("[data-carry-row]").first().boundingBox())!.y).toBe(top);
+    const bar = page.locator("[data-plan-preview-bar]");
+    await expect(bar).toContainText("1 selected");
+    await expect(bar).toContainText("1 unassigned");
+    await page.locator("[data-carry-all]").click();
+    await expect(next.locator("[data-plan-preview]")).toHaveText(`With 2 selected: ${open} → ${open + 2} open`);
+    // A preview: nothing was sent.
+    expect(sent).toHaveLength(0);
+    if (writes) {
+      await bar.getByRole("button", { name: "Move Selected" }).click();
+      await expect.poll(() => sent.length).toBe(2);
+    } else {
+      await expect(bar.getByRole("button", { name: "Move Selected" })).toHaveCount(0);
+      await bar.getByRole("button", { name: "Clear" }).click();
+      await expect(bar).toHaveCount(0);
+    }
+    await context.close();
+  });
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { runExplorer } from "@/lib/client/explorer";
 import { hydrate } from "@/lib/client/hydrate";
-import { carryOver, githubSearch, githubSearchUrl, hasEnded, releaseLoad } from "@/lib/client/planning";
+import { carryOver, githubSearch, githubSearchUrl, hasEnded, previewLoad, releaseLoad } from "@/lib/client/planning";
 import { demoSnapshot } from "@/lib/demo/generate";
 import { importFull } from "@/lib/sync/import";
 import { MemoryStore } from "@/lib/sync/store-memory";
@@ -52,6 +52,32 @@ describe("release planning (F1)", () => {
     expect(left.map((i) => i.number).sort()).toEqual(expected.map((i) => i.number).sort());
     // The current Release is never carry-over.
     expect(left.some((i) => i.releaseId === meta.currentReleaseId)).toBe(false);
+  });
+
+  it("the preview of a pick is the load the Release has once those issues are in it", async () => {
+    const { meta, issues } = await demo();
+    const next = meta.releases.find((r) => r.id === meta.nextReleaseId)!;
+    const open = issues.filter((i) => i.state === "open" && i.releaseId === meta.currentReleaseId);
+    const picked = open.slice(0, 4);
+    const load = releaseLoad(issues, next, meta);
+    const preview = previewLoad(load, picked, meta, open);
+    const after = releaseLoad(issues.map((i) => (picked.includes(i) ? { ...i, releaseId: next.id } : i)), next, meta);
+    expect(preview.open + preview.extra).toBe(after.open);
+    expect(preview.unassigned + preview.extraUnassigned).toBe(after.unassigned);
+    const total = (rows: { key: string; open: number; extra?: number }[]) => Object.fromEntries(rows.map((r) => [r.key, r.open + (r.extra ?? 0)] as const).filter(([, n]) => n > 0));
+    expect(total(preview.byAssignee)).toEqual(total(after.byAssignee));
+    expect(total(preview.byDim)).toEqual(total(after.byDim));
+  });
+
+  it("the preview keeps every row in its place whatever is picked", async () => {
+    const { meta, issues } = await demo();
+    const next = meta.releases.find((r) => r.id === meta.nextReleaseId)!;
+    const open = issues.filter((i) => i.state === "open" && i.releaseId === meta.currentReleaseId);
+    const load = releaseLoad(issues, next, meta);
+    const keys = (n: number) => previewLoad(load, open.slice(0, n), meta, open).byAssignee.map((r) => r.key);
+    expect(keys(1)).toEqual(keys(0));
+    expect(keys(open.length)).toEqual(keys(0));
+    expect(keys(0).slice(0, load.byAssignee.length)).toEqual(load.byAssignee.map((r) => r.key));
   });
 
   it("a Release ends on its exclusive end date", () => {

@@ -52,10 +52,12 @@ export type HomeInput = {
   watch?: { changes: Readonly<Record<string, readonly FieldChange[]>> };
   /** Issues put into the current sprint after it started (`useScopeAdded`). */
   scopeAdded?: { ids: readonly string[]; loaded: boolean };
+  /** Tasks finished today, as many as the Completed page lists; null or absent until that is read. */
+  finishedToday?: number | null;
 };
 
 /** One part of Home's summary line (SPEC §4.10): a count that is not zero, linked to the page that owns it. */
-export type HomeSummaryId = "due" | "overdue" | "triage" | "sprint";
+export type HomeSummaryId = "finished" | "due" | "overdue" | "triage" | "sprint";
 export type HomeSummaryPart = {
   id: HomeSummaryId;
   text: string;
@@ -65,6 +67,12 @@ export type HomeSummaryPart = {
 };
 /** What the line says when no task is due or overdue and nothing waits in triage. */
 export const SUMMARY_NOTHING = "Nothing due today";
+
+/** The first finished titles, for the line under a finished day: "Send the invoice, Draft the spec and 3 more". */
+export function finishedLine(titles: readonly string[], show = 2): string {
+  if (titles.length <= show) return titles.join(" and ");
+  return `${titles.slice(0, show).join(", ")} and ${titles.length - show} more`;
+}
 
 /** True when the line has no count to show, so it reads `SUMMARY_NOTHING` (the sprint part is not a count of things to do). */
 export function summaryIsQuiet(summary: readonly HomeSummaryPart[]): boolean {
@@ -296,6 +304,8 @@ export function homeModel(input: HomeInput): HomeModel {
   const dueToday = due.length - overdue;
   if (dueToday) summary.push({ id: "due", text: `${dueToday} due today`, href: "/tasks/today" });
   if (overdue) summary.push({ id: "overdue", text: `${overdue} overdue`, href: "/tasks/today", critical: true });
+  // The day is finished: nothing is left on the Today page and something was done.
+  if (!due.length && input.finishedToday) summary.push({ id: "finished", text: `${input.finishedToday} task${input.finishedToday === 1 ? "" : "s"} finished today`, href: "/tasks/completed" });
   const todayTab: HomeTab = { id: "today", kind: "tasks", label: "Today", ...tab(due), href: "/tasks/today", empty: "Nothing due today" };
   const upcomingTab: HomeTab = { id: "upcoming", kind: "tasks", label: "Upcoming", ...tab(upcoming), href: "/tasks/upcoming", empty: "Nothing due this week" };
 

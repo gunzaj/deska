@@ -313,3 +313,76 @@ test("with AI off the dialog shows the reason and sends no job", async ({ browse
     await context.close();
   }
 });
+
+test("the timeline offers free times around the meetings; one click plans a task there, with Undo", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    const today = await todayOf(page);
+    // 9:00 on the page's clock, so a run late in the day still has free time.
+    const clock = (h: number, m = 0) => {
+      const d = new Date(`${today}T00:00:00`);
+      d.setHours(h, m, 0, 0);
+      return d;
+    };
+    await page.clock.setFixedTime(clock(9));
+    const title = unique("Write the summary");
+    const original = addDays(today, -1);
+    const task = await createOverdueTask(page, title, original);
+    // Other specs' timed tasks would take the free times.
+    await page.route("**/api/tasks", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const list = await response.json();
+      await route.fulfill({ response, json: { ...list, tasks: list.tasks.filter((t: { id: string }) => t.id === task.id) } });
+    });
+    const meeting = {
+      id: "standup", calendarId: "work", title: "Standup", start: clock(9).toISOString(), end: clock(10).toISOString(), allDay: false, timeZone: null, location: null, url: null, meetingUrl: null,
+      myStatus: "accepted", organizerIsMe: false, attendeeCount: 0, isRecurring: false, occurrenceDate: null, calendarTitle: "Work", calendarColor: "#3366cc", joinUrl: null,
+    };
+    await page.route("**/api/calendar/events**", (route) =>
+      route.fulfill({ json: { status: "fullAccess", connected: true, calendars: [{ id: "work", title: "Work", color: "#3366cc" }], events: [meeting], readAt: clock(9).toISOString(), prefs: { hideDeclined: true, weekStart: "monday", workStart: "08:00", workEnd: "18:00" } } }),
+    );
+    const outcomes: string[] = [];
+    const patches = watchPatches(page);
+    await mockPlan(page, { post: job("done", suggestion(task.id, today)), outcomes });
+    await page.goto("/tasks/today");
+    await expect(page.locator(`[data-task-row="${task.id}"]`)).toContainText(title);
+    await page.locator("[data-ai-plan-open]").click();
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
+    await dialog.locator("[data-ai-plan-start]").click();
+
+    const timeline = dialog.locator("[data-ai-plan-timeline]");
+    await expect(timeline.locator('[data-calendar-event="standup"]')).toBeVisible();
+    const block = timeline.locator(`[data-calendar-proposal="${task.id}"]`);
+    await expect(block).toHaveAttribute("data-calendar-proposal-time", "10:00–10:30");
+    await expect(dialog.locator(`[data-ai-plan-item="${task.id}"] [data-ai-plan-slot]`)).toHaveText("Plan at 10:00");
+    // A proposal: nothing is saved for it.
+    expect(patches).toHaveLength(0);
+
+    await block.click();
+    await expect.poll(() => patches.length).toBe(1);
+    expect(patches[0]).toMatchObject({ dueDate: today, dueTime: "10:00" });
+    await expect(block).toHaveCount(0);
+    await expect(timeline.locator(`[data-calendar-task="${task.id}"]`)).toHaveAttribute("data-calendar-task-time", "10:00–10:30");
+    await expect(dialog.locator(`[data-ai-plan-item="${task.id}"] [data-ai-plan-planned]`)).toHaveText("Planned for 10:00");
+    await expect.poll(() => outcomes).toEqual(["accepted"]);
+
+    await page.locator("[data-toast]").filter({ hasText: "Planned for Today 10:00" }).getByRole("button", { name: "Undo" }).click();
+    await expect.poll(async () => (await savedTask(page, title))?.dueDate).toBe(original);
+    await expect(block).toBeVisible();
+
+    // Picked up near its bottom edge and put down half an hour later, it moves by
+    // that half hour: it does not jump to start under the pointer.
+    const box = (await block.boundingBox())!;
+    const from = { x: box.x + 20, y: box.y + box.height - 3 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 6, { steps: 3 });
+    await page.mouse.move(from.x, from.y + box.height + 1, { steps: 5 });
+    await page.mouse.up();
+    await expect(timeline.locator(`[data-calendar-task="${task.id}"]`)).toHaveAttribute("data-calendar-task-time", "10:30–11:00");
+    await expect.poll(() => outcomes).toEqual(["accepted", "accepted"]);
+  } finally {
+    await context.close();
+  }
+});

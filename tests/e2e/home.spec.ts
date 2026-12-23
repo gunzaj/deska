@@ -426,3 +426,37 @@ test("panels are packed by their real height at 1280 px, with one gap between th
   expect(columns).toBe(1);
   await context.close();
 });
+
+test("a finished day: the last task done turns the summary to evening and says what was finished; Undo turns it back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/home");
+  const title = unique("Last one today");
+  const res = await page.request.post("/api/tasks", { data: { title, dueDate: await localDay(page) } });
+  const { task } = (await res.json()) as { task: { id: string } };
+  await showOnlyTask(page, task.id);
+  // Compiled before it is needed: on a cold server the first answer can outlast the Undo toast.
+  await page.request.get("/api/tasks/completed");
+  // The Completed list is shared by every spec: only this task's completion counts here.
+  await page.route("**/api/tasks/completed", async (route) => {
+    const response = await route.fetch();
+    const { items } = (await response.json()) as { items: { task: { id: string } }[] };
+    await route.fulfill({ response, json: { items: items.filter((i) => i.task.id === task.id) } });
+  });
+  await openHome(page);
+  const summary = page.locator("[data-home-summary]");
+  await expect(page.locator('[data-home-count="due"]')).toHaveText("1 due today");
+  await expect(summary).not.toHaveAttribute("data-home-finished");
+  await page.locator('[data-home-panel="work"]').getByRole("button", { name: `Complete “${title}”` }).or(page.locator('[data-home-panel="work"]').getByRole("checkbox")).first().click();
+  await expect(page.locator('[data-home-count="finished"]')).toHaveText("1 task finished today");
+  await expect(page.locator('[data-home-count="finished"]')).toHaveAttribute("href", "/tasks/completed");
+  await expect(page.locator("[data-home-finished-titles]")).toHaveText(title);
+  await expect(page.locator("[data-home-summary-nothing]")).toHaveCount(0);
+  await expect(summary).toHaveAttribute("data-home-finished", "live");
+  await expect(summary.locator(".home-evening").first()).toHaveCSS("opacity", "1");
+
+  // Opened on a finished day, it is evening already.
+  await page.locator("[data-toast]").getByRole("button", { name: "Undo" }).click();
+  await expect(summary).not.toHaveAttribute("data-home-finished");
+  await expect(page.locator('[data-home-count="due"]')).toHaveText("1 due today");
+  await context.close();
+});

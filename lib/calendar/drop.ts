@@ -75,8 +75,8 @@ function before(task: Planned, patch: PlanPatch): PlanPatch {
 }
 
 /** Drop on a slot: that day and time in the viewer's zone; the length stays (§4.3). */
-export function planAt(task: Planned, day: string, startMin: number, tz: string, today: string): PlanResult {
-  const time = minutesToHhmm(slotStart(startMin));
+export function planAt(task: Planned, day: string, startMin: number, tz: string, today: string, /** Keep the minute: a suggested time, not a place on the grid. */ exact = false): PlanResult {
+  const time = minutesToHhmm(exact ? startMin : slotStart(startMin));
   if (task.dueDate === day && task.dueTime === time && (task.dueTz ?? tz) === tz) return null;
   const patch: PlanPatch = { dueDate: day, dueTime: time, tz };
   return { patch, undo: before(task, patch), message: `Planned for ${planDayLabel(day, today)} ${time}` };

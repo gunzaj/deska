@@ -1,3 +1,6 @@
+/** What a slider does with the keyboard; every other key is the page's. */
+const SLIDER_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
+
 /**
  * True while the user is typing, a popover/dialog owns the keyboard, or Enter
  * or Space would activate the focused button or link (not the focused row).
@@ -7,7 +10,9 @@
  */
 export function keyboardBusy(e: KeyboardEvent): boolean {
   const el = e.target as HTMLElement | null;
-  if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return true;
+  const slider = el?.tagName === "INPUT" && (el as HTMLInputElement).type === "range";
+  if (slider && SLIDER_KEYS.has(e.key)) return true;
+  if (el && !slider && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return true;
   if (el && (e.key === "Enter" || e.key === " ") && el.closest("button, a[href], [role='button']")) return true;
   return !!document.querySelector('[role="dialog"]');
 }

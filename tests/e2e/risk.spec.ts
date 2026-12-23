@@ -40,6 +40,7 @@ test("the scope-added route needs a session and a valid date", async ({ browser,
   expect((await page.request.get(`/api/releases/${CURRENT}/scope-added?since=nope`)).status()).toBe(400);
   const ok = await page.request.get(`/api/releases/${CURRENT}/scope-added?since=2026-10-01`);
   expect(ok.status()).toBe(200);
-  expect(await ok.json()).toMatchObject({ nodeIds: [] });
+  expect(await ok.json()).toMatchObject({ nodeIds: [], added: [], done: [] });
+  expect((await page.request.get(`/api/releases/${CURRENT}/scope-added?since=2026-10-01&done=a0000003`)).status()).toBe(200);
   await context.close();
 });
