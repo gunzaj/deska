@@ -6,18 +6,22 @@
 // in bulk through the W1 outbox; with writes off the page gives a GitHub search.
 // Picking leftovers previews the load they add to the next Release, also with
 // writes off: nothing moves until "Move".
+// The viewer's default team (§4.2) scopes all of it, what "Move all" moves too.
 import Link from "next/link";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { useMemo, useState } from "react";
 import { bulkEdit, describeChange, lateTally, lateText, type BulkChange } from "@/lib/client/bulk";
-import { encodeState, primaryDimension } from "@/lib/client/explorer";
+import { encodeState, primaryDimension, runExplorer } from "@/lib/client/explorer";
+import { scopeFilter } from "@/lib/client/team-scope";
 import type { Filter } from "@/lib/views/view";
 import { formatDate, lastDay, plainName } from "@/lib/client/format";
 import { carryOver, githubSearch, githubSearchUrl, previewLoad, releaseLoad, type LoadPreview, type LoadRow, type PreviewRow, type ReleaseLoad } from "@/lib/client/planning";
 import { PRESETS } from "@/lib/client/presets";
 import type { ClientIssue, DimKey } from "@/lib/client/types";
+import { DefaultScopeChip } from "../app/default-scope-chip";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
+import { useDefaultScope } from "../app/team-scope";
 import { Icon } from "../icons";
 import { useIssueEdits } from "../issue/edits";
 import { EmptyHint } from "../props";
@@ -27,9 +31,9 @@ import { useToast } from "../ui/toast";
 import { useOpenIssue } from "../app/open-issue";
 import { useCells } from "../explorer/cells";
 
-/** A bar grows as leftovers are ticked, but not when a key did it (§4.12). */
 /** Not there yet, so hatched, and in the open share's grey: the accent and green would read as done. */
 const HATCH = "repeating-linear-gradient(135deg, var(--fg-faint) 0 2px, transparent 2px 5px)";
+/** A bar grows as leftovers are ticked, but not when a key did it (§4.12). */
 const GROW = "transition-[width] duration-[var(--dur-3)] [html[data-input=keyboard]_&]:transition-none";
 
 function Bars({ rows, href, title }: { rows: (LoadRow | PreviewRow)[]; href: (r: LoadRow) => string; title: string }) {
@@ -67,7 +71,10 @@ const exploreUrl = (releaseId: string, extra: { field: DimKey | "assignee"; valu
 
 function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview; label: string; /** Said under the counts while leftovers can be picked. */ preview?: string }) {
   const { release: r } = load;
-  const dim = primaryDimension(useAppData().data.meta);
+  const first = primaryDimension(useAppData().data.meta);
+  const { scope } = useDefaultScope();
+  // With one team on the page, "By Team" is one bar that says the total again.
+  const dim = first && scope?.dimension.id === first.id ? null : first;
   return (
     <section aria-label={`${label}: Release ${r.title}`} data-plan-release={r.id} className="min-w-0 rounded-xl border border-line bg-surface p-4">
       <p className="text-dxs font-semibold uppercase tracking-wide text-faint">{label}</p>
@@ -102,7 +109,10 @@ function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview;
 
 export function ReleasePlanPage() {
   const { data, release } = useAppData();
-  const { meta, issues } = data;
+  const { meta } = data;
+  const { scope, setOff } = useDefaultScope();
+  const issues = useMemo(() => (scope ? runExplorer(data.issues, [scopeFilter(scope)], [], meta) : data.issues), [data.issues, scope, meta]);
+  const team = scope ? plainName(scope.name) || scope.name : null;
   const { edit, disabledReason } = useIssueEdits();
   const { toast } = useToast();
   const openIssue = useOpenIssue();
@@ -111,6 +121,7 @@ export function ReleasePlanPage() {
   const next = meta.nextReleaseId ? release(meta.nextReleaseId) : undefined;
   const loads = useMemo(() => ({ current: current && releaseLoad(issues, current, meta), next: next && releaseLoad(issues, next, meta) }), [issues, current, next, meta]);
   const left = useMemo(() => carryOver(issues, meta), [issues, meta]);
+  const leftInAll = useMemo(() => (scope ? carryOver(data.issues, meta).length : left.length), [scope, data.issues, meta, left]);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [confirm, setConfirm] = useState<{ list: ClientIssue[]; text: string } | null>(null);
@@ -176,7 +187,7 @@ export function ReleasePlanPage() {
   const more = preview?.byAssignee.filter((r) => r.extra > 0) ?? [];
 
   return (
-    <Page title="Release Planning" icon={<Icon name="rocket" size={15} />} actions={<Link href="/releases" className={btn.ghost}>All Releases</Link>}>
+    <Page title="Release Planning" icon={<Icon name="rocket" size={15} />} actions={<><DefaultScopeChip /><Link href="/releases" className={btn.ghost}>All Releases</Link></>}>
       <div className="space-y-8 p-4 md:p-6">
         <div className="grid gap-4 md:grid-cols-2">
           {loads.current ? <LoadColumn load={loads.current} label="Current" /> : <EmptyHint size="sm" icon="calendar" title="No current Release" hint="The project has no iteration that includes today." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />}
@@ -188,6 +199,7 @@ export function ReleasePlanPage() {
             <h2 className="text-dsm font-semibold text-muted">Carry-over</h2>
             <span className="text-dxs text-faint" data-carry-count>
               {left.length} open issue{left.length === 1 ? "" : "s"} in Releases that have ended
+              {team && ` · ${team} · ${left.length} / ${leftInAll} (filtered)`}
             </span>
             <span className="flex-1" />
             {preview && (
@@ -216,7 +228,18 @@ export function ReleasePlanPage() {
               </button>
             )}
           </div>
-          {left.length === 0 ? (
+          {left.length === 0 && leftInAll > 0 ? (
+            <EmptyHint
+              icon="circleCheck"
+              title={`Nothing left over for ${team}`}
+              hint={`${leftInAll} open issue${leftInAll === 1 ? " is" : "s are"} left over outside your default ${scope!.dimension.name}.`}
+              action={
+                <button type="button" className={btn.outline} onClick={() => setOff(true)}>
+                  Show All
+                </button>
+              }
+            />
+          ) : left.length === 0 ? (
             <EmptyHint icon="circleCheck" title="Nothing left over" hint="Every open issue is in a Release that is current or still ahead." action={<Link href="/releases" className={btn.outline}>All Releases</Link>} />
           ) : (
             <ul className="divide-y divide-line-soft overflow-hidden rounded-xl border border-line bg-surface">

@@ -434,6 +434,8 @@ test("a finished day: the last task done turns the summary to evening and says w
   const res = await page.request.post("/api/tasks", { data: { title, dueDate: await localDay(page) } });
   const { task } = (await res.json()) as { task: { id: string } };
   await showOnlyTask(page, task.id);
+  // Compiled before it is needed: on a cold server the first answer can outlast the Undo toast.
+  await page.request.get("/api/tasks/completed");
   // The Completed list is shared by every spec: only this task's completion counts here.
   await page.route("**/api/tasks/completed", async (route) => {
     const response = await route.fetch();
