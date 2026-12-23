@@ -158,3 +158,45 @@ test("the snooze API validates its input and needs a session", async ({ browser,
   expect((await page.request.put("/api/triage/snoozes", { data: { until: "2026-10-20" } })).status()).toBe(400);
   await context.close();
 });
+
+test("the end of the walk says what became of each issue, and goes through the unchanged ones again", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page, { extraIssues: 3 });
+  await editRoute(page, done);
+  await page.goto("/triage/run?tab=needs");
+  await expect(page.locator("[data-triage-issue]")).toBeVisible();
+  const total = Number((await page.locator("[data-triage-progress]").innerText()).split("/")[1]);
+  expect(total).toBeGreaterThanOrEqual(3);
+  // One gets a Priority, one is snoozed, the rest are skipped.
+  const first = await page.locator("[data-triage-issue]").getAttribute("data-triage-issue");
+  await page.keyboard.press("1");
+  await page.keyboard.press("s");
+  await expect(page.locator("[data-triage-progress]")).toHaveText(`2 / ${total}`);
+  const second = await page.locator("[data-triage-issue]").getAttribute("data-triage-issue");
+  await page.keyboard.press("z");
+  await page.getByRole("dialog", { name: "Snooze Until" }).getByRole("button", { name: /Tomorrow/ }).click();
+  for (let n = 3; n <= total; n++) {
+    await expect(page.locator("[data-triage-progress]")).toHaveText(`${n} / ${total}`);
+    await page.keyboard.press("s");
+  }
+  const summary = page.locator("[data-triage-summary]");
+  await expect(summary.locator("[data-triage-summary-title]")).toHaveText(`2 of ${total} issues handled`);
+  await expect(summary.locator("[data-triage-result]")).toHaveCount(total);
+  await expect(summary.locator(`[data-triage-result="${second}"]`)).toContainText("Snoozed until");
+
+  // A count shows its issues.
+  await summary.locator('[data-triage-group="priority"]').click();
+  await expect(summary.locator("[data-triage-result]")).toHaveCount(1);
+  await expect(summary.locator(`[data-triage-result="${first}"]`)).toBeVisible();
+  await summary.locator('[data-triage-group="left"]').click();
+  await expect(summary.locator("[data-triage-result]")).toHaveCount(total - 2);
+
+  // The unchanged ones again; the end still covers the whole walk.
+  await summary.locator("[data-triage-again]").click();
+  if (total > 2) await expect(page.locator("[data-triage-progress]")).toHaveText(`1 / ${total - 2}`);
+  await page.keyboard.press("1");
+  for (let n = 1; n <= total - 2; n++) await page.keyboard.press("s");
+  await expect(summary.locator("[data-triage-summary-title]")).toHaveText(`${total === 3 ? "All 3" : `3 of ${total}`} issues handled`);
+  await expect(summary.locator('[data-triage-group="priority"]')).toContainText("2");
+  await context.close();
+});

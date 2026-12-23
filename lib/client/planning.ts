@@ -52,6 +52,37 @@ export function releaseLoad(issues: ClientIssue[], release: ClientRelease, meta:
   return { release, total: open + closed, open, closed, byDim: [...byDim.values()].sort(bySize), byAssignee: [...people.values()].sort(bySize), unassigned };
 }
 
+/** A load row with what the picked issues would add to it. */
+export type PreviewRow = LoadRow & { extra: number };
+export type LoadPreview = Omit<ReleaseLoad, "byDim" | "byAssignee"> & {
+  byDim: PreviewRow[];
+  byAssignee: PreviewRow[];
+  /** Issues the pick adds to the Release, and how many of them nobody is assigned to. */
+  extra: number;
+  extraUnassigned: number;
+};
+
+/**
+ * What `load` would be with `picked` moved into its Release. The picked issues
+ * are open ones from another Release; `candidates` are all that could be picked.
+ * Everyone they could add work to has a row from the start and the rows keep
+ * their order, so nothing moves under the pointer while issues are being ticked.
+ */
+export function previewLoad(load: ReleaseLoad, picked: readonly ClientIssue[], meta: Pick<ClientMeta, "dimensions">, candidates: readonly ClientIssue[] = picked): LoadPreview {
+  const moved = (issues: readonly ClientIssue[]) => releaseLoad(issues.map((i) => ({ ...i, releaseId: load.release.id })), load.release, meta);
+  const added = moved(picked);
+  const all = moved(candidates);
+  const merge = (rows: LoadRow[], more: LoadRow[], possible: LoadRow[]): PreviewRow[] =>
+    [...rows, ...possible.filter((m) => !rows.some((r) => r.key === m.key)).map((m) => ({ ...m, open: 0, closed: 0 }))].map((r) => ({ ...r, extra: more.find((m) => m.key === r.key)?.open ?? 0 }));
+  return {
+    ...load,
+    byDim: merge(load.byDim, added.byDim, all.byDim),
+    byAssignee: merge(load.byAssignee, added.byAssignee, all.byAssignee),
+    extra: added.open,
+    extraUnassigned: added.unassigned,
+  };
+}
+
 /** A Release has ended once its (exclusive) end date is today or earlier: its last day is before today. */
 export function hasEnded(release: Pick<ClientRelease, "endDate">, today: string): boolean {
   return release.endDate <= today;

@@ -13,39 +13,50 @@ import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
 
-/** Requests in flight, by release: the sprint header and the risk section ask at the same moment, and share one. */
-const scopeRequests = new Map<string, Promise<string[]>>();
+/** The route's answer: which issues, and when each one was added or got a Status that counts as done. */
+type Scope = { nodeIds: string[]; added?: { nodeId: string; at: string }[]; done?: { nodeId: string; at: string }[] };
+export type ScopeAdded = { ids: string[]; /** Node ID → when; null while loading and after a failed read, when there is nothing to replay. */ history: { added: Map<string, string>; done: Map<string, string> } | null; loaded: boolean };
 
-function scopeAdded(key: string, releaseId: string, since: string): Promise<string[]> {
+/** Requests in flight, by release: the sprint header and the risk section ask at the same moment, and share one. */
+const scopeRequests = new Map<string, Promise<Scope | null>>();
+
+function scopeAdded(key: string, releaseId: string, since: string, done: string): Promise<Scope | null> {
   let req = scopeRequests.get(key);
   if (!req) {
-    req = fetch(`/api/releases/${encodeURIComponent(releaseId)}/scope-added?since=${since}`)
+    req = fetch(`/api/releases/${encodeURIComponent(releaseId)}/scope-added?since=${since}${done ? `&done=${encodeURIComponent(done)}` : ""}`)
       .then(async (res) => {
-        if (isUnauthorized(res) || !res.ok) return [] as string[];
-        return ((await res.json()) as { nodeIds: string[] }).nodeIds;
+        if (isUnauthorized(res) || !res.ok) return null;
+        return (await res.json()) as Scope;
       })
-      .catch(() => [] as string[])
+      .catch(() => null)
       .finally(() => scopeRequests.delete(key));
     scopeRequests.set(key, req);
   }
   return req;
 }
 
+const NOT_LOADED: ScopeAdded = { ids: [], history: null, loaded: false };
+
 /** Issues F0 saw set to this Release on or after its start. A failed load just means none are shown. Without a release (Home with no sprint in progress) nothing is asked. */
-export function useScopeAdded(release: ClientRelease | null): { ids: string[]; loaded: boolean } {
-  const [state, setState] = useState<{ key: string; ids: string[] } | null>(null);
+export function useScopeAdded(release: ClientRelease | null): ScopeAdded {
+  const [state, setState] = useState<(ScopeAdded & { key: string }) | null>(null);
+  const done = useAppData().data.meta.mapping.doneStatusIds.join(",");
   const id = release?.id ?? null;
   const since = release?.startDate ?? null;
-  const key = id && since ? `${id}:${since}` : null;
+  const key = id && since ? `${id}:${since}:${done}` : null;
   useEffect(() => {
     if (!key || !id || !since) return;
     let live = true;
-    void scopeAdded(key, id, since).then((ids) => live && setState({ key, ids }));
+    void scopeAdded(key, id, since, done).then((scope) => {
+      if (!live) return;
+      const at = (list: Scope["added"] = []) => new Map(list.map((x) => [x.nodeId, x.at]));
+      setState({ key, ids: scope?.nodeIds ?? [], history: scope && { added: at(scope.added), done: at(scope.done) }, loaded: true });
+    });
     return () => {
       live = false;
     };
-  }, [id, since, key]);
-  return key && state?.key === key ? { ids: state.ids, loaded: true } : { ids: [], loaded: false };
+  }, [id, since, done, key]);
+  return key && state?.key === key ? state : NOT_LOADED;
 }
 
 const explorer = (filters: Parameters<typeof encodeState>[0]["filters"]) => `/issues?s=${encodeState({ ...PRESETS.all, filters })}`;

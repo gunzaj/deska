@@ -5,13 +5,15 @@
 //   1-4 Priority (1 = highest)   T Team   R Release   A assign
 //   S or → next   ← previous   Z snooze   Esc exit
 // The walk is fixed when it starts, so editing or snoozing never reorders it.
+// It ends on what became of each issue (components/triage/walk-summary.tsx).
 // With writes off the editing keys say so; snoozing still works (Deska only).
 import Link from "next/link";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDaysIso, isSnoozed, priorityByKey, snoozePresets } from "@/lib/client/triage";
 import { formatDate } from "@/lib/client/format";
+import { walkSummary } from "@/lib/client/triage-walk";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
@@ -24,6 +26,7 @@ import { AI_TRIAGE_EVENT } from "../issue/ai-suggestion";
 import { EmptyHint, Kbd } from "../props";
 import { DefaultScopeChip } from "../app/default-scope-chip";
 import { useSnoozes } from "../triage/snoozes";
+import { TriageWalkSummary } from "../triage/walk-summary";
 import { DateField } from "../tasks/date-picker";
 import { usePrefs } from "../tasks/notifications";
 import { Dialog } from "../ui/dialog";
@@ -99,7 +102,10 @@ function TriageWalk() {
   const { toast } = useToast();
   const queue = useQueueRows(tab);
   // The walk is fixed when it starts.
-  const [ids] = useState<string[]>(() => queue.map((i) => i.nodeId));
+  const [ids, setIds] = useState<string[]>(() => queue.map((i) => i.nodeId));
+  // How everything stood then: the end of the walk is compared with it, also
+  // after a second pass through the issues nothing happened to.
+  const [start] = useState(() => ({ issues: queue, snoozes }));
   const [index, setIndex] = useState(0);
   const [snoozing, setSnoozing] = useState(false);
   const today = data.meta.today;
@@ -158,6 +164,10 @@ function TriageWalk() {
   }, [router, edit, toast, data.meta.writeMode, data.meta.editOffReason, dim, sprints]);
 
   const done = index >= ids.length;
+  const summary = useMemo(
+    () => (done ? walkSummary({ before: start.issues, now: (id) => byNodeId.get(id), snoozedBefore: start.snoozes, snoozes, meta: data.meta }) : null),
+    [done, start, byNodeId, snoozes, data.meta],
+  );
   const snoozedNow = issue && isSnoozed(snoozes.get(issue.nodeId), today);
 
   return (
@@ -195,8 +205,15 @@ function TriageWalk() {
     >
       {ids.length === 0 ? (
         <EmptyHint icon="circleCheck" title="Inbox zero" hint={`${tab.hint} Nothing here right now.`} action={<Link href={exitHref} className={btn.outline}>Back to Triage</Link>} />
-      ) : done ? (
-        <EmptyHint icon="circleCheck" title={`That was all ${ids.length}`} hint="Nothing left to look at in this queue." action={<Link href={exitHref} className={btn.outline} data-triage-finished>Back to Triage</Link>} />
+      ) : summary ? (
+        <TriageWalkSummary
+          summary={summary}
+          exitHref={exitHref}
+          onAgain={(left) => {
+            setIds(left);
+            setIndex(0);
+          }}
+        />
       ) : (
         <div className="flex h-full flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto" data-triage-issue={issue?.number}>

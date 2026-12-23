@@ -5,13 +5,14 @@
 // has and changes nothing but a local task's completion.
 import Link from "next/link";
 import { useMasonry } from "./home-masonry";
+import { useFinishedDay } from "./home-finished";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { HomeLandscape } from "./home-landscape";
 import "./home.css";
 import { CalendarPanel } from "../calendar/calendar-panel";
 import { useCalendar } from "../calendar/use-calendar";
-import { CUSTOMIZE_HOME_EVENT, greetingLine, homeModel, longDate, SUMMARY_NOTHING, summaryIsQuiet } from "@/lib/client/home";
+import { CUSTOMIZE_HOME_EVENT, finishedLine, greetingLine, homeModel, longDate, SUMMARY_NOTHING, summaryIsQuiet } from "@/lib/client/home";
 import { moveHomePanel, type HomePanel, type HomeSize } from "@/lib/tasks/model";
 import { useConnection } from "../app/connection";
 import { useAppData } from "../app/provider";
@@ -74,6 +75,7 @@ export function HomePage() {
 
   const current = tasksOnly ? null : (meta.releases.find((r) => r.id === meta.currentReleaseId) ?? null);
   const scopeAdded = useScopeAdded(current);
+  const finished = useFinishedDay();
   const model = useMemo(
     () =>
       homeModel({
@@ -86,8 +88,9 @@ export function HomePage() {
         snoozes,
         watch: { changes },
         scopeAdded,
+        finishedToday: finished.titles.length,
       }),
-    [data, tasks, projects, today, scope, tasksOnly, snoozes, changes, scopeAdded],
+    [data, tasks, projects, today, scope, tasksOnly, snoozes, changes, scopeAdded, finished.titles.length],
   );
   // "Good morning, Alice": the first name of the GitHub profile. Unknown (no GitHub, or a profile without a name): no greeting.
   const hello = greetingLine(now, useConnection().status?.name);
@@ -153,7 +156,7 @@ export function HomePage() {
       }
     >
       <div className="mx-auto max-w-6xl space-y-4 p-4 md:p-6" data-home>
-        <div className="home-brief relative isolate overflow-hidden rounded-card border border-line bg-surface px-5 py-4" data-home-summary>
+        <div className="home-brief relative isolate overflow-hidden rounded-card border border-line bg-surface px-5 py-4" data-home-summary data-home-finished={finished.titles.length ? (finished.live ? "live" : "still") : undefined}>
           <HomeLandscape />
           <div className="home-copy">
             {hello && (
@@ -174,11 +177,16 @@ export function HomePage() {
                   data-home-count={part.id}
                   className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-dxs font-medium transition-colors ${part.critical ? "border-critical/25 bg-critical-soft/70 text-critical hover:bg-critical-soft" : "border-line bg-bg/70 text-fg hover:border-line-field hover:bg-hover"}`}
                 >
-                  <Icon name={part.critical ? "clock" : part.id === "due" ? "calendar" : part.id === "triage" ? "inbox" : "flag"} size={13} className="shrink-0 opacity-80" />
+                  <Icon name={part.critical ? "clock" : part.id === "finished" ? "circleCheck" : part.id === "due" ? "calendar" : part.id === "triage" ? "inbox" : "flag"} size={13} className={`shrink-0 ${part.id === "finished" ? "text-ok-text" : "opacity-80"}`} />
                   <span className="wrap-anywhere">{part.text}</span>
                 </Link>
               ))}
             </p>
+            {finished.titles.length > 0 && (
+              <p className="mt-2 line-clamp-2 text-dxs text-faint" data-home-finished-titles>
+                {finishedLine(finished.titles)}
+              </p>
+            )}
           </div>
         </div>
 

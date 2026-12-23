@@ -260,6 +260,43 @@ function TaskBlock({
   );
 }
 
+/** A time the plan offers a task, not yet accepted (SPEC §4.9): nothing is saved for it. */
+export type Proposal = { task: Task; startMin: number; endMin: number };
+
+/** A proposal: dashed, and planned by a click. It can also be dragged to another time, which plans it there. */
+function ProposalBlock({ item, px, windowStart, active, onActive, onAccept }: { item: Proposal; px: number; windowStart: number; active: boolean; onActive?: (taskId: string | null) => void; onAccept?: (task: Task, startMin: number) => void }) {
+  const { task, startMin, endMin } = item;
+  const range = `${minutesToHhmm(startMin)}–${minutesToHhmm(endMin)}`;
+  const height = Math.max(18, (endMin - startMin) * px - 1);
+  return (
+    <button
+      type="button"
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+      onClick={() => onAccept?.(task, startMin)}
+      onMouseEnter={() => onActive?.(task.id)}
+      onMouseLeave={() => onActive?.(null)}
+      onFocus={() => onActive?.(task.id)}
+      onBlur={() => onActive?.(null)}
+      data-calendar-proposal={task.id}
+      data-calendar-proposal-time={range}
+      aria-label={`Plan ${task.title} at ${range}`}
+      title={`${task.title} · ${range} · click to plan it`}
+      className={`absolute inset-x-0 flex min-w-0 items-start gap-1.5 overflow-hidden rounded-md border border-dashed px-1.5 pt-px text-left text-dxs ${active ? "border-[var(--brand-border)] bg-brand-soft text-fg" : "border-line-field bg-surface/60 text-muted"}`}
+      style={{ top: (startMin - windowStart) * px, height, width: "calc(100% - 2px)" }}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{task.title}</span>
+        {height >= 30 && <span className="block truncate tabular-nums">{range}</span>}
+      </span>
+      {active && <Icon name="check" size={11} className="mt-0.5 shrink-0" />}
+    </button>
+  );
+}
+
 export function CalendarDayGrid({
   events,
   day,
@@ -274,6 +311,10 @@ export function CalendarDayGrid({
   untimed = [],
   linked,
   planning,
+  proposals = [],
+  activeProposal = null,
+  onProposalActive,
+  onAcceptProposal,
 }: {
   events: readonly CalendarEventView[];
   day: string;
@@ -292,6 +333,11 @@ export function CalendarDayGrid({
   linked?: ReadonlyMap<string, readonly Task[]>;
   /** Given: tasks can be dropped, moved and resized. Without it the grid is read-only. */
   planning?: Planning;
+  /** Times offered for today's plan (SPEC §4.9), drawn dashed in the free slots they were found in. */
+  proposals?: readonly Proposal[];
+  activeProposal?: string | null;
+  onProposalActive?: (taskId: string | null) => void;
+  onAcceptProposal?: (task: Task, startMin: number) => void;
 }) {
   const layout = useMemo(
     () => layoutDay(events, day, { tz, workStart, workEnd, hideDeclined, now, tasks }),
@@ -459,6 +505,9 @@ export function CalendarDayGrid({
                 onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, length: lengthAt(item.startMin, e.clientY) })}
               />
             ))}
+          {proposals.map((item) => (
+            <ProposalBlock key={item.task.id} item={item} px={px} windowStart={layout.windowStart} active={activeProposal === item.task.id} onActive={onProposalActive} onAccept={onAcceptProposal} />
+          ))}
           {slot != null && !overMeeting && (
             <div
               aria-hidden
@@ -474,7 +523,7 @@ export function CalendarDayGrid({
               <span className="absolute -left-1 -top-[3px] size-1.5 rounded-full bg-critical" />
             </div>
           )}
-          {layout.timed.length === 0 && layout.tasks.length === 0 && slot == null && emptyNote && (
+          {layout.timed.length === 0 && layout.tasks.length === 0 && proposals.length === 0 && slot == null && emptyNote && (
             <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-2 text-center text-dxs text-faint" data-calendar-empty>
               {emptyNote}
             </p>

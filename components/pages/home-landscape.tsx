@@ -1,6 +1,10 @@
 import { memo } from "react";
 
-/** A small, static cut-paper landscape. CSS switches the light with the window. */
+/**
+ * A small, static cut-paper landscape. CSS switches the light with the window,
+ * and turns it to evening once the day is finished (`data-home-finished` on the
+ * summary, home.css): `.home-evening` fades in and `.home-sun` goes down.
+ */
 export const HomeLandscape = memo(function HomeLandscape() {
   return (
     <svg aria-hidden="true" className="home-landscape" viewBox="0 0 480 120" preserveAspectRatio="xMaxYMid slice">
@@ -13,6 +17,11 @@ export const HomeLandscape = memo(function HomeLandscape() {
           <stop stopColor="light-dark(#c9e6d8,#546882)" />
           <stop offset="1" stopColor="light-dark(#79bfbc,#293f60)" />
         </linearGradient>
+        <linearGradient id="home-dusk" x2="0" y2="1">
+          <stop stopColor="light-dark(#7d6f9c,#0c1526)" />
+          <stop offset=".45" stopColor="light-dark(#e59a86,#2b2c52)" />
+          <stop offset=".68" stopColor="light-dark(#ffd59a,#6b4a72)" />
+        </linearGradient>
         <path id="home-fir" d="M0 0l-5 16 3-1-6 12 4-2-7 13 6-2-9 14 12-2v7h4v-7l12 2-8-14 5 2-7-13 4 2-6-12 3 1Z" />
         <g id="home-grove">
           <use href="#home-fir" transform="translate(0 20) scale(.64)" />
@@ -22,7 +31,11 @@ export const HomeLandscape = memo(function HomeLandscape() {
         </g>
       </defs>
       <path fill="url(#home-sky)" d="M0 0h480v120H0z" />
-      <g fill="light-dark(#ffbc60,#ffeed1)">
+      <g className="home-evening">
+        <path fill="url(#home-dusk)" d="M0 0h480v120H0z" />
+        <path fill="none" stroke="light-dark(#fff6df,#fdf3dc)" strokeWidth="1.6" strokeLinecap="round" d="M176 14h.01M214 27h.01M243 9h.01M268 20h.01M346 12h.01M377 25h.01M401 8h.01M428 19h.01M455 11h.01" />
+      </g>
+      <g className="home-sun" fill="light-dark(#ffbc60,#ffeed1)">
         <circle cx="300" cy="43" r="34" opacity=".18" />
         <circle cx="300" cy="43" r="24" />
       </g>
@@ -45,6 +58,13 @@ export const HomeLandscape = memo(function HomeLandscape() {
         <use href="#home-grove" transform="translate(368 65) scale(.63)" />
         <use href="#home-grove" transform="translate(399 39)" />
         <use href="#home-grove" transform="translate(433 4) scale(1.55)" />
+      </g>
+      <g className="home-evening">
+        {/* The hills and the water in evening light, and someone home by the lake. */}
+        <path fill="light-dark(#3a2a5a,#0a1022)" opacity=".34" d="M0 50l127-8 29 14 20-3 37 12 23-5 45 14 48-10 26-12 24 4 43-19 58 3v80H0Z" />
+        <path fill="light-dark(#3b2c3f,#0c1626)" d="M338 102v-9l9-7 9 7v9Z" />
+        <path fill="#ffd27a" d="M344.5 94.5h5V99h-5Z" />
+        <path fill="none" stroke="#ffd27a" strokeWidth="1.2" strokeLinecap="round" opacity=".55" d="M318 96h13m-9 3h6" />
       </g>
       <path fill="none" stroke="light-dark(#245861,#ffeede)" strokeWidth="1.5" strokeLinecap="round" d="M233 22q5 0 7 4 2-5 8-6m-31-4q4 0 6 3 2-4 5-4m22 16q3 0 5 2 1-3 5-4" />
     </svg>
