@@ -75,13 +75,14 @@ function Issues({ label, issues }: { label: string; issues: ClientIssue[] }) {
 
 /** What happened on the day being replayed, on the line the Status counts have for now: past ones are not known. */
 export function ReplayDay({ frame, onBack }: { frame: ReplayFrame; onBack: () => void }) {
-  const quiet = !frame.finishedToday.length && !frame.addedToday.length;
+  const quiet = !frame.finishedToday.length && !frame.addedToday.length && !frame.createdToday.length;
   return (
     <div className="mt-2 flex h-5 items-center gap-x-4 overflow-hidden text-dxs text-muted" data-sprint-replay-day={frame.day}>
       <span className="shrink-0 font-semibold text-fg">{replayDayLabel(frame.day)}</span>
       {quiet ? <span className="text-faint">Nothing finished or added</span> : null}
       <Issues label="Finished" issues={frame.finishedToday} />
       <Issues label="Added" issues={frame.addedToday} />
+      <Issues label="Created" issues={frame.createdToday} />
       <button type="button" onClick={onBack} data-sprint-replay-back className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 font-medium text-muted hover:bg-hover hover:text-fg active:bg-active">
         <Icon name="arrowRight" size={12} />
         Back to Now

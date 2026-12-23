@@ -75,10 +75,12 @@ export function IssuePeek() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const el = e.target as HTMLElement | null;
-      // Escape belongs to a field being typed in; a radio (the activity filter) has no use for it.
-      const radio = el?.tagName === "INPUT" && (el as HTMLInputElement).type === "radio";
-      if (el && !radio && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
+      // Escape belongs to a field being typed in; a radio (the activity filter) and a slider (the sprint replay) have no use for it.
+      const typed = !(el?.tagName === "INPUT" && ["radio", "range"].includes((el as HTMLInputElement).type));
+      if (el && typed && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
       if (document.querySelector('[role="dialog"]')) return;
+      // Taken: the page behind must not act on the same key once the panel is gone.
+      e.preventDefault();
       closePeek();
     };
     window.addEventListener("keydown", onKey);

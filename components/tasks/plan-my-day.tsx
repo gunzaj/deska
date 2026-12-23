@@ -304,7 +304,7 @@ export function PlanMyDay() {
     async (slots: Planned[]) => {
       const saved: { id: string; title: string; out: NonNullable<PlanResult> }[] = [];
       for (const { task, startMin } of slots) {
-        const out = planAt(task, today, startMin, tz, today);
+        const out = planAt(task, today, startMin, tz, today, true);
         if (out && (await update(task.id, out.patch))) saved.push({ id: task.id, title: task.title, out });
       }
       if (!saved.length) return; // the store's error banner says why

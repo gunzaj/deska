@@ -41,6 +41,14 @@ describe("planDay", () => {
     expect(at(plan({ candidates: [c(late, next)], events: [event("13:30", "15:00")] }))).toEqual([["a", 15, 15.5]]);
   });
 
+  it("an earlier task without a time does not take a suggested one, and a suggested minute is kept", () => {
+    const late = (id: string, dueTime: string) => c(task(id, { dueDate: "2026-11-28" }), { dueDate: TODAY, dueTime });
+    expect(at(plan({ candidates: [c(task("a")), late("b", "08:00")] }))).toEqual([["a", 8.5, 9], ["b", 8, 8.5]]);
+    expect(plan({ candidates: [late("a", "14:10")] }).slots).toEqual([{ taskId: "a", startMin: 850, endMin: 880 }]);
+    // One that has passed is not kept.
+    expect(at(plan({ candidates: [late("a", "09:00")], now: "10:00" }))).toEqual([["a", 10, 10.5]]);
+  });
+
   it("says which tasks no time is left for", () => {
     const p = plan({ candidates: [c(task("a", { durationMin: 120 })), c(task("b", { durationMin: 30 }))], now: "17:00" });
     expect(at(p)).toEqual([["b", 17, 17.5]]);

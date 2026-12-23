@@ -370,6 +370,18 @@ test("the timeline offers free times around the meetings; one click plans a task
     await page.locator("[data-toast]").filter({ hasText: "Planned for Today 10:00" }).getByRole("button", { name: "Undo" }).click();
     await expect.poll(async () => (await savedTask(page, title))?.dueDate).toBe(original);
     await expect(block).toBeVisible();
+
+    // Picked up near its bottom edge and put down half an hour later, it moves by
+    // that half hour: it does not jump to start under the pointer.
+    const box = (await block.boundingBox())!;
+    const from = { x: box.x + 20, y: box.y + box.height - 3 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y + 6, { steps: 3 });
+    await page.mouse.move(from.x, from.y + box.height + 1, { steps: 5 });
+    await page.mouse.up();
+    await expect(timeline.locator(`[data-calendar-task="${task.id}"]`)).toHaveAttribute("data-calendar-task-time", "10:30–11:00");
+    await expect.poll(() => outcomes).toEqual(["accepted", "accepted"]);
   } finally {
     await context.close();
   }

@@ -191,6 +191,16 @@ test("the end of the walk says what became of each issue, and goes through the u
   await summary.locator('[data-triage-group="left"]').click();
   await expect(summary.locator("[data-triage-result]")).toHaveCount(total - 2);
 
+  // A row opens its issue; Escape closes that, not the summary, and the arrows leave the walk alone.
+  await summary.locator("[data-triage-result]").first().click();
+  const panel = page.locator("[data-side-panel]");
+  await expect(panel).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await expect(summary).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(summary).toBeVisible();
+
   // The unchanged ones again; the end still covers the whole walk.
   await summary.locator("[data-triage-again]").click();
   if (total > 2) await expect(page.locator("[data-triage-progress]")).toHaveText(`1 / ${total - 2}`);

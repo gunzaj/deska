@@ -34,10 +34,12 @@ export function wantsSlot({ task, next }: PlanCandidate, today: string): boolean
   return !(task.dueDate === today && task.dueTime);
 }
 
+const isFree = (busy: readonly Busy[], at: number, length: number) => !busy.some((b) => at < b.endMin && at + length > b.startMin);
+
 /** The first quarter hour at or after `from` with `length` free minutes that ends by `until`; null when there is none. */
 export function firstFree(busy: readonly Busy[], from: number, length: number, until: number): number | null {
   for (let at = Math.ceil(from / SLOT_MIN) * SLOT_MIN; at + length <= until; at += SLOT_MIN) {
-    if (!busy.some((b) => at < b.endMin && at + length > b.startMin)) return at;
+    if (isFree(busy, at, length)) return at;
   }
   return null;
 }
@@ -60,21 +62,27 @@ export function planDay(opts: {
   const busy: Busy[] = [...day.timed, ...day.tasks].map(({ startMin, endMin }) => ({ startMin, endMin }));
   const from = Math.max(hhmmToMinutes(now), hhmmToMinutes(workStart));
   const until = Math.min(DAY_MINUTES, hhmmToMinutes(workEnd));
-  const slots: PlanSlot[] = [];
-  const unplaced: string[] = [];
-  for (const c of candidates) {
-    if (!wantsSlot(c, today)) continue;
-    const length = c.task.durationMin ?? DEFAULT_DURATION_MIN;
-    // The time the plan suggests, or the next free one after it: the model does not know the meetings.
-    const wanted = c.next?.dueTime ? Math.max(from, hhmmToMinutes(c.next.dueTime)) : from;
-    const startMin = firstFree(busy, wanted, length, until) ?? firstFree(busy, from, length, until);
-    if (startMin == null) {
-      unplaced.push(c.task.id);
-      continue;
-    }
-    const slot = { taskId: c.task.id, startMin, endMin: startMin + length };
-    slots.push(slot);
-    busy.push(slot);
+  const open = candidates.filter((c) => wantsSlot(c, today)).map(({ task, next }) => ({ id: task.id, length: task.durationMin ?? DEFAULT_DURATION_MIN, wanted: next?.dueTime ? hhmmToMinutes(next.dueTime) : null }));
+  const starts = new Map<string, number>();
+  const take = (id: string, startMin: number, length: number) => {
+    starts.set(id, startMin);
+    busy.push({ startMin, endMin: startMin + length });
+  };
+  // The times the plan suggests come first, to the minute, where they are free.
+  for (const { id, length, wanted } of open) {
+    if (wanted != null && wanted >= from && wanted + length <= until && isFree(busy, wanted, length)) take(id, wanted, length);
   }
+  // Then the rest, in the plan's order. A suggested time that is taken becomes the
+  // next free one after it: the model does not know the meetings.
+  for (const { id, length, wanted } of open) {
+    if (starts.has(id)) continue;
+    const startMin = firstFree(busy, Math.max(from, wanted ?? from), length, until) ?? firstFree(busy, from, length, until);
+    if (startMin != null) take(id, startMin, length);
+  }
+  const slots = open.flatMap(({ id, length }): PlanSlot[] => {
+    const startMin = starts.get(id);
+    return startMin == null ? [] : [{ taskId: id, startMin, endMin: startMin + length }];
+  });
+  const unplaced = open.filter((o) => !starts.has(o.id)).map((o) => o.id);
   return { slots, unplaced };
 }

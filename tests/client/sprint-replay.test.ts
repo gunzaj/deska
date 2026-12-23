@@ -53,6 +53,14 @@ describe("replayFrames", () => {
     expect(f.map((x) => x.done)).toEqual([1, 2, 3, 3]);
   });
 
+  it("an issue created during the sprint is in no numbers before it existed, and is not scope added", () => {
+    const f = frames({ rows: [issue(1, { createdAt: "2026-09-01T10:00:00Z" }), issue(2, { createdAt: "2026-10-04T10:00:00Z" })] });
+    expect(f.map((x) => [x.counted, x.added, x.createdToday.map((i) => i.number)])).toEqual([[1, 0, []], [1, 0, []], [2, 0, [2]], [2, 0, []]]);
+    // Created and put into the sprint later: the recorded day counts, once.
+    const later = frames({ rows: [issue(2, { createdAt: "2026-10-03T10:00:00Z" })], addedAt: new Map([["I_2", "2026-10-05T09:00:00Z"]]) });
+    expect(later.map((x) => [x.counted, x.added, x.createdToday.length])).toEqual([[0, 0, 0], [0, 0, 0], [0, 0, 0], [1, 1, 0]]);
+  });
+
   it("closed before the sprint began is done from the first day; closed with no date, only today", () => {
     expect(frames({ rows: [closed(1, "2026-09-20T10:00:00Z")] })[0]!.done).toBe(1);
     expect(frames({ rows: [issue(1, { state: "closed" })] }).at(-1)!.done).toBe(0);

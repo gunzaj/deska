@@ -74,6 +74,12 @@ export function PlanTimeline({ day, onAccept, onOpenTask, active, onActive }: { 
         tasks={tasks}
         planning={{
           ...planning,
+          // One of the plan's tasks dragged to another time is taken, as with a click.
+          plan: (id, startMin) => {
+            const task = slots.has(id) ? tasks.find((t) => t.id === id) : undefined;
+            if (task) onAccept(task, startMin);
+            else planning.plan(id, startMin);
+          },
           open: (task) => {
             onOpenTask();
             planning.open(task);

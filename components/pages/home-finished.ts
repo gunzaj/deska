@@ -10,18 +10,19 @@ import type { CompletedItem } from "@/lib/tasks/model";
 import { useToday } from "../tasks/notifications";
 import { useTasks } from "../tasks/store";
 
-/** `live`: the day was finished while Home was open, not before it was opened. */
+/** `live`: the last open task was completed while Home was open, not before that, and not moved to another day. */
 export type FinishedDay = { titles: string[]; live: boolean };
 const UNFINISHED: FinishedDay = { titles: [], live: false };
 
 export function useFinishedDay(): FinishedDay {
   const { tasks, projects, loaded } = useTasks();
   const { today, tz } = useToday();
-  const clear = loaded && todayTasks(tasks, projects, today).length === 0;
-  // An open task was here on this visit: its completion is what finished the day.
-  const sawOpen = useRef(false);
-  if (loaded && !clear) sawOpen.current = true;
-  const [result, setResult] = useState<{ today: string; titles: string[] } | null>(null);
+  const open = todayTasks(tasks, projects, today);
+  const clear = loaded && open.length === 0;
+  // What was left just before the list was clear.
+  const lastOpen = useRef<ReadonlySet<string>>(new Set());
+  if (loaded && !clear) lastOpen.current = new Set(open.map((t) => t.id));
+  const [result, setResult] = useState<{ today: string; titles: string[]; live: boolean } | null>(null);
   useEffect(() => {
     if (!clear) {
       setResult(null);
@@ -36,7 +37,7 @@ export function useFinishedDay(): FinishedDay {
         if (!res.ok) return;
         const { items } = (await res.json()) as { items: CompletedItem[] };
         const done = groupByDay(items, tz, today).find((d) => d.day === today)?.items ?? [];
-        if (!controller.signal.aborted) setResult({ today, titles: done.map((i) => i.task.title) });
+        if (!controller.signal.aborted) setResult({ today, titles: done.map((i) => i.task.title), live: done.some((i) => lastOpen.current.has(i.task.id)) });
       } catch {
         // A failed read says nothing about the day: Home keeps "Nothing due today".
       }
@@ -48,5 +49,5 @@ export function useFinishedDay(): FinishedDay {
     };
   }, [clear, tasks, today, tz]);
   if (!clear || result?.today !== today || !result.titles.length) return UNFINISHED;
-  return { titles: result.titles, live: sawOpen.current };
+  return { titles: result.titles, live: result.live };
 }

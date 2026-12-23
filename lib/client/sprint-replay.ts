@@ -24,6 +24,12 @@ export type ReplayFrame = {
   /** What happened on this day. */
   finishedToday: ClientIssue[];
   addedToday: ClientIssue[];
+  /**
+   * Created on this day, in the sprint now, with no record of being put into it:
+   * Deska first saw it there. Not in `added`, as it is not in the header's Scope
+   * added, but it explains why the total grew.
+   */
+  createdToday: ClientIssue[];
 };
 
 export type ReplayInput = {
@@ -64,13 +70,17 @@ export function replayFrames(input: ReplayInput): ReplayFrame[] {
     // Finished on the first of the two. An open issue in a done Status with no
     // recorded change since the start was in it before the sprint began.
     const finished = [statusDay, closedDay].filter((d): d is string => d != null).sort()[0] ?? (issue.state === "closed" ? today : sprint.startDate);
-    return { issue, bucket, addedDay: added ? dayOf(added) : null, finishedDay: bucket === "remaining" ? null : finished };
+    // No issue is in the numbers before it existed.
+    const created = !added && issue.createdAt ? dayOf(issue.createdAt) : null;
+    return { issue, bucket, addedDay: added ? dayOf(added) : null, createdDay: created && created > sprint.startDate ? created : null, finishedDay: bucket === "remaining" ? null : finished };
   });
   return replayDays(sprint, today).map((day) => {
-    const frame: ReplayFrame = { day, done: 0, remaining: 0, notPlanned: 0, counted: 0, pct: null, added: 0, finishedToday: [], addedToday: [] };
+    const frame: ReplayFrame = { day, done: 0, remaining: 0, notPlanned: 0, counted: 0, pct: null, added: 0, finishedToday: [], addedToday: [], createdToday: [] };
     for (const t of tracked) {
       if (t.addedDay && t.addedDay > day) continue;
+      if (t.createdDay && t.createdDay > day) continue;
       if (t.addedDay) frame.added += 1;
+      if (t.createdDay === day) frame.createdToday.push(t.issue);
       if (t.addedDay === day) frame.addedToday.push(t.issue);
       const over = t.finishedDay != null && t.finishedDay <= day;
       frame[over ? t.bucket : "remaining"] += 1;

@@ -226,6 +226,10 @@ test("the time bar replays the sprint: an earlier day's numbers, what happened o
   // Days still ahead are now, and so is the button.
   await page.keyboard.press("End");
   await expect(slider).toHaveAttribute("aria-valuetext", "Now");
+  // The slider takes only the keys it uses: the page's own still work from it.
+  await page.keyboard.press("/");
+  await expect(page.locator("input[type=range]")).not.toBeFocused();
+  await slider.focus();
   await page.keyboard.press("Home");
   await header.locator("[data-sprint-replay-back]").click();
   await expect(header.locator("[data-sprint-as-of]")).toHaveCount(0);

@@ -15,6 +15,7 @@ import { addDaysIso, isSnoozed, priorityByKey, snoozePresets } from "@/lib/clien
 import { formatDate } from "@/lib/client/format";
 import { walkSummary } from "@/lib/client/triage-walk";
 import type { ClientIssue } from "@/lib/client/types";
+import { peekedIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
 import { keyboardBusy } from "@/lib/client/keyboard";
@@ -129,6 +130,8 @@ function TriageWalk() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented || keyboardBusy(e)) return;
+      // An issue opened from the walk or its summary has the keyboard: Escape closes it and leaves the walk alone.
+      if (peekedIssue() != null) return;
       const { issue: cur, priorities: prios, go: step, exitHref: out } = state.current;
       if (e.key === "Escape") {
         e.preventDefault();

@@ -264,7 +264,7 @@ function TaskBlock({
 export type Proposal = { task: Task; startMin: number; endMin: number };
 
 /** A proposal: dashed, and planned by a click. It can also be dragged to another time, which plans it there. */
-function ProposalBlock({ item, px, windowStart, active, onActive, onAccept }: { item: Proposal; px: number; windowStart: number; active: boolean; onActive?: (taskId: string | null) => void; onAccept?: (task: Task, startMin: number) => void }) {
+function ProposalBlock({ item, px, windowStart, active, onGrab, onActive, onAccept }: { item: Proposal; px: number; windowStart: number; active: boolean; /** Where it was picked up, in minutes below its top. */ onGrab?: (grabMin: number) => void; onActive?: (taskId: string | null) => void; onAccept?: (task: Task, startMin: number) => void }) {
   const { task, startMin, endMin } = item;
   const range = `${minutesToHhmm(startMin)}–${minutesToHhmm(endMin)}`;
   const height = Math.max(18, (endMin - startMin) * px - 1);
@@ -275,6 +275,7 @@ function ProposalBlock({ item, px, windowStart, active, onActive, onAccept }: { 
       onDragStart={(e) => {
         e.dataTransfer.setData(TASK_DRAG_TYPE, task.id);
         e.dataTransfer.effectAllowed = "move";
+        onGrab?.((e.clientY - e.currentTarget.getBoundingClientRect().top) / px);
       }}
       onClick={() => onAccept?.(task, startMin)}
       onMouseEnter={() => onActive?.(task.id)}
@@ -506,7 +507,7 @@ export function CalendarDayGrid({
               />
             ))}
           {proposals.map((item) => (
-            <ProposalBlock key={item.task.id} item={item} px={px} windowStart={layout.windowStart} active={activeProposal === item.task.id} onActive={onProposalActive} onAccept={onAcceptProposal} />
+            <ProposalBlock key={item.task.id} item={item} px={px} windowStart={layout.windowStart} active={activeProposal === item.task.id} onGrab={planning?.grab} onActive={onProposalActive} onAccept={onAcceptProposal} />
           ))}
           {slot != null && !overMeeting && (
             <div
