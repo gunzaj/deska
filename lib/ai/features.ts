@@ -8,6 +8,7 @@ export const AI_FEATURES: readonly AiFeatureInfo[] = [
   { id: "task-assist", name: "Task assist", milestone: "AI2", sends: "The text you typed (or the Inbox tasks), the names of your task projects, sections and labels, and titles of cached issues that share words with it." },
   { id: "plan-my-day", name: "Plan My Day", milestone: "AI3", sends: "Open tasks that are overdue or due within 7 days, Inbox tasks, and open issues assigned to you in the current sprint: their titles, due dates and times, priority, project names, issue numbers, state, milestone due dates and snooze dates." },
   { id: "ask", name: "Ask", milestone: "AI4", sends: "The issue as for triage, or up to 200 rows of an issue list (number, title, state, mapped fields, labels), and your question." },
+  { id: "epic-breakdown", name: "Break Down", milestone: "1.6.2", sends: "The issue's title, body and comments (trimmed), its parent, its sub-issues (number, title and state, up to 100), and the note you typed." },
   { id: "ramble", name: "Ramble", milestone: "Item 13", sends: "The transcript of your recording, and the names of your task projects, sections and labels. The recording itself goes only to your transcription source." },
 ];
 
