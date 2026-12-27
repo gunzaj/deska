@@ -88,6 +88,79 @@ test("every property can be set with the mouse; a pick wins over the typed word"
   await context.close();
 });
 
+type Saved = { title: string; dueTime: string | null; durationMin: number | null; links: { number: number }[] };
+const savedTask = async (page: import("@playwright/test").Page, title: string) =>
+  ((await (await page.request.get("/api/tasks")).json()).tasks as Saved[]).find((t) => t.title === title);
+
+test("an issue is linked by number, by a pasted URL and with Link Issue; a length is read with its time", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Prepare the demo");
+  // The repository is the connected one, not the sample's name.
+  await page.route("**/api/data", async (route) => {
+    const res = await route.fetch();
+    const json = await res.json();
+    json.meta.repo = "acme/gadgets";
+    await route.fulfill({ response: res, json });
+  });
+  await page.goto("/quick-add");
+  await expect(page.getByRole("button", { name: "Link Issue" })).toBeVisible();
+  const input = await fillQuickAdd(page, `${title} #101 https://github.com/acme/gadgets/issues/102 tomorrow 3pm for 45m`);
+  const chips = page.getByLabel("Recognised properties");
+  await expect(chips).toContainText("#101");
+  await expect(chips).toContainText("#102");
+  await expect(chips).toContainText("45 min");
+  await page.getByRole("button", { name: "Link Issue" }).click();
+  await page.getByPlaceholder("Search issues by # or title…").fill("dashboard overhaul");
+  await page.getByRole("option", { name: /#100/ }).click();
+  await expect(page.getByLabel("Attached")).toContainText("#100");
+  const saved = page.waitForResponse((r) => r.url().endsWith("/api/tasks") && r.request().method() === "POST");
+  await input.press("Enter");
+  expect((await saved).status()).toBe(201);
+  const t = await savedTask(page, title);
+  expect(t).toMatchObject({ dueTime: "15:00", durationMin: 45 });
+  expect(t!.links.map((l) => l.number).sort()).toEqual([100, 101, 102]);
+  await context.close();
+});
+
+test("a length waits as text for a time, and a cleared time gives it back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Write");
+  await page.goto("/quick-add");
+  await fillQuickAdd(page, `${title} for 1h30`);
+  await expect(page.getByLabel("Recognised properties")).toHaveCount(0);
+  const schedule = page.getByRole("dialog", { name: "Schedule" });
+  await page.getByRole("button", { name: "Set Due Date" }).click();
+  await schedule.getByLabel("Type a date").fill("2030-03-04");
+  await schedule.locator('[data-date="2030-03-04"]').click();
+  await page.getByRole("button", { name: /^Due date:/ }).click();
+  await schedule.getByLabel("Due time").fill("09:30");
+  await page.keyboard.press("Escape");
+  await expect(page.getByLabel("Recognised properties")).toContainText("1 h 30 min");
+  await page.getByRole("button", { name: "Create Task" }).click();
+  await expect.poll(async () => await savedTask(page, title)).toMatchObject({ dueTime: "09:30", durationMin: 90 });
+  await context.close();
+});
+
+test("a line that names an issue waits for the issues; without them it saves as text", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let answer: () => void = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/data", async (route) => {
+    await held;
+    await route.fulfill({ status: 503, json: { error: "away" } });
+  });
+  const title = unique("Look at");
+  await page.goto("/quick-add");
+  await fillQuickAdd(page, `${title} #101`);
+  await expect(page.getByRole("button", { name: "Create Task" })).toBeDisabled();
+  answer();
+  await expect(page.getByRole("button", { name: "Create Task" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Link Issue" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Create Task" }).click();
+  await expect.poll(async () => await savedTask(page, `${title} #101`)).toMatchObject({ links: [] });
+  await context.close();
+});
+
 test("the window shows the same form as the in-app quick add", async ({ browser }) => {
   const { context, page } = await as(browser);
   const controls = async (root: ReturnType<typeof page.locator>) => ({
@@ -97,12 +170,14 @@ test("the window shows the same form as the in-app quick add", async ({ browser 
     project: await root.getByRole("button", { name: /^Project:/ }).count(),
     labels: await root.getByRole("button", { name: "Labels" }).count(),
     description: await root.getByRole("button", { name: "+ Description" }).count(),
+    link: await root.getByRole("button", { name: "Link Issue" }).count(),
     ai: await root.locator("[data-ai-assist]").count(),
     another: await root.getByRole("button", { name: "Add Another" }).count(),
     add: await root.getByRole("button", { name: "Create Task" }).count(),
   });
   await page.goto("/quick-add");
   await expect(page.getByRole("combobox", { name: "Task" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Link Issue" })).toBeVisible();
   const floating = await controls(page.locator("[data-quick-add]"));
   await page.goto("/tasks");
   // The window's New button.

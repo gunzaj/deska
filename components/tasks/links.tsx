@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { plainName } from "@/lib/client/format";
 import { searchIssues } from "@/lib/client/search";
+import type { ClientIssue } from "@/lib/client/types";
 import type { TaskLink } from "@/lib/tasks/model";
 import { useAppData } from "../app/provider";
 import { useOpenIssue } from "../app/open-issue";
@@ -64,14 +65,21 @@ export function LinkChip({ link, compact = false, onRemove }: { link: TaskLink; 
   );
 }
 
-/** "Link Issue" button with a searchable picker over the cache. */
-export function AddLinkButton({ linked, onAdd }: { linked: number[]; onAdd: (n: number) => void }) {
-  const { data } = useAppData();
+/** What the picker and quick add read of an issue. */
+export type LinkableIssue = Pick<ClientIssue, "number" | "title" | "state" | "updatedAt" | "labelNames">;
+
+/** "Link Issue" over the app's cached issues. */
+export function AddLinkButton(p: { linked: number[]; onAdd: (n: number) => void }) {
+  return <LinkIssueButton issues={useAppData().data.issues} {...p} />;
+}
+
+/** "Link Issue" button with a searchable picker over the given issues. */
+export function LinkIssueButton({ issues, linked, onAdd }: { issues: LinkableIssue[]; linked: number[]; onAdd: (n: number) => void }) {
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const taken = new Set(linked);
-  const found = q.trim() ? searchIssues(data.issues, q, 30) : data.issues.filter((i) => i.state === "open").slice(0, 30);
+  const found = q.trim() ? searchIssues(issues, q, 30) : issues.filter((i) => i.state === "open").slice(0, 30);
   const items: PickItem[] = found
     .filter((i) => !taken.has(i.number))
     .map((i) => ({ id: String(i.number), label: `#${i.number} ${i.title}`, section: "Issues", icon: <Icon name={i.state === "closed" ? "circleCheck" : "circleDot"} size={13} className="text-faint" /> }));

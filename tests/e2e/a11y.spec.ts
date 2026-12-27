@@ -1,14 +1,15 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { as } from "./helpers";
+import { as, writesOn } from "./helpers";
 
 // U2: no serious or critical axe violations on the main screens.
 
-async function audit(page: Page) {
+async function audit(page: Page, within?: string) {
   // Reduced motion still fades (DESIGN-PASS-2 §8.4), so let every fade that
   // ends come to its end first: axe would measure contrast at partial opacity.
   await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
-  const r = await new AxeBuilder({ page }).analyze();
+  const axe = new AxeBuilder({ page });
+  const r = await (within ? axe.include(within) : axe).analyze();
   return r.violations
     .filter((v) => v.impact === "serious" || v.impact === "critical")
     .map((v) => `${v.impact} ${v.id}: ${v.help} — ${v.nodes.length} node(s): ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
@@ -46,6 +47,27 @@ for (const s of SCREENS) {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await s.go(page);
     expect(await audit(page)).toEqual([]);
+    await context.close();
+  });
+}
+
+// The Break Down dialog with a suggestion and a question in it, in both themes (SPEC §4.8).
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`axe: Break Down has no serious or critical violations (${colorScheme})`, async ({ browser }) => {
+    const { context, page } = await as(browser);
+    await page.emulateMedia({ reducedMotion: "reduce", colorScheme });
+    await writesOn(page);
+    await page.route("**/api/ai/status", (route) => route.fulfill({ json: { ready: true, reason: null } }));
+    await page.route("**/api/issues/100/breakdown", (route) =>
+      route.fulfill({ json: { job: { id: "j", state: "done", createdAt: "2026-11-11T10:00:00.000Z", error: null, provider: "claude-code", model: "sonnet", result: { tickets: [{ title: "Store it", description: "So it lasts." }], questions: ["What about old data?"] } } } }),
+    );
+    await page.goto("/backlog?issue=100");
+    await page.getByRole("button", { name: "Break Down…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Break Down #100" });
+    await dialog.getByRole("button", { name: "Suggest Tickets" }).click();
+    await expect(dialog.getByLabel("Ticket 1 description")).toHaveValue("So it lasts.");
+    // The dialog itself: the page behind it has its own colours, some of them GitHub's.
+    expect(await audit(page, "[data-breakdown]")).toEqual([]);
     await context.close();
   });
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { SubIssues } from "./sub-issues";
+import { DescriptionEditor, EditDescription, IssueTitle, useDescriptionDraft } from "./issue-text";
 import { Spinner } from "../ui/spinner";
 import Link from "next/link";
 import { EDITING_OFF, type EditField } from "@/lib/client/edit";
@@ -440,6 +441,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
   // A video whose signed URL expired gets a new one; the next visit starts from that rendering.
   const media = useMediaRefresh<HTMLDivElement>(number, (fresh) => detailCache.set(number, { at: Date.now(), detail: fresh }));
   const description = useChecklistLabels(detail?.bodyHtml);
+  const { draft, put: putDraft } = useDescriptionDraft(issue?.nodeId ?? null, reload);
 
   const Title = mode === "page" ? "h1" : "h2";
   // Not cached (closed before the import window, usually): fetch it from GitHub.
@@ -569,7 +571,7 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
 
       <header className={`${column} shrink-0 pb-1 pt-4`}>
         {/* The issue's own page is titled by the issue (its one h1); in the panel the page under it keeps its own. */}
-        <Title className="max-h-[12dvh] overflow-y-auto text-dlg font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</Title>
+        <IssueTitle key={issue.nodeId} issue={issue} as={Title} />
         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-dsm text-faint">
           <Avatar login={issue.authorLogin} url={avatarOf(issue.authorLogin)} size={16} />
           <span className="text-muted">{issue.authorLogin}</span> opened {formatDate(issue.createdAt)} · updated {longAgo(issue.updatedAt)}
@@ -611,10 +613,13 @@ export function IssueDetailView({ number, mode, onClose }: { number: number; mod
           <SubIssues issue={issue} />
 
           <section data-issue-description className="border-t border-line-soft pt-4 [overflow-wrap:anywhere]">
+            {detail && !draft && <EditDescription body={detail.body} onEdit={putDraft} />}
             {!/^\s*#{1,6}\s+description:?\s*$/i.test(detail?.body?.split("\n", 1)[0] ?? "") && (
               <h3 className="mb-2 text-dsm font-semibold">Description</h3>
             )}
-            {loading && !detail ? (
+            {draft ? (
+              <DescriptionEditor key={issue.nodeId} issue={issue} draft={draft} put={putDraft} />
+            ) : loading && !detail ? (
               <Skeleton />
             ) : detail?.bodyHtml ? (
               <div

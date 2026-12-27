@@ -4,10 +4,11 @@
 // validated against the discovered metadata by ID, never by name.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { ISSUE_BODY_MAX, ISSUE_TITLE_MAX } from "@/lib/issue-text";
 import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
 import type { ReadModel } from "@/lib/sync/read-model";
 import { depsFor } from "./runtime";
-import { enqueueEdit, processEdit, type OutboxRow, type ProcessDeps } from "./store";
+import { enqueueEdit, processEdit, relatedNodeIds, type OutboxRow, type ProcessDeps } from "./store";
 
 const id = z.string().min(1).max(200);
 
@@ -22,13 +23,17 @@ const fieldValue = z
 /** The create form's body. Title is required; everything else is optional (SPEC §4.8). */
 export const createIssueSchema = z
   .object({
-    title: z.string().trim().min(1).max(256),
-    body: z.string().max(65_536).optional(),
+    title: z.string().trim().min(1).max(ISSUE_TITLE_MAX),
+    body: z.string().max(ISSUE_BODY_MAX).optional(),
     typeId: z.union([id, z.null()]).optional(),
     milestoneId: z.union([id, z.null()]).optional(),
     labelIds: z.array(id).max(50).optional(),
     assigneeLogins: z.array(z.string().min(1).max(100)).max(10).optional(),
     fields: z.array(fieldValue).max(20).optional(),
+    /** The issue to create it under (a sub-issue). */
+    parentNodeId: z.union([id, z.null()]).optional(),
+    /** Per ticket; a retried request with the same key is the same issue. */
+    idempotencyKey: z.string().min(8).max(100).optional(),
   })
   .strict();
 export type CreateIssueBody = z.infer<typeof createIssueSchema>;
@@ -46,6 +51,8 @@ export type CreateIssuePayload = {
   typeId: string | null;
   /** Mapped field values, applied through the project item after creation. */
   fields: { field: string; next: string | null }[];
+  /** The issue it is created under, linked right after the create. Jobs queued by an older version have none. */
+  parentNodeId?: string | null;
 };
 
 export type CreateResult = { status: number; body: { entry?: OutboxRow; error?: string } };
@@ -79,6 +86,11 @@ export async function submitCreate(args: {
     typeId: body.typeId ?? null,
     fields: [],
   };
+
+  if (body.parentNodeId) {
+    if (!store.issues.has(body.parentNodeId)) return bad("unknown parent issue");
+    payload.parentNodeId = body.parentNodeId;
+  }
 
   const labelIds = body.labelIds ?? [];
   const names = labelIds.map((l) => store.labels.get(l)?.name);
@@ -120,7 +132,7 @@ export async function submitCreate(args: {
     base: null,
     next: payload,
     // Namespaced per user: one user's key can never return another's job.
-    idempotencyKey: `${args.viewer.toLowerCase()}:${randomUUID()}`,
+    idempotencyKey: `${args.viewer.toLowerCase()}:${body.idempotencyKey ?? randomUUID()}`,
   });
   const deps = args.deps ? args.deps("") : await depsFor(args.token, "", map);
   const after = (await processEdit(entry.id, deps)) ?? entry;
@@ -129,7 +141,7 @@ export async function submitCreate(args: {
   // can say so, instead of leaving the user to create it a second time.
   const made = (after.result as { nodeId?: unknown } | null)?.nodeId;
   if (after.status === "failed" && typeof made === "string" && made && deps.refresh) {
-    await deps.refresh(made).catch((e) => console.error(`outbox: cache refresh failed for ${made}: ${String(e)}`));
+    for (const n of [made, ...relatedNodeIds(after)]) await deps.refresh(n).catch((e) => console.error(`outbox: cache refresh failed for ${n}: ${String(e)}`));
   }
   const code = after.status === "done" ? 201 : after.status === "conflict" ? 409 : after.status === "failed" ? 502 : 202;
   return { status: code, body: { entry: after } };

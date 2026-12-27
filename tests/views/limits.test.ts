@@ -44,4 +44,11 @@ describe("edit body", () => {
     expect(editSchema.safeParse({ field: "priority", next: "x", base: { a: 1 } }).success).toBe(false);
     expect(editSchema.safeParse({ field: "priority", next: "x", base: "y".repeat(201) }).success).toBe(false);
   });
+
+  it("only a description's base may be as long as a description", () => {
+    expect(editSchema.safeParse({ field: "body", next: "x", base: "y".repeat(65_536) }).success).toBe(true);
+    expect(editSchema.safeParse({ field: "body", next: "x", base: "y".repeat(65_537) }).success).toBe(false);
+    expect(editSchema.safeParse({ field: "title", next: "x", base: "y".repeat(256) }).success).toBe(true);
+    expect(editSchema.safeParse({ field: "title", next: "x", base: "y".repeat(257) }).success).toBe(false);
+  });
 });

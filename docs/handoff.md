@@ -43,7 +43,7 @@ Settings → Local data exports and imports your tasks, projects, labels, sectio
 
 ## Known limitations
 
-- macOS only; unsigned and not notarized; no auto-update.
+- macOS only; unsigned and not notarized. Updates install when you choose Update Now (from 1.6.2 on), never by themselves.
 - One repository and one org project at a time (no user-owned projects).
 - Read-only: no planning edits, close/reopen or create issue until the write milestones ship.
 - No pull requests, no sharing or assigning of tasks.

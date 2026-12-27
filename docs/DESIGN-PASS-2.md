@@ -568,7 +568,15 @@ Built by hand in `installMenu()` (`desktop/main.ts:110`). Rules:
 - **Move to Applications.** On first launch from outside `/Applications`, offer to move (`app.moveToApplicationsFolder`), once.
 - **Open at Login status.** Show the `requires-approval` state with Open Login Items… (`app.getLoginItemSettings().status` on macOS 13+), as in DP4 #9.
 
-**Stage B: blocked until there is a Developer ID (SPEC §0.4: "Maintainer to-do", keep going).**
+**Update Now (1.6.2), without a Developer ID.** The maintainer decided against the paid account and asked for one-click updates instead. SPEC §4.12 "Updates" has the steps.
+
+| Option | Why (not) |
+|---|---|
+| Electron's own updater (Squirrel.Mac) | Refuses an app without a Developer ID signature |
+| A command to paste in Terminal | Little work, but clumsy for everyone but the maintainer |
+| **Deska downloads, checks and swaps itself** | One click and one restart; needs its own checks and a way back, which is what the tests cover |
+
+**Stage B: dropped (2026-12-27).** It would need a paid Apple Developer account, which isn't worth it for a handful of users. What stays as it is without it is listed here.
 - Developer ID signing, the hardened runtime (already on) and notarisation in the release workflow. This removes:
   - the Gatekeeper warning on first open
   - the microphone prompt after every update (SPEC §5 D14 explains why ad-hoc signing causes it)

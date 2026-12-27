@@ -7,6 +7,7 @@
 // conflict dialog.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EDITING_OFF, editRequest, wirePatch, type Delta, type EditField } from "@/lib/client/edit";
+import { announceBodySettled } from "@/lib/client/issue-events";
 import { loadFrequent, refreshFrequentSoon } from "@/lib/client/frequent";
 import { isUnauthorized } from "@/lib/client/session";
 import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
@@ -189,6 +190,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
         settle(o.nodeId, id, false);
         const entry = byClientId.get(id);
         const bad = !!entry && (entry.status === "failed" || entry.status === "conflict");
+        if (!bad && k === fieldKey(o.nodeId, "body")) announceBodySettled(o.nodeId);
         // Quiet edits (bulk) are reported by their caller, through onLater.
         if (bad && !quietIds.current.has(id)) failed.push(entry!);
         laterCallbacks.current.get(id)?.(bad ? (entry!.status as LaterOutcome) : "done", bad ? entry!.error : null);
@@ -273,6 +275,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
         }
         // Written: the value is final, so it goes into the loaded row itself.
         settle(issue.nodeId, id, true);
+        if (field === "body") announceBodySettled(issue.nodeId);
         if (isAdd(field, next)) refreshFrequentSoon();
         return "done";
       }
@@ -312,6 +315,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
           // right away could hit an instance still serving its older model.
           const w = wireIssue(c.issue.nodeId);
           if (w) commitIssue(c.issue.nodeId, wirePatch(w, c.field, c.remote));
+          if (c.field === "body") announceBodySettled(c.issue.nodeId);
           setConflict(null);
         }}
         onOverwrite={(c) => {
@@ -341,9 +345,12 @@ function ConflictDialog({
   onOverwrite: (c: Conflict) => void;
 }) {
   const c = conflict;
-  const label = c ? (c.field === "state" ? "State" : c.field[0]!.toUpperCase() + c.field.slice(1)) : "";
+  const label = c ? (c.field === "state" ? "State" : c.field === "body" ? "Description" : c.field[0]!.toUpperCase() + c.field.slice(1)) : "";
+  // A description is compared as text, one above the other; anything else is a word or two.
+  const long = c?.field === "body";
+  const value = long ? "max-h-[26dvh] overflow-y-auto whitespace-pre-wrap rounded-md bg-bg px-2.5 py-2 [overflow-wrap:anywhere]" : "[overflow-wrap:anywhere]";
   return (
-    <Dialog open={c != null} onClose={onClose} label="Edit Conflict" width={440}>
+    <Dialog open={c != null} onClose={onClose} label="Edit Conflict" width={long ? 640 : 440}>
       {c && (
         <div className="p-4">
           {/* The re-read doesn't say who made the change. */}
@@ -351,11 +358,11 @@ function ConflictDialog({
           <p className="mt-1 text-muted">
             {label} of #{c.issue.number} changed since you opened it.
           </p>
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-dsm">
+          <dl className={`mt-3 text-dsm ${long ? "space-y-1.5" : "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1"}`}>
             <dt className="text-faint">Theirs</dt>
-            <dd data-testid="conflict-theirs">{valueText(meta, c.field, c.remote, issueOf)}</dd>
+            <dd data-testid="conflict-theirs" tabIndex={long ? 0 : undefined} className={value}>{valueText(meta, c.field, c.remote, issueOf)}</dd>
             <dt className="text-faint">Yours</dt>
-            <dd data-testid="conflict-yours">{valueText(meta, c.field, c.next, issueOf)}</dd>
+            <dd data-testid="conflict-yours" tabIndex={long ? 0 : undefined} className={value}>{valueText(meta, c.field, c.next, issueOf)}</dd>
           </dl>
           <div className="mt-4 flex justify-end gap-1.5">
             <button type="button" onClick={() => onKeepTheirs(c)} className={btn.outline}>

@@ -154,7 +154,7 @@ export function DesktopSettings() {
             <div className="min-w-0 flex-1">
               <p className="font-medium">Updates</p>
               <p role="status" data-update-status className={`text-dxs ${update?.kind === "error" ? "text-critical" : "text-muted"}`}>
-                {update ? updateLine(update) : "Deska tells you when a new version is out. Nothing is downloaded or installed for you."}
+                {update ? updateLine(update) : "Deska tells you when a new version is out, and installs it only when you choose Update Now."}
               </p>
             </div>
             <button type="button" disabled={checking} onClick={() => void checkForUpdates()} className={buttonClass({ variant: "outline", size: "sm" })}>

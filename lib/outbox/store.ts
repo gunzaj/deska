@@ -335,10 +335,15 @@ async function afterDone(row: OutboxRow, deps: ProcessDeps) {
 
 /**
  * Other issues a relationship write changed in the cache: a new or old parent
- * (its sub-issue count) and added or removed sub-issues (their parent).
+ * (its sub-issue count, also when an issue is created under it) and added or
+ * removed sub-issues (their parent).
  * "Blocked by" is not cached, so those need no re-read.
  */
 export function relatedNodeIds(row: Pick<OutboxRow, "op" | "field" | "base" | "next" | "status">): string[] {
+  if (row.op === "create") {
+    const parent = (row.next as { parentNodeId?: unknown } | null)?.parentNodeId;
+    return typeof parent === "string" && parent ? [parent] : [];
+  }
   if (row.op !== "update") return [];
   const ids: unknown[] = [];
   if (row.field === "parent") ids.push(row.next, ...(row.status === "done" ? [row.base] : []));

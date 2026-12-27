@@ -122,7 +122,7 @@ test("sub-issues: add an existing issue and remove one, as deltas on the parent"
   await page.goto("/backlog?issue=100");
   const subs = page.getByRole("region", { name: "Sub-issues" });
   await expect(subs.locator("[data-sub-issue='101']")).toBeVisible();
-  await subs.getByRole("button", { name: "Add sub-issue" }).click();
+  await subs.getByRole("button", { name: "Add Existing Issue" }).click();
   await page.getByPlaceholder("Search by title or #number…").fill("#102");
   await page.getByRole("option", { name: /#102/ }).click();
   await expect.poll(() => sent.length).toBe(1);

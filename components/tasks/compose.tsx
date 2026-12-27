@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Spinner } from "../ui/spinner";
 import { normalizeTaskSuggestion } from "@/lib/ai/task-assist";
-import type { ClientIssue } from "@/lib/client/types";
+import { durationLabel } from "@/lib/calendar/drop";
 import { dueLabel } from "@/lib/tasks/dates";
 import type { TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { parseQuickAdd, tokenKey, type Token, type TokenKind } from "@/lib/tasks/quick-add";
@@ -16,7 +16,7 @@ import { searchIssues } from "@/lib/client/search";
 import { aiCall, TaskAssistChips, useTaskAssist, type TaskAssistChoices } from "./ai-task-assist";
 import { useComposeFields } from "./compose-fields";
 import { DueInput, priorityLabel, PriorityPicker } from "./bits";
-import { AddLinkButton, LinkChip } from "./links";
+import { LinkChip, LinkIssueButton, type LinkableIssue } from "./links";
 import { AddMeetingButton, MeetingChip, meetingItems, useMeetingChoices } from "../calendar/meeting-links";
 import { eventKey, meetingKey, meetingRefOf, MEETINGS_MAX, type MeetingRef } from "@/lib/calendar/meeting-link";
 import { ColorDot, LabelPickerFor, ProjectPickerFor } from "./organize";
@@ -27,13 +27,17 @@ import { MarkdownEditor } from "./markdown-editor";
 import { useComposeState, useTasks, type ComposePrefill, type CreateInput } from "./store";
 
 /** Token kinds the task model can store so far (later milestones add the rest). */
-const ENABLED: ReadonlySet<TokenKind> = new Set<TokenKind>(["date", "time", "recurrence", "priority", "link", "project", "label"]);
-/** Without issue data (the floating window) `#1234` stays text. */
-const ENABLED_NO_LINKS: ReadonlySet<TokenKind> = new Set<TokenKind>(["date", "time", "recurrence", "priority", "project", "label"]);
+const ENABLED: ReadonlySet<TokenKind> = new Set<TokenKind>(["date", "time", "duration", "recurrence", "priority", "link", "project", "label"]);
+/** Without issue data (tasks only, or not read yet) `#1234` stays text. */
+const ENABLED_NO_LINKS: ReadonlySet<TokenKind> = new Set<TokenKind>(["date", "time", "duration", "recurrence", "priority", "project", "label"]);
+
+/** A line that names an issue: `#12`, or a pasted issue URL. */
+const NAMES_ISSUE = /(?:^|\s)#\d|\/issues\/\d/;
 
 const TOKEN_ICON: Record<TokenKind, IconName> = {
   date: "calendar",
   time: "clock",
+  duration: "clock",
   recurrence: "refresh",
   priority: "flag",
   label: "tag",
@@ -51,7 +55,7 @@ export function ComposeTask() {
   const { data, byNumber } = useAppData();
   const tasksOnly = useTasksOnly();
   const clock = useToday();
-  const issues = useMemo(() => ({ list: data.issues, byNumber }), [data.issues, byNumber]);
+  const issues = useMemo(() => ({ repo: data.meta.repo, list: data.issues, byNumber }), [data.meta.repo, data.issues, byNumber]);
   const parent = composePrefill.parentId ? tasks.find((t) => t.id === composePrefill.parentId) : null;
   return (
     <Dialog open={composeOpen} onClose={closeCompose} label="New Task" width={600} instant>
@@ -61,6 +65,7 @@ export function ComposeTask() {
         sections={sections}
         issues={issues}
         canAddLinks={!tasksOnly}
+        renderLink={(n) => <LinkChip link={{ kind: "issue", nodeId: byNumber.get(n)?.nodeId ?? "", number: n }} compact />}
         prefill={composePrefill}
         parentTitle={parent?.title ?? null}
         clock={clock}
@@ -77,6 +82,9 @@ export function ComposeTask() {
 
 const NO_PREFILL: ComposePrefill = {};
 
+/** What a quick add needs to know of the issues it can link. `repo` is the `owner/name` a pasted URL must have. */
+export type ComposeIssues = { repo: string; list: LinkableIssue[]; byNumber: ReadonlyMap<number, LinkableIssue> };
+
 export type ComposeClock = { today: string; now: string; tz: string };
 
 /**
@@ -84,7 +92,9 @@ export type ComposeClock = { today: string; now: string; tz: string };
  * picked out as you type. The pickers under the line show what will be saved
  * and set any property with the mouse, overriding the parse.
  *
- * `issues` enables `#1234` links (the floating window has no issue data);
+ * `issues` enables `#1234` links and pasted issue URLs; while they are still
+ * being read (`issuesLoading`) a line that names one waits instead of being
+ * saved without its link. `renderLink` draws an attached issue where it can be opened.
  * `onCreate` saves and gives the new task's id, or null when it failed;
  * `onCreated` runs after a save that closes the form ("Add Another" keeps it open).
  */
@@ -93,7 +103,9 @@ export function ComposeForm({
   labels,
   sections,
   issues = null,
+  issuesLoading = false,
   canAddLinks = false,
+  renderLink,
   prefill = NO_PREFILL,
   parentTitle = null,
   clock,
@@ -106,8 +118,10 @@ export function ComposeForm({
   projects: TaskProject[];
   labels: TaskLabel[];
   sections: TaskSection[];
-  issues?: { list: ClientIssue[]; byNumber: Map<number, ClientIssue> } | null;
+  issues?: ComposeIssues | null;
+  issuesLoading?: boolean;
   canAddLinks?: boolean;
+  renderLink?: (n: number) => ReactNode;
   prefill?: ComposePrefill;
   parentTitle?: string | null;
   clock: ComposeClock;
@@ -140,10 +154,12 @@ export function ComposeForm({
 
   const activeProjects = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const projectNames = useMemo(() => activeProjects.map((p) => p.name), [activeProjects]);
-  const parsed = useMemo(
-    () => parseQuickAdd(text, { today, now, ignored, projects: projectNames, enabled: byNumber ? ENABLED : ENABLED_NO_LINKS, hasItem: byNumber ? (n) => byNumber.has(n) : undefined }),
-    [text, today, now, ignored, projectNames, byNumber],
+  const repo = issues?.repo;
+  const parse = useCallback(
+    (timed?: boolean) => parseQuickAdd(text, { today, now, ignored, timed, repo, projects: projectNames, enabled: byNumber ? ENABLED : ENABLED_NO_LINKS, hasItem: byNumber ? (n) => byNumber.has(n) : undefined }),
+    [text, today, now, ignored, projectNames, byNumber, repo],
   );
+  const typed = useMemo(() => parse(), [parse]);
 
   // The same suggestion shape Tidy Inbox shows; fix impossible combinations (a
   // section of another project, a time or recurrence without a date) first.
@@ -166,8 +182,12 @@ export function ComposeForm({
     [activeProjects, sections, labels, today, byNumber],
   );
 
-  const fields = useComposeFields({ parsed, raw: assist.suggestion, ai, projects: activeProjects, labels, prefill });
+  const fields = useComposeFields({ parsed: typed, raw: assist.suggestion, ai, projects: activeProjects, labels, prefill });
   const { dueDate, dueTime, recurrence, projectId, sectionId, labelNames, priority } = fields;
+  // A length belongs to a time, which may be picked or cleared by hand: read
+  // "for 45m" again once the time the task will have is known. Nothing else in the line changes.
+  const timed = dueTime !== null;
+  const parsed = useMemo(() => (timed === (typed.dueTime !== null) ? typed : parse(timed)), [timed, typed, parse]);
 
   // A new prefill (quick add opened again from somewhere else) starts over.
   const resetAssist = assist.reset;
@@ -188,7 +208,8 @@ export function ComposeForm({
   // An empty title takes the first linked item's title (§12.1), else the meeting's.
   const fallbackTitle = (links[0] != null ? (byNumber?.get(links[0])?.title ?? "") : "") || (meetings[0]?.title.trim() ?? "");
   const title = ai?.title ?? parsed.title;
-  const canSubmit = Boolean(title || fallbackTitle);
+  const waiting = issuesLoading && !byNumber && NAMES_ISSUE.test(text);
+  const canSubmit = Boolean(title || fallbackTitle) && !waiting;
 
   const suggest: SuggestFn = (trigger, q) => {
     if (trigger === "=") {
@@ -250,7 +271,7 @@ export function ComposeForm({
     submitting.current = true;
     setBusy(true);
     const resultId = assist.resultId;
-    const t = await onCreate({ title, description, dueDate, dueTime, tz, recurrence, priority, links, meetings, projectId, labels: labelNames, parentId: prefill.parentId ?? null, sectionId });
+    const t = await onCreate({ title, description, dueDate, dueTime, durationMin: parsed.durationMin, tz, recurrence, priority, links, meetings, projectId, labels: labelNames, parentId: prefill.parentId ?? null, sectionId });
     submitting.current = false;
     setBusy(false);
     if (!t) return;
@@ -326,7 +347,7 @@ export function ComposeForm({
           <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Attached">
             {attached.map((n) => (
               <span key={n} className="inline-flex items-center">
-                <LinkChip link={{ kind: "issue", nodeId: byNumber.get(n)?.nodeId ?? "", number: n }} compact />
+                {renderLink ? renderLink(n) : <PlainLink n={n} title={byNumber.get(n)?.title} />}
                 <button type="button" onClick={() => setAttached((a) => a.filter((x) => x !== n))} aria-label={`Detach #${n}`} className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
                   <Icon name="x" size={11} />
                 </button>
@@ -375,7 +396,7 @@ export function ComposeForm({
         <PriorityPicker value={priority} onChange={fields.pick.priority} />
         <ProjectPickerFor projects={projects} value={projectId} onChange={fields.pick.projectId} />
         <LabelPickerFor labels={labels} value={labelNames} onChange={fields.pick.labels} />
-        {issues && canAddLinks && <AddLinkButton linked={links} onAdd={(n) => setAttached((a) => [...a, n])} />}
+        {issues && canAddLinks && <LinkIssueButton issues={issues.list} linked={links} onAdd={(n) => setAttached((a) => [...a, n])} />}
         <AddMeetingButton linked={meetings} onAdd={(m) => setMeetings((list) => [...list, m])} />
       </div>
       {error && (
@@ -390,7 +411,7 @@ export function ComposeForm({
           </span>
         ) : (
           <span className="min-w-0 flex-1 truncate text-dxs text-faint">
-            <b className="font-medium">tomorrow 3pm</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
+            <b className="font-medium">tomorrow 3pm for 45m</b> · <b className="font-medium">every fri</b> · <b className="font-medium">high</b> {issues && canAddLinks && (<> · <b className="font-medium">#1234</b></>)} · <b className="font-medium">+label</b> · <b className="font-medium">=Project</b> · <b className="font-medium">@meeting</b> — Backspace on a highlight keeps it as text
           </span>
         )}
         <button
@@ -418,25 +439,41 @@ export function ComposeForm({
   );
 }
 
+/** An attached issue where there is no app to open it in (the Quick Add panel). */
+function PlainLink({ n, title }: { n: number; title?: string }) {
+  return (
+    <span title={title ? `#${n} ${title}` : `#${n}`} className="inline-flex h-5 max-w-[16rem] items-center gap-1 rounded-full border border-line px-1.5 text-dxs text-muted">
+      <Icon name="link" size={11} />
+      <span className="tabular-nums">#{n}</span>
+      <span className="truncate">{title}</span>
+    </span>
+  );
+}
+
 function TokenChip({ token, today, onRevert }: { token: Token; today: string; onRevert: () => void }) {
-  const text =
-    token.kind === "date"
-      ? dueLabel(token.date, today).text
-      : token.kind === "time"
-        ? token.time
-        : token.kind === "recurrence"
-          ? token.label
-          : token.kind === "priority"
-            ? priorityLabel(token.priority)
-            : token.kind === "label"
-              ? token.name
-              : token.kind === "project"
-                ? token.name
-                : `#${token.number}`;
+  const text = () => {
+    switch (token.kind) {
+      case "date":
+        return dueLabel(token.date, today).text;
+      case "time":
+        return token.time;
+      case "duration":
+        return durationLabel(token.minutes);
+      case "recurrence":
+        return token.label;
+      case "priority":
+        return priorityLabel(token.priority);
+      case "label":
+      case "project":
+        return token.name;
+      case "link":
+        return `#${token.number}`;
+    }
+  };
   return (
     <span className="inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface pl-2 pr-0.5 text-dxs text-muted">
       <Icon name={TOKEN_ICON[token.kind]} size={12} className="text-faint" />
-      {text}
+      {text()}
       <button type="button" onClick={onRevert} aria-label={`Keep "${token.text}" as text`} title="Keep as text" className="grid size-5 place-items-center rounded-full text-faint hover:bg-hover active:bg-active hover:text-fg">
         <Icon name="x" size={11} />
       </button>

@@ -36,6 +36,8 @@ let issueRepo = "acme/widgets";
 let fieldPages = 1;
 /** The issue's parent and relationship lists on GitHub, by node ID. */
 let parentId: string | null = null;
+/** The issue's title and description, as REST returns them. */
+let issueText = { title: "Epic", body: "Goal\r\n\r\nDetails\r\n" as string | null };
 let relations: Record<"subIssues" | "blockedBy" | "blocking" | "relatesTo", string[]> = { subIssues: [], blockedBy: [], blocking: [], relatesTo: [] };
 
 const server = setupServer(
@@ -110,7 +112,7 @@ const server = setupServer(
     rest.push({ method: "PATCH", path: new URL(request.url).pathname, body: await request.json() });
     return HttpResponse.json({ number: 4242 });
   }),
-  http.get("https://api.github.com/repos/:owner/:repo/issues/:n", () => HttpResponse.json({ number: 4242, state: "open", labels: [], assignees: [], milestone: { number: 12 } })),
+  http.get("https://api.github.com/repos/:owner/:repo/issues/:n", () => HttpResponse.json({ number: 4242, state: "open", labels: [], assignees: [], milestone: { number: 12 }, ...issueText })),
 );
 
 let n = 0;
@@ -132,6 +134,7 @@ beforeEach(() => {
   fieldPages = 1;
   issueRepo = "acme/widgets";
   parentId = null;
+  issueText = { title: "Epic", body: "Goal\r\n\r\nDetails\r\n" };
   relations = { subIssues: [], blockedBy: [], blocking: [], relatesTo: [] };
 });
 afterEach(() => {
@@ -378,6 +381,28 @@ describe("GitHubWriteClient", () => {
     issueRepo = "acme/other";
     await expect(client().applyField("I_self", "blockedBy", { added: ["I_blocker"], removed: [] })).rejects.toThrow(/now lives in acme\/other/);
     expect(mutations).toHaveLength(0);
+  });
+
+  it("reads the title as it is and the description with its line endings evened out (§4.8)", async () => {
+    const c = client();
+    expect(await c.readField("I_1", "title")).toBe("Epic");
+    expect(await c.readField("I_1", "body")).toBe("Goal\n\nDetails");
+    issueText.body = null;
+    expect(await c.readField("I_1", "body")).toBe("");
+  });
+
+  it("writes only the title, or only the description, and never to another repository", async () => {
+    const c = client();
+    await c.applyField("I_1", "title", "New title");
+    await c.applyField("I_1", "body", "");
+    expect(rest).toEqual([
+      { method: "PATCH", path: "/repos/acme/widgets/issues/4242", body: { title: "New title" } },
+      { method: "PATCH", path: "/repos/acme/widgets/issues/4242", body: { body: "" } },
+    ]);
+    await expect(c.applyField("I_1", "body", null)).rejects.toThrow(/not text/);
+    issueRepo = "acme/gadgets";
+    await expect(client().applyField("I_1", "body", "x")).rejects.toThrow(/now lives in/);
+    expect(rest).toHaveLength(2);
   });
 
   it("sets and clears the milestone through REST, keyed by number", async () => {
