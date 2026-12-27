@@ -58,3 +58,58 @@ test("saving a task view puts it after Completed and opens it with its filters",
   await expect(page.getByRole("listitem").filter({ hasText: mine })).toBeVisible();
   await context.close();
 });
+
+test("a saved view can be renamed and its filters changed; Cancel changes nothing", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const mine = unique("Water the plants");
+  const label = unique("garden").replace(/\s+/g, "-");
+  expect((await page.request.post("/api/tasks", { data: { title: mine, priority: 3, labels: [label] } })).status()).toBe(201);
+  const before = unique("Urgent");
+  const view = (await (await page.request.post("/api/views", { data: { kind: "tasks", name: before, filter: { priority: 1, due: "today" } } })).json()) as { id: string };
+  await page.goto(`/tasks/views/${view.id}`);
+  await expect(page.getByRole("heading", { name: before, level: 1 })).toBeVisible();
+  await expect(page.getByText(mine)).toHaveCount(0);
+
+  const dialog = page.getByRole("dialog", { name: "Edit View" });
+  const edit = page.getByRole("button", { name: "Edit View…" });
+  await edit.click();
+  // It opens with what the view has.
+  await expect(dialog.getByLabel("View name")).toHaveValue(before);
+  await expect(dialog.getByLabel("Priority")).toHaveValue("1");
+  await expect(dialog.getByLabel("Due")).toHaveValue("today");
+  await dialog.getByLabel("View name").fill("Never saved");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await edit.click();
+  await expect(dialog.getByLabel("View name")).toHaveValue(before);
+
+  const after = unique("Garden");
+  await dialog.getByLabel("View name").fill(after);
+  await dialog.getByLabel("Priority").selectOption("3");
+  await dialog.getByLabel("Due").selectOption("any");
+  await dialog.getByLabel("Label").selectOption({ label });
+  await dialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: after, level: 1 })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: mine })).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await expect(nav.getByRole("link", { name: after })).toBeVisible();
+  await expect(nav.getByRole("link", { name: before })).toHaveCount(0);
+
+  // The same view, not a second one.
+  const views = (await (await page.request.get("/api/views?kind=tasks")).json()) as { id: string; name: string; filter: Record<string, unknown> }[];
+  expect(views.filter((v) => v.id === view.id)).toMatchObject([{ name: after, filter: { priority: 3 } }]);
+  expect(views.some((v) => v.name === before)).toBe(false);
+  await context.close();
+});
+
+test("a view of a deleted label says so, and keeps it until another is chosen", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const name = unique("Old label");
+  const view = (await (await page.request.post("/api/views", { data: { kind: "tasks", name, filter: { labelId: "gone" } } })).json()) as { id: string };
+  await page.goto(`/tasks/views/${view.id}`);
+  await page.getByRole("button", { name: "Edit View…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit View" });
+  await expect(dialog.getByLabel("Label")).toHaveValue("gone");
+  await expect(dialog.getByLabel("Label").locator("option:checked")).toHaveText("Deleted label");
+  await context.close();
+});

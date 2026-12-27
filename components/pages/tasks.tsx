@@ -26,6 +26,7 @@ import { useComposeDefaults, useTasks, type ComposePrefill } from "../tasks/stor
 import { TidyInbox } from "../tasks/tidy-inbox";
 import { useToast } from "../ui/toast";
 import { GroupSection, subCounts, TaskRow } from "../tasks/task-row";
+import { SaveTaskViewDialog } from "../tasks/task-views";
 import { TaskProgress, useListOptions, type ProgressScope } from "../tasks/list-options";
 import "./tasks.css";
 
@@ -602,6 +603,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
   const router = useRouter();
   const { toast } = useToast();
   const [deleting, setDeleting] = useState(false);
+  const [editing, setEditing] = useState(false);
   const view = taskViews.find((v) => v.id === id);
   const def = useMemo<ViewDef | null>(
     () =>
@@ -617,11 +619,16 @@ export function TaskSavedViewPage({ id }: { id: string }) {
             group: (open, c) =>
               view.filter.projectId && view.filter.projectId !== "none" ? [{ key: "all", title: "Tasks", tasks: open }] : overdueSplit(open, c.today, "Upcoming & no date"),
             prefill: () => taskViewPrefill(view.filter),
-            empty: { title: "No tasks match", hint: "Save a view with different filters.", icon: "sliders" },
+            empty: { title: "No tasks match", hint: "Change its filters with Edit View.", icon: "sliders" },
             actions: (
-              <button type="button" onClick={() => setDeleting(true)} className={btn.ghost}>
-                <Icon name="trash" size={13} /> Delete View
-              </button>
+              <>
+                <button type="button" onClick={() => setEditing(true)} className={btn.ghost}>
+                  <Icon name="pencil" size={13} /> Edit View…
+                </button>
+                <button type="button" onClick={() => setDeleting(true)} className={btn.ghost}>
+                  <Icon name="trash" size={13} /> Delete View
+                </button>
+              </>
             ),
           }
         : null,
@@ -633,6 +640,7 @@ export function TaskSavedViewPage({ id }: { id: string }) {
   return (
     <>
       <TaskList def={def} />
+      <SaveTaskViewDialog open={editing} onClose={() => setEditing(false)} view={view} />
       <Dialog open={deleting} onClose={() => setDeleting(false)} label="Delete View" width={420}>
         <div className="p-4">
           <p className="text-dmd font-semibold">Delete “{view.name}”?</p>
