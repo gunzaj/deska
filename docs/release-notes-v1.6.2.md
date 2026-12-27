@@ -6,9 +6,11 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.6.2
 
-Write an epic and split it into tickets without leaving Deska. No database migration. Everything here needs Settings → GitHub writes; nothing is created or changed until you press the button.
+Write an epic and split it into tickets without leaving Deska, and three improvements to tasks. No database migration.
 
 ### Break Down
+
+Break Down and the changes under Issues need Settings → GitHub writes; nothing is created or changed until you press the button.
 
 - **Break an issue down into sub-issues.** Open an issue and choose Break Down… next to its sub-issues. Type one ticket per row, or paste a list to get one ticket per line. Set Type, Milestone and your project's fields once for all of them, then create them together.
 - **Let AI draft the tickets.** With AI assist on, Suggest Tickets reads the issue and proposes up to 12 tickets and the questions the issue leaves open. Add a note to say how to split it. Every suggestion is a row you can edit or remove, and what you wrote yourself stays.
@@ -19,6 +21,16 @@ Write an epic and split it into tickets without leaving Deska. No database migra
 - **Edit the title and the description.** Use the pencil beside each. If someone changed the text on GitHub meanwhile, Deska shows both versions and asks before it overwrites anything.
 - **New sub-issues.** New Sub-issue… opens the New Issue form under the issue, with its team and milestone filled in. The New Issue form can also take a parent. "Add sub-issue" is now called Add Existing.
 - **Issue templates.** The New Issue form offers your repository's templates when it has any.
+
+### Tasks
+
+- **Edit a saved task view.** Edit View… on the view's page changes its name and filters. Until now you had to delete it and start again.
+- **Say how long it takes.** Quick add reads "3pm for 45m", "for 1h30" or "for half an hour", and the task has that length in the Home calendar. A length needs a time: without one the words stay in the title.
+- **Link issues from the Quick Add window.** Type `#` and a number or part of a title, paste an issue link, or use Link Issue, as in the app.
+
+### Fixes
+
+- **Pasted issue links are recognised.** Pasting a link to an issue of your repository into quick add links the issue; before, the link stayed in the title.
 
 Everything from 1.6.1 is still included.
 
@@ -54,14 +66,13 @@ You only do this the first time after each update. Because the signature is ad h
 - Deska reads only calendars Calendar.app already has, so a calendar account it can't see there doesn't appear here either.
 - The Calendar panel shows one day at a time, up to 14 days ahead. There is no week view and no Planner page yet.
 - Meeting links: one occurrence of a repeating meeting that is deleted or moved more than 14 days away keeps its last title and time, without "Removed from calendar". A meeting whose calendar gives it a new ID is found again only when its title and times are unchanged. A repeating task's link moves on only when the meeting repeats in step with the task.
-- A task's length is set by resizing its block or with ⌥⇧↑ / ⌥⇧↓; the task panel has no length field yet. The mouse can't drop a task outside the hours the grid shows; the keyboard and the task's time field can.
+- A task's length is set in quick add, by resizing its block or with ⌥⇧↑ / ⌥⇧↓; the task panel has no length field yet. The mouse can't drop a task outside the hours the grid shows; the keyboard and the task's time field can.
 - Relationships: only issues Deska has synced can be linked (none from other repositories), and sub-issues can't be reordered.
 - Sprint replay covers the issues in the sprint now, so one that was taken out is in no day's numbers. Changes from before Deska's first sync count as from the start.
 - The summary after a triage walk compares each issue before and after, so a change that a sync brought in meanwhile counts too.
 - At most 30 tabs. A tab that is not shown does not keep unsaved text, except what the task panel keeps.
 - An unsent task comment, comment edit or sub-task line is kept until you quit Deska, not across a relaunch.
-- The quick-add window can't link issues (`#1234` stays text); the in-app quick add can.
 - Ramble needs an OpenAI-compatible transcription endpoint or a local dictation app's server; that app must be running with its local API on, recordings stop after two minutes and uploads are capped at 25 MB.
-- A saved task view holds one label and can be deleted but not edited.
+- A saved task view holds one label.
 - A checklist saved from an Ask answer has at most 50 sub-tasks. Deska does not remember that an answer was saved, so opening the answer again offers both saves again.
 - Settings opened from an old `/settings/…` address appears over the start page, not over the page you were on.
