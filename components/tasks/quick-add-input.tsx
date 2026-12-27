@@ -23,6 +23,7 @@ export type SuggestFn = (trigger: Trigger, query: string) => Suggestion[];
 const TOKEN_STYLE: Record<Token["kind"], string> = {
   date: "var(--brand-soft)",
   time: "var(--brand-soft)",
+  duration: "var(--brand-soft)",
   recurrence: "var(--brand-soft)",
   priority: "var(--warning-soft)",
   label: "var(--violet-soft)",

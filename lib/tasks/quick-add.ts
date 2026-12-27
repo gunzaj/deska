@@ -6,14 +6,15 @@
 // Tokens the user reverted (`ignored`) stay text wherever that text appears.
 import { addDays, addMonths, weekday, ymd } from "./dates";
 import { nextOccurrence } from "./recurrence";
-import type { Priority } from "./model";
+import { DURATION_MAX, DURATION_MIN, type Priority } from "./model";
 
-export type TokenKind = "date" | "time" | "recurrence" | "priority" | "label" | "project" | "link";
+export type TokenKind = "date" | "time" | "duration" | "recurrence" | "priority" | "label" | "project" | "link";
 
 type Base = { start: number; end: number; text: string };
 export type Token =
   | (Base & { kind: "date"; date: string })
   | (Base & { kind: "time"; time: string })
+  | (Base & { kind: "duration"; minutes: number })
   | (Base & { kind: "recurrence"; rule: string; label: string; fromCompletion: boolean; firstDate: string })
   | (Base & { kind: "priority"; priority: Priority })
   | (Base & { kind: "label"; name: string })
@@ -33,6 +34,12 @@ export type ParseContext = {
   hasItem?: (n: number) => boolean;
   /** `owner/name`, for pasted URLs. */
   repo?: string;
+  /**
+   * Whether the task has a time from somewhere else (a picker, the page it was
+   * opened from), or had its typed one cleared. Only a task with a time has a
+   * length, so without one "for 45m" stays text. Default: whether a time is typed.
+   */
+  timed?: boolean;
   /** Only recognise these kinds (default: all). */
   enabled?: ReadonlySet<TokenKind>;
 };
@@ -42,6 +49,7 @@ export type Parsed = {
   tokens: Token[];
   dueDate: string | null;
   dueTime: string | null;
+  durationMin: number | null;
   priority: Priority | null;
   labels: string[];
   project: string | null;
@@ -176,6 +184,23 @@ function timeMatches(input: string): Match[] {
   ];
 }
 
+const MINUTES = "m(?:ins?|inutes?)?";
+
+/** "for 45m", "for 1h30", "for 1 hour 30 min", "for 1.5h", "for half an hour": minutes a task can take, or no match. */
+function durationMatches(input: string): Match[] {
+  const ok = (min: number) => (min >= DURATION_MIN && min <= DURATION_MAX ? min : null);
+  return [
+    // A bare number after the hours counts only when it touches them: "for 2h 10 people" is two hours.
+    ...scan(input, new RegExp(`${START}for (\\d{1,2})(?:[.,](5))? ?h(?:rs?|ours?)?(?:(\\d{2})| ?(\\d{1,2}) ?${MINUTES})?${END}`, "i"), (m) => {
+      const rest = Number(m(3) || m(4) || 0);
+      if (rest > 59 || (m(2) && rest)) return null;
+      return ok(Number(m(1)) * 60 + (m(2) ? 30 : rest));
+    }),
+    ...scan(input, new RegExp(`${START}for (\\d{1,3}) ?${MINUTES}${END}`, "i"), (m) => ok(Number(m(1)))),
+    ...scan(input, new RegExp(`${START}for (half )?an hour(?! and\\b)${END}`, "i"), (m) => (m(1) ? 30 : 60)),
+  ];
+}
+
 // --- recurrence --------------------------------------------------------------
 
 type Rec = { rule: string; label: string; fromCompletion: boolean; firstDate: string };
@@ -291,6 +316,9 @@ export function parseQuickAdd(input: string, ctx: ParseContext): Parsed {
   });
   take("date", dateMatches(input, ctx.today), (m) => ({ kind: "date", start: m.start, end: m.end, text: m.text, date: m.value as string }));
   take("time", timeMatches(input), (m) => ({ kind: "time", start: m.start, end: m.end, text: m.text, time: m.value as string }));
+  if (ctx.timed ?? claimed.some((t) => t.kind === "time")) {
+    take("duration", durationMatches(input), (m) => ({ kind: "duration", start: m.start, end: m.end, text: m.text, minutes: m.value as number }));
+  }
   take(
     "priority",
     scan(input, new RegExp(`${START}(p[1-4]|urgent|high|medium|med|low)${END}`, "i"), (m) => PRIORITY_WORDS[m(1).toLowerCase()]),
@@ -326,6 +354,7 @@ export function parseQuickAdd(input: string, ctx: ParseContext): Parsed {
     tokens,
     dueDate,
     dueTime,
+    durationMin: find("duration")?.minutes ?? null,
     priority: find("priority")?.priority ?? null,
     labels: [...new Set(tokens.filter((t) => t.kind === "label").map((t) => (t as Extract<Token, { kind: "label" }>).name))],
     project: find("project")?.name ?? null,

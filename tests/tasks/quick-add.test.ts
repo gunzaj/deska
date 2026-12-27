@@ -97,6 +97,45 @@ describe("due times (§12.4 row 2)", () => {
   });
 });
 
+describe("lengths (CALENDAR-SPEC §4.1)", () => {
+  it.each([
+    ["Call 3pm for 45m", 45],
+    ["Call 3pm for 45 min", 45],
+    ["Call for 90 minutes at 16", 90],
+    ["Call 3pm for 1h", 60],
+    ["Call 3pm for 2 hours", 120],
+    ["Call 3pm for 1h30", 90],
+    ["Call 3pm for 1h30m", 90],
+    ["Call 3pm for 1h 5m", 65],
+    ["Call 3pm for 1 hour 30 minutes", 90],
+    ["Call 3pm for 1.5h", 90],
+    ["Call 3pm for 1,5 h", 90],
+    ["Call 3pm for an hour", 60],
+    ["Call 3pm for half an hour.", 30],
+  ])("%s → %i min", (input, minutes) => {
+    const r = p(input);
+    expect(r.durationMin).toBe(minutes);
+    expect(r.title.replace(".", "")).toBe("Call");
+  });
+
+  it.each(["Call 3pm for 3 days", "Call 3pm for 5", "Call 3pm for 2m", "Call 3pm for 13h", "Call 3pm for 1h75", "Call 3pm for an hour and a half", "Call 3pm 45m", "Plan 3pm for 45mm lens"])("%s has no length", (input) => {
+    expect(p(input).durationMin).toBeNull();
+    expect(p(input).title).toBe(input.replace(" 3pm", ""));
+  });
+
+  it("a number after the hours is not minutes unless it touches them", () => {
+    expect(p("Book 3pm for 2h 10 people")).toMatchObject({ durationMin: 120, title: "Book 10 people" });
+  });
+
+  it("stays text until the task has a time, typed or picked, and when the time was cleared", () => {
+    expect(p("Wait for 30 min")).toMatchObject({ durationMin: null, title: "Wait for 30 min" });
+    expect(p("Call tomorrow for 30 min")).toMatchObject({ durationMin: null, title: "Call for 30 min" });
+    expect(p("Call for 30 min", { timed: true })).toMatchObject({ durationMin: 30, title: "Call" });
+    expect(p("Call 3pm for 30 min", { timed: false })).toMatchObject({ durationMin: null, title: "Call for 30 min" });
+    expect(p("Call 3pm for 30 min", { ignored: new Set([tokenKey("duration", "for 30 min")]) })).toMatchObject({ durationMin: null, dueTime: "15:00" });
+  });
+});
+
 describe("recurrence (§12.4 row 3, §12.5)", () => {
   it.each([
     ["Standup every day", "FREQ=DAILY", "2026-10-12", false],

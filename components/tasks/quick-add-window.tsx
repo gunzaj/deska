@@ -4,7 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { keepsDraft } from "@/desktop/quick-add-panel";
 import { localTime, localToday } from "@/lib/tasks/dates";
 import type { Prefs, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
-import { ComposeForm } from "./compose";
+import type { WireData } from "@/lib/client/types";
+import { ComposeForm, type ComposeIssues } from "./compose";
 import type { CreateInput } from "./store";
 import { TASKS_CHANGED } from "./store";
 
@@ -19,6 +20,36 @@ function browserTz(): string {
 /** Main clamps the window to 160–480 px of content height. */
 const MAX_HEIGHT = 480;
 
+/** A read that takes longer than this is given up: `#1234` is then plain text, and the task can be saved. */
+const ISSUES_TIMEOUT_MS = 8_000;
+
+/**
+ * The cached issues, as little of each as a link needs. The payload is
+ * revalidated by its ETag, and one already read is not parsed again. `issues` is
+ * null when there are none (tasks only, no token, or the read failed).
+ */
+function useLinkableIssues() {
+  const [state, setState] = useState<{ issues: ComposeIssues | null; loading: boolean }>({ issues: null, loading: true });
+  const etag = useRef<string | null>(null);
+  const read = useCallback(async () => {
+    try {
+      const res = await fetch("/api/data", { signal: AbortSignal.timeout(ISSUES_TIMEOUT_MS) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const tag = res.headers.get("etag");
+      if (tag && tag === etag.current) return;
+      const { meta, issues } = (await res.json()) as WireData;
+      const labels = new Map(meta.labels.map((l) => [l.id, l.name]));
+      const list = issues.map((w) => ({ number: w.n, title: w.t, state: w.o ? ("open" as const) : ("closed" as const), updatedAt: w.u, labelNames: (w.lb ?? []).map((id) => labels.get(id) ?? id) }));
+      etag.current = tag;
+      setState({ issues: list.length ? { repo: meta.repo, list, byNumber: new Map(list.map((i) => [i.number, i])) } : null, loading: false });
+    } catch {
+      // What was read before still holds; the next open reads again.
+      setState((s) => ({ ...s, loading: false }));
+    }
+  }, []);
+  return { ...state, read };
+}
+
 const close = () => void window.deska?.quickAdd?.close();
 
 /**
@@ -26,8 +57,8 @@ const close = () => void window.deska?.quickAdd?.close();
  * in-app quick add (the sidebar's +), pickers included, so a property can be
  * typed or set with the mouse. Enter saves and hides, Esc hides. The panel is
  * hidden, not closed: it opens at once the next time, and text typed and not
- * added is still there for ten minutes. It has no issue data, so `#1234` stays
- * text and there is no "Link Issue" button.
+ * added is still there for ten minutes. It reads the cached issues beside the
+ * form, so `#1234`, a pasted issue URL and "Link Issue" work as in the app.
  */
 export function QuickAddWindow({ text = "" }: { text?: string }) {
   // From a `deska://add` link (DESIGN-PASS-2 §10): the line is typed in, and Enter is still the user's.
@@ -38,12 +69,14 @@ export function QuickAddWindow({ text = "" }: { text?: string }) {
   const [tz, setTz] = useState(browserTz);
   const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
   const [error, setError] = useState<string | null>(null);
+  const { issues, loading: issuesLoading, read: readIssues } = useLinkableIssues();
   const box = useRef<HTMLDivElement>(null);
   /** A new number is a new, empty form. */
   const [draft, setDraft] = useState(0);
   const hiddenAt = useRef<number | null>(null);
 
   const load = useCallback(async () => {
+    void readIssues();
     const [t, p] = await Promise.all([
       fetch("/api/tasks", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null), () => null),
       fetch("/api/me/prefs", { cache: "no-store" }).then((r) => (r.ok ? (r.json() as Promise<Prefs>) : null), () => null),
@@ -54,7 +87,7 @@ export function QuickAddWindow({ text = "" }: { text?: string }) {
       setSections((t.sections as TaskSection[] | undefined) ?? []);
     }
     if (p?.tz) setTz(p.tz);
-  }, []);
+  }, [readIssues]);
   useEffect(() => void load(), [load]);
 
   // The panel is hidden and shown, never reloaded: each time it comes back it
@@ -151,6 +184,9 @@ export function QuickAddWindow({ text = "" }: { text?: string }) {
           projects={projects}
           labels={labels}
           sections={sections}
+          issues={issues}
+          issuesLoading={issuesLoading}
+          canAddLinks
           clock={{ today: localToday(at, tz), now: localTime(at, tz), tz }}
           onCreate={create}
           onCancel={close}

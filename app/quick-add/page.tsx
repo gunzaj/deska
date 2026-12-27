@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * The floating quick-add window (SPEC §4.6, D12), opened by the global
- * shortcut from any app. No sidebar or app data: just the input.
+ * shortcut from any app. No sidebar or app shell: just the form.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<{ text?: string | string[] }> }) {
   // `?text=`: what a `deska://add` link carries (DESIGN-PASS-2 §10). It is typed into the field and nothing else.
