@@ -15,7 +15,7 @@ type Gate = {
 
 const gate = (over: Partial<Gate> = {}): Gate => ({
   allowed: false,
-  reason: "Editing is off for this deployment",
+  reason: "Editing is off: this build is read-only",
   buildAllows: true,
   settingOn: false,
   tokenAccess: "yes",
@@ -25,7 +25,7 @@ const gate = (over: Partial<Gate> = {}): Gate => ({
 
 test("the build's write switch off says so and disables the switch", async ({ browser }) => {
   const { context, page } = await as(browser);
-  await page.route("**/api/settings/writes", (route) => route.fulfill({ json: { writes: gate({ buildAllows: false, reason: "Editing is off for this deployment" }) } }));
+  await page.route("**/api/settings/writes", (route) => route.fulfill({ json: { writes: gate({ buildAllows: false, reason: "Editing is off: this build is read-only" }) } }));
   await page.goto("/settings/github");
   const section = page.locator("#writes");
   await expect(section.getByRole("heading", { name: "GitHub writes" })).toBeVisible();

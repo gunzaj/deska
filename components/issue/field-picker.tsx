@@ -119,7 +119,7 @@ export function pickValue(issue: ClientIssue, field: EditField, id: string): unk
 }
 
 export function FieldPicker({ issue, field, label, children }: { issue: ClientIssue; field: EditField; label: string; children: ReactNode }) {
-  const { edit, isPending, disabledReason } = useIssueEdits();
+  const { edit, isPending, disabledReason, whenOn } = useIssueEdits();
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
   const { items, multi } = usePickItems(issue, field);
@@ -156,10 +156,7 @@ export function FieldPicker({ issue, field, label, children }: { issue: ClientIs
         aria-expanded={open}
         aria-disabled={disabledReason ? true : undefined}
         title={disabledReason ?? `Change ${label.toLowerCase()}`}
-        onClick={() => {
-          if (disabledReason) return;
-          show();
-        }}
+        onClick={() => whenOn(show)}
         className={`-mx-1.5 flex min-h-7 min-w-0 flex-1 flex-wrap items-center gap-1.5 rounded-md px-1.5 text-left ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active"}`}
       >
         {children}

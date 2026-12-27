@@ -158,12 +158,12 @@ test("with writes off every picker is disabled with the tooltip and nothing is s
   await expect(panel.locator("[data-issue-fields] dt")).toHaveText(["Status", "Priority", "Type", "Release", "Team", "Milestone", "Assignees", "Labels"]);
   for (const b of await pickers.all()) {
     await expect(b).toHaveAttribute("aria-disabled", "true");
-    await expect(b).toHaveAttribute("title", "Editing is off for this deployment");
+    await expect(b).toHaveAttribute("title", "Editing is off: this build is read-only");
   }
   // aria-disabled, not disabled: still focusable for the tooltip, so force the click.
   await pickers.first().click({ force: true });
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveAttribute("title", "Editing is off for this deployment");
+  await expect(panel.getByRole("button", { name: /Close Issue/ })).toHaveAttribute("title", "Editing is off: this build is read-only");
   await panel.getByRole("button", { name: /Close Issue/ }).click({ force: true });
   expect(sent).toEqual([]);
   await context.close();

@@ -34,7 +34,7 @@ export type WriteGate = {
 
 export const WRITE_MESSAGES = {
   // The predecessor's wording for a build that can't write; Settings shows the build detail.
-  buildOff: "Editing is off for this deployment",
+  buildOff: "Editing is off: this build is read-only",
   notConnected: "GitHub is not connected",
   notChecked: "Write permissions not checked yet — Check again in Settings → GitHub",
   readOnly: "Read-only token",

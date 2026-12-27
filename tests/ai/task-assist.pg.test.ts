@@ -308,7 +308,7 @@ describe("Tidy Inbox", () => {
     expect(id).toBeTruthy();
     const res = await outcomePost(json(`/api/ai/results/${id}/outcome`, { outcome: "accepted" }), withParams({ id: id! }));
     expect(res.status).toBe(409);
-    expect((await res.json()).error).toMatch(/Editing is off for this deployment/);
+    expect((await res.json()).error).toMatch(/Editing is off: this build is read-only/);
     expect((await getDb().execute(sql`SELECT accepted_at FROM ai_results WHERE id = ${id}`)).rows[0]).toMatchObject({ accepted_at: null });
   });
 

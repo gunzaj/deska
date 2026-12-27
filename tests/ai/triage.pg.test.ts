@@ -200,7 +200,7 @@ describe("suggestions", () => {
 
     const refused = await outcomePost(json(`/api/ai/results/${id}/outcome`, { outcome: "accepted" }), withParams({ id }));
     expect(refused.status).toBe(409);
-    expect((await refused.json()).error).toMatch(/Editing is off for this deployment/);
+    expect((await refused.json()).error).toMatch(/Editing is off: this build is read-only/);
 
     const dismissed = await outcomePost(json(`/api/ai/results/${id}/outcome`, { outcome: "dismissed" }), withParams({ id }));
     expect(dismissed.status).toBe(200);

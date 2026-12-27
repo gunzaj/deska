@@ -95,7 +95,7 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
 function SubIssueList({ issue, onBreakDown }: { issue: ClientIssue; onBreakDown: () => void }) {
   const open = useOpenIssue();
   const { option, data, byNodeId } = useAppData();
-  const { edit, isPending, disabledReason } = useIssueEdits();
+  const { edit, isPending, disabledReason, whenOn } = useIssueEdits();
   const p = subProgress(issue);
   const live = useSubIssues(issue.number);
   // The child open in the side panel gets the same filled row as in the lists.
@@ -120,10 +120,10 @@ function SubIssueList({ issue, onBreakDown }: { issue: ClientIssue; onBreakDown:
   const small = `flex h-6 items-center gap-1 rounded-md px-1.5 text-dsm text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`;
   const add = (
     <span className="flex flex-wrap items-center gap-0.5">
-      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Write several sub-issues at once"} onClick={() => !disabledReason && onBreakDown()} className={small}>
+      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Write several sub-issues at once"} onClick={() => whenOn(onBreakDown)} className={small}>
         <Icon name="layers" size={12} /> Break Down…
       </button>
-      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Create one issue under this one"} onClick={() => !disabledReason && openCreateIssue({ parentNodeId: issue.nodeId })} className={small}>
+      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Create one issue under this one"} onClick={() => whenOn(() => openCreateIssue({ parentNodeId: issue.nodeId }))} className={small}>
         <Icon name="plus" size={12} /> New Sub-issue…
       </button>
       <IssuePicker label="Add Existing Issue" exclude={exclude} onPick={(id) => void change([id], [])}>
@@ -202,7 +202,7 @@ function SubIssueList({ issue, onBreakDown }: { issue: ClientIssue; onBreakDown:
                     aria-label={`Remove sub-issue #${s.number}`}
                     aria-disabled={disabledReason ? true : undefined}
                     title={disabledReason ?? "Remove sub-issue (the issue itself stays)"}
-                    onClick={() => !disabledReason && void change([], [s.nodeId])}
+                    onClick={() => whenOn(() => void change([], [s.nodeId]))}
                     className="shrink-0 text-faint hover:text-fg"
                   >
                     <Icon name="x" size={12} />

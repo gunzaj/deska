@@ -96,7 +96,7 @@ function IssueSearch({ exclude, onPick, extra = [] }: { exclude: ReadonlySet<str
 
 /** A button that opens the issue search (the sub-issues list's "Add Existing"). */
 export function IssuePicker({ label, exclude, onPick, children }: { label: string; exclude: ReadonlySet<string>; onPick: (nodeId: string) => void; children: ReactNode }) {
-  const { disabledReason } = useIssueEdits();
+  const { disabledReason, whenOn } = useIssueEdits();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -109,7 +109,7 @@ export function IssuePicker({ label, exclude, onPick, children }: { label: strin
         aria-expanded={open}
         aria-disabled={disabledReason ? true : undefined}
         title={disabledReason ?? label}
-        onClick={() => !disabledReason && setOpen(true)}
+        onClick={() => whenOn(() => setOpen(true))}
         className={`flex h-6 items-center gap-1 rounded-md px-1.5 text-dsm text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
       >
         {children}
@@ -131,7 +131,7 @@ export function IssuePicker({ label, exclude, onPick, children }: { label: strin
 function RelatedRow({ item, onRemove, removeLabel, extra }: { item: RelatedIssue; onRemove?: () => void; removeLabel: string; extra?: ReactNode }) {
   const open = useOpenIssue();
   const { data } = useAppData();
-  const { disabledReason } = useIssueEdits();
+  const { disabledReason, whenOn } = useIssueEdits();
   const external = !!item.repo && item.repo.toLowerCase() !== data.meta.repo.toLowerCase();
   const body = (
     <>
@@ -162,7 +162,7 @@ function RelatedRow({ item, onRemove, removeLabel, extra }: { item: RelatedIssue
           aria-label={removeLabel}
           aria-disabled={disabledReason ? true : undefined}
           title={disabledReason ?? removeLabel}
-          onClick={() => !disabledReason && onRemove()}
+          onClick={() => whenOn(onRemove)}
           className="mt-0.5 grid size-5 shrink-0 place-items-center rounded text-faint opacity-60 hover:bg-active hover:text-fg group-hover:opacity-100"
         >
           <Icon name="x" size={11} />
@@ -182,7 +182,7 @@ const REMOVE_LABEL: Record<RelationMode, (n: number) => string> = {
 /** The Relationships section: what the issue is linked to, and one menu to link more. */
 export function Relationships({ issue }: { issue: ClientIssue }) {
   const { data, byNodeId } = useAppData();
-  const { edit, isPending, disabledReason } = useIssueEdits();
+  const { edit, isPending, disabledReason, whenOn } = useIssueEdits();
   const { toast } = useToast();
   const rel = useRelations(issue.number);
   const anchor = useRef<HTMLButtonElement>(null);
@@ -299,7 +299,7 @@ export function Relationships({ issue }: { issue: ClientIssue }) {
           aria-expanded={step != null}
           aria-disabled={disabledReason ? true : undefined}
           title={disabledReason ?? "Edit Relationships"}
-          onClick={() => !disabledReason && setStep("menu")}
+          onClick={() => whenOn(() => setStep("menu"))}
           className={`inline-flex h-6 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`}
         >
           <Icon name="sliders" size={13} /> Edit

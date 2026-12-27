@@ -99,4 +99,4 @@ export function editRequest(issue: ClientIssue, field: EditField, next: unknown,
   return { field, base: currentValue(issue, field), next, idempotencyKey };
 }
 
-export const EDITING_OFF = "Editing is off for this deployment";
+export const EDITING_OFF = "Editing is off: this build is read-only";
