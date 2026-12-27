@@ -94,7 +94,7 @@ function IssueSearch({ exclude, onPick, extra = [] }: { exclude: ReadonlySet<str
   return <PickList items={items} onSearch={setQ} onPick={onPick} placeholder="Search by title or #number…" emptyText="No matching issue in Deska" />;
 }
 
-/** A button that opens the issue search (the sub-issues list's "Add sub-issue"). */
+/** A button that opens the issue search (the sub-issues list's "Add Existing"). */
 export function IssuePicker({ label, exclude, onPick, children }: { label: string; exclude: ReadonlySet<string>; onPick: (nodeId: string) => void; children: ReactNode }) {
   const { disabledReason } = useIssueEdits();
   const anchor = useRef<HTMLButtonElement>(null);

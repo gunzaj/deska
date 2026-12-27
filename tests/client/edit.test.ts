@@ -20,6 +20,11 @@ describe("wire patches", () => {
     expect(wirePatch(w, "assignees", { added: [], removed: ["alice"] })).toEqual({ as: undefined });
   });
 
+  it("a title shows at once; a description is not in the row", () => {
+    expect(wirePatch(w, "title", "y")).toEqual({ t: "y" });
+    expect(wirePatch(w, "body", "text")).toEqual({});
+  });
+
   it("closes and reopens", () => {
     expect(wirePatch(w, "state", "closed")).toEqual({ o: 0 });
     expect(wirePatch({ ...w, o: 0 }, "state", "open")).toEqual({ o: 1 });

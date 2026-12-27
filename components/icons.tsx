@@ -19,6 +19,7 @@ const PATHS = {
   filter: "M3 5h18M6 12h12M10 19h4",
   sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   plus: "M12 5v14M5 12h14",
+  pencil: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z",
   x: "M18 6 6 18M6 6l12 12",
   check: "M20 6 9 17l-5-5",
   chevronDown: "m6 9 6 6 6-6",

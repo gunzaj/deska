@@ -5,7 +5,7 @@ import { dimFieldId, isDimKey } from "../sync/field-map";
 import type { ClientIssue, DimKey, WireIssue } from "./types";
 
 /** Fixed fields, and mapped dimensions as `dim:<fieldId>` (§4.1). */
-export type EditField = "status" | "priority" | "release" | "type" | "milestone" | "labels" | "assignees" | "state" | "parent" | RelationField | DimKey;
+export type EditField = "title" | "body" | "status" | "priority" | "release" | "type" | "milestone" | "labels" | "assignees" | "state" | "parent" | RelationField | DimKey;
 
 /** Relationship lists, edited as { added, removed } deltas of issue node IDs. */
 export type RelationField = "subIssues" | "blockedBy" | "blocking" | "relatesTo";
@@ -19,7 +19,8 @@ export type Delta = { added: string[]; removed: string[] };
 /** The request body for one edit. Labels by ID and assignees by login go as deltas. */
 export type EditRequest = { field: EditField; base?: unknown; next: unknown; idempotencyKey: string };
 
-const WIRE_KEY: Record<Exclude<EditField, "labels" | "assignees" | "state" | RelationField | DimKey>, keyof WireIssue> = {
+const WIRE_KEY: Record<Exclude<EditField, "body" | "labels" | "assignees" | "state" | RelationField | DimKey>, keyof WireIssue> = {
+  title: "t",
   status: "st",
   priority: "pr",
   release: "rl",
@@ -32,6 +33,8 @@ const WIRE_KEY: Record<Exclude<EditField, "labels" | "assignees" | "state" | Rel
 export function currentValue(issue: ClientIssue, field: EditField): string | null {
   if (isDimKey(field)) return issue.dims[dimFieldId(field)]?.id ?? null;
   switch (field) {
+    case "title":
+      return issue.title;
     case "status":
       return issue.statusId;
     case "priority":
@@ -56,7 +59,8 @@ export function wirePatch(w: WireIssue, field: EditField, next: unknown): Partia
   if (field === "state") return { o: next === "open" ? 1 : 0 };
   // Other issues' rows change (their parent), or nothing cached does: the
   // re-read after the write brings them in.
-  if (isRelationField(field)) return {};
+  // Neither is a description: the panel reads it from GitHub again.
+  if (isRelationField(field) || field === "body") return {};
   if (field === "labels" || field === "assignees") {
     const d = next as Delta;
     const key = field === "labels" ? "lb" : "as";

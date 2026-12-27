@@ -17,6 +17,9 @@ import { PEEK_PARAM, useOpenIssue } from "../app/open-issue";
 import { Icon } from "../icons";
 import { StatusIcon } from "../props";
 import { useIssueEdits } from "./edits";
+import { onChildrenChanged } from "@/lib/client/issue-events";
+import { BreakdownDialog } from "./breakdown";
+import { openCreateIssue } from "./create-issue";
 import { IssuePicker } from "./relationships";
 
 type Page = { items: SubIssueItem[]; total: number; nextCursor: string | null };
@@ -78,6 +81,18 @@ function useSubIssues(number: number) {
 }
 
 export function SubIssues({ issue }: { issue: ClientIssue }) {
+  const [breaking, setBreaking] = useState(false);
+  // Beside the list, not in it: the list changes shape when the first sub-issue
+  // arrives, and that must not restart a dialog that is still creating the rest.
+  return (
+    <>
+      <SubIssueList issue={issue} onBreakDown={() => setBreaking(true)} />
+      <BreakdownDialog key={issue.nodeId} issue={issue} open={breaking} onClose={() => setBreaking(false)} />
+    </>
+  );
+}
+
+function SubIssueList({ issue, onBreakDown }: { issue: ClientIssue; onBreakDown: () => void }) {
   const open = useOpenIssue();
   const { option, data, byNodeId } = useAppData();
   const { edit, isPending, disabledReason } = useIssueEdits();
@@ -98,13 +113,24 @@ export function SubIssues({ issue }: { issue: ClientIssue }) {
     const out = await edit(issue, "subIssues", { added, removed });
     if (out !== "pending") live.reload();
   };
+  const { reload } = live;
+  useEffect(() => onChildrenChanged(issue.nodeId, reload), [issue.nodeId, reload]);
+  const small = `flex h-6 items-center gap-1 rounded-md px-1.5 text-dsm text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover active:bg-active hover:text-fg"}`;
   const add = (
-    <IssuePicker label="Add sub-issue" exclude={exclude} onPick={(id) => void change([id], [])}>
-      <Icon name="plus" size={12} /> Add sub-issue
-    </IssuePicker>
+    <span className="flex flex-wrap items-center gap-0.5">
+      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Write several sub-issues at once"} onClick={() => !disabledReason && onBreakDown()} className={small}>
+        <Icon name="layers" size={12} /> Break Down…
+      </button>
+      <button type="button" aria-disabled={disabledReason ? true : undefined} title={disabledReason ?? "Create one issue under this one"} onClick={() => !disabledReason && openCreateIssue({ parentNodeId: issue.nodeId })} className={small}>
+        <Icon name="plus" size={12} /> New Sub-issue…
+      </button>
+      <IssuePicker label="Add Existing Issue" exclude={exclude} onPick={(id) => void change([id], [])}>
+        <Icon name="link" size={12} /> Add Existing
+      </IssuePicker>
+    </span>
   );
   if (p.kind === "none" && !live.items.length) {
-    // Nothing to list: offer to add one where edits are possible, else nothing.
+    // Nothing to list: offer to add some where edits are possible, else nothing.
     return disabledReason || live.loading ? null : <div data-sub-issues-add className="-mt-2 flex">{add}</div>;
   }
   const nStatus = data.meta.fields.status.length;

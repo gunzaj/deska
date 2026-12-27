@@ -6,7 +6,9 @@
 // issue appears once after the job re-reads it. While writes are off the form is
 // visible with the reason and Create is disabled. Status starts at To do and the
 // viewer's "My default" team is preselected (lib/client/create-defaults.ts).
-import { problemText, requestProblem } from "@/lib/client/problem";
+import { createIssueRequest, fieldList } from "@/lib/client/create-request";
+import { announceChildrenChanged } from "@/lib/client/issue-events";
+import type { IssueTemplate } from "@/lib/server/issue-templates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
 import { rankChoices, refreshFrequentSoon } from "@/lib/client/frequent";
@@ -15,17 +17,18 @@ import { releaseChoices } from "@/lib/client/today";
 import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { useDefaultScope } from "../app/team-scope";
-import { createDefaults } from "@/lib/client/create-defaults";
+import { createDefaults, subIssueDefaults } from "@/lib/client/create-defaults";
 import { Icon, type IconName } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn, PickList, Popover } from "../ui/popover";
 import { useToast } from "../ui/toast";
+import { IssuePicker } from "./relationships";
 import { useFrequentChoices } from "./use-frequent";
 
-/** Ask the shell to open the create dialog (the sidebar's + and the palette). */
+/** Ask the shell to open the create dialog (the sidebar's + and the palette), or a sub-issue's (the issue panel). */
 export const CREATE_ISSUE_EVENT = "deska:create-issue";
-export function openCreateIssue() {
-  window.dispatchEvent(new CustomEvent(CREATE_ISSUE_EVENT));
+export function openCreateIssue(opts: { parentNodeId?: string } = {}) {
+  window.dispatchEvent(new CustomEvent(CREATE_ISSUE_EVENT, { detail: opts }));
 }
 
 type Form = {
@@ -37,12 +40,18 @@ type Form = {
   assigneeLogins: Set<string>;
   /** Mapped field key (status, priority, release, dim:<field ID>) -> option ID. */
   fields: Record<string, string>;
+  /** The issue it is created under, or null. */
+  parentNodeId: string | null;
+  /** The template that filled the form last, by name. */
+  template: string;
+  /** Idempotency key: a retry after a lost answer is the same issue. */
+  key: string;
 };
 
-const empty = (): Form => ({ title: "", body: "", typeId: "", milestoneId: "", labelIds: new Set(), assigneeLogins: new Set(), fields: {} });
+const empty = (): Form => ({ title: "", body: "", typeId: "", milestoneId: "", labelIds: new Set(), assigneeLogins: new Set(), fields: {}, parentNodeId: null, template: "", key: crypto.randomUUID() });
 
 export function CreateIssue() {
-  const { data, refresh } = useAppData();
+  const { data, refresh, byNodeId } = useAppData();
   const meta = data.meta;
   const { toast } = useToast();
   const openIssue = useOpenIssue();
@@ -55,12 +64,18 @@ export function CreateIssue() {
   const [error, setError] = useState<string | null>(null);
   // The form starts in the To do Status and the viewer's default team (the
   // saved one, even while it is off for the session). Read at open, not at mount.
-  const defaults = useRef<Record<string, string>>({});
-  defaults.current = createDefaults(meta, defaultScope);
+  // A sub-issue also takes its parent's dimensions and milestone.
+  const startForm = useRef<(parentNodeId?: string) => Form>(empty);
+  startForm.current = (parentNodeId) => {
+    const parent = parentNodeId ? byNodeId.get(parentNodeId) : undefined;
+    if (!parent) return { ...empty(), fields: createDefaults(meta, defaultScope) };
+    return { ...empty(), ...subIssueDefaults(meta, parent, defaultScope), parentNodeId: parent.nodeId };
+  };
+  const templates = useIssueTemplates(open);
 
   useEffect(() => {
-    const onOpen = () => {
-      setForm({ ...empty(), fields: { ...defaults.current } });
+    const onOpen = (e: Event) => {
+      setForm(startForm.current((e as CustomEvent<{ parentNodeId?: string } | null>).detail?.parentNodeId));
       setError(null);
       setOpen(true);
     };
@@ -68,65 +83,67 @@ export function CreateIssue() {
     return () => window.removeEventListener(CREATE_ISSUE_EVENT, onOpen);
   }, []);
 
-  const mapped = useMemo(() => {
-    const rows: { key: string; label: string; options: { id: string; name: string }[] }[] = [];
-    if (meta.mapping.status) rows.push({ key: "status", label: "Status", options: meta.fields.status });
-    if (meta.mapping.priority) rows.push({ key: "priority", label: "Priority", options: meta.fields.priority });
-    if (meta.mapping.sprint) rows.push({ key: "release", label: "Release", options: releaseChoices(meta.releases, meta.today).map((r) => ({ id: r.id, name: r.id === meta.currentReleaseId ? `${r.title} (current)` : r.title })) });
-    for (const d of meta.dimensions) if (!d.missing) rows.push({ key: d.key, label: d.name, options: d.options });
-    return rows;
-  }, [meta]);
+  const mapped = useMappedFields();
+  const parent = form.parentNodeId ? byNodeId.get(form.parentNodeId) : undefined;
+
+  /** Fill the form from a template. Text the user wrote stays: the template goes under it. */
+  function applyTemplate(name: string) {
+    const t = templates.find((x) => x.name === name);
+    const last = templates.find((x) => x.name === form.template);
+    const untouched = (text: string, from: string | undefined) => !text.trim() || text === from;
+    if (!t) {
+      setForm({ ...form, template: "" });
+      return;
+    }
+    setForm({
+      ...form,
+      template: name,
+      title: untouched(form.title, last?.title) ? t.title : form.title,
+      body: untouched(form.body, last?.body) ? t.body : `${form.body.trimEnd()}\n\n${t.body}`,
+      typeId: t.typeId && meta.issueTypes.some((x) => x.id === t.typeId) ? t.typeId : form.typeId,
+      labelIds: new Set([...form.labelIds, ...t.labelIds.filter((id) => meta.labels.some((l) => l.id === id))]),
+    });
+  }
 
   async function submit() {
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch("/api/issues", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title: form.title.trim(),
-          body: form.body,
-          typeId: form.typeId || null,
-          milestoneId: form.milestoneId || null,
-          labelIds: [...form.labelIds],
-          assigneeLogins: [...form.assigneeLogins],
-          fields: Object.entries(form.fields)
-            .filter(([, v]) => v)
-            .map(([field, next]) => ({ field, next })),
-        }),
+      const out = await createIssueRequest({
+        title: form.title.trim(),
+        body: form.body,
+        typeId: form.typeId || null,
+        milestoneId: form.milestoneId || null,
+        labelIds: [...form.labelIds],
+        assigneeLogins: [...form.assigneeLogins],
+        fields: fieldList(form.fields),
+        parentNodeId: form.parentNodeId,
+        idempotencyKey: form.key,
       });
-      const out = (await res.json().catch(() => null)) as { entry?: { status?: string; error?: string | null; result?: { number?: number } | null }; error?: string } | null;
-      if (!res.ok) {
-        const made = out?.entry?.result?.number;
-        // GitHub made the issue and a later step failed (adding it to the
-        // project, a field): the issue exists, so the form closes. Left open, the
-        // only thing to do was Create again, which made a second issue.
-        if (made) {
-          setOpen(false);
-          await refresh();
-          toast({ message: createdWithProblem(made, out?.entry?.error), open: opens(made) });
-          return;
-        }
-        throw new Error(out?.error ?? out?.entry?.error ?? requestProblem(res.status));
+      if (out.kind === "failed") {
+        // Tried again as a new issue only when this one is known not to be coming.
+        if (out.settled) setForm((f) => ({ ...f, key: crypto.randomUUID() }));
+        setError(out.error);
+        return;
       }
       setOpen(false);
       if (form.labelIds.size || form.assigneeLogins.size) refreshFrequentSoon();
+      if (form.parentNodeId && out.kind !== "queued") announceChildrenChanged(form.parentNodeId);
       // The create job re-read the issue into the cache: the list shows it once.
       await refresh();
-      const number = out?.entry?.result?.number;
+      if (out.kind === "partial") {
+        // GitHub made the issue and a later step failed (adding it to the
+        // project, a field): the issue exists, so the form closes. Left open, the
+        // only thing to do was Create again, which made a second issue.
+        toast({ message: createdWithProblem(out.number, out.error), open: opens(out.number) });
+        return;
+      }
+      const number = out.kind === "created" ? out.number : null;
       toast({
-        message:
-          res.status === 201
-            ? number
-              ? `Created #${number}.`
-              : "Created."
-            : "Queued: GitHub has not confirmed it yet, so it shows as pending.",
+        message: out.kind === "queued" ? "Queued: GitHub has not confirmed it yet, so it shows as pending." : number ? `Created #${number}.` : "Created.",
         // Clicking the toast opens the new issue in the side panel.
-        open: res.status === 201 && number ? opens(number) : undefined,
+        open: number ? opens(number) : undefined,
       });
-    } catch (e) {
-      setError(problemText(e));
     } finally {
       setSaving(false);
     }
@@ -144,7 +161,26 @@ export function CreateIssue() {
             if (!writesOff && form.title.trim() && !saving) void submit();
           }}
         >
-          <p className="text-dmd font-semibold">New Issue</p>
+          <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="text-dmd font-semibold">{parent ? "New Sub-issue" : "New Issue"}</p>
+            {parent ? (
+              <span data-create-parent className="ml-auto inline-flex h-6 min-w-0 max-w-[70%] items-center gap-1 rounded-md border border-line bg-surface px-1.5 text-dxs font-medium">
+                <Icon name="epic" size={12} className="shrink-0 text-violet" />
+                <span className="truncate" title={parent.title}>
+                  Under #{parent.number} {parent.title}
+                </span>
+                <button type="button" aria-label="Remove parent" title="Create it without a parent" onClick={() => setForm({ ...form, parentNodeId: null })} className="shrink-0 text-faint hover:text-fg">
+                  <Icon name="x" size={11} />
+                </button>
+              </span>
+            ) : (
+              <span className="ml-auto">
+                <IssuePicker label="Add Parent" exclude={NONE} onPick={(parentNodeId) => setForm((f) => ({ ...f, parentNodeId }))}>
+                  <Icon name="epic" size={12} /> Add Parent
+                </IssuePicker>
+              </span>
+            )}
+          </div>
           {writesOff && (
             <p role="note" className="text-dsm text-muted">
               {meta.editOffReason ?? EDITING_OFF}: creating an issue is off. You can fill the form; Create stays disabled.
@@ -154,6 +190,19 @@ export function CreateIssue() {
             <p role="alert" className="text-dsm font-medium text-critical">
               {error}
             </p>
+          )}
+          {templates.length > 0 && (
+            <label className="block text-dsm font-medium">
+              Template
+              <select aria-label="Template" className="mt-1 h-8 w-full rounded-md border border-line bg-surface px-2 text-dsm" value={form.template} onChange={(e) => applyTemplate(e.target.value)}>
+                <option value="">No template</option>
+                {templates.map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.about ? `${t.name} — ${t.about}` : t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           <label className="block text-dsm font-medium">
             Title
@@ -251,7 +300,37 @@ export function CreateIssue() {
   );
 }
 
-function Select({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void }) {
+const NONE: ReadonlySet<string> = new Set();
+
+/** The repository's templates, read when the form opens; none while GitHub has not answered, or has none. */
+function useIssueTemplates(open: boolean): IssueTemplate[] {
+  const [templates, setTemplates] = useState<IssueTemplate[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    const ctrl = new AbortController();
+    fetch("/api/issue-templates", { cache: "no-store", signal: ctrl.signal })
+      .then(async (res) => (res.ok ? ((await res.json()) as { templates: IssueTemplate[] }).templates : []))
+      .then(setTemplates)
+      .catch(() => {});
+    return () => ctrl.abort();
+  }, [open]);
+  return templates;
+}
+
+/** The mapped fields a create form offers, each with the options a new issue may take. */
+export function useMappedFields(): { key: string; label: string; options: { id: string; name: string }[] }[] {
+  const { meta } = useAppData().data;
+  return useMemo(() => {
+    const rows: { key: string; label: string; options: { id: string; name: string }[] }[] = [];
+    if (meta.mapping.status) rows.push({ key: "status", label: "Status", options: meta.fields.status });
+    if (meta.mapping.priority) rows.push({ key: "priority", label: "Priority", options: meta.fields.priority });
+    if (meta.mapping.sprint) rows.push({ key: "release", label: "Release", options: releaseChoices(meta.releases, meta.today).map((r) => ({ id: r.id, name: r.id === meta.currentReleaseId ? `${r.title} (current)` : r.title })) });
+    for (const d of meta.dimensions) if (!d.missing) rows.push({ key: d.key, label: d.name, options: d.options });
+    return rows;
+  }, [meta]);
+}
+
+export function Select({ label, value, options, onChange }: { label: string; value: string; options: { id: string; name: string }[]; onChange: (id: string) => void }) {
   return (
     <label className="block text-dsm font-medium">
       {label}
