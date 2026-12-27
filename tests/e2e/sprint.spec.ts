@@ -179,3 +179,71 @@ test("the summary collapses to one line and the choice is remembered", async ({ 
   await expect(page.locator("[data-sprint-header]")).toBeVisible();
   await context.close();
 });
+
+test("the time bar replays the sprint: an earlier day's numbers, what happened on it, and back to now", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const at = (day: string) => `${day}T12:00:00Z`;
+  let days: string[] = [];
+  let addedId = "";
+  await bend(page, (json) => {
+    const mine = shape(json);
+    const meta = json.meta as unknown as { today: string; releases: { id: string; startDate: string; endDate: string }[] };
+    const sprint = meta.releases.find((r) => r.id === CURRENT)!;
+    const day = (n: number) => new Date(Date.parse(`${sprint.startDate}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+    days = [day(0), day(1), day(2), day(3)];
+    // One closed on day 2, one on day 3, the not planned one before the start; one open issue was added on day 2.
+    mine[2]!.cl = at(day(1));
+    mine[3]!.cl = at(day(2));
+    mine[4]!.cl = "2026-01-01T00:00:00Z";
+    addedId = mine[0]!.id;
+  });
+  await page.unroute("**/api/releases/*/scope-added*");
+  await page.route("**/api/releases/*/scope-added*", (route) => route.fulfill({ json: { since: days[0], nodeIds: [addedId], added: [{ nodeId: addedId, at: at(days[1]!) }], done: [] } }));
+  await page.goto(`/releases/${CURRENT}`);
+  const header = page.locator("[data-sprint-header]");
+  const slider = header.getByRole("slider", { name: "Replay the sprint by day" });
+  await expect(slider).toHaveAttribute("aria-valuetext", "Now");
+  await expect(header.locator("[data-sprint-done]")).toContainText("2 / 4");
+
+  // The first day: nothing closed yet, and the added issue is not in it.
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await expect(header.locator("[data-sprint-done]")).toContainText("0 / 3");
+  await expect(header.locator("[data-sprint-added]")).toHaveText("0");
+  await expect(header.locator("[data-sprint-as-of]")).toContainText("done by");
+  await expect(header.locator("[data-sprint-replay-day]")).toContainText("Nothing finished or added");
+  await expect(header.locator("[data-sprint-statuses]")).toHaveCount(0);
+
+  // The second: one finished, one added.
+  await page.keyboard.press("ArrowRight");
+  await expect(header.locator("[data-sprint-done]")).toContainText("1 / 4");
+  await expect(header.locator("[data-sprint-added]")).toHaveText("1");
+  await expect(header.locator("[data-sprint-replay-day]")).toContainText("Finished 1");
+  await expect(header.locator("[data-sprint-replay-day]")).toContainText("Added 1");
+  await page.keyboard.press("ArrowRight");
+  await expect(header.locator("[data-sprint-done]")).toContainText("2 / 4");
+
+  // Days still ahead are now, and so is the button.
+  await page.keyboard.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "Now");
+  // The slider takes only the keys it uses: the page's own still work from it.
+  await page.keyboard.press("/");
+  await expect(page.locator("input[type=range]")).not.toBeFocused();
+  await slider.focus();
+  await page.keyboard.press("Home");
+  await header.locator("[data-sprint-replay-back]").click();
+  await expect(header.locator("[data-sprint-as-of]")).toHaveCount(0);
+  await expect(header.locator("[data-sprint-done]")).toContainText("2 / 4");
+  await context.close();
+});
+
+test("with no change history to read there is nothing to replay", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await bend(page, (json) => void shape(json));
+  await page.unroute("**/api/releases/*/scope-added*");
+  await page.route("**/api/releases/*/scope-added*", (route) => route.fulfill({ status: 500, json: { error: "x" } }));
+  await page.goto(`/releases/${CURRENT}`);
+  await expect(page.locator("[data-sprint-added]")).toHaveText("0");
+  await expect(page.locator("[data-sprint-replay]")).toHaveCount(0);
+  await context.close();
+});

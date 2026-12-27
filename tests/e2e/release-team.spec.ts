@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { as, resetSharedSettings } from "./helpers";
+import { as, done, editRoute, resetSharedSettings } from "./helpers";
 
 // Shared server settings start and end at their defaults (issue #6).
 test.beforeEach(({ request }) => resetSharedSettings(request));
@@ -168,6 +168,62 @@ test("the default Team scopes the Release overview and list; changing it and tur
     await expectNumbers(page, { rows: 6, done: "3 / 6", remaining: "3", risk: "3", notes: 3 });
   } finally {
     await page.request.patch("/api/me/prefs", { data: { defaultTeam: null } });
+    await context.close();
+  }
+});
+
+test("the default Team scopes Release Planning: the load, the leftovers and what Move all moves", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    let core = { id: "", name: "" };
+    await page.route("**/api/data", async (route) => {
+      const headers = { ...route.request().headers() };
+      delete headers["if-none-match"];
+      const res = await route.fetch({ headers });
+      const json = (await res.json()) as WireData & { meta: { writeMode: boolean; closeBlocked: null; nextReleaseId: string } };
+      const dim = json.meta.dimensions[0]!;
+      core = dim.options[0]!;
+      const other = dim.options[1]!;
+      Object.assign(json.meta, { writeMode: true, closeBlocked: null, nextReleaseId: CURRENT });
+      json.issues = json.issues.slice(0, 1).flatMap((proto) => {
+        const make = (n: number, rl: string, team: { id: string } | null, login: string): WireIssue => ({ id: `I_plan${n}`, n, t: `Planning issue ${n}`, o: 1, au: "alice", c: "2026-09-01T00:00:00Z", u: proto.u, rl, as: [login], ...(team ? { dm: { [dim.id]: team.id } } : {}) });
+        return [make(901, CURRENT, core, "alice"), make(902, CURRENT, other, "bob"), make(911, "e0000022", core, "alice"), make(912, "e0000022", core, "carol"), make(913, "e0000022", other, "bob"), make(914, "e0000022", null, "dave")];
+      });
+      await route.fulfill({ response: res, json, headers: { ...res.headers(), etag: "" } });
+    });
+    const sent = await editRoute(page, done);
+    await page.goto("/releases/plan");
+    const next = page.locator('section[aria-label^="Next: "]');
+    const rows = page.locator("[data-carry-row]");
+    await expect(rows).toHaveCount(4);
+    await expect(next.locator("[data-plan-counts]")).toContainText("2 open");
+    await expect(next).toContainText("bob");
+
+    await page.request.patch("/api/me/prefs", { data: { defaultTeam: core.id } });
+    await page.goto("/releases/plan");
+    const chip = page.locator("[data-team-scope-chip]");
+    await expect(chip).toContainText("Core");
+    await expect(rows).toHaveCount(2);
+    await expect(page.locator("[data-carry-count]")).toContainText("Core · 2 / 4 (filtered)");
+    await expect(next.locator("[data-plan-counts]")).toContainText("1 open");
+    // Only the team's people, and no one-bar "By Team".
+    await expect(next).toContainText("carol");
+    await expect(next).not.toContainText("bob");
+    await expect(next.getByRole("list")).toHaveCount(1);
+
+    // The chip shows every team again, and puts the filter back.
+    await chip.click();
+    await expect(rows).toHaveCount(4);
+    await chip.click();
+    await expect(rows).toHaveCount(2);
+
+    // Move all moves the team's two, not the other teams' issues.
+    await page.getByRole("button", { name: /^Move all 2 to Release/ }).click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent.every((s) => s.field === "release" && s.next === CURRENT)).toBe(true);
+    await expect(page.locator("[data-toast]")).toContainText("Moved 2 issues");
+    expect(sent).toHaveLength(2);
+  } finally {
     await context.close();
   }
 });

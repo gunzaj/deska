@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { decodeState, runExplorer } from "@/lib/client/explorer";
 import {
+  finishedLine,
   ATTENTION_ROWS,
   firstName,
   greetingLine,
@@ -366,5 +367,30 @@ describe("What needs me (H2)", () => {
     expect(rows[1]!.progress).toEqual({ kind: "counted", total: 4, done: 2, pct: 50 });
     const few = model({ ...data, issues: data.issues.filter((i) => i.number <= 1003) }).epics!;
     expect(few.map((r) => [r.issue.number, r.progress.kind])).toEqual([[100, "counted"], [1001, "counted"], [1002, "counted"], [1003, "unloaded"]]);
+  });
+});
+
+describe("a finished day", () => {
+  it("says how many tasks were finished, instead of that nothing is due", async () => {
+    const data = await client();
+    const m = model(data, { tasks: [], finishedToday: 3 });
+    expect(part(m, "finished")).toEqual({ id: "finished", text: "3 tasks finished today", href: "/tasks/completed" });
+    expect(m.summary[0]!.id).toBe("finished");
+    expect(line(m)).not.toContain(SUMMARY_NOTHING);
+    expect(part(model(data, { tasks: [], finishedToday: 1 }), "finished")!.text).toBe("1 task finished today");
+  });
+
+  it("is not finished while something is due or overdue, or when nothing was done", async () => {
+    const data = await client();
+    expect(part(model(data, { tasks: [task({ dueDate: TODAY })], finishedToday: 3 }), "finished")).toBeUndefined();
+    expect(part(model(data, { tasks: [task({ dueDate: "2026-10-01" })], finishedToday: 3 }), "finished")).toBeUndefined();
+    expect(part(model(data, { tasks: [], finishedToday: 0 }), "finished")).toBeUndefined();
+    expect(part(model(data, { tasks: [], finishedToday: null }), "finished")).toBeUndefined();
+  });
+
+  it("names the first two and counts the rest", () => {
+    expect(finishedLine(["A"])).toBe("A");
+    expect(finishedLine(["A", "B"])).toBe("A and B");
+    expect(finishedLine(["A", "B", "C", "D", "E"])).toBe("A, B and 3 more");
   });
 });

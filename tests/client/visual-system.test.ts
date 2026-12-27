@@ -86,8 +86,10 @@ describe("colour has jobs", () => {
       "components/github/import-progress.tsx", // a finished import step, the import bar
       "components/issue/sub-issues.tsx", // closed sub-issues, as a share of the bar
       "components/pages/home-panels.tsx", // the sprint's done share, "Sprint complete"
+      "components/pages/home.tsx", // "N tasks finished today"
       "components/pages/sprint-header.tsx", // the same on the sprint page
       "components/tasks/bits.tsx", // the completed check
+      "components/triage/walk-summary.tsx", // the handled share of a finished triage walk
       "components/tasks/list-options.tsx", // only the completed portion of daily and scoped project work
     ]);
     const users = COMPONENTS.filter(({ text }) => /\b(text|bg|border|ring|fill|stroke)-ok\b|\b(text|bg)-ok-(text|soft)\b|var\(--ok/.test(text)).map((s) => s.file);

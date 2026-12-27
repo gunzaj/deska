@@ -71,7 +71,7 @@ describe("field change history (F0)", () => {
   });
 });
 
-import { listFieldChanges } from "@/lib/server/changes";
+import { listFieldChanges, scopeHistory } from "@/lib/server/changes";
 
 describe("reading field changes (F0/F2)", () => {
   beforeEach(truncate);
@@ -88,5 +88,23 @@ describe("reading field changes (F0/F2)", () => {
     expect(added.map((c) => c.issueNodeId)).toEqual([target.issueNodeId]);
     expect(await listFieldChanges({ since: new Date(Date.now() + 60_000), fields: ["release"], newValue: other })).toEqual([]);
     expect(await listFieldChanges({ since, fields: ["release"], newValue: target.releaseIter! })).toEqual([]);
+  });
+
+  it("the replay's history: when each issue was added, and when it first got a done Status, not a move between two of them (§4.5)", async () => {
+    const store = new PostgresStore();
+    const base = fixtureSnapshot();
+    const target = base.projectItems[0]!;
+    const releases = base.fields.find((f) => f.name === "Release")?.iterations ?? [];
+    const other = releases.find((r) => r.id !== target.releaseIter)!.id;
+    const put = (statusOpt: string) => importFull({ ...base, projectItems: base.projectItems.map((p) => (p === target ? { ...p, releaseIter: other, statusOpt } : p)) }, store);
+    await importFull({ ...base, projectItems: base.projectItems.map((p) => (p === target ? { ...p, statusOpt: "s_open" } : p)) }, store);
+    const since = new Date(Date.now() - 60_000);
+    await put("s_done");
+    const first = await scopeHistory(other, since, ["s_done", "s_shipped"]);
+    expect(first.added.map((c) => c.nodeId)).toEqual([target.issueNodeId]);
+    expect(first.done.map((c) => c.nodeId)).toEqual([target.issueNodeId]);
+    await put("s_shipped");
+    expect((await scopeHistory(other, since, ["s_done", "s_shipped"])).done).toEqual(first.done);
+    expect((await scopeHistory(other, since, [])).done).toEqual([]);
   });
 });
