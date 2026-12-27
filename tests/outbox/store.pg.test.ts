@@ -114,6 +114,36 @@ describe("the outbox (W0: one process, no lease)", async () => {
     expect((await readSnapshot()).projectItems.find((p) => p.issueNodeId === "I_bug")?.priorityOpt).toBe(LOW);
   });
 
+  it("a title and a description are written when GitHub still holds what the reader saw (§4.8)", async () => {
+    const client = fakeClient({ title: "Bug: crash on start", body: "Old\n\ntext" });
+    expect((await edit({ field: "title", base: "Bug: crash on start", next: "  Crash\non start " }, client)).status).toBe(200);
+    // The base comes from GitHub's own text, with its CRLF line endings.
+    expect((await edit({ field: "body", base: "Old\r\n\r\ntext\r\n", next: "New\r\ntext\n" }, client)).status).toBe(200);
+    expect(client.applied).toEqual(['title="Crash on start"', 'body="New\\ntext"']);
+  });
+
+  it("a description someone else changed is a conflict with their text, and nothing is written", async () => {
+    const client = fakeClient({ body: "Their text" });
+    const r = await edit({ field: "body", base: "Old text", next: "My text" }, client);
+    expect(r.status).toBe(409);
+    expect(r.body.entry).toMatchObject({ status: "conflict", remote: "Their text", next: "My text" });
+    expect(client.applied).toEqual([]);
+  });
+
+  it("refuses an empty title, a too long text, and a description without the text it is compared with", async () => {
+    const client = fakeClient({});
+    for (const body of [
+      { field: "title" as const, next: "  \n " },
+      { field: "title" as const, next: "x".repeat(257) },
+      { field: "title" as const, next: null },
+      { field: "body" as const, next: "New" },
+      { field: "body" as const, base: "", next: "x".repeat(65_537) },
+    ]) {
+      expect((await edit(body, client)).status, JSON.stringify(body).slice(0, 60)).toBe(400);
+    }
+    expect(await count("outbox")).toBe(0);
+  });
+
   it("label deltas skip the stale check and are sent by name", async () => {
     const client = fakeClient({ labels: ["something else"] });
     const r = await edit({ field: "labels", next: { added: ["LA_2"], removed: [] } }, client);

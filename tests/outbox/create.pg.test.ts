@@ -50,7 +50,7 @@ describe("creating an issue (W3)", async () => {
 
   const TOKEN = ["github", "pat", "CREATE", "FAKE", "0".repeat(24)].join("_");
 
-  const fake = (opts: { failAdd?: boolean; refuseAdd?: boolean } = {}) => {
+  const fake = (opts: { failAdd?: boolean; refuseAdd?: boolean; failParent?: boolean; parentOnGitHub?: string } = {}) => {
     const calls: string[] = [];
     return {
       calls,
@@ -65,9 +65,10 @@ describe("creating an issue (W3)", async () => {
       },
       async applyField(_n: string, field: string | null, next: unknown) {
         calls.push(`field:${field}=${JSON.stringify(next)}`);
+        if (field === "parent" && opts.failParent) throw Object.assign(new Error("502"), { status: 502 });
       },
-      async readField() {
-        return null;
+      async readField(_n: string, field: string | null): Promise<unknown> {
+        return field === "parent" ? (opts.parentOnGitHub ?? null) : null;
       },
       async closeIssue() {},
       async reopenIssue() {},
@@ -174,6 +175,43 @@ describe("creating an issue (W3)", async () => {
     expect(processed.map((p) => p.status)).toEqual(["done"]);
     expect(second.calls).toEqual(["add-project", 'field:priority="b0000003"']);
     expect((await getEdit(first.body.entry!.id))?.status).toBe("done");
+  });
+
+  it("creates a sub-issue: the parent is linked right after the create, and re-read (§4.8)", async () => {
+    const refreshed: string[] = [];
+    const client = fake();
+    const r = await submitCreate({
+      viewer: "alice",
+      token: TOKEN,
+      store: await getStore(),
+      body: { title: "Child", parentNodeId: "I_epic", typeId: "IT_acme_feature" },
+      deps: (done) => ({ client, doneStatusOptionId: done, recordStep: (id, step, result) => saveStep(id, step, result), refresh: async (id) => void refreshed.push(id) }),
+    });
+    expect(r.status).toBe(201);
+    expect(client.calls).toEqual(["create", 'field:parent="I_epic"', "add-project", 'field:type="IT_acme_feature"']);
+    expect(refreshed).toEqual(["I_created", "I_epic"]);
+    expect((await submit({ title: "Child", parentNodeId: "I_unknown" }, client)).status).toBe(400);
+  });
+
+  it("a lost answer to the parent link is looked up, not sent twice, and the issue is not made again", async () => {
+    const failing = fake({ failParent: true });
+    const first = await submit({ title: "Child", parentNodeId: "I_epic" }, failing);
+    expect(first.body.entry).toMatchObject({ status: "pending", step: "create-issue" });
+    const second = fake({ parentOnGitHub: "I_epic" });
+    await getDb().execute(sql`UPDATE outbox SET next_attempt_at = now() - interval '1 second'`);
+    await drainOutbox(async () => ({ client: second, doneStatusOptionId: "", recordStep: (id, step, result) => saveStep(id, step, result) }));
+    expect(second.calls).toEqual(["add-project"]);
+    expect((await getEdit(first.body.entry!.id))?.status).toBe("done");
+  });
+
+  it("the same ticket sent twice is one issue", async () => {
+    const client = fake();
+    const body = { title: "Once", idempotencyKey: "ticket-12345678" };
+    const first = await submit(body, client);
+    const second = await submit(body, client);
+    expect(second.status).toBe(201);
+    expect(second.body.entry!.id).toBe(first.body.entry!.id);
+    expect(client.calls.filter((c) => c === "create")).toHaveLength(1);
   });
 
   it("re-reads the issue it made, not an empty node ID, and audits it by that ID", async () => {

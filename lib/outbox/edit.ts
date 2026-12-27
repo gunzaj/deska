@@ -2,12 +2,13 @@
 // the durable outbox, and the fast path, for POST /api/issues/[number]/edit.
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { ISSUE_BODY_MAX, ISSUE_TITLE_MAX, issueBody, issueTitle } from "@/lib/issue-text";
 import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
 import type { ReadModel } from "@/lib/sync/read-model";
 import { doneStatusOption, depsFor } from "./runtime";
 import { enqueueEdit, processEdit, type OutboxRow, type ProcessDeps } from "./store";
 
-export const EDIT_FIELDS = ["status", "priority", "release", "type", "milestone", "labels", "assignees", "state", "parent", "subIssues", "blockedBy", "blocking", "relatesTo"] as const;
+export const EDIT_FIELDS = ["title", "body", "status", "priority", "release", "type", "milestone", "labels", "assignees", "state", "parent", "subIssues", "blockedBy", "blocking", "relatesTo"] as const;
 /** Relationship lists, sent as { added, removed } deltas of issue node IDs. */
 export const RELATION_DELTAS = ["subIssues", "blockedBy", "blocking", "relatesTo"] as const;
 const isRelationDelta = (f: string): f is (typeof RELATION_DELTAS)[number] => (RELATION_DELTAS as readonly string[]).includes(f);
@@ -20,16 +21,20 @@ export const dimKeySchema = z.custom<`dim:${string}`>((v) => typeof v === "strin
 const id = z.string().min(1).max(200);
 const delta = z.object({ added: z.array(id).max(50), removed: z.array(id).max(50) }).strict();
 
+const baseMax = (field: string) => (field === "body" ? ISSUE_BODY_MAX : field === "title" ? ISSUE_TITLE_MAX : 200);
+
 export const editSchema = z
   .object({
     field: z.union([z.enum(EDIT_FIELDS), dimKeySchema]),
-    /** The value the client saw; GitHub must still hold it (not for deltas). */
-    base: z.union([z.string().max(200), z.null()]).optional(),
+    /** The value the client saw; GitHub must still hold it (not for deltas). A description's base is its whole text. */
+    base: z.union([z.string().max(ISSUE_BODY_MAX), z.null()]).optional(),
     next: z.unknown(),
     /** Per user action; a retried request with the same key is the same edit. */
     idempotencyKey: z.string().min(8).max(100).optional(),
   })
-  .strict();
+  .strict()
+  // Only text fields have a long base; every other one is an ID, a number or a state.
+  .refine((b) => (b.base?.length ?? 0) <= baseMax(b.field), { path: ["base"], message: "too long" });
 export type EditBody = z.infer<typeof editSchema>;
 
 
@@ -43,6 +48,8 @@ function cachedValue(store: ReadModel, nodeId: string, field: EditField): unknow
   const item = store.itemForIssue(nodeId);
   if (isDimKey(field)) return item?.dims?.[dimFieldId(field)] ?? null;
   switch (field) {
+    case "title":
+      return issue?.title ?? null;
     case "status":
       return item?.statusOpt ?? null;
     case "priority":
@@ -96,7 +103,19 @@ export async function submitEdit(args: {
   const doneStatus = await doneStatusOption(store);
   const done = doneStatus.ok ? doneStatus.id : "";
 
-  if (field === "state") {
+  if (field === "title") {
+    if (typeof next !== "string" || !issueTitle(next)) return bad("a title is required");
+    next = issueTitle(next);
+    if ((next as string).length > ISSUE_TITLE_MAX) return bad(`a title has at most ${ISSUE_TITLE_MAX} characters`);
+  } else if (field === "body") {
+    if (typeof next !== "string") return bad("a description is text");
+    // The read model carries no bodies, so the client must say what it saw:
+    // without it there is nothing to compare, and someone else's text could go.
+    if (typeof body.base !== "string") return bad("the description to compare with is missing");
+    if (next.length > ISSUE_BODY_MAX) return bad(`a description has at most ${ISSUE_BODY_MAX} characters`);
+    next = issueBody(next);
+    base = issueBody(body.base);
+  } else if (field === "state") {
     if (next !== "open" && next !== "closed") return bad("state must be open or closed");
     op = next === "closed" ? "close" : "reopen";
     if (op === "close") {

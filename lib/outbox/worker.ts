@@ -189,8 +189,8 @@ export async function attemptEntry(
 }
 
 /**
- * The create job's steps (W3): create the issue, add it to the pinned project,
- * set the mapped fields and the Type. Each finished step is recorded, so a failure
+ * The create job's steps (W3): create the issue, link it under its parent (when
+ * the form named one), add it to the pinned project, set the mapped fields and the Type. Each finished step is recorded, so a failure
  * part-way resumes at the next one and never creates a second issue.
  */
 async function applyCreate(entry: OutboxEntry, client: WriteClient, onStep?: (step: string, result?: unknown) => Promise<void>): Promise<Attempt> {
@@ -200,7 +200,7 @@ async function applyCreate(entry: OutboxEntry, client: WriteClient, onStep?: (st
   const confirmed = entry.result as { nodeId?: string } | null;
   try {
     let nodeId = confirmed?.nodeId ?? null;
-    let position = at;
+    let done = at;
     if (!nodeId) {
       if (!client.createIssue) throw new NonRetryableError("this build cannot create issues");
       // An earlier try sent the create but never got an answer back: GitHub may
@@ -209,20 +209,25 @@ async function applyCreate(entry: OutboxEntry, client: WriteClient, onStep?: (st
       if (!created) created = await client.createIssue(payload);
       nodeId = created.nodeId;
       await onStep?.("create-issue", created);
-      position = 0;
+      done = 0;
     }
-    if (position < 1) {
-      if (!client.addProjectItem) throw new NonRetryableError("this build cannot add issues to the project");
-      await client.addProjectItem(nodeId);
-      await onStep?.("add-to-project");
-    }
-    if (position < 2) {
-      for (const f of payload.fields) await client.applyField(nodeId, f.field, f.next);
-      await onStep?.("set-fields");
-    }
-    if (position < 3) {
-      if (payload.typeId) await client.applyField(nodeId, "type", payload.typeId);
-      await onStep?.("set-type");
+    for (const step of steps.slice(Math.max(done, 0) + 1)) {
+      if (step === "set-parent") {
+        const parent = payload.parentNodeId;
+        if (!parent) continue;
+        // A try whose answer was lost may have linked it: GitHub refuses the
+        // same sub-issue twice, so look before sending the link again.
+        const linked = entry.attempts > 0 && (await client.readField(nodeId, "parent")) === parent;
+        if (!linked) await client.applyField(nodeId, "parent", parent);
+      } else if (step === "add-to-project") {
+        if (!client.addProjectItem) throw new NonRetryableError("this build cannot add issues to the project");
+        await client.addProjectItem(nodeId);
+      } else if (step === "set-fields") {
+        for (const f of payload.fields) await client.applyField(nodeId, f.field, f.next);
+      } else if (step === "set-type" && payload.typeId) {
+        await client.applyField(nodeId, "type", payload.typeId);
+      }
+      await onStep?.(step);
     }
     return { status: "done", error: null, tried: true };
   } catch (e) {

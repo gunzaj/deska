@@ -5,6 +5,7 @@ import { gqlClient, restClient, type GqlClient } from "./client";
 import { githubTarget, pinnedProjectId, type GithubTarget } from "../config";
 import { NonRetryableError, type PostedComment, type WriteClient } from "../outbox/worker";
 import { assertAllowedMutation, assertAllowedRest, WriteRefused } from "./allowlist";
+import { issueBody } from "../issue-text";
 import { dimFieldId, isDimKey, type FieldRef, type ProjectFieldMap } from "../sync/field-map";
 import type { CreateIssuePayload } from "../outbox/create";
 import type { WriteGate } from "../writes/gate";
@@ -235,6 +236,10 @@ export class GitHubWriteClient implements WriteClient {
       const res = await this.gql<{ node: { issueType?: { id: string } | null } | null }>(`query($id:ID!) { node(id:$id) { ... on Issue { issueType { id } } } }`, { id: issueNodeId });
       return res.node?.issueType?.id ?? null;
     }
+    if (field === "title" || field === "body") {
+      const res = await this.rest.issues.get({ owner: this.owner, repo: this.repo, issue_number: await this.issueNumber(issueNodeId) });
+      return field === "title" ? res.data.title : issueBody(res.data.body);
+    }
     if (field === "milestone") {
       const res = await this.rest.issues.get({ owner: this.owner, repo: this.repo, issue_number: await this.issueNumber(issueNodeId) });
       // The cache keys milestones by number (as a string).
@@ -364,6 +369,16 @@ export class GitHubWriteClient implements WriteClient {
       );
       return;
     }
+    if (field === "title" || field === "body") {
+      if (typeof next !== "string") throw new NonRetryableError(`the ${field === "title" ? "title" : "description"} is not text; nothing was written`);
+      await this.restWrite("issues.update", {
+        owner: this.owner,
+        repo: this.repo,
+        issue_number: await this.issueNumber(issueNodeId),
+        ...(field === "title" ? { title: next } : { body: next }),
+      });
+      return;
+    }
     if (field === "milestone") {
       await this.restWrite("issues.update", {
         owner: this.owner,
@@ -483,7 +498,7 @@ export class GitHubWriteClient implements WriteClient {
       (i) =>
         !i.pull_request &&
         i.title === payload.title &&
-        (i.body ?? "") === payload.body &&
+        issueBody(i.body) === issueBody(payload.body) &&
         new Date(i.created_at).getTime() >= from.getTime(),
     );
     return hit ? { nodeId: hit.node_id, number: hit.number } : null;
