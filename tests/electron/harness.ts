@@ -230,7 +230,7 @@ export type Launched = { app: ElectronApplication; win: Page; origin: string; lo
 export async function launch(
   userData: string,
   github: MockGitHub,
-  opts: { seed?: string; envTarget?: boolean; ghDir?: string; beforeWindow?: (app: ElectronApplication) => Promise<void>; env?: Record<string, string> } = {},
+  opts: { seed?: string; envTarget?: boolean; ghDir?: string; beforeWindow?: (app: ElectronApplication) => Promise<void>; env?: Record<string, string>; exe?: string } = {},
 ): Promise<Launched> {
   const env: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined && !k.startsWith("DESKA_") && !k.startsWith("GITHUB_")) env[k] = v;
@@ -245,7 +245,7 @@ export async function launch(
     ...(opts.envTarget === false ? {} : { GITHUB_REPO: "acme/widgets", GITHUB_ORG: "acme", GITHUB_PROJECT_NUMBER: "7" }),
     ...opts.env,
   });
-  const exe = packagedApp();
+  const exe = opts.exe ?? packagedApp();
   const args = ["--use-mock-keychain"];
   const app = await electron.launch(exe ? { executablePath: exe, args, env } : { args: [root, ...args], env });
   let out = "";

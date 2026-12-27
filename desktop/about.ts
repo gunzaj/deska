@@ -1,6 +1,6 @@
 // The About panel and the build stamp (SPEC D14). Pure helpers: main.ts hands the options to macOS.
 
-/** Where the downloads live. Check for Updates (desktop/update.ts) reads the latest one and links here; nothing is installed (§1.3). */
+/** Where the downloads live. Check for Updates (desktop/update.ts) reads the latest one, installs it when asked to, and links here. */
 export const RELEASES_URL = "https://github.com/gunzaj/deska/releases";
 
 /** What `scripts/desktop.mjs` stamps into the build (build-info.json). */

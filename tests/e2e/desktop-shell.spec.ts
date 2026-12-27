@@ -237,7 +237,7 @@ test("Settings › Desktop: Check for Updates keeps its answer on the page, and 
   await page.goto("/settings/desktop");
   const updates = page.locator('[data-setting="desktop-updates"]');
   const status = updates.locator("[data-update-status]");
-  await expect(status).toHaveText("Deska tells you when a new version is out. Nothing is downloaded or installed for you.");
+  await expect(status).toHaveText("Deska tells you when a new version is out, and installs it only when you choose Update Now.");
 
   // Opening the page checked nothing, and the automatic check is off.
   const auto = page.locator('[data-setting="desktop-auto-update"]').getByRole("checkbox");

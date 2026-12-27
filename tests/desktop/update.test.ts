@@ -1,9 +1,9 @@
-// DESIGN-PASS-2 §11, Stage A: a notify-only update check, and the offer to move to Applications.
+// DESIGN-PASS-2 §11: the update check and its sheet, and the offer to move to Applications. Installing: update-install.test.ts.
 import { describe, expect, it, vi } from "vitest";
 import { RELEASES_URL } from "../../desktop/about";
 import {
   CHECK_EVERY_MS, EMPTY_UPDATE_STATE, LATEST_RELEASE_API, MOVE_SHEET, NOTES_MAX,
-  autoCheck, autoCheckDue, checkForUpdate, compareVersions, parseRelease, parseUpdateState, parseVersion, plainNotes, sheetLink, shouldOfferMove, updateSheet,
+  autoCheck, autoCheckDue, checkForUpdate, compareVersions, parseRelease, parseUpdateState, parseVersion, plainNotes, sheetInstalls, sheetLink, shouldOfferMove, updateSheet,
   type FetchJson,
 } from "../../desktop/update";
 
@@ -78,19 +78,54 @@ describe("one check", () => {
 });
 
 describe("the sheet", () => {
-  it("shows the notes from the release, as plain lines, with Download and Later", async () => {
+  it("without a .dmg it can check: the notes as plain lines, with Download and Later", async () => {
     const answer = await checkForUpdate("1.5.5", answers(200));
-    const sheet = updateSheet(answer);
+    const sheet = updateSheet(answer, null);
     expect(sheet.message).toBe("Deska 1.6.0 is available");
     expect(sheet.buttons).toEqual(["Download", "Later"]);
     expect(sheet.detail).toContain("You have 1.5.5.");
     expect(sheet.detail).toContain("What's new\n\n• Links that last: deska:// links, see the notes.\n• Check for Updates…");
     expect(sheet.detail).not.toMatch(/\*\*|##|internal|example\.com|!\[/);
     // It says what Download does.
-    expect(sheet.detail).toContain("Nothing is installed for you.");
+    expect(sheet.detail).toContain("Download opens the release page.");
     // Download opens the release page; Later (and Esc) opens nothing.
-    expect(sheetLink(answer, 0)).toBe(`${RELEASES_URL}/tag/v1.6.0`);
-    expect(sheetLink(answer, sheet.cancelId)).toBeNull();
+    expect(sheetLink(answer, 0, null)).toBe(`${RELEASES_URL}/tag/v1.6.0`);
+    expect(sheetLink(answer, sheet.cancelId, null)).toBeNull();
+  });
+
+  const digest = "a".repeat(64);
+  const dmg = { name: "Deska-1.6.0-universal.dmg", size: 244_498_324, digest: `sha256:${digest}`, browser_download_url: `${RELEASES_URL}/download/v1.6.0/Deska-1.6.0-universal.dmg` };
+  const withAssets = (assets: unknown) => checkForUpdate("1.5.5", answers(200, { ...RELEASE, assets }));
+
+  it("with one: Update Now is the default, and only it installs", async () => {
+    const answer = await withAssets([{ name: "notes.txt" }, dmg]);
+    expect(answer).toMatchObject({ release: { asset: { url: dmg.browser_download_url, size: dmg.size, sha256: digest } } });
+    const sheet = updateSheet(answer, null);
+    expect(sheet).toMatchObject({ buttons: ["Update Now", "Later", "Open Release Page"], defaultId: 0, cancelId: 1 });
+    expect(sheet.detail).toContain("Update Now downloads 244 MB. Deska asks before it restarts, and your data stays.");
+    expect([0, 1, 2].map((b) => sheetInstalls(answer, b, null))).toEqual([true, false, false]);
+    expect([0, 1, 2].map((b) => sheetLink(answer, b, null))).toEqual([null, null, `${RELEASES_URL}/tag/v1.6.0`]);
+  });
+
+  it("a copy that can't replace itself says why and offers the page", async () => {
+    const answer = await withAssets([dmg]);
+    const sheet = updateSheet(answer, "Move Deska first.");
+    expect(sheet.buttons).toEqual(["Download", "Later"]);
+    expect(sheet.detail).toContain("Move Deska first. Download opens the release page.");
+    expect(sheetInstalls(answer, 0, "Move Deska first.")).toBe(false);
+    expect(sheetLink(answer, 0, "Move Deska first.")).toBe(`${RELEASES_URL}/tag/v1.6.0`);
+  });
+
+  it("a .dmg of another version, without a checksum or from elsewhere is not offered", async () => {
+    for (const bad of [
+      { ...dmg, name: "Deska-1.5.0-universal.dmg" },
+      { ...dmg, digest: null },
+      { ...dmg, digest: "md5:abc" },
+      { ...dmg, size: 0 },
+      { ...dmg, size: 9e12 },
+      { ...dmg, browser_download_url: "https://example.com/Deska-1.6.0-universal.dmg" },
+    ]) expect(await withAssets([bad]), JSON.stringify(bad)).toMatchObject({ kind: "available", release: { asset: null } });
+    expect(await withAssets("none")).toMatchObject({ release: { asset: null } });
   });
 
   it("long notes are cut; the page has the rest", () => {
@@ -100,12 +135,12 @@ describe("the sheet", () => {
   });
 
   it("up to date and a failure have their own words", () => {
-    expect(updateSheet({ kind: "current", current: "1.6.0" })).toMatchObject({ message: "Deska is up to date", detail: "Deska 1.6.0 is the latest version.", buttons: ["OK"] });
+    expect(updateSheet({ kind: "current", current: "1.6.0" }, null)).toMatchObject({ message: "Deska is up to date", detail: "Deska 1.6.0 is the latest version.", buttons: ["OK"] });
     const failed = { kind: "error", current: "1.5.5", message: "Deska couldn't reach GitHub. Check your connection, then try again." } as const;
-    expect(updateSheet(failed)).toMatchObject({ message: "Couldn't check for updates", buttons: ["OK", "Open Releases Page"] });
-    expect(sheetLink(failed, 1)).toBe(RELEASES_URL);
-    expect(sheetLink(failed, 0)).toBeNull();
-    expect(sheetLink({ kind: "current", current: "1.6.0" }, 0)).toBeNull();
+    expect(updateSheet(failed, null)).toMatchObject({ message: "Couldn't check for updates", buttons: ["OK", "Open Releases Page"] });
+    expect(sheetLink(failed, 1, null)).toBe(RELEASES_URL);
+    expect(sheetLink(failed, 0, null)).toBeNull();
+    expect(sheetLink({ kind: "current", current: "1.6.0" }, 0, null)).toBeNull();
   });
 });
 
@@ -149,7 +184,9 @@ describe("the automatic check", () => {
 
   it("the stored state is checked field by field", () => {
     expect(parseUpdateState(null)).toEqual(EMPTY_UPDATE_STATE);
-    expect(parseUpdateState({ checkedAt: NOW, toldVersion: "1.6.0", moveOffered: true })).toEqual({ checkedAt: NOW, toldVersion: "1.6.0", moveOffered: true });
+    expect(parseUpdateState({ checkedAt: NOW, toldVersion: "1.6.0", moveOffered: true })).toEqual({ ...EMPTY_UPDATE_STATE, checkedAt: NOW, toldVersion: "1.6.0", moveOffered: true });
+    expect(parseUpdateState({ staging: "/Applications/.Deska-update-abc123", installing: "1.6.3" })).toMatchObject({ staging: "/Applications/.Deska-update-abc123", installing: "1.6.3" });
+    expect(parseUpdateState({ staging: 5, installing: "soon" })).toEqual(EMPTY_UPDATE_STATE);
     expect(parseUpdateState({ checkedAt: "yesterday", toldVersion: "<script>", moveOffered: "yes" })).toEqual(EMPTY_UPDATE_STATE);
     expect(parseUpdateState({ checkedAt: -5, toldVersion: 16 })).toEqual(EMPTY_UPDATE_STATE);
   });

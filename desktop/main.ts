@@ -3,9 +3,11 @@
 // secret cookie on the window session, and opens the window on that origin.
 // Navigation is locked to the app; https://github.com/ opens in the default
 // browser; every other URL and request is blocked (§2.2).
+import { execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { accessSync, constants as fsConstants, existsSync, readFileSync, statSync } from "node:fs";
+import { accessSync, constants as fsConstants, createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import net from "node:net";
+import originalFs from "original-fs";
 import path from "node:path";
 import { app, BrowserWindow, dialog, globalShortcut, Menu, nativeImage, nativeTheme, Notification, powerMonitor, screen, session, shell, systemPreferences, Tray, type IpcMainInvokeEvent, type WebContents } from "electron";
 import { CHANNELS, DEFAULT_DESKTOP_PREFS, type DesktopPrefs, type HistoryStepSource, type DesktopState, type GithubAuthStatus, type ReminderAction, type ReminderItem, type TodaySummary } from "./bridge";
@@ -30,7 +32,8 @@ import { installPermissions } from "./permissions";
 import { accentWatcher, checkUntilSettled, type AccentWatcher } from "./accent";
 import { iconFile, iconVariant } from "./app-icon";
 import { LINK_SCHEME, linkInArgv, parseDeepLink, type DeepLink } from "./deep-link";
-import { autoCheck, checkForUpdate, EMPTY_UPDATE_STATE, MOVE_SHEET, parseUpdateState, sheetLink, shouldOfferMove, updateSheet, type FetchJson, type UpdateAnswer, type UpdateState } from "./update";
+import { autoCheck, checkForUpdate, downloadingSheet, EMPTY_UPDATE_STATE, failedSheet, MOVE_SHEET, parseUpdateState, readySheet, sheetInstalls, sheetLink, shouldOfferMove, updateSheet, type FetchJson, type Release, type Sheet, type UpdateAnswer, type UpdateState } from "./update";
+import { bundleOf, clearStaging, installBlocker, installFailure, makeStaging, stageUpdate, swapCommand, swapOutcome, trustedDownload, UpdateError, type Run } from "./update-install";
 import { registerIpc as installIpc } from "./ipc";
 import { reminderBanner } from "./reminders";
 import { localApi, offerRecovery } from "./recovery";
@@ -765,7 +768,7 @@ function testNotification(): boolean {
   return true;
 }
 
-// --- updates (DESIGN-PASS-2 §11, Stage A): Deska tells, it never installs --------
+// --- updates (DESIGN-PASS-2 §11): Deska tells, and installs when asked to --------
 
 const updateStateFile = () => path.join(app.getPath("userData"), "update-state.json");
 let updateState: UpdateState = EMPTY_UPDATE_STATE;
@@ -794,19 +797,141 @@ const fetchRelease: FetchJson = async (url) => {
   return { status: res.status, json: res.status === 200 ? ((await res.json()) as unknown) : null };
 };
 
-/** The answer as a sheet on `parent` (or alone when no window is open). Download opens the release page in the browser. */
-async function showUpdateSheet(answer: UpdateAnswer, parent?: BrowserWindow | null) {
-  const sheet = updateSheet(answer);
+/** A sheet on `parent` (or alone when no window is open); resolves with the button. */
+async function askSheet(sheet: Sheet, parent?: BrowserWindow | null): Promise<number> {
   // The version, never the notes.
   log(`deska: update check: ${sheet.message}`);
   const forced = testUpdateAnswer();
+  if (forced !== undefined) return Number(forced);
   const options = { type: "info" as const, ...sheet };
   const win = parent && !parent.isDestroyed() ? parent : null;
-  const response = forced !== undefined ? Number(forced) : (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response;
-  const link = sheetLink(answer, response);
-  if (!link) return;
+  return (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response;
+}
+
+function openReleasePage(link: string) {
   log(`deska: update check: opening ${link}`);
-  if (forced === undefined) void shell.openExternal(link);
+  if (testUpdateAnswer() === undefined) void shell.openExternal(link);
+}
+
+const appBundle = () => bundleOf(app.getPath("exe"));
+
+/** The answer as a sheet. Update Now goes on in the background; the page opens in the browser. */
+async function showUpdateSheet(answer: UpdateAnswer, parent?: BrowserWindow | null) {
+  const blocker = answer.kind === "available" ? installBlocker({ platform: process.platform, packaged: app.isPackaged, bundle: appBundle() }) : null;
+  const button = await askSheet(updateSheet(answer, blocker), parent);
+  if (answer.kind === "available" && sheetInstalls(answer, button, blocker)) return void installUpdate(answer.release);
+  const link = sheetLink(answer, button, blocker);
+  if (link) openReleasePage(link);
+}
+
+/** The update being downloaded, then the one waiting for a restart. */
+let updating: { version: string; next: string | null } | null = null;
+/** Restart Now was chosen: the swap starts once Deska is about to exit. */
+let swapOnQuit = false;
+
+const run: Run = (cmd, args) => new Promise((resolve, reject) => execFile(cmd, args, { timeout: 5 * 60_000 }, (err, stdout) => (err ? reject(err) : resolve(stdout))));
+
+/** Electron's own `fs` sees the `.asar` in an app as a folder and can't remove it; the original one can. */
+const removeFolder = (dir: string) => originalFs.promises.rm(dir, { recursive: true, force: true });
+
+/** The release's .dmg as it arrives. A minute without a byte ends it. Tests hand in a file, only with a throwaway profile. */
+async function downloadRelease(url: string): Promise<AsyncIterable<Uint8Array>> {
+  const canned = process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_UPDATE_DMG : undefined;
+  if (canned) return createReadStream(canned);
+  const lost = () => new UpdateError("The download stopped. Check your connection, then try again.");
+  const stalled = new AbortController();
+  let timer = setTimeout(() => stalled.abort(), 60_000);
+  const res = await fetch(url, { headers: { "user-agent": "Deska" }, signal: stalled.signal }).catch(() => null);
+  if (!res?.ok || !res.body || !trustedDownload(res.url)) {
+    clearTimeout(timer);
+    stalled.abort();
+    throw lost();
+  }
+  const body = res.body as unknown as AsyncIterable<Uint8Array>;
+  return (async function* () {
+    try {
+      for await (const chunk of body) {
+        clearTimeout(timer);
+        timer = setTimeout(() => stalled.abort(), 60_000);
+        yield chunk;
+      }
+    } catch {
+      throw lost();
+    } finally {
+      clearTimeout(timer);
+    }
+  })();
+}
+
+const showProgress = (part: number) => {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(part);
+};
+
+/** Update Now: everything up to the restart happens beside the installed app, which stays as it is. */
+async function installUpdate(release: Release) {
+  const bundle = appBundle();
+  if (updating || !release.asset || !bundle) return;
+  const mine: { version: string; next: string | null } = (updating = { version: release.version, next: null });
+  let staging = "";
+  try {
+    staging = makeStaging(bundle);
+    // Remembered first: whatever ends this run, the next launch clears the folder away.
+    saveUpdateState({ ...updateState, staging });
+    const url = release.asset.url;
+    mine.next = await stageUpdate({
+      bundle,
+      staging,
+      version: release.version,
+      asset: release.asset,
+      system: process.getSystemVersion(),
+      bytes: () => downloadRelease(url),
+      run,
+      // Above 1 the Dock shows "working", for the checks after the download.
+      onProgress: (part) => showProgress(part < 1 ? part : 2),
+    });
+  } catch (err) {
+    log("deska: update: failed");
+    logError(err);
+    updating = null;
+    showProgress(-1);
+    if (staging) await clearStaging(staging, bundle, run, removeFolder).catch(logError);
+    saveUpdateState({ ...updateState, staging: "" });
+    if ((await askSheet(failedSheet(app.getVersion(), installFailure(err)), mainWindow)) === 1) openReleasePage(release.url);
+    return;
+  }
+  showProgress(-1);
+  await offerRestart(mine.version, mainWindow);
+}
+
+async function offerRestart(version: string, parent?: BrowserWindow | null) {
+  if ((await askSheet(readySheet(version), parent)) !== 0) return;
+  swapOnQuit = true;
+  app.quit();
+}
+
+/** Deska is exiting and its database is closed: hand over to the script that waits for the exit and swaps the apps. */
+function startSwap() {
+  const bundle = appBundle();
+  if (!swapOnQuit || !updating?.next || !bundle) return;
+  saveUpdateState({ ...updateState, installing: updating.version });
+  // A test starts the new app itself, with its throwaway profile.
+  const opener = process.env.DESKA_USER_DATA_DIR ? "" : "/usr/bin/open";
+  const { cmd, args } = swapCommand({ pid: process.pid, bundle, staging: updateState.staging, next: updating.next, opener });
+  spawn(cmd, args, { detached: true, stdio: "ignore", cwd: "/" }).unref();
+}
+
+/** After a start that worked: say if the last update didn't, and clear away what it left. */
+async function finishUpdate() {
+  const bundle = appBundle();
+  const { staging } = updateState;
+  if (!bundle || (!staging && !updateState.installing)) return;
+  const outcome = swapOutcome(updateState, app.getVersion());
+  saveUpdateState({ ...updateState, staging: "", installing: "" });
+  if (outcome) log(`deska: update: ${outcome}`);
+  await clearStaging(staging, bundle, run, removeFolder).catch(logError);
+  if (outcome !== "failed") return;
+  const reason = "macOS didn't let Deska replace itself. If it asked about managing apps, allow Deska in System Settings › Privacy & Security › App Management, or install the update by hand.";
+  if ((await askSheet(failedSheet(app.getVersion(), reason), mainWindow)) === 1) openReleasePage(RELEASES_URL);
 }
 
 let checkingForUpdates: Promise<UpdateAnswer> | null = null;
@@ -816,6 +941,12 @@ function checkForUpdates(parent?: BrowserWindow | null): Promise<UpdateAnswer> {
   checkingForUpdates ??= (async () => {
     try {
       const answer = await checkForUpdate(app.getVersion(), fetchRelease);
+      // One is on its way or waiting for a restart: that is the news, not a second download.
+      if (updating) {
+        if (updating.next) await offerRestart(updating.version, parent);
+        else await askSheet(downloadingSheet(updating.version), parent);
+        return answer;
+      }
       if (answer.kind === "available") saveUpdateState({ ...updateState, toldVersion: answer.release.version });
       await showUpdateSheet(answer, parent);
       return answer;
@@ -832,7 +963,7 @@ function checkForUpdates(parent?: BrowserWindow | null): Promise<UpdateAnswer> {
  * speaks up once per new version; a failure and "up to date" are silent.
  */
 async function autoUpdateCheck() {
-  if (!prefs.autoUpdateCheck || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
+  if (updating || !prefs.autoUpdateCheck || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
   const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: updateState, now: Date.now(), fetchJson: fetchRelease });
   if (out.state !== updateState) saveUpdateState(out.state);
   if (out.tell) await showUpdateSheet(out.tell, mainWindow);
@@ -1110,6 +1241,7 @@ async function boot() {
   // Opened by "launch at login": stay in the background; the Dock icon opens a window.
   else if (earlyActivation || first || !app.getLoginItemSettings().wasOpenedAtLogin) createWindow(s.origin);
   if (first?.kind === "add") followLink(first);
+  void finishUpdate();
   // With the automatic check on: soon after the window is up, then looked at hourly (it runs at most once a day).
   setTimeout(() => void autoUpdateCheck(), 30_000);
   setInterval(() => void autoUpdateCheck(), 60 * 60 * 1000);
@@ -1192,6 +1324,7 @@ app.on("deska:reminder-action" as never, ((item: ReminderItem, action: ReminderA
 app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   calendar?.stop();
+  startSwap();
 });
 
 void app.whenReady().then(async () => {
