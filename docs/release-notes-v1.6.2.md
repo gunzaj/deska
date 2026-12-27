@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.6.2
 
-Write an epic and split it into tickets without leaving Deska, and three improvements to tasks. No database migration.
+Write an epic and split it into tickets without leaving Deska, three improvements to tasks, and updates with one click. No database migration.
 
 ### Break Down
 
@@ -27,6 +27,10 @@ Break Down and the changes under Issues need Settings → GitHub writes; nothing
 - **Edit a saved task view.** Edit View… on the view's page changes its name and filters. Until now you had to delete it and start again.
 - **Say how long it takes.** Quick add reads "3pm for 45m", "for 1h30" or "for half an hour", and the task has that length in the Home calendar. A length needs a time: without one the words stay in the title.
 - **Link issues from the Quick Add window.** Type `#` and a number or part of a title, paste an issue link, or use Link Issue, as in the app.
+
+### Updates
+
+- **Update Now.** Check for Updates… can install the new version for you: Deska downloads it, checks it against the release on GitHub and asks before it restarts. If anything fails, you keep the version you have. This starts with the update after 1.6.2, so 1.6.2 itself is the last one you install by hand.
 
 ### Fixes
 
@@ -52,11 +56,11 @@ Deska is signed ad hoc, not with a Developer ID, and isn't notarized, so macOS b
    xattr -dr com.apple.quarantine /Applications/Deska.app
    ```
 
-You only do this the first time after each update. Because the signature is ad hoc, macOS can ask for Calendars access again after an update.
+You do this once, for a version you download in a browser. Updates you install with Update Now should open without it. Because the signature is ad hoc, macOS can ask for Calendars access again after an update.
 
 ## Known limitations
 
-- Updates are not installed for you: Check for Updates… opens the release page, and you replace the app yourself.
+- Update Now needs Deska in a folder your account can change, such as Applications, and about 1.2 GB of free space while it works. macOS may ask you to allow Deska under Privacy & Security → App Management.
 - One repository and one project at a time. macOS only.
 - Descriptions don't render math, Mermaid diagrams or code colouring.
 - Comments can be posted, not edited or deleted.
