@@ -297,7 +297,7 @@ export function Sidebar({
     return { mine, backlog };
   }, [issues, viewer, scope]);
 
-  const { tasks, projects, labels } = useTasks();
+  const { tasks, projects, labels, loaded } = useTasks();
   const { today } = useToday();
   const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
   const [customize, setCustomize] = useState(false);
@@ -363,7 +363,8 @@ export function Sidebar({
 
   // Everything a stored key can still point at, shown now or not (the other mode's pages, archived projects).
   const known = new Set([...taskItems, ...githubItems].map((i) => i.key).concat(projects.map((p) => projectKey(p.id))));
-  const exists = (key: string) => known.has(key);
+  // Until the tasks are read (or when that failed) nobody knows which projects exist: none is dropped.
+  const exists = (key: string) => !loaded || known.has(key);
   // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
   const latest = useRef({ layout, exists });
   latest.current = { layout, exists };
