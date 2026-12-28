@@ -319,8 +319,10 @@ export function Explorer({
         }
         // The pickers live in the issue panel: open it, then ask for the picker.
         const field = action === "assign" ? "assignees" : action;
-        if (peekedIssue() !== i.number) openIssue(i.number);
-        window.setTimeout(() => openPicker(i.nodeId, field), peekedIssue() === i.number ? 0 : 150);
+        // Asked before opening it: the address names the issue at once, the panel mounts later.
+        const shown = peekedIssue() === i.number;
+        if (!shown) openIssue(i.number);
+        window.setTimeout(() => openPicker(i.nodeId, field), shown ? 0 : 150);
       }
     },
   });
