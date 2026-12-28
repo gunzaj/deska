@@ -5,7 +5,7 @@
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
 import { problemText } from "@/lib/client/problem";
-import { microphoneProblem } from "@/lib/client/ramble";
+import { microphoneProblem, withRecording } from "@/lib/client/ramble";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
@@ -90,6 +90,10 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
   /** The session that is asking for the microphone: a second click on Record must not open it twice. */
   const starting = useRef<number | null>(null);
   const upload = useRef<AbortController | null>(null);
+  /** The text of the last recording, to tell it from what the user typed. */
+  const spoken = useRef("");
+  const transcriptRef = useRef(transcript);
+  transcriptRef.current = transcript;
   const jobRef = useRef(job);
   jobRef.current = job;
 
@@ -117,6 +121,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
     end();
     recorder.current = null;
     chunks.current = [];
+    spoken.current = "";
     setPhase("closed");
     setSeconds(0);
     setError(null);
@@ -192,13 +197,15 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         setPhase("ready");
         return;
       }
-      const text = body.text ?? "";
-      setTranscript(text);
-      if (!text.trim()) {
+      const said = body.text ?? "";
+      if (!said.trim()) {
         setError("No speech was recognized. Type the tasks instead.");
         setPhase("ready");
         return;
       }
+      const text = withRecording(transcriptRef.current, spoken.current, said);
+      spoken.current = said;
+      setTranscript(text);
       await parse(text);
     } catch (e) {
       if (s !== session.current) return;
