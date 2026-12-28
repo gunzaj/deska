@@ -125,7 +125,12 @@ export function planKey(task: Planned, key: PlanKey, tz: string, today: string):
       return { patch, undo: before(task, patch), message: `Planned for ${planDayLabel(day, today)} ${task.dueTime}` };
     }
     case "shorter":
-    case "longer":
-      return resizeTo(task, length + (key === "longer" ? SLOT_MIN : -SLOT_MIN));
+    case "longer": {
+      const step = key === "longer" ? SLOT_MIN : -SLOT_MIN;
+      // The limits (15 minutes, midnight) must not turn the step around: a
+      // 5-minute task does not get longer with "shorter".
+      if ((clampDuration(length + step, start) - length) * step <= 0) return null;
+      return resizeTo(task, length + step);
+    }
   }
 }

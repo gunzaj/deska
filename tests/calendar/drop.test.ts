@@ -127,6 +127,12 @@ describe("keyboard moves", () => {
     expect(planKey(task({ dueTime: "10:00", durationMin: 15 }), "shorter", TZ, TODAY)).toBeNull();
   });
 
+  it("never makes a short task longer with 'shorter', nor a late one shorter with 'longer'", () => {
+    expect(planKey(task({ dueTime: "10:00", durationMin: 5 }), "shorter", TZ, TODAY)).toBeNull();
+    expect(planKey(task({ dueTime: "10:00", durationMin: 5 }), "longer", TZ, TODAY)?.patch).toEqual({ durationMin: 15 });
+    expect(planKey(task({ dueTime: "23:30", durationMin: 60 }), "longer", TZ, TODAY)).toBeNull();
+  });
+
   it("does nothing for a task with no time", () => {
     expect(planKey(task(), "later", TZ, TODAY)).toBeNull();
   });
