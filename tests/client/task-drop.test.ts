@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dropOutcome } from "@/lib/client/task-drop";
+import { dropOutcome, replayDrop } from "@/lib/client/task-drop";
 import type { Recurrence } from "@/lib/tasks/model";
 
 const task = (over: Partial<{ projectId: string | null; dueDate: string | null; sectionId: string | null; position: number; recurrence: Recurrence | null }> = {}) => ({ projectId: null, dueDate: null, recurrence: null, sectionId: null, position: 0, ...over });
@@ -37,5 +37,15 @@ describe("dropping a task on the sidebar", () => {
   it("a label is added once, case-insensitively", () => {
     expect(dropOutcome(task(), ["ui"], { kind: "label", name: "bug" }, TODAY)!.patch).toEqual({ labels: ["ui", "bug"] });
     expect(dropOutcome(task(), ["UI"], { kind: "label", name: "ui" }, TODAY)).toBeNull();
+  });
+
+  it("undo and redo of a label leave the labels picked since", () => {
+    const target = { kind: "label", name: "bug" } as const;
+    const out = dropOutcome(task(), ["ui"], target, TODAY)!;
+    expect(replayDrop(out, target, ["ui", "Bug", "later"], "undo")).toEqual({ labels: ["ui", "later"] });
+    expect(replayDrop(out, target, ["ui", "later"], "redo")).toEqual({ labels: ["ui", "later", "bug"] });
+    // Any other drop sets one value: it goes back as recorded.
+    const moved = dropOutcome(task({ projectId: "p1" }), [], { kind: "inbox" }, TODAY)!;
+    expect(replayDrop(moved, { kind: "inbox" }, ["ui"], "undo")).toEqual(moved.undo);
   });
 });

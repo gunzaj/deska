@@ -47,3 +47,14 @@ export function dropOutcome(task: Pick<Task, "projectId" | "dueDate" | "recurren
         : { patch: { labels: [...labelNames, target.name] }, undo: { labels: labelNames }, message: `Labelled ${target.name}` };
   }
 }
+
+/**
+ * The patch that undoes a drop, or does it again, on the task as it is by then.
+ * A label comes off (or goes back on) the labels the task has now, so one
+ * picked after the drop is not lost.
+ */
+export function replayDrop(out: NonNullable<DropResult>, target: DropTarget, labelNamesNow: string[], way: "undo" | "redo"): Patch {
+  if (target.kind !== "label") return way === "undo" ? out.undo : out.patch;
+  const others = labelNamesNow.filter((n) => n.toLowerCase() !== target.name.toLowerCase());
+  return { labels: way === "undo" ? others : [...others, target.name] };
+}
