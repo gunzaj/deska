@@ -10,7 +10,7 @@ const { createTask, updateTask, snoozeTask, deleteTask, restoreTask, createProje
 const { createTaskSchema } = await import("@/lib/tasks/model");
 const { fireReminders } = await import("@/lib/tasks/notify");
 const { parseQuickAdd } = await import("@/lib/tasks/quick-add");
-const { zonedToUtc } = await import("@/lib/tasks/dates");
+const { timeZoneOptions, zonedToUtc } = await import("@/lib/tasks/dates");
 const { LOCAL_OWNER } = await import("@/lib/local-owner");
 
 const me = LOCAL_OWNER;
@@ -296,5 +296,12 @@ describe("reminders", () => {
     const full = await make({ title: "Full", dueDate: "2026-10-12", reminders: Array.from({ length: 10 }, (_, i) => ({ kind: "relative" as const, offsetMin: (i + 1) * 5 })) });
     expect(await snoozeTask(me, full.id, "1h")).toMatchObject({ ok: false });
     expect((await taskRepo().get(full.id))?.reminders).toHaveLength(10);
+  });
+});
+
+describe("the time-zone picker (Settings → General)", () => {
+  it("always offers the zone in use, also one the browser's list lacks", () => {
+    for (const tz of ["UTC", "Not/Listed", "Europe/Prague"]) expect(timeZoneOptions(tz).filter((z) => z === tz)).toEqual([tz]);
+    expect(timeZoneOptions("UTC").length).toBeGreaterThan(100);
   });
 });
