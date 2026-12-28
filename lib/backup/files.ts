@@ -9,7 +9,7 @@
 // by the desktop shell, never stored in the database) gets a copy of every
 // backup, so one lost disk does not take the data and its backups together.
 import { randomUUID } from "node:crypto";
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -78,7 +78,8 @@ export function backupsToKeep(items: BackupInfo[], now = new Date()): Set<string
 function writeFileDurable(file: string, data: string, mode: number): void {
   const fd = openSync(file, "w", mode);
   try {
-    writeSync(fd, data);
+    // Not writeSync: that may write only part of it (a nearly full disk) without an error.
+    writeFileSync(fd, data);
     fsyncSync(fd);
   } finally {
     closeSync(fd);
