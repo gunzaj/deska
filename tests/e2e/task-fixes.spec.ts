@@ -224,3 +224,22 @@ test("Inbox filtered by a label that was deleted shows its tasks, not Inbox zero
   await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
   await context.close();
 });
+
+test("a task opened while another is being deleted stays open", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const titles = [unique("Deleted"), unique("Opened next")];
+  const ids: string[] = [];
+  for (const title of titles) ids.push((await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string);
+  await page.route(`**/api/tasks/${ids[0]}`, async (route) => {
+    if (route.request().method() === "DELETE") await page.waitForTimeout(800);
+    return route.fallback();
+  });
+  await page.goto(`/tasks?task=${ids[0]}`);
+  const panel = page.getByRole("complementary", { name: "Task" });
+  await expect(panel.getByLabel("Title")).toHaveValue(titles[0]!);
+  await panel.getByRole("button", { name: "Delete Task" }).click();
+  await page.locator(`[data-task-row="${ids[1]}"]`).getByRole("button", { name: titles[1], exact: true }).click();
+  await expect(page.locator("[data-toast]").filter({ hasText: `Deleted “${titles[0]}”` })).toBeVisible();
+  await expect(panel.getByLabel("Title")).toHaveValue(titles[1]!);
+  await context.close();
+});
