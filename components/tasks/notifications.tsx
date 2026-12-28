@@ -66,13 +66,15 @@ export function useToday(): Clock {
   return shared ?? { today: localToday(new Date(), tz), now: localTime(new Date(), tz), tz };
 }
 
-/** The one clock: a single timer re-renders its readers once a minute, so "today" and due times roll over on their own. */
+/**
+ * The one clock: a single timer re-renders its readers once a minute, so
+ * "today" and due times roll over on their own. The timer stands still while
+ * the Mac sleeps, so coming back to the window reads the time again too.
+ */
 function ClockProvider({ tz, children }: { tz: string; children: ReactNode }) {
   const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 60_000);
-    return () => clearInterval(t);
-  }, []);
+  const read = useCallback(() => setTick((x) => x + 1), []);
+  usePoll(read, { every: 60_000, immediate: false });
   const value = useMemo<Clock>(() => {
     const d = new Date();
     return { today: localToday(d, tz), now: localTime(d, tz), tz };

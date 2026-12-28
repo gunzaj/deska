@@ -479,3 +479,22 @@ test("Completed: grouped by day; un-completing returns the task to its project a
   await expect(page.getByRole("region", { name: "Waiting" }).getByRole("listitem").filter({ hasText: title })).toBeVisible();
   await context.close();
 });
+
+test("a due date is read again when the window comes back the next day", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  // Noon UTC is the same day in nearly every time zone the viewer may have set.
+  const noon = new Date();
+  noon.setUTCHours(12, 0, 0, 0);
+  const next = new Date(noon.getTime() + 24 * 60 * 60_000);
+  const title = unique("Send the agenda");
+  await page.request.post("/api/tasks", { data: { title, dueDate: next.toISOString().slice(0, 10) } });
+  await page.clock.install({ time: noon });
+  await page.goto("/tasks");
+  const row = page.getByRole("listitem").filter({ hasText: title });
+  await expect(row).toContainText("Tomorrow");
+  // The Mac slept: the clock moved, the page's timers did not.
+  await page.clock.setSystemTime(next);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(row).toContainText("Today");
+  await context.close();
+});
