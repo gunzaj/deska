@@ -129,6 +129,40 @@ describe("transcription (item 13)", () => {
   });
 });
 
+describe("what a good or broken answer is taken for", () => {
+  it("a transcript about an invalid model is a transcript, not an unknown model", async () => {
+    const said = "Check the data model, two of the ids are invalid";
+    for (const body of [JSON.stringify({ text: said }), said]) {
+      stub(200, body);
+      expect(await transcribe({ settings: settings(), audio: audio(), mime: "audio/webm", timeoutMs: 5_000 })).toEqual({ ok: true, text: said });
+    }
+    stub(400, JSON.stringify({ error: { message: "invalid model ID" } }));
+    expect(await transcribe({ settings: settings(), audio: audio(), mime: "audio/webm", timeoutMs: 5_000 })).toMatchObject({ ok: false, code: "unknown-model" });
+  });
+
+  it("an endpoint that stops in the middle of its answer is a failure with a reason, not a crash", async () => {
+    // The headers arrive, the body never ends until the request is aborted.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = new ReadableStream({
+          start(c) {
+            c.enqueue(new TextEncoder().encode('{"text":'));
+            init?.signal?.addEventListener("abort", () => c.error(init.signal!.reason));
+          },
+        });
+        return new Response(body, { status: 200 });
+      }),
+    );
+    expect(await transcribe({ settings: settings(), audio: audio(), mime: "audio/webm", timeoutMs: 30 })).toMatchObject({ ok: false, code: "timeout" });
+    expect(await checkLocalServer("http://127.0.0.1:8787", 30)).toMatchObject({ ok: false, code: "timeout" });
+    const ctrl = new AbortController();
+    const run = transcribe({ settings: local(), audio: audio(), mime: "audio/mp4", timeoutMs: 5_000, signal: ctrl.signal });
+    ctrl.abort();
+    expect(await run).toMatchObject({ ok: false, code: "cancelled" });
+  });
+});
+
 describe("where a recording goes without its own endpoint", () => {
   it("is the chat endpoint only for the OpenAI-compatible provider with no transcription URL", async () => {
     const { usesChatEndpoint } = await import("@/lib/ai/transcribe");

@@ -98,6 +98,7 @@ export async function transcribe(o: { settings: AiSettings } & TranscribeArgs): 
   const key = local ? null : transcribeKeyFor(o.settings);
   const timeout = AbortSignal.timeout(o.timeoutMs);
   let res: Response;
+  let body: string;
   try {
     res = await fetch(endpoint, {
       method: "POST",
@@ -106,6 +107,8 @@ export async function transcribe(o: { settings: AiSettings } & TranscribeArgs): 
       redirect: "error",
       signal: o.signal ? AbortSignal.any([o.signal, timeout]) : timeout,
     });
+    // Inside the try: a timeout or a lost connection can also come mid-answer.
+    body = (await res.text()).slice(0, 4 * 1024 * 1024);
   } catch (e) {
     if (o.signal?.aborted) return { ok: false, code: "cancelled", message: "Cancelled." };
     if (timeout.aborted) {
@@ -120,7 +123,6 @@ export async function transcribe(o: { settings: AiSettings } & TranscribeArgs): 
         : `Could not reach the transcription endpoint (${short(cause)}).`,
     };
   }
-  const body = (await res.text()).slice(0, 4 * 1024 * 1024);
   if (res.status === 401 || res.status === 403) {
     return { ok: false, code: "unauthorized", message: local ? "The local dictation server refused the request." : "The transcription endpoint refused the API key (or none was set)." };
   }
@@ -140,7 +142,8 @@ export async function transcribe(o: { settings: AiSettings } & TranscribeArgs): 
     if (!text) return { ok: false, code: "invalid-output", message: "The local dictation server returned no text." };
     return { ok: true, text };
   }
-  if (res.status === 404 || (/model/i.test(body) && /not found|does not exist|unknown|not supported|invalid/i.test(body))) {
+  // Only a refusal says why in words: a transcript may well talk about an invalid model.
+  if (res.status === 404 || (!res.ok && /model/i.test(body) && /not found|does not exist|unknown|not supported|invalid/i.test(body))) {
     return { ok: false, code: "unknown-model", message: `The transcription endpoint does not know this model${body ? ` (${short(errorText(body))})` : ""}.` };
   }
   if (res.status < 200 || res.status >= 300) return { ok: false, code: "failed", message: `The transcription endpoint answered ${res.status}${body ? `: ${short(errorText(body))}` : ""}.` };
@@ -162,14 +165,15 @@ export async function checkLocalServer(base: string, timeoutMs = 5_000): Promise
   const endpoint = localHealthUrl(checked.url);
   const timeout = AbortSignal.timeout(timeoutMs);
   let res: Response;
+  let body: string;
   try {
     res = await fetch(endpoint, { redirect: "error", signal: timeout });
+    body = (await res.text()).slice(0, 64 * 1024);
   } catch (e) {
     if (timeout.aborted) return { ok: false, code: "timeout", message: `The local dictation server did not answer within ${Math.round(timeoutMs / 1000)} seconds.` };
     const cause = e instanceof Error && e.cause instanceof Error ? e.cause.message : e instanceof Error ? e.message : String(e);
     return { ok: false, code: "unreachable", message: `Could not reach the local dictation server (${short(cause)}). Start the app and check that its local API is on.` };
   }
-  const body = (await res.text()).slice(0, 64 * 1024);
   if (res.status === 401 || res.status === 403) return { ok: false, code: "unauthorized", message: "The local dictation server refused the request." };
   if (!res.ok) return { ok: false, code: "failed", message: `The local dictation server answered ${res.status}${body ? `: ${short(errorText(body))}` : ""}.` };
   try {
