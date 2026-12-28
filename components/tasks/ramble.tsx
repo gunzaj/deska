@@ -5,6 +5,7 @@
 // Nothing is created until "Create"; a failed create keeps the transcript and the
 // rows, and a retry uses the same idempotency key so it never duplicates them.
 import { problemText } from "@/lib/client/problem";
+import { microphoneProblem } from "@/lib/client/ramble";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import type { Job } from "@/lib/ai/runner";
@@ -59,6 +60,13 @@ function fallbackRow(transcript: string): Row {
   return { ...newRow(), title: line.slice(0, 256) || "New Task" };
 }
 
+/** The rows after a failed parse: "Read Again" keeps the ones already there, as the user edited them. */
+const orFallback = (transcript: string) => (rows: Row[]) => (rows.length ? rows : [fallbackRow(transcript)]);
+
+function cancelJob(job: Job | null | undefined) {
+  if (job?.state === "queued" || job?.state === "running") void fetch(`/api/ai/jobs/${job.id}/cancel`, { method: "POST" }).catch(() => null);
+}
+
 export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { projects, labels, sections, reload } = useTasks();
   const { today, now, tz } = useToday();
@@ -81,6 +89,9 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
   const session = useRef(0);
   /** The session that is asking for the microphone: a second click on Record must not open it twice. */
   const starting = useRef<number | null>(null);
+  const upload = useRef<AbortController | null>(null);
+  const jobRef = useRef(job);
+  jobRef.current = job;
 
   const stopRecording = useCallback(() => {
     if (timer.current) clearInterval(timer.current);
@@ -93,9 +104,17 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
     stream.current = null;
   }, []);
 
-  const close = useCallback(() => {
+  /** Ends the session with all it started: AI jobs run one at a time, so one left running would hold up the next. */
+  const end = useCallback(() => {
     session.current += 1;
     stopRecording();
+    upload.current?.abort();
+    cancelJob(jobRef.current);
+    jobRef.current = null;
+  }, [stopRecording]);
+
+  const close = useCallback(() => {
+    end();
     recorder.current = null;
     chunks.current = [];
     setPhase("closed");
@@ -105,17 +124,18 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
     setRows([]);
     setJob(null);
     onClose();
-  }, [onClose, stopRecording]);
+  }, [onClose, end]);
 
   // Opening starts a new review; closing from anywhere (Cancel, Escape, the
-  // backdrop) stops the microphone.
+  // backdrop) or losing the dialog with its page stops the microphone, also one
+  // macOS is still asking about.
   useEffect(() => {
     if (!open) return;
     session.current += 1;
     setIdempotencyKey(crypto.randomUUID());
     setPhase("ready");
-    return () => stopRecording();
-  }, [open, stopRecording]);
+    return end;
+  }, [open, end]);
 
   const parse = useCallback(
     async (text: string) => {
@@ -130,24 +150,24 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ transcript: text.trim(), clock: { today, now, tz } }),
         });
-        if (s !== session.current) return;
         const body = (await res.json().catch(() => ({}))) as { job?: Job; error?: string };
+        if (s !== session.current) return cancelJob(body.job);
         if (!res.ok || !body.job) {
           setError(body.error ?? `The transcript could not be read (${res.status}).`);
-          setRows([fallbackRow(text)]);
+          setRows(orFallback(text));
           setPhase("review");
           return;
         }
         setJob(body.job);
         if (body.job.state === "error") {
           setError(body.job.error?.message ?? "The transcript could not be read.");
-          setRows([fallbackRow(text)]);
+          setRows(orFallback(text));
           setPhase("review");
         }
       } catch (e) {
         if (s !== session.current) return;
         setError(problemText(e));
-        setRows([fallbackRow(text)]);
+        setRows(orFallback(text));
         setPhase("review");
       }
     },
@@ -158,12 +178,13 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
     const s = session.current;
     setPhase("transcribing");
     setError(null);
+    const ctrl = (upload.current = new AbortController());
     const form = new FormData();
     // AAC in MP4 is what a local dictation app decodes; OpenAI-compatible
     // endpoints accept it too, so prefer it over WebM/Opus.
     form.append("file", blob, blob.type.includes("mp4") ? "ramble.m4a" : "ramble.webm");
     try {
-      const res = await fetch("/api/ai/transcribe", { method: "POST", body: form });
+      const res = await fetch("/api/ai/transcribe", { method: "POST", body: form, signal: ctrl.signal });
       if (s !== session.current) return;
       const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
       if (!res.ok) {
@@ -198,7 +219,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       // vanish. Say so instead of polling a 404 forever.
       if (res.status === 404) {
         setError("The transcript is no longer being read. Read it again.");
-        setRows([fallbackRow(transcript)]);
+        setRows(orFallback(transcript));
         setPhase("review");
         return;
       }
@@ -206,7 +227,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         // A short outage is retried; a long one falls back to the transcript.
         if (++pollFailures.current >= 10) {
           setError("The transcript could not be read. Read it again.");
-          setRows([fallbackRow(transcript)]);
+          setRows(orFallback(transcript));
           setPhase("review");
         }
         return;
@@ -222,7 +243,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         setPhase("review");
       } else if (body.job.state === "error" || body.job.state === "cancelled") {
         setError(body.job.error?.message ?? "The transcript could not be read.");
-        setRows([fallbackRow(transcript)]);
+        setRows(orFallback(transcript));
         setPhase("review");
       }
     } catch {
@@ -231,14 +252,13 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
   }, [jobId, transcript]);
   usePoll(poll, { every: 800, enabled: phase === "parsing" && !!jobId });
 
-  async function cancelParse() {
-    // Cancelling stops the job; the transcript stays for "Read Transcript".
-    session.current += 1;
-    if (jobId) await fetch(`/api/ai/jobs/${jobId}/cancel`, { method: "POST" }).catch(() => null);
+  function cancelParse() {
+    // Cancelling stops the job; the transcript stays for "Read Transcript", and
+    // the rows "Read Again" was pressed over stay in review.
+    end();
     setJob(null);
-    setRows([]);
     setError(null);
-    setPhase("ready");
+    setPhase(rows.length ? "review" : "ready");
   }
 
   async function record() {
@@ -272,12 +292,12 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       timer.current = setInterval(() => setSeconds((s) => s + 1), 1000);
       // Two minutes is plenty for a list of tasks; the recording stops itself.
       stopTimer.current = setTimeout(() => stopRecording(), MAX_RECORD_MS);
-    } catch {
+    } catch (e) {
       // A failed recorder setup must not leave the microphone live.
       for (const track of stream.current?.getTracks() ?? []) track.stop();
       stream.current = null;
       if (s !== session.current) return;
-      setError("Microphone access was denied. Allow Deska to use the microphone in System Settings, then try again. You can also type the tasks below.");
+      setError(microphoneProblem(e));
       setPhase("ready");
     } finally {
       if (starting.current === s) starting.current = null;
@@ -400,7 +420,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
         <div className="flex items-center gap-2 p-4 text-dsm text-muted" role="status">
           <Spinner label="Reading the transcript" />
           Reading the transcript…
-          <button type="button" onClick={() => void cancelParse()} className={btn.ghost} data-ramble-cancel>
+          <button type="button" onClick={cancelParse} className={btn.ghost} data-ramble-cancel>
             Cancel
           </button>
         </div>
@@ -530,7 +550,7 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
             </div>
           </div>
           {job?.state === "error" && error && <p className="text-dxs text-faint">The transcript is kept; you can edit the rows and create them, or read it again.</p>}
-          {!job && error && <p className="text-dxs text-faint">The transcript is kept; you can edit the row and create it.</p>}
+          {!job && error && <p className="text-dxs text-faint">The transcript is kept; you can edit the {rows.length === 1 ? "row and create it" : "rows and create them"}.</p>}
         </div>
       )}
     </Dialog>
