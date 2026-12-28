@@ -210,15 +210,17 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       hint: r.id === meta.currentReleaseId ? <span className="text-dxs text-brand-text">current</span> : undefined,
       run: go(`/releases/${r.id}`),
     }));
+    // Under the system's appearance, the other one than the Mac shows now.
+    const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
     const actions: Item[] = [
       { id: "act:sync", section: "Actions", label: "Sync Now", keywords: "refresh github update", icon: ico("refresh"), run: () => void syncNow() },
       {
         id: "act:theme",
         section: "Actions",
-        label: theme === "dark" ? "Switch to Light Appearance" : "Switch to Dark Appearance",
+        label: dark ? "Switch to Light Appearance" : "Switch to Dark Appearance",
         keywords: "theme appearance mode dark light",
-        icon: ico(theme === "dark" ? "sun" : "moon"),
-        run: () => setTheme(theme === "dark" ? "light" : "dark"),
+        icon: ico(dark ? "sun" : "moon"),
+        run: () => setTheme(dark ? "light" : "dark"),
       },
       { id: "act:system", section: "Actions", label: "Use System Appearance", keywords: "theme appearance auto", icon: ico("monitor"), run: () => setTheme("system") },
       ...COLOR_THEMES.filter((t) => t.id !== colorTheme).map(

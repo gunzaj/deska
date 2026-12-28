@@ -215,3 +215,16 @@ test("closing the palette, or the dialog it opened, gives the focus back to what
   await expect(link).toBeFocused();
   await context.close();
 });
+
+test("on a dark system the palette offers the light appearance, not the dark one already shown", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  const input = await openPalette(page);
+  await input.fill("switch to");
+  await expect(page.getByRole("option", { name: "Switch to Light Appearance" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Switch to Dark Appearance" })).toHaveCount(0);
+  await context.close();
+});
