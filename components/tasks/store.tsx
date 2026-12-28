@@ -153,6 +153,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const loading = useRef(false);
 
   const reload = useCallback(async () => {
+    // Read while an edit is on its way, the list may predate it and land after
+    // it settled, putting the old value back: settle() reads it instead.
+    if (pending.current > 0) {
+      stale.current = true;
+      return;
+    }
     const seq = ++loadSeq.current;
     loading.current = true;
     try {
@@ -162,10 +168,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const body = (await res.json()) as { tasks: Task[]; projects: TaskProject[]; labels: TaskLabel[]; sections: TaskSection[] };
       if (seq !== loadSeq.current) return;
       lastLoad.current = Date.now();
-      if (pending.current > 0) {
-        stale.current = true;
-        return;
-      }
       setTasks(body.tasks);
       setProjects(body.projects);
       setLabels(body.labels);

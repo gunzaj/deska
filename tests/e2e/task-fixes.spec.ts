@@ -102,3 +102,38 @@ test("a toast with Undo waits while the pointer is on it (WCAG 2.2.1)", async ({
   await expect(toast).toHaveCount(0);
   await context.close();
 });
+
+test("a list read while an edit is on its way does not put the old value back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Late list");
+  const id = (await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string;
+  await page.goto("/tasks");
+  const row = page.locator(`[data-task-row="${id}"]`);
+  await expect(row).toBeVisible();
+  let saveNow = () => {};
+  const mayEditSave = new Promise<void>((r) => (saveNow = r));
+  let answered = false;
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await mayEditSave;
+    const response = await route.fetch();
+    await route.fulfill({ response });
+    answered = true;
+  });
+  // The list is read before the edit is saved, and its answer arrives after it.
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    await expect.poll(() => answered).toBe(true);
+    await page.waitForTimeout(500);
+    await route.fulfill({ response });
+  });
+  await row.getByRole("checkbox", { name: `Complete "${title}"` }).click();
+  await expect(row).toHaveCount(0);
+  await page.evaluate(() => new BroadcastChannel("deska:tasks-changed").postMessage("created"));
+  await page.waitForTimeout(300);
+  saveNow();
+  await page.waitForTimeout(1_500);
+  await expect(row).toHaveCount(0);
+  await context.close();
+});
