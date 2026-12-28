@@ -60,7 +60,7 @@ describe("the outbox (W0: one process, no lease)", async () => {
   const { PostgresStore, readSnapshot } = await import("@/lib/sync/store-postgres");
   const { getStore, invalidateReadCache } = await import("@/lib/store");
   const { submitEdit } = await import("@/lib/outbox/edit");
-  const { drainOutbox, enqueueEdit, getEdit, listOpenEdits, recoverSending, saveStep, STALE_SENDING_MS } = await import("@/lib/outbox/store");
+  const { drainOutbox, enqueueEdit, failPendingEdits, getEdit, listOpenEdits, PROJECT_CHANGED, SIGN_IN_CHANGED, recoverSending, saveStep, STALE_SENDING_MS } = await import("@/lib/outbox/store");
   const { refreshIssue } = await import("@/lib/outbox/runtime");
   const { saveCloseDoneStatus } = await import("@/lib/settings");
   const { fixtureSnapshot } = await import("../fixtures/github");
@@ -274,6 +274,38 @@ describe("the outbox (W0: one process, no lease)", async () => {
     expect(second.applied).toEqual(['status="a0000006"']);
     expect((await getEdit(r.body.entry!.id))?.step).toBe("set-status-done");
     expect(await count("audit_log")).toBe(1);
+  });
+
+  it("a close whose Status write was refused re-reads the issue: GitHub has it closed", async () => {
+    await saveCloseDoneStatus("a0000006");
+    const refresh = vi.fn(async () => {});
+    const client = fakeClient({ state: "open" }, { failWith: 422 });
+    const r = await edit({ field: "state", next: "closed" }, client, refresh);
+    expect(r.status).toBe(502);
+    expect(client.applied).toEqual(["close"]);
+    expect(refresh).toHaveBeenCalledWith("I_bug");
+  });
+
+  it("an edit being sent while the sign-in or project changes is not tried again afterwards", async () => {
+    const client = fakeClient({ priority: null });
+    client.applyField = async () => {
+      await failPendingEdits(PROJECT_CHANGED);
+      throw Object.assign(new Error("502"), { status: 502 });
+    };
+    const r = await edit({ field: "priority", base: null, next: HIGH }, client);
+    expect(r.body.entry).toMatchObject({ status: "failed", error: PROJECT_CHANGED });
+    // The next one, made after the change, is retried as usual.
+    client.applyField = async () => {
+      throw Object.assign(new Error("502"), { status: 502 });
+    };
+    expect((await edit({ field: "priority", base: null, next: HIGH }, client)).body.entry?.status).toBe("pending");
+  });
+
+  it("a half-sent job stopped by a sign-in change does not say that nothing was written", async () => {
+    const row = await enqueueEdit({ userId: "alice", issueNodeId: "I_bug", op: "close", field: null, base: "open", next: "closed", idempotencyKey: "alice:half-sent" });
+    await getDb().execute(sql`UPDATE outbox SET step = 'close-issue' WHERE id = ${row.id}`);
+    await failPendingEdits(SIGN_IN_CHANGED);
+    expect(await getEdit(row.id)).toMatchObject({ status: "failed", error: expect.stringMatching(/^(?!.*Nothing was written).*on GitHub/) });
   });
 
   it("a row a crash left sending is recovered and resumed from its step (W0)", async () => {
