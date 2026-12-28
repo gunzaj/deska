@@ -125,6 +125,9 @@ let crashSheetOpen = false;
 /** Tests answer the sheet without macOS showing it; only with a throwaway profile. */
 const testCrashAnswer = () => (process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_CRASH_ANSWER : undefined);
 
+/** The window when a sheet can go on it: a hidden one (closed with the red button) would hide the sheet too. */
+const onScreen = (win: BrowserWindow | null | undefined) => (win && !win.isDestroyed() && win.isVisible() ? win : null);
+
 /**
  * One sheet for the local server stopping and for a window's page crashing.
  * Restart reloads the window whose page stopped; a stopped server needs a new
@@ -148,7 +151,7 @@ function showCrash(what: Stopped, detail: { code?: number | null; reason?: strin
   };
   const test = testCrashAnswer();
   if (test) return answer(test === "restart");
-  const owner = win && !win.isDestroyed() ? win : mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
+  const owner = onScreen(win) ?? onScreen(mainWindow);
   const opts = crashSheet(what);
   void (owner ? dialog.showMessageBox(owner, opts) : dialog.showMessageBox(opts)).then((r) => answer(r.response === RESTART));
 }
@@ -797,14 +800,14 @@ const fetchRelease: FetchJson = async (url) => {
   return { status: res.status, json: res.status === 200 ? ((await res.json()) as unknown) : null };
 };
 
-/** A sheet on `parent` (or alone when no window is open); resolves with the button. */
+/** A sheet on `parent` (or alone when it is not on screen); resolves with the button. */
 async function askSheet(sheet: Sheet, parent?: BrowserWindow | null): Promise<number> {
   // The version, never the notes.
   log(`deska: update check: ${sheet.message}`);
   const forced = testUpdateAnswer();
   if (forced !== undefined) return Number(forced);
   const options = { type: "info" as const, ...sheet };
-  const win = parent && !parent.isDestroyed() ? parent : null;
+  const win = onScreen(parent);
   return (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response;
 }
 

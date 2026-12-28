@@ -1,0 +1,191 @@
+// The main process as a whole (desktop/main.ts), with Electron, the local server
+// and the macOS update tools stood in for: what goes wrong between two things
+// that are each right on their own (an answer that lands late, a hidden window).
+import { EventEmitter } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GhRead } from "../../desktop/gh";
+import type { ServerMessage, ServerReply } from "../../desktop/bridge";
+
+const h = vi.hoisted(() => ({
+  app: null as unknown as InstanceType<typeof import("node:events").EventEmitter> & Record<string, unknown>,
+  handlers: new Map<string, (e: unknown, ...args: unknown[]) => unknown>(),
+  windows: [] as FakeWindow[],
+  dialog: { showMessageBox: vi.fn(), showErrorBox: vi.fn(), showMessageBoxSync: vi.fn(), showOpenDialog: vi.fn() },
+  powerMonitor: null as unknown as InstanceType<typeof import("node:events").EventEmitter>,
+  sent: [] as ServerMessage[],
+  reply: null as null | ((m: ServerReply) => void),
+  readGh: vi.fn<() => Promise<GhRead>>(),
+  stage: vi.fn<() => Promise<string>>(),
+  clear: vi.fn<() => Promise<void>>(),
+  staging: vi.fn<() => string>(),
+}));
+
+type FakeWindow = EventEmitter & { visible: boolean; webContents: EventEmitter & Record<string, unknown>; show(): void; hide(): void; isVisible(): boolean };
+
+vi.mock("original-fs", () => ({ default: { promises: { rm: vi.fn() } } }));
+vi.mock("electron", async () => {
+  const { EventEmitter: Emitter } = await import("node:events");
+  const ORIGIN = "http://127.0.0.1:";
+  class BrowserWindow extends Emitter {
+    static getAllWindows = () => h.windows;
+    static getFocusedWindow = () => null;
+    static fromWebContents = (c: unknown) => h.windows.find((w) => w.webContents === c) ?? null;
+    visible = false;
+    url = "";
+    webContents = Object.assign(new Emitter(), { send: vi.fn(), reload: vi.fn(), setWindowOpenHandler: vi.fn(), getURL: () => this.url });
+    constructor() {
+      super();
+      h.windows.push(this as unknown as FakeWindow);
+    }
+    loadURL = async (url: string) => {
+      if (!url.startsWith(ORIGIN)) throw new Error(`not the app: ${url}`);
+      this.url = url;
+    };
+    show = () => void (this.visible = true);
+    hide = () => void (this.visible = false);
+    focus = () => {};
+    isVisible = () => this.visible;
+    isDestroyed = () => false;
+    isFocused = () => false;
+    isMinimized = () => false;
+    isMaximized = () => false;
+    isFullScreen = () => false;
+    getNormalBounds = () => ({ x: 0, y: 0, width: 1280, height: 840 });
+    setPosition = () => {};
+    setAlwaysOnTop = () => {};
+    setProgressBar = () => {};
+  }
+  const app = Object.assign(new Emitter(), {
+    name: "Deska",
+    isPackaged: true,
+    setName: () => {},
+    setPath: () => {},
+    getPath: (what: string) => (what === "exe" ? "/Applications/Deska.app/Contents/MacOS/Deska" : process.env.DESKA_USER_DATA_DIR!),
+    getName: () => "Deska",
+    getVersion: () => "1.6.2",
+    requestSingleInstanceLock: () => true,
+    whenReady: async () => {},
+    quit: vi.fn(),
+    exit: vi.fn(),
+    relaunch: vi.fn(),
+    setAsDefaultProtocolClient: () => {},
+    setAboutPanelOptions: () => {},
+    setLoginItemSettings: () => {},
+    getLoginItemSettings: () => ({ wasOpenedAtLogin: false }),
+    dock: undefined,
+  });
+  h.app = app as never;
+  h.powerMonitor = new Emitter();
+  const area = { x: 0, y: 0, width: 1440, height: 875 };
+  return {
+    app,
+    BrowserWindow,
+    dialog: h.dialog,
+    globalShortcut: { register: () => true, unregisterAll: () => {} },
+    ipcMain: { handle: (channel: string, fn: (e: unknown, ...args: unknown[]) => unknown) => h.handlers.set(channel, fn) },
+    Menu: { buildFromTemplate: (t: unknown) => ({ t, popup: () => {} }), setApplicationMenu: () => {} },
+    nativeImage: {},
+    nativeTheme: Object.assign(new Emitter(), { themeSource: "system", shouldUseDarkColors: false }),
+    Notification: { isSupported: () => false },
+    powerMonitor: h.powerMonitor,
+    safeStorage: { isEncryptionAvailable: () => true, encryptString: (s: string) => Buffer.from(s), decryptString: (b: Buffer) => b.toString() },
+    screen: { getAllDisplays: () => [{ workArea: area }], getPrimaryDisplay: () => ({ workArea: area }), getDisplayNearestPoint: () => ({ workArea: area }), getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
+    session: { defaultSession: { webRequest: { onBeforeRequest: () => {} }, setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {}, cookies: { set: async () => {} } } },
+    shell: { openExternal: vi.fn(async () => {}), openPath: vi.fn(async () => "") },
+    systemPreferences: { getAccentColor: () => "007affff", getUserDefault: () => null, subscribeNotification: () => {} },
+    Tray: class {},
+  };
+});
+vi.mock("../../desktop/server-process", () => ({
+  waitForServer: async () => {},
+  startServerProcess: ({ port }: { port: number }) => ({
+    origin: `http://127.0.0.1:${port}`,
+    send: (m: ServerMessage) => {
+      h.sent.push(m);
+      if (m.type === "token") queueMicrotask(() => h.reply?.({ type: "token-ack", id: m.id }));
+    },
+    onReply: (fn: (m: ServerReply) => void) => void (h.reply = fn),
+    kill: () => {},
+    onExit: () => {},
+  }),
+}));
+vi.mock("../../desktop/recovery", () => ({ localApi: vi.fn(async () => ({})), offerRecovery: async () => {} }));
+vi.mock("../../desktop/gh", async (original) => ({ ...(await original<object>()), resolveLoginPath: async () => "/usr/bin", readGhToken: h.readGh, readGhLogin: async () => null }));
+vi.mock("../../desktop/update-install", async (original) => ({ ...(await original<object>()), installBlocker: () => null, makeStaging: h.staging, stageUpdate: h.stage, clearStaging: h.clear }));
+
+const RELEASES = "https://github.com/gunzaj/deska/releases";
+const release = JSON.stringify({
+  tag_name: "v1.6.3", name: "Deska 1.6.3", html_url: `${RELEASES}/tag/v1.6.3`, body: "", draft: false, prerelease: false,
+  assets: [{ name: "Deska-1.6.3-universal.dmg", size: 10, digest: `sha256:${"a".repeat(64)}`, browser_download_url: `${RELEASES}/download/v1.6.3/Deska-1.6.3-universal.dmg` }],
+});
+
+let dir: string;
+const settle = async () => {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+};
+/** Starts the app and waits for its window. */
+async function start(files: Record<string, unknown> = {}) {
+  for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, name), JSON.stringify(body));
+  await import("../../desktop/main");
+  await vi.waitFor(() => expect(h.windows).toHaveLength(1));
+  await settle();
+  const win = h.windows[0]!;
+  win.emit("ready-to-show");
+  return win;
+}
+/** The page calls the bridge. */
+const invoke = (win: FakeWindow, channel: string, ...args: unknown[]) => h.handlers.get(channel)!({ sender: win.webContents, senderFrame: { url: (win.webContents.getURL as () => string)() } }, ...args);
+const messages = () => h.dialog.showMessageBox.mock.calls.map((c) => (c.at(-1) as { message: string }).message);
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(os.tmpdir(), "deska-main-"));
+  vi.stubEnv("DESKA_USER_DATA_DIR", dir);
+  vi.stubEnv("DESKA_TEST_RELEASE", release);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  // What Electron adds to `process`; there is no calendar helper in that folder.
+  Object.assign(process, { resourcesPath: dir, getSystemVersion: () => "15.1" });
+  vi.resetModules();
+  h.windows.length = 0;
+  h.sent.length = 0;
+  h.handlers.clear();
+  for (const f of [h.dialog.showMessageBox, h.readGh, h.stage, h.clear, h.staging]) f.mockReset();
+  h.clear.mockResolvedValue(undefined);
+  h.staging.mockReturnValue("/Applications/.Deska-update-abc123");
+});
+afterEach(() => {
+  for (const key of ["resourcesPath", "getSystemVersion"]) Reflect.deleteProperty(process, key);
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  rmSync(dir, { recursive: true, force: true });
+});
+
+describe("Update Now, between its steps", () => {
+  it("the window closed while it downloads: the question stands alone, not on a hidden window", async () => {
+    const win = await start();
+    let ready = (_next: string) => {};
+    h.stage.mockReturnValue(new Promise((r) => (ready = r)));
+    h.dialog.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValue({ response: 1 });
+    await invoke(win, "deska:desktop-check-updates");
+    expect(h.dialog.showMessageBox.mock.calls[0]![0]).toBe(win);
+    win.hide();
+    ready("/Applications/.Deska-update-abc123/Deska.app");
+    await settle();
+    expect(messages()).toEqual(["Deska 1.6.3 is available", "Deska 1.6.3 is ready to install"]);
+    expect(h.dialog.showMessageBox.mock.calls[1]).toHaveLength(1);
+  });
+});
+
+describe("a window that stopped", () => {
+  it("while hidden: the sheet is not put on it", async () => {
+    const win = await start();
+    h.dialog.showMessageBox.mockResolvedValue({ response: 0 });
+    win.hide();
+    win.webContents.emit("render-process-gone", {}, { reason: "crashed", exitCode: 5 });
+    await settle();
+    expect(messages()).toEqual(["Deska stopped unexpectedly"]);
+    expect(h.dialog.showMessageBox.mock.calls[0]).toHaveLength(1);
+  });
+});
