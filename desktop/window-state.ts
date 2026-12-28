@@ -58,7 +58,8 @@ export function placeWindow(saved: WindowState | null, displays: readonly Rect[]
     if (home) {
       const width = Math.min(saved.width, home.width);
       const height = Math.min(saved.height, home.height);
-      return { ...saved, width, height };
+      // A side that was cut is as long as the display: only at the display's edge does all of it show.
+      return { ...saved, x: width < saved.width ? home.x : saved.x, y: height < saved.height ? home.y : saved.y, width, height };
     }
   }
   return { ...centred(primary), maximized: false, fullScreen: false };
