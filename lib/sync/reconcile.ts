@@ -28,12 +28,13 @@ import { partialSnapshot, type FullSnapshot } from "./types";
 export const RECONCILE_INTERVAL_MS = 24 * 3600_000;
 
 export interface ReconcileSource {
-  /** Project fields with options and iterations, issue types, labels, milestones. */
+  /** Project fields with options and iterations, issue types, labels, milestones, and the assignable users. */
   fetchMetadata(): Promise<
     Pick<
       FullSnapshot,
       "projectId" | "fields" | "issueTypes" | "labels" | "milestones"
-    >
+    > &
+      Partial<Pick<FullSnapshot, "ghUsers">>
   >;
   /** Node IDs of every open issue in the repo. */
   listOpenNodeIds(): Promise<{ issues: string[] }>;

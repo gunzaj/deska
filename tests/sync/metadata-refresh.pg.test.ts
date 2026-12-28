@@ -45,6 +45,17 @@ describe("metadata refresh on unknown IDs (Postgres)", async () => {
     expect(src.fetchMetadata).toHaveBeenCalledTimes(1);
   });
 
+  it("a teammate who joined after the first import gets a user row, and their issues the real ID", async () => {
+    await q(`INSERT INTO issue_assignees (issue_id, gh_user_id) SELECT id, 'dana' FROM issues WHERE gh_node_id = 'I_epic'`);
+    const dana = { githubId: "9004", login: "dana", avatarUrl: null };
+    const src = { fetchMetadata: vi.fn(async () => ({ ...meta(), ghUsers: [...snap.ghUsers, dana] })) };
+    const kv = new MapKv();
+    expect(await refreshUnknownMetadata(src, new PostgresStore(), kv)).toBe(true);
+    expect(await q(`SELECT github_id FROM gh_users WHERE login = 'dana'`)).toEqual([{ github_id: "9004" }]);
+    expect(await q(`SELECT gh_user_id FROM issue_assignees WHERE gh_user_id IN ('dana', '9004')`)).toEqual([{ gh_user_id: "9004" }]);
+    expect(await refreshUnknownMetadata(src, new PostgresStore(), kv)).toBe(false);
+  });
+
   it("an ID the metadata never explains is fetched for once, then left to the reconcile", async () => {
     await link("deleted-on-github");
     const src = source();

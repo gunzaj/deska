@@ -57,8 +57,8 @@ export type TriggerOptions = {
 
 /**
  * A label, milestone, Status option or sprint created on GitHub since the last
- * metadata fetch reaches the cache as a bare ID: no name, colour or dates until
- * the daily reconcile. When a cycle leaves such IDs behind, read the metadata
+ * metadata fetch, or a new teammate's login, reaches the cache as a bare ID: no
+ * name, colour or dates until the daily reconcile. When a cycle leaves such IDs behind, read the metadata
  * now. The fingerprint of what is still unknown afterwards is remembered, so an
  * ID GitHub's metadata never explains (a deleted label still on a cached issue)
  * costs one fetch, not one per cycle. A failure here never fails the cycle.
