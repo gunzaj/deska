@@ -237,7 +237,8 @@ export function issuesSharingWords<T extends TaskAssistIssue>(issues: T[], text:
 /**
  * Fix what the schema cannot say: a section must belong to the suggested
  * project (or, in inbox mode, to the project the task keeps), a due time and a
- * recurrence need a due date, and a project the user no longer has is dropped.
+ * recurrence need a due date (suggested, or the one the task keeps), and a
+ * project the user no longer has is dropped.
  */
 export function normalizeTaskSuggestion(input: Pick<TaskAssistInput, "projects" | "labels" | "current">, s: TaskAssistSuggestion): TaskAssistSuggestion {
   const projectId = s.projectId && input.projects.some((p) => p.id === s.projectId) ? s.projectId : null;
@@ -245,14 +246,15 @@ export function normalizeTaskSuggestion(input: Pick<TaskAssistInput, "projects" 
   const sections = input.projects.find((p) => p.id === effectiveProject)?.sections ?? [];
   const sectionId = s.sectionId && sections.some((x) => x.id === s.sectionId) ? s.sectionId : null;
   const dueDate = s.dueDate ?? null;
+  const dated = dueDate !== null || Boolean(input.current?.dueDate);
   const labelIds = (s.labelIds ?? []).filter((id) => input.labels.some((l) => l.id === id));
   return {
     ...s,
     projectId,
     sectionId,
     dueDate,
-    dueTime: dueDate ? s.dueTime : null,
-    recurrence: dueDate && s.recurrence && isValidRule(s.recurrence.rule) ? s.recurrence : null,
+    dueTime: dated ? s.dueTime : null,
+    recurrence: dated && s.recurrence && isValidRule(s.recurrence.rule) ? s.recurrence : null,
     priority: s.priority != null && s.priority >= 1 && s.priority <= 4 ? s.priority : null,
     labelIds: labelIds.length ? labelIds : undefined,
   };
@@ -271,8 +273,9 @@ export function tidyPatch(input: Pick<TaskAssistInput, "projects" | "labels" | "
   if (s.title !== null && s.title !== current.title) patch.title = s.title;
   // A date without a time keeps the task's own: clearing it would take its length along.
   const newTime = s.dueTime !== null && s.dueTime !== current.dueTime;
-  if (s.dueDate !== null && (s.dueDate !== current.dueDate || newTime)) {
-    patch.dueDate = s.dueDate;
+  const date = s.dueDate ?? current.dueDate;
+  if (date !== current.dueDate || newTime) {
+    patch.dueDate = date;
     if (newTime) patch.dueTime = s.dueTime;
   }
   if (s.recurrence !== null && (!current.recurrence || current.recurrence.rule !== s.recurrence.rule || current.recurrence.fromCompletion !== s.recurrence.fromCompletion)) {
