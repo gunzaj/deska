@@ -50,6 +50,11 @@ describe("built-in list defaults (ADR-001)", async () => {
     expect(Object.keys(await readListPrefs())).toEqual(["my"]);
   });
 
+  it("two pages saved at once both stay", async () => {
+    await Promise.all([patch({ key: "my", state: MY_STATE }), patch({ key: "backlog", state: MY_STATE })]);
+    expect(Object.keys(await readListPrefs()).sort()).toEqual(["backlog", "my"]);
+  });
+
   it("forgets every page without a key", async () => {
     await saveListPref("my", MY_STATE);
     await saveListPref("backlog", MY_STATE);

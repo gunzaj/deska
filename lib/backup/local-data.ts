@@ -128,17 +128,29 @@ function requireDb() {
   return getDb();
 }
 
-/** All local-only data. Tables the database does not have (an older schema) are left out. */
+/**
+ * All local-only data. Tables the database does not have (an older schema) are
+ * left out. One transaction, so the file is one moment in time: a section and a
+ * task added between two reads used to leave a task whose section is not in the
+ * file, which the import then skips.
+ */
 export async function exportLocalData(now = new Date()): Promise<LocalData> {
   const db = requireDb();
-  const tables: LocalData["tables"] = {};
-  for (const t of LOCAL_TABLES) {
-    const exists = await db.execute(sql`SELECT to_regclass(${`public.${t.name}`}) IS NOT NULL AS ok`);
-    if (!(exists.rows[0] as { ok: boolean }).ok) continue;
-    const res = await db.execute(sql.raw(`SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM ${t.name} t`));
-    tables[t.name] = (res.rows[0] as { rows: Record<string, unknown>[] }).rows;
-  }
-  return redactDeep({ kind: BACKUP_KIND, v: BACKUP_VERSION, createdAt: now.toISOString(), schemaVersion: await appliedSchemaVersion(), tables });
+  const applied = await appliedSchemaVersion();
+  const tables = await db.transaction(
+    async (tx) => {
+      const out: LocalData["tables"] = {};
+      for (const t of LOCAL_TABLES) {
+        const exists = await tx.execute(sql`SELECT to_regclass(${`public.${t.name}`}) IS NOT NULL AS ok`);
+        if (!(exists.rows[0] as { ok: boolean }).ok) continue;
+        const res = await tx.execute(sql.raw(`SELECT coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) AS rows FROM ${t.name} t`));
+        out[t.name] = (res.rows[0] as { rows: Record<string, unknown>[] }).rows;
+      }
+      return out;
+    },
+    { isolationLevel: "repeatable read", accessMode: "read only" },
+  );
+  return redactDeep({ kind: BACKUP_KIND, v: BACKUP_VERSION, createdAt: now.toISOString(), schemaVersion: applied, tables });
 }
 
 const documentSchema = z.object({
@@ -179,6 +191,13 @@ const REMAPPED_REFS: Record<string, { table: "task_projects" | "task_labels"; co
   task_label_links: [{ table: "task_labels", column: "label_id" }],
 };
 
+/**
+ * Settings that belong to the sign-in they were made under (SPEC §3.4), not to
+ * the data: a file from another Mac or account must not turn GitHub writes on
+ * for the token that is here now.
+ */
+const SIGN_IN_SETTINGS = new Set(["github.writes", "github.write-access"]);
+
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 /**
@@ -216,6 +235,7 @@ export async function importLocalData(value: unknown): Promise<ImportResult> {
       for (const t of LOCAL_TABLES) {
         let rows = doc.tables[t.name];
         if (!rows?.length) continue;
+        if (t.name === "app_settings") rows = rows.filter((r) => !SIGN_IN_SETTINGS.has(String(r.key)));
         if (t.name === "views") {
           rows = rows.filter((r) => {
             // A backup from before 0009 has no kind: its views were issue views.

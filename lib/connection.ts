@@ -89,6 +89,8 @@ export async function connectionStatus({ refresh = false }: { refresh?: boolean 
     const status = await checkToken(token, await checkTarget(), { apiBase: githubApiBase(), source: auth.source, writes: gate.settingOn });
     // A token change while the check ran: this answer belongs to the old one.
     if (cache().generation !== generation) return status;
+    // The project changed and a newer check was started for it: that one counts.
+    if (cache().settings !== settings) return status;
     // Store what the token can write (§3.4 part 1). A transient failure is not
     // stored (`unknown`); an invalid token's answer is not either.
     if (status.state === "ok") await recordWriteAccess(status.writeAccess, status.writeAccessMessage).catch(() => undefined);

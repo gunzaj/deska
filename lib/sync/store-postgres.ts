@@ -227,6 +227,9 @@ export class PostgresStore implements ImportStore, IdResolver {
         UNION
         SELECT DISTINCT 'O:' || d.option_id FROM project_item_dims d
           WHERE NOT EXISTS (SELECT 1 FROM field_options o WHERE o.id = d.option_id) AND NOT EXISTS (SELECT 1 FROM iterations t WHERE t.id = d.option_id)
+        UNION
+        SELECT DISTINCT 'U:' || a.gh_user_id FROM issue_assignees a
+          WHERE NOT EXISTS (SELECT 1 FROM gh_users u WHERE u.github_id = a.gh_user_id)
       ) refs`);
     return (res.rows[0] as { fingerprint?: string | null } | undefined)?.fingerprint ?? null;
   }

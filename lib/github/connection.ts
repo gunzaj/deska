@@ -162,7 +162,8 @@ export function classify(res: ProbeResponse, now: Date): Outcome {
   if (res.status === 401) return { kind: "invalid" };
   if (res.status === 403 || res.status === 429) {
     const until = rateLimitReset(res, now);
-    if (until || res.status === 429) return { kind: "rate-limited", until: until ?? new Date(now.getTime() + 60_000) };
+    // A secondary limit can come without any of the rate-limit headers; only its message says so.
+    if (until || res.status === 429 || /rate limit/i.test(detail)) return { kind: "rate-limited", until: until ?? new Date(now.getTime() + 60_000) };
   }
   if (res.status >= 500) return { kind: "offline" };
   if (res.status === 403 || res.status === 422) {

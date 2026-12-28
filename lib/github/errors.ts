@@ -49,9 +49,13 @@ export function isRateLimit(e: unknown): boolean {
   return /rate limit/i.test(String(asError(e)?.message ?? ""));
 }
 
-/** GitHub's "no such node" GraphQL error, which still carries partial data. */
+/**
+ * GitHub's "no such node" GraphQL error, which still carries partial data. Not
+ * when another node of the same answer failed for a reason of GitHub's own: it
+ * is null too, and reading it as gone marked a live issue deleted.
+ */
 export function isNotFound(e: unknown): boolean {
-  return hasGqlError(e, "NOT_FOUND");
+  return hasGqlError(e, "NOT_FOUND") && asError(e)!.errors!.every((x) => x?.type === "NOT_FOUND" || x?.type === "FORBIDDEN");
 }
 
 /** A 403 that is not throttling: a missing permission or an unapproved app. */
@@ -60,12 +64,17 @@ export function isDenied(e: unknown): boolean {
   return errorStatus(e) === 403 && !isRateLimit(e);
 }
 
-/** Honour Retry-After, then x-ratelimit-reset, else assume 60s. */
+/**
+ * Honour Retry-After, then x-ratelimit-reset, else assume 60s. The reset is the
+ * hourly budget's: with budget left (a secondary limit) it says nothing about
+ * the wait, and following it paused the sync for up to an hour.
+ */
 export function retryAfterMs(e: unknown): number {
   const headers = errorHeaders(e);
   const retryAfter = Number(headers["retry-after"]);
   if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
-  const reset = Number(headers["x-ratelimit-reset"]);
+  const remaining = headers["x-ratelimit-remaining"];
+  const reset = remaining === undefined || String(remaining) === "0" ? Number(headers["x-ratelimit-reset"]) : NaN;
   if (Number.isFinite(reset) && reset > 0) {
     const delta = reset * 1000 - Date.now();
     if (delta > 0) return delta;

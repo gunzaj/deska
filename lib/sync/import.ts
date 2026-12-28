@@ -40,8 +40,8 @@ export interface ImportStore {
    */
   pruneUnseenProjectItems(scanId: string, startedAt?: string): MaybePromise<number>;
   /**
-   * A fingerprint of the label, milestone, option and iteration IDs that issues
-   * and project items point at but the metadata tables don't hold (created on
+   * A fingerprint of the label, milestone, assignee, option and iteration IDs that
+   * issues and project items point at but the metadata tables don't hold (created on
    * GitHub since the last metadata fetch), or null when there are none. The
    * sync refreshes the metadata when it changes. Optional: a store without it
    * waits for the daily reconcile.

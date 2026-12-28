@@ -172,4 +172,13 @@ describe("nightly reconcile (Postgres)", async () => {
     expect(await runNightly(fakeSource(), new PostgresStore(), kv, { now: new Date(NOW.getTime() + 3600_000) })).toEqual({ ran: false, reason: "not-due" });
     expect((await runNightly(fakeSource(), new PostgresStore(), kv, { now: new Date(NOW.getTime() + 25 * 3600_000) })).ran).toBe(true);
   });
+
+  it("a last run from when the clock was ahead does not hold the reconcile or retention off", async () => {
+    const kv = new MapKv();
+    const ahead = new Date(NOW.getTime() + 30 * 24 * 3600_000).toISOString();
+    kv.set("reconcile.lastRun", ahead);
+    kv.set("retention.lastRun", ahead);
+    const res = await runNightly(fakeSource(), new PostgresStore(), kv, { now: NOW });
+    expect(res).toMatchObject({ ran: true, retention: expect.any(Object) });
+  });
 });
