@@ -132,21 +132,22 @@ export type Reschedule = { patch: PatchTaskInput; undo: PatchTaskInput; message:
  * undoes it, or null when it would change nothing. `tz` is the viewer's zone,
  * sent when the task has none yet.
  */
-export function reschedule(task: Pick<Task, "dueDate" | "dueTime" | "dueTz" | "recurrence">, date: string | null, today: string, tz: string): Reschedule {
+export function reschedule(task: Pick<Task, "dueDate" | "dueTime" | "dueTz" | "durationMin" | "recurrence">, date: string | null, today: string, tz: string): Reschedule {
   if (date === task.dueDate) return null;
   const zone = task.dueTz ? {} : { tz };
   if (date === null) {
-    // Clearing the date also drops the time and the repeat, so Undo names all three.
+    // Clearing the date also drops the time, its length and the repeat, so Undo names them all.
     return {
       patch: { dueDate: null, dueTime: null },
-      undo: { dueDate: task.dueDate, dueTime: task.dueTime, recurrence: task.recurrence, ...zone },
+      undo: { dueDate: task.dueDate, dueTime: task.dueTime, ...(task.durationMin !== null ? { durationMin: task.durationMin } : {}), recurrence: task.recurrence, ...zone },
       message: "Due date removed",
     };
   }
   const { text } = dueLabel(date, today);
   return {
     patch: { dueDate: date, ...zone },
-    undo: { dueDate: task.dueDate },
+    // The server moves a repeat's pinned day of the month with the date.
+    undo: { dueDate: task.dueDate, ...(task.recurrence ? { recurrence: task.recurrence } : {}) },
     // "Due today", "Due tomorrow", "Due Saturday", "Due 20 Dec".
     message: `Due ${/^(Today|Tomorrow|Yesterday)$/.test(text) ? text.toLowerCase() : text}`,
   };

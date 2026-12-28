@@ -18,6 +18,7 @@ import type { PlanMyDayView } from "@/lib/ai/plan-my-day-service";
 import type { Job } from "@/lib/ai/runner";
 import { dueLabel } from "@/lib/tasks/dates";
 import type { PatchTaskInput, Task } from "@/lib/tasks/model";
+import { undoPatchOf } from "@/lib/tasks/undo";
 import { Elapsed } from "../ai/elapsed";
 import { planAt, type PlanResult } from "@/lib/calendar/drop";
 import { minutesToHhmm } from "@/lib/calendar/layout";
@@ -289,7 +290,7 @@ export function PlanMyDay() {
       const res = await update(task.id, patch);
       if (!res) return; // the store's error banner says why
       markOutcome(plan?.id ?? null, "accepted");
-      const undo: PatchTaskInput = { dueDate: task.dueDate, dueTime: task.dueTime, ...(task.dueTz ? { tz: task.dueTz } : {}) };
+      const undo: PatchTaskInput = { ...undoPatchOf(task, patch, []), ...(task.dueTz ? { tz: task.dueTz } : {}) };
       const label = dueLabel(next.dueDate, today).text;
       toast({ message: `Moved “${task.title}” to ${label}${next.dueTime ? ` ${next.dueTime}` : ""}`, action: { label: "Undo", name: "Reschedule Task", run: () => void update(task.id, undo), redo: () => void update(task.id, patch) } });
     },

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dropOutcome } from "@/lib/client/task-drop";
+import type { Recurrence } from "@/lib/tasks/model";
 
-const task = (over: Partial<{ projectId: string | null; dueDate: string | null; sectionId: string | null; position: number }> = {}) => ({ projectId: null, dueDate: null, sectionId: null, position: 0, ...over });
+const task = (over: Partial<{ projectId: string | null; dueDate: string | null; sectionId: string | null; position: number; recurrence: Recurrence | null }> = {}) => ({ projectId: null, dueDate: null, recurrence: null, sectionId: null, position: 0, ...over });
 const TODAY = "2026-10-13";
 
 describe("dropping a task on the sidebar", () => {
@@ -24,6 +25,13 @@ describe("dropping a task on the sidebar", () => {
     expect(dropOutcome(task(), [], { kind: "upcoming" }, TODAY)!.patch).toEqual({ dueDate: "2026-10-14" });
     expect(dropOutcome(task({ dueDate: "2026-10-20" }), [], { kind: "upcoming" }, TODAY)).toBeNull();
     expect(dropOutcome(task({ dueDate: TODAY }), [], { kind: "upcoming" }, TODAY)!.undo).toEqual({ dueDate: TODAY });
+  });
+
+  it("undo of a moved date names the repeat too: the server follows the date with a pinned day of the month", () => {
+    const recurrence = { rule: "FREQ=MONTHLY;BYMONTHDAY=31", text: "every month", fromCompletion: false };
+    const t = task({ dueDate: "2026-08-31", recurrence });
+    expect(dropOutcome(t, [], { kind: "today" }, TODAY)!.undo).toEqual({ dueDate: "2026-08-31", recurrence });
+    expect(dropOutcome(t, [], { kind: "upcoming" }, TODAY)!.undo).toEqual({ dueDate: "2026-08-31", recurrence });
   });
 
   it("a label is added once, case-insensitively", () => {
