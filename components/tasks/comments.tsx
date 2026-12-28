@@ -130,7 +130,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                           if (ok) setEditing(null);
                         });
                       }
-                      if (e.key === "Escape") {
+                      if (e.key === "Escape" && !e.nativeEvent.isComposing) {
                         e.stopPropagation();
                         setEditing(null);
                       }
