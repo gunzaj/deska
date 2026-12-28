@@ -212,3 +212,15 @@ test("a long list stays as far open as it was scrolled when a task in it changes
   await expect(rows).toHaveCount(250);
   await context.close();
 });
+
+test("Inbox filtered by a label that was deleted shows its tasks, not Inbox zero", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Still here");
+  await page.request.post("/api/tasks", { data: { title } });
+  // The menu needs a label to be there at all.
+  await page.request.post("/api/task-labels", { data: { name: unique("kept").replace(/ /g, "-"), color: "blue" } });
+  await page.goto(`/tasks?label=${crypto.randomUUID()}`);
+  await expect(page.getByRole("combobox", { name: "Filter by label" })).toHaveValue("");
+  await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+  await context.close();
+});

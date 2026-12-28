@@ -377,7 +377,9 @@ export function TaskInboxPage() {
   const { labels } = useTasks();
   const router = useRouter();
   const params = useSearchParams();
-  const label = params.get("label");
+  // A label deleted since is no filter: the menu says "Any label" then, and so must the list.
+  const asked = params.get("label");
+  const label = labels.some((l) => l.id === asked) ? asked : null;
   const setParam = useCallback(
     (k: string, v: string) => {
       const u = new URL(window.location.href);
