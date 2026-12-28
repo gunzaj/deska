@@ -3,7 +3,8 @@
 // what is left over from Releases that have ended. Pure, so the counts can be
 // tested against the explorer filtered the same way.
 import { primaryDimension } from "./explorer";
-import type { ClientIssue, ClientMeta, ClientRelease } from "./types";
+import type { Filter } from "../views/view";
+import type { ClientIssue, ClientMeta, ClientRelease, DimKey } from "./types";
 
 export type LoadRow = { key: string; label: string; open: number; closed: number };
 
@@ -50,6 +51,13 @@ export function releaseLoad(issues: ClientIssue[], release: ClientRelease, meta:
     else if (!isClosed) unassigned += 1;
   }
   return { release, total: open + closed, open, closed, byDim: [...byDim.values()].sort(bySize), byAssignee: [...people.values()].sort(bySize), unassigned };
+}
+
+/** The explorer filters behind one load row, so a bar opens the issues it counts. */
+export function loadFilters(releaseId: string, field: DimKey | "assignee", row: Pick<LoadRow, "key" | "label">): Filter[] {
+  const release: Filter = { field: "release", op: "in", values: [releaseId] };
+  if (field === "assignee") return [release, { field, op: "in", values: [row.label] }];
+  return [release, row.key === NO_VALUE ? { field, op: "empty" } : { field, op: "in", values: [row.key] }];
 }
 
 /** A load row with what the picked issues would add to it. */

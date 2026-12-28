@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { runExplorer } from "@/lib/client/explorer";
 import { hydrate } from "@/lib/client/hydrate";
-import { carryOver, githubSearch, githubSearchUrl, hasEnded, previewLoad, releaseLoad } from "@/lib/client/planning";
+import { carryOver, githubSearch, githubSearchUrl, hasEnded, loadFilters, previewLoad, releaseLoad } from "@/lib/client/planning";
 import { demoSnapshot } from "@/lib/demo/generate";
 import { importFull } from "@/lib/sync/import";
 import { MemoryStore } from "@/lib/sync/store-memory";
@@ -31,6 +31,11 @@ describe("release planning (F1)", () => {
       const rows = runExplorer(issues, [{ field: "release", op: "in", values: [release.id] }, { field: meta.dimensions[0]!.key, op: "in", values: [row.key] }], [], meta);
       expect([row.open, row.closed]).toEqual([rows.filter((i) => i.state === "open").length, rows.filter((i) => i.state === "closed").length]);
     }
+    // The "No Team" bar opens the issues without a team, not the whole Release.
+    const none = releaseLoad(issues.map((i) => (i.releaseId === release.id ? { ...i, dims: {} } : i)), release, meta).byDim[0]!;
+    const opened = runExplorer(issues.map((i, n) => (n % 2 ? { ...i, dims: {} } : i)), loadFilters(release.id, meta.dimensions[0]!.key, none), [], meta);
+    expect(opened.length).toBeGreaterThan(0);
+    expect(opened.every((i) => i.releaseId === release.id && !i.dims[meta.dimensions[0]!.id])).toBe(true);
     for (const row of load.byAssignee) {
       const rows = runExplorer(issues, [{ field: "release", op: "in", values: [release.id] }, { field: "assignee", op: "in", values: [row.label] }], [], meta);
       expect([row.open, row.closed]).toEqual([rows.filter((i) => i.state === "open").length, rows.filter((i) => i.state === "closed").length]);

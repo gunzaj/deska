@@ -9,6 +9,7 @@ import {
   CARD_PAGE,
   applyState,
   boardColumns,
+  clearCount,
   decodeState,
   describeFilter,
   encodeState,
@@ -29,7 +30,7 @@ import { withColumnWidth } from "@/lib/client/table-columns";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
 import { parseIssueNumber } from "@/lib/views/issue-number";
-import { viewSchema, type Filter, type View } from "@/lib/views/view";
+import { VIEW_LIMITS, viewSchema, type Filter, type View } from "@/lib/views/view";
 import { Page } from "../app/shell";
 import { connectionProblem, problemHint, useConnection } from "../app/connection";
 import { useAppData, useAppSync, useAppViews } from "../app/provider";
@@ -182,8 +183,9 @@ export function Explorer({
   }, [pool, state.filters, state.sort, data.meta, onlyIds, base, teamScope.scope]);
   // Everything the user can still remove to see more: their filters and the "My default" value (§4.2).
   const defaultApplies = useDefaultScopeApplies(state.filters, base);
-  /** What "Clear All" would clear: the filters, and the search when there is one. */
-  const clearable = state.filters.length + (q ? 1 : 0);
+  const clearable = clearCount(state.filters, q);
+  /** Something other than the search narrows the list. */
+  const narrowed = clearCount(state.filters, "") > 0 || (defaultApplies && !teamScope.off);
   const clearAll = () => {
     setQ("");
     setState({ ...state, filters: [] });
@@ -317,8 +319,10 @@ export function Explorer({
         }
         // The pickers live in the issue panel: open it, then ask for the picker.
         const field = action === "assign" ? "assignees" : action;
-        if (peekedIssue() !== i.number) openIssue(i.number);
-        window.setTimeout(() => openPicker(i.nodeId, field), peekedIssue() === i.number ? 0 : 150);
+        // Asked before opening it: the address names the issue at once, the panel mounts later.
+        const shown = peekedIssue() === i.number;
+        if (!shown) openIssue(i.number);
+        window.setTimeout(() => openPicker(i.nodeId, field), shown ? 0 : 150);
       }
     },
   });
@@ -350,9 +354,11 @@ export function Explorer({
   const [dialog, setDialog] = useState<null | "new" | "rename">(null);
   // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save View" is always offered.
   const modified = (!!view || !!prefsKey) && !sameState(state, saved);
-  const dropUrlState = () => {
-    // The saved defaults now say the same, so the URL need not carry them.
+  const urlState = () => new URL(window.location.href).searchParams.get("s");
+  const dropUrlState = (written: string | null) => {
+    // The saved defaults now say the same, so the URL need not carry them. Unless the list was changed while they were being saved.
     const url = new URL(window.location.href);
+    if (url.searchParams.get("s") !== written) return;
     url.searchParams.delete("s");
     window.history.replaceState(null, "", url);
   };
@@ -364,14 +370,20 @@ export function Explorer({
       filters: view ? state.filters : [...base, ...state.filters],
     };
     const res = await upsertView(v);
+    if (!res) {
+      // The dialog stays open: the name typed in it is not lost.
+      toast({ message: "Could not save this view", kind: "error" });
+      return;
+    }
     setDialog(null);
-    if (res) router.push(`/views/${res.id}`);
+    router.push(`/views/${res.id}`);
   };
   /** A saved view or a built-in page: both keep the current state as their own. */
   const saveCurrent = async () => {
+    const written = urlState();
     if (view) {
-      const res = await upsertView(applyState(view, state));
-      if (res) dropUrlState();
+      if (await upsertView(applyState(view, state))) dropUrlState(written);
+      else toast({ message: "Could not save this view", kind: "error" });
       return;
     }
     if (!prefsKey) return;
@@ -379,17 +391,18 @@ export function Explorer({
       toast({ message: "Could not save these defaults", kind: "error" });
       return;
     }
-    dropUrlState();
+    dropUrlState(written);
     toast({ message: `Saved for ${typeof title === "string" ? title : "this page"}` });
   };
   /** Forget a built-in page's saved defaults: it opens the factory way again. */
   const resetPage = async () => {
     if (!prefsKey) return;
+    const written = urlState();
     if (!(await clearListPref(prefsKey))) {
       toast({ message: "Could not reset this page", kind: "error" });
       return;
     }
-    dropUrlState();
+    dropUrlState(written);
     toast({ message: "Reset to the default view" });
   };
 
@@ -420,6 +433,7 @@ export function Explorer({
           ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          maxLength={VIEW_LIMITS.text}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               if (q) setQ("");
@@ -535,7 +549,7 @@ export function Explorer({
                   : emptyHint
               }
               action={
-                state.filters.length || (defaultApplies && !teamScope.off) ? (
+                narrowed || q || textValue ? (
                   <div className="flex flex-wrap justify-center gap-2">
                     {/* A number that matched nothing here: the issue is hidden by the filters, or not in the cache yet (the panel looks it up). */}
                     {searchedNumber != null && (
@@ -543,23 +557,25 @@ export function Explorer({
                         Open #{searchedNumber}
                       </button>
                     )}
-                    <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
-                      Clear Filters
-                    </button>
+                    {narrowed ? (
+                      <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
+                        Clear Filters
+                      </button>
+                    ) : (
+                      // Only the search hides the rows: taking it away is the way on.
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQ("");
+                          searchRef.current?.focus();
+                        }}
+                        className={buttonClass("outline", "md")}
+                        data-empty-clear-search
+                      >
+                        Clear Search
+                      </button>
+                    )}
                   </div>
-                ) : q ? (
-                  // Only the search hides the rows: taking it away is the way on.
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQ("");
-                      searchRef.current?.focus();
-                    }}
-                    className={buttonClass("outline", "md")}
-                    data-empty-clear-search
-                  >
-                    Clear Search
-                  </button>
                 ) : pool.length === 0 ? (
                   // Nothing is cached for this page at all: asking GitHub again is the one thing to do.
                   <button type="button" onClick={() => void syncNow()} disabled={sync.busy} className={buttonClass("outline", "md")} data-empty-sync>
@@ -621,8 +637,8 @@ export function Explorer({
         initialName={dialog === "rename" ? (view?.name ?? "") : view ? `${view.name} (copy)` : typeof title === "string" ? title : ""}
         onSave={async (name) => {
           if (dialog === "rename" && view) {
-            await upsertView({ ...view, name });
-            setDialog(null);
+            if (await upsertView({ ...view, name })) setDialog(null);
+            else toast({ message: "Could not rename this view", kind: "error" });
           } else await saveAs(name);
         }}
       />

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { groupIssues, groupOptions, runExplorer } from "@/lib/client/explorer";
 import { hydrate } from "@/lib/client/hydrate";
-import { filterSummary, neighbour, releaseTeamFilters, sprintBucket, sprintStats, sprintTiming } from "@/lib/client/sprint";
+import { filterSummary, neighbour, onOrAfterStart, releaseTeamFilters, scopeSince, sprintBucket, sprintStats, sprintTiming } from "@/lib/client/sprint";
 import { scopeFilter } from "@/lib/client/team-scope";
 import type { ClientDimension, ClientIssue } from "@/lib/client/types";
 import type { Filter } from "@/lib/views/view";
@@ -52,6 +52,13 @@ describe("sprint header numbers", () => {
     expect([withDone.done, withDone.remaining, withDone.pct]).toEqual([2, 1, 67]);
     const without = sprintStats(issues, { ...meta, mapping: { ...meta.mapping, doneStatusIds: [] } });
     expect([without.done, without.remaining, without.pct]).toEqual([1, 2, 33]);
+  });
+
+  it("is 100% only when nothing remains", async () => {
+    const { meta } = await client();
+    const done = Array.from({ length: 199 }, () => row({ state: "closed", stateReason: "completed" }));
+    expect(sprintStats([...done, row({})], meta).pct).toBe(99);
+    expect(sprintStats(done, meta).pct).toBe(100);
   });
 
   it("has no percentage when nothing is counted", async () => {
@@ -116,6 +123,23 @@ describe("release overview team scope", () => {
 
   it("keeps a page filter that already pins the dimension", () => {
     expect(releaseTeamFilters([], [otherTeam], defaultScope, scope)).toEqual([otherTeam]);
+  });
+});
+
+describe("scope added starts with the sprint's first day where the viewer is", () => {
+  const start = "2026-10-05";
+  const at = (nodeId: string, when: string) => ({ nodeId, at: when });
+  // Asked from a day early, as the server only knows UTC days.
+  const got = [at("evening before, New York", "2026-10-05T01:00:00Z"), at("first hours, Tokyo", "2026-10-04T16:00:00Z"), at("the first day, both", "2026-10-05T12:00:00Z")];
+
+  it("west of UTC the planning of the evening before is not scope added", () => {
+    expect(onOrAfterStart(got, start, "America/New_York").map((x) => x.nodeId)).toEqual(["the first day, both"]);
+  });
+
+  it("east of UTC the first hours of the start day are", () => {
+    expect(scopeSince(start)).toBe("2026-10-04");
+    expect(got.every((x) => x.at >= scopeSince(start))).toBe(true);
+    expect(onOrAfterStart(got, start, "Asia/Tokyo").map((x) => x.nodeId)).toEqual(got.map((x) => x.nodeId));
   });
 });
 

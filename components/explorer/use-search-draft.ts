@@ -10,13 +10,23 @@ import { useEffect, useRef, useState } from "react";
  */
 export function useSearchDraft(text: string, commit: (value: string) => void, delay = 120) {
   const [draft, setDraft] = useState(text);
-  useEffect(() => setDraft(text), [text]);
+  // The value just committed comes back as `text` a render later: by then the
+  // box may hold a newer keystroke, which it must keep. Any other `text` is from
+  // outside (Clear All, Back, another view) and is shown.
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (sent.current !== text) setDraft(text);
+    sent.current = null;
+  }, [text]);
   const latest = useRef(commit);
   latest.current = commit;
   useEffect(() => {
     const want = draft.trim() ? draft : "";
     if (want === text) return;
-    const t = setTimeout(() => latest.current(want), delay);
+    const t = setTimeout(() => {
+      sent.current = want;
+      latest.current(want);
+    }, delay);
     return () => clearTimeout(t);
   }, [draft, text, delay]);
   return [draft, setDraft] as const;

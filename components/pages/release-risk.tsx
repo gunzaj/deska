@@ -6,12 +6,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { encodeState } from "@/lib/client/explorer";
 import { PRESETS } from "@/lib/client/presets";
 import { releaseRisk } from "@/lib/client/risk";
+import { onOrAfterStart, scopeSince } from "@/lib/client/sprint";
 import { isUnauthorized } from "@/lib/client/session";
 import type { ClientIssue, ClientRelease } from "@/lib/client/types";
 import type { Filter } from "@/lib/views/view";
 import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
+import { useToday } from "../tasks/notifications";
 
 /** The route's answer: which issues, and when each one was added or got a Status that counts as done. */
 type Scope = { nodeIds: string[]; added?: { nodeId: string; at: string }[]; done?: { nodeId: string; at: string }[] };
@@ -26,7 +28,7 @@ function scopeAdded(key: string, issues: unknown, releaseId: string, since: stri
   const pending = scopeRequests.get(key);
   // One asked before the rows changed may not know the change.
   if (pending && pending.issues === issues) return pending.req;
-  const req = fetch(`/api/releases/${encodeURIComponent(releaseId)}/scope-added?since=${since}${done ? `&done=${encodeURIComponent(done)}` : ""}`)
+  const req = fetch(`/api/releases/${encodeURIComponent(releaseId)}/scope-added?since=${scopeSince(since)}${done ? `&done=${encodeURIComponent(done)}` : ""}`)
     .then(async (res) => {
       if (isUnauthorized(res) || !res.ok) return null;
       return (await res.json()) as Scope;
@@ -45,10 +47,11 @@ const NOT_LOADED: ScopeAdded = { ids: [], history: null, loaded: false };
 export function useScopeAdded(release: ClientRelease | null): ScopeAdded {
   const [state, setState] = useState<(ScopeAdded & { key: string }) | null>(null);
   const { issues, meta } = useAppData().data;
+  const { tz } = useToday();
   const done = meta.mapping.doneStatusIds.join(",");
   const id = release?.id ?? null;
   const since = release?.startDate ?? null;
-  const key = id && since ? `${id}:${since}:${done}` : null;
+  const key = id && since ? `${id}:${since}:${tz}:${done}` : null;
   const answered = useRef<string | null>(null);
   useEffect(() => {
     if (!key || !id || !since) return;
@@ -56,15 +59,16 @@ export function useScopeAdded(release: ClientRelease | null): ScopeAdded {
     const read = () => void scopeAdded(key, issues, id, since, done).then((scope) => {
       if (!live || (!scope && answered.current === key)) return; // a failed second read keeps what the first one said
       if (scope) answered.current = key;
-      const at = (list: Scope["added"] = []) => new Map(list.map((x) => [x.nodeId, x.at]));
-      setState({ key, ids: scope?.nodeIds ?? [], history: scope && { added: at(scope.added), done: at(scope.done) }, loaded: true });
+      const at = (list: Scope["added"] = []) => new Map(onOrAfterStart(list, since, tz).map((x) => [x.nodeId, x.at]));
+      const added = at(scope?.added);
+      setState({ key, ids: scope?.added ? [...added.keys()] : (scope?.nodeIds ?? []), history: scope && { added, done: at(scope.done) }, loaded: true });
     });
     const timer = window.setTimeout(read, answered.current === key ? REREAD_MS : 0);
     return () => {
       live = false;
       window.clearTimeout(timer);
     };
-  }, [id, since, done, key, issues]);
+  }, [id, since, tz, done, key, issues]);
   return key && state?.key === key ? state : NOT_LOADED;
 }
 

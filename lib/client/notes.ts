@@ -2,6 +2,7 @@
 // markdown grouped by issue Type. Pure and
 // read-only: nothing is written anywhere, the page just copies the text.
 import { formatDate, lastDay, plainName } from "./format";
+import { sprintBucket } from "./sprint-bucket";
 import type { ClientIssue, ClientMeta, ClientRelease } from "./types";
 
 const OTHER = "Other";
@@ -14,9 +15,9 @@ export type NotesInput = {
   labelSet?: string[];
 };
 
-/** Closed in the Release and not closed as "not planned" (those didn't ship). */
+/** Closed in the Release as completed: "not planned" and duplicates didn't ship, as on the sprint page. */
 export function shippedIssues(issues: ClientIssue[], releaseId: string): ClientIssue[] {
-  return issues.filter((i) => i.releaseId === releaseId && i.state === "closed" && i.stateReason?.toLowerCase() !== "not_planned");
+  return issues.filter((i) => i.releaseId === releaseId && i.state === "closed" && sprintBucket(i) === "done");
 }
 
 /** Labels worth offering as a sub-group set: those on at least one shipped issue. */

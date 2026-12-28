@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { VIEW_LIMITS } from "@/lib/views/view";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 
@@ -42,6 +43,7 @@ export function SaveViewDialog({
             aria-label="View name"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            maxLength={VIEW_LIMITS.name}
             placeholder="View name"
             className="mt-3 h-9 w-full rounded-lg border border-line-field bg-field px-3 text-dmd outline-none focus:border-focus"
           />

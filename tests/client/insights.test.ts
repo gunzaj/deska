@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { runExplorer } from "@/lib/client/explorer";
 import { hydrate } from "@/lib/client/hydrate";
-import { barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekStart } from "@/lib/client/insights";
+import { axisMax, barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekStart } from "@/lib/client/insights";
 import { demoSnapshot } from "@/lib/demo/generate";
+import { withDefaultScope, withoutDefaultScope } from "@/lib/client/team-scope";
 import { importFull } from "@/lib/sync/import";
 import { MemoryStore } from "@/lib/sync/store-memory";
 import type { Filter, View } from "@/lib/views/view";
@@ -49,6 +50,22 @@ describe("scoped Insights (F4)", () => {
     }
     // The whole repo is everything.
     expect(scopedIssues(issues, { kind: "all" }, [], meta)).toBe(issues);
+  });
+
+  it("a number opens the issues it counts when a default team is set and the scope is wider than it", async () => {
+    const { meta, issues } = await demo();
+    const team = meta.dimensions[0]!;
+    const mine = { dimension: team, optionId: team.options[0]!.id };
+    const release: Filter[] = [{ field: "release", op: "in", values: [meta.currentReleaseId!] }];
+    // What /issues runs for a link: the default comes on top unless the link says something about the team.
+    const opened = (filters: Filter[]) => runExplorer(issues, withDefaultScope(filters, [], mine), [], meta).length;
+    const counted = runExplorer(issues, release, [], meta).length;
+    expect(opened(release)).toBeLessThan(counted);
+    expect(opened(withoutDefaultScope(release, mine))).toBe(counted);
+    // A link that names a team already, and a viewer without a default, are left alone.
+    const named: Filter[] = [{ field: team.key, op: "in", values: [team.options[1]!.id] }];
+    expect(withoutDefaultScope(named, mine)).toEqual(named);
+    expect(withoutDefaultScope(release, null)).toEqual(release);
   });
 
   it("a saved view that is gone is not a scope", () => {
@@ -102,11 +119,20 @@ describe("charts in words", () => {
     ];
     expect(barsSummary(bars, 40)).toBe("Most: P1 High, 12 of 40 (30%). Then P2 Medium, 3.");
     expect(barsSummary([{ label: "Bug", n: 4 }], 4)).toBe("All 4 in Bug.");
+    // One bar is not everything: a label chart has no bar for issues without a label.
+    expect(barsSummary([{ label: "bug", n: 3 }], 40)).toBe("3 of 40 (8%) in bug.");
     expect(barsSummary([{ label: "A", n: 2 }, { label: "B", n: 2 }], 4)).toBe("Most, level with the next: A, 2 of 4 (50%). Then B, 2.");
     expect(barsSummary([], 0)).toBe("Nothing to count here.");
     expect(barsSummary([{ label: "A", n: 0 }], 0)).toBe("Nothing to count here.");
     expect(barPointLabel({ label: "P1 High", n: 12 }, 40)).toBe("P1 High: 12 issues, 30% of open");
     expect(barPointLabel({ label: "Bug", n: 1 }, 3)).toBe("Bug: 1 issue, 33% of open");
+  });
+
+  it("has an axis whose middle line is a whole number of issues", () => {
+    for (let max = 1; max <= 60; max++) {
+      expect(axisMax(max)).toBeGreaterThanOrEqual(max);
+      expect(axisMax(max) % 2).toBe(0);
+    }
   });
 
   it("moves between points with the arrow keys, and stops at the ends", () => {

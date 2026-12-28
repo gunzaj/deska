@@ -1,6 +1,7 @@
 // Sprint view (§4.5): what is Remaining, Done and Not planned in one iteration
 // of the mapped Sprint field, and the numbers the header shows. Pure, so the
 // header, the list groups and the tests all count the same way.
+import { addDays, localToday } from "../tasks/dates";
 import { daysBetween } from "./format";
 import { fieldLabel, valueLabel, type FilterFieldKey } from "./explorer";
 import { withDefaultScope, type DefaultScope } from "./team-scope";
@@ -8,7 +9,7 @@ import type { ClientIssue, ClientMeta, ClientRelease } from "./types";
 import type { Filter } from "../views/view";
 
 export { BUCKET_LABEL, BUCKET_ORDER, sprintBucket, type SprintBucket } from "./sprint-bucket";
-import { sprintBucket, type SprintBucket } from "./sprint-bucket";
+import { donePercent, sprintBucket, type SprintBucket } from "./sprint-bucket";
 
 export type SprintStats = {
   remaining: number;
@@ -35,7 +36,7 @@ export function sprintStats(issues: ClientIssue[], meta: Pick<ClientMeta, "field
     ...meta.fields.status.filter((o) => open.has(o.id)).map((o) => ({ id: o.id as string | null, n: open.get(o.id)! })),
     ...(open.has(null) ? [{ id: null, n: open.get(null)! }] : []),
   ];
-  return { ...n, counted, pct: counted ? Math.round((n.done / counted) * 100) : null, byStatus };
+  return { ...n, counted, pct: donePercent(n.done, counted), byStatus };
 }
 
 export type SprintTiming = {
@@ -51,6 +52,18 @@ export function sprintTiming(r: Pick<ClientRelease, "startDate" | "endDate">, to
   if (today < r.startDate) return { phase: "upcoming", daysLeft: null, startsIn: daysBetween(today, r.startDate) };
   if (today >= r.endDate) return { phase: "past", daysLeft: null, startsIn: null };
   return { phase: "current", daysLeft: daysBetween(today, r.endDate), startsIn: null };
+}
+
+/**
+ * Since when to ask the server what was put into a sprint: a day before it
+ * starts. The server reads the date as a UTC day, and the sprint's first day
+ * begins up to 14 hours earlier in the viewer's zone.
+ */
+export const scopeSince = (startDate: string) => addDays(startDate, -1);
+
+/** The changes on or after the sprint's first day where the viewer is: planning done the evening before is not scope added. */
+export function onOrAfterStart<T extends { at: string }>(changes: readonly T[], startDate: string, tz: string): T[] {
+  return changes.filter((c) => localToday(new Date(c.at), tz) >= startDate);
 }
 
 /** The sprint before/after `id` in date order (the picker's `[` and `]`); null at either end. */

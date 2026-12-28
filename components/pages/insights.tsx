@@ -5,9 +5,10 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { optionColor } from "@/lib/client/colors";
 import { encodeState, type ExplorerState } from "@/lib/client/explorer";
-import { barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekLabel, type Scope } from "@/lib/client/insights";
+import { axisMax, barPointLabel, barsSummary, chartStep, flowPointLabel, flowSummary, flowWeeks, insightStats, parseScope, scopeFilters, scopeParam, scopedIssues, weekLabel, type Scope } from "@/lib/client/insights";
 import { plainName } from "@/lib/client/format";
 import { OPEN } from "@/lib/client/presets";
+import { withoutDefaultScope } from "@/lib/client/team-scope";
 import type { ClientIssue } from "@/lib/client/types";
 import type { Filter } from "@/lib/views/view";
 import { useAppData, useAppViews } from "../app/provider";
@@ -118,7 +119,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
   }, [hover]);
   const hovered = hover === null ? null : (weeks[hover] ?? null);
   const max = Math.max(1, ...weeks.flatMap((w) => [w.created, w.closed]));
-  const nice = Math.ceil(max / 5) * 5;
+  const nice = axisMax(max);
   const H = 160;
   const label = weekLabel;
   const totals = weeks.reduce((a, w) => ({ created: a.created + w.created, closed: a.closed + w.closed }), { created: 0, closed: 0 });
@@ -147,7 +148,7 @@ function FlowChart({ issues, today }: { issues: ClientIssue[]; today: string }) 
         <div className="pointer-events-none absolute inset-x-0 top-0" style={{ height: H }}>
           {[0, 0.5, 1].map((f) => (
             <div key={f} className="absolute inset-x-0 border-t border-line-soft" style={{ top: H - f * H }}>
-              <span className="absolute -top-2 right-full mr-1 text-d2xs tabular-nums text-faint">{Math.round(nice * f)}</span>
+              <span className="absolute -top-2 right-full mr-1 text-d2xs tabular-nums text-faint">{nice * f}</span>
             </div>
           ))}
         </div>
@@ -292,9 +293,12 @@ export function InsightsPage() {
   const sprints = sprintOn(meta);
   const missingView = scope.kind === "view" && scopeFilters(scope, views) === null;
   const scoped = useMemo(() => scopedIssues(issues, scope, views, meta), [issues, scope, views, meta]);
-  // Links keep the scope's filters, so a number opens exactly the issues it counts.
+  // Links keep the scope's filters, so a number opens exactly the issues it counts:
+  // with a wider scope than the default team, the lists must not add that team.
   const scopeF = useMemo(() => scopeFilters(scope, views) ?? [], [scope, views]);
-  const href = (filters: Filter[], extra: Partial<ExplorerState> = {}) => issuesHref([...scopeF, ...filters], extra);
+  const href = (filters: Filter[], extra: Partial<ExplorerState> = {}) => issuesHref(withoutDefaultScope([...scopeF, ...filters], defaultScope), extra);
+  // The pages with a queue of their own count the same issues only when they show the whole repo.
+  const wholeRepo = scope.kind === "all" && !defaultScope;
   const setParam = (key: string, value: string | null) => {
     const u = new URLSearchParams(params.toString());
     if (value) u.set(key, value);
@@ -331,9 +335,9 @@ export function InsightsPage() {
         {missingView && <p className="rounded-lg bg-hover px-3 py-2 text-dsm text-muted">That view doesn&apos;t exist any more, so there is nothing to count. Pick another scope.</p>}
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Tile label="Open issues" value={total} href={href([OPEN])} />
-          <Tile label="Needs triage" value={s.triage} sub={`${pct(s.triage)} · no priority${triageDim ? ` or ${triageDim.name.toLowerCase()}` : ""}`} href={scope.kind === "all" ? "/triage" : href(tabs[0]!.base)} tone={s.triage ? "warning" : undefined} />
-          {sprints && <Tile label="Not in a release" value={s.noRelease} sub={pct(s.noRelease)} href={scope.kind === "all" ? "/backlog" : href([OPEN, { field: "release", op: "empty" }])} />}
-          <Tile label="Stale" value={s.stale} sub="no update in 90+ days" href={scope.kind === "all" ? "/triage?tab=stale" : href(tabs.find((t) => t.id === "stale")!.base)} tone={s.stale ? "critical" : undefined} />
+          <Tile label="Needs triage" value={s.triage} sub={`${pct(s.triage)} · no priority${triageDim ? ` or ${triageDim.name.toLowerCase()}` : ""}`} href={wholeRepo ? "/triage" : href(tabs[0]!.base)} tone={s.triage ? "warning" : undefined} />
+          {sprints && <Tile label="Not in a release" value={s.noRelease} sub={pct(s.noRelease)} href={wholeRepo ? "/backlog" : href([OPEN, { field: "release", op: "empty" }])} />}
+          <Tile label="Stale" value={s.stale} sub="no update in 90+ days" href={wholeRepo ? "/triage?tab=stale" : href(tabs.find((t) => t.id === "stale")!.base)} tone={s.stale ? "critical" : undefined} />
           <Tile label="Opened" value={s.created30} sub="last 30 days" href={href([{ field: "created", op: "within_days", days: 30 }], { sort: [{ field: "created", dir: "desc" }] })} />
           <Tile label="Closed" value={s.closed30} sub="last 30 days" href={href([{ field: "closed", op: "within_days", days: 30 }], { sort: [{ field: "updated", dir: "desc" }] })} />
         </div>

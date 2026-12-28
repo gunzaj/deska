@@ -10,7 +10,7 @@ import { formatDate } from "@/lib/client/format";
 import { PRESETS } from "@/lib/client/presets";
 import { viewSchema, type Filter } from "@/lib/views/view";
 import { connectionProblem, problemHint, useConnection } from "../app/connection";
-import { useAppData } from "../app/provider";
+import { useAppData, useAppViews } from "../app/provider";
 import { Page } from "../app/shell";
 import { useDefaultScope } from "../app/team-scope";
 import { Explorer } from "../explorer/explorer";
@@ -140,12 +140,14 @@ export function ReleasePage({ id }: { id: string }) {
   const r = release(id);
   const base = useMemo<Filter[]>(() => [{ field: "release", op: "in", values: [id] }], [id]);
   const inSprint = useMemo(() => data.issues.filter((i) => i.releaseId === id), [data.issues, id]);
-  // The lower Explorer writes its filters to `s`; the overview reads the same
-  // team filter from there so both sections agree when a filter changes.
+  const { listPrefs } = useAppViews();
+  // The lower Explorer writes its filters to `s`, or opens with the page's saved
+  // defaults without one; the overview reads the same team filter from there so
+  // both sections agree when a filter changes.
   const urlFilters = useMemo(() => {
     const parsed = viewSchema.pick({ filters: true }).safeParse(decodeState(params?.get("s")));
-    return parsed.success ? parsed.data.filters : [];
-  }, [params]);
+    return parsed.success ? parsed.data.filters : (listPrefs.release?.filters ?? []);
+  }, [params, listPrefs]);
   const teamFilters = useMemo(() => releaseTeamFilters(urlFilters, base, teamScope.defaultScope, teamScope.scope), [urlFilters, base, teamScope.defaultScope, teamScope.scope]);
   // Only the team filter narrows the overview: search and Status narrow the list, not the totals it is measured against.
   const scopedInSprint = useMemo(() => (teamFilters.length ? runExplorer(inSprint, teamFilters, [], data.meta) : inSprint), [inSprint, teamFilters, data.meta]);
