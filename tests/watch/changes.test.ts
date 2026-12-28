@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getStore } from "@/lib/store";
+import type { FieldChange } from "@/lib/sync/changes";
 import { collectWatchChanges } from "@/lib/watch/changes";
 import { addWatch, removeWatch } from "@/lib/watch/repo";
 
@@ -11,7 +12,7 @@ const LOGIN = "watch-changes-user";
 const WATCHED = "I_watched";
 const OTHER = "I_other";
 
-async function change(nodeId: string, at: string, field = "status") {
+async function change(nodeId: string, at: string, field: FieldChange["field"] = "status") {
   (await getStore()).fieldChanges.push({ issueNodeId: nodeId, field, oldValue: "a", newValue: "b", observedAt: at, source: "sync" });
 }
 
