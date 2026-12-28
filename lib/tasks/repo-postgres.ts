@@ -6,6 +6,7 @@ import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, 
 import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import {
+  appSettings,
   notifications as notificationsTable,
   taskComments,
   taskCompletions,
@@ -21,7 +22,7 @@ import {
   userPrefs,
 } from "@/db/schema";
 import type { AppNotification, NotificationTopic, Prefs, Priority, Reminder, TaskComment, TaskLink, TaskMeeting } from "./model";
-import { COMPLETED_LIMIT, DEFAULT_PREFS, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type ProgressScope, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
+import { COMPLETED_LIMIT, DEFAULT_PREFS, REMINDERS_CHECKED_KEY, topicOf, type MeetingKey, type MeetingWindow, type NewNotification, type Placement, type ProgressScope, type StoredLabel, type StoredProject, type StoredSection, type StoredTask, type TaskRepo } from "./store";
 
 /**
  * The transaction `locked()` opened, if this call runs inside one (S9), else
@@ -219,6 +220,7 @@ const parentPlacements = alias(taskPlacements, "parent_placements");
 const projectOf = sql<string | null>`CASE WHEN ${parents.id} IS NULL THEN ${taskPlacements.projectId} ELSE ${parentPlacements.projectId} END`;
 const liveParent = () => and(eq(parents.id, tasksTable.parentId), isNull(parents.deletedAt));
 const parentPlacement = (login: string) => and(eq(parentPlacements.taskId, parents.id), eq(parentPlacements.login, login));
+const notArchived = (archived: readonly string[]) => (archived.length ? or(isNull(projectOf), sql`${projectOf} NOT IN (${sql.join(archived.map((a) => sql`${a}`), sql`, `)})`) : undefined);
 
 const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
@@ -241,7 +243,7 @@ export class PostgresTaskRepo implements TaskRepo {
           isNull(tasksTable.deletedAt),
           isNull(tasksTable.completedAt),
           lte(tasksTable.dueDate, today),
-          archived.length ? or(isNull(projectOf), sql`${projectOf} NOT IN (${sql.join(archived.map((a) => sql`${a}`), sql`, `)})`) : undefined,
+          notArchived(archived),
         ),
       );
     return Number(rows[0]?.n ?? 0);
@@ -633,10 +635,19 @@ export class PostgresTaskRepo implements TaskRepo {
   async addNotification(n: NewNotification) {
     const rows = await conn()
       .insert(notificationsTable)
-      .values({ login: n.login, kind: n.kind, taskId: n.taskId, title: n.title, dedupeKey: n.dedupeKey, topic: topicOf(n), occurrence: n.occurrence ?? null, readAt: n.read ? new Date() : null })
+      .values({ login: n.login, kind: n.kind, taskId: n.taskId, title: n.title, dedupeKey: n.dedupeKey, topic: topicOf(n), occurrence: n.occurrence ?? null, missedAt: n.missedAt ? new Date(n.missedAt) : null, readAt: n.read ? new Date() : null })
       .onConflictDoNothing({ target: notificationsTable.dedupeKey })
       .returning({ id: notificationsTable.id });
     return rows.length > 0;
+  }
+  async remindersCheckedAt() {
+    const [row] = await conn().select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, REMINDERS_CHECKED_KEY));
+    const ms = typeof row?.value === "string" ? Date.parse(row.value) : NaN;
+    return Number.isFinite(ms) ? new Date(ms) : null;
+  }
+  async setRemindersCheckedAt(at: Date) {
+    const next = { value: at.toISOString(), updatedAt: new Date() };
+    await conn().insert(appSettings).values({ key: REMINDERS_CHECKED_KEY, ...next }).onConflictDoUpdate({ target: appSettings.key, set: next });
   }
   async notificationAt(dedupeKey: string) {
     const rows = await conn().select({ at: notificationsTable.createdAt }).from(notificationsTable).where(eq(notificationsTable.dedupeKey, dedupeKey)).limit(1);
@@ -644,6 +655,7 @@ export class PostgresTaskRepo implements TaskRepo {
   }
   async notifications(login: string, limit: number, muted: readonly NotificationTopic[] = []) {
     const db = conn();
+    const archived = (await this.projects(login)).filter((p) => p.archived).map((p) => p.id);
     // A deleted task's notifications drop out. A digest has no task, so the joined row is null: it stays.
     const mine = and(
       eq(notificationsTable.login, login),
@@ -653,6 +665,7 @@ export class PostgresTaskRepo implements TaskRepo {
         ne(notificationsTable.kind, "reminder"),
         and(
           isNull(tasksTable.completedAt),
+          notArchived(archived),
           or(
             isNull(notificationsTable.occurrence),
             notExists(
@@ -672,6 +685,9 @@ export class PostgresTaskRepo implements TaskRepo {
         .select({ n: notificationsTable })
         .from(notificationsTable)
         .leftJoin(tasksTable, eq(tasksTable.id, notificationsTable.taskId))
+        .leftJoin(taskPlacements, and(eq(taskPlacements.taskId, tasksTable.id), eq(taskPlacements.login, login)))
+        .leftJoin(parents, liveParent())
+        .leftJoin(parentPlacements, parentPlacement(login))
         .where(mine)
         .orderBy(desc(notificationsTable.createdAt))
         .limit(limit),
@@ -679,6 +695,9 @@ export class PostgresTaskRepo implements TaskRepo {
         .select({ n: count() })
         .from(notificationsTable)
         .leftJoin(tasksTable, eq(tasksTable.id, notificationsTable.taskId))
+        .leftJoin(taskPlacements, and(eq(taskPlacements.taskId, tasksTable.id), eq(taskPlacements.login, login)))
+        .leftJoin(parents, liveParent())
+        .leftJoin(parentPlacements, parentPlacement(login))
         .where(and(mine, isNull(notificationsTable.readAt))),
     ]);
     return {
@@ -689,6 +708,7 @@ export class PostgresTaskRepo implements TaskRepo {
         title: r.title,
         createdAt: r.createdAt.toISOString(),
         readAt: iso(r.readAt),
+        missedAt: iso(r.missedAt),
       })),
       unread: Number(unread[0]?.n ?? 0),
     };

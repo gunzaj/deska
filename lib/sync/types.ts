@@ -97,6 +97,12 @@ export type FullSnapshot = {
   ghUsers: { githubId: string; login: string; avatarUrl: string | null }[];
   issues: SnapshotIssue[];
   projectItems: SnapshotProjectItem[];
+  /**
+   * The labels, milestones and issue types are everything GitHub has, so a
+   * cached one that is not among them was deleted there. Unset on any other
+   * snapshot: its lists say nothing about what they leave out.
+   */
+  completeMetadata?: boolean;
 };
 
 /**

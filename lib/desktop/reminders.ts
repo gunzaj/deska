@@ -57,27 +57,31 @@ export async function reminderTick(state: ReminderState, now = new Date(), tz?: 
   // What Settings → Notifications turned off raises no banner either.
   const { list } = await taskRepo().notifications(LOCAL_OWNER, 50, mutedTopics((await taskRepo().prefs(LOCAL_OWNER)).notify));
   const items: ReminderItem[] = [];
+  const missed = new Map<string, string>();
   for (const n of list) {
     if (n.kind !== "reminder" || !n.taskId || n.readAt || state.delivered.has(n.id)) continue;
     if (Date.parse(n.createdAt) < state.since) continue;
     state.delivered.add(n.id);
     items.push({ notificationId: n.id, taskId: n.taskId, title: n.title });
+    if (n.missedAt) missed.set(n.id, n.missedAt);
   }
   // Oldest first, so several at once appear in the order they came due.
   items.reverse();
-  if (items.length) await addContext(items, localToday(now, tz ?? (await zone())));
+  if (items.length) await addContext(items, missed, now, tz ?? (await zone()));
   return { items, badge: await badgeChange(state, now, tz) };
 }
 
-/** Each notification's body: when the task is due, its linked issue, its project. A task that is gone gets none. */
-async function addContext(items: ReminderItem[], today: string): Promise<void> {
+/** Each notification's body: the day it was missed (`missed`: by notification, when it should have come), when the task is due, its linked issue, its project. A task that is gone gets none. */
+async function addContext(items: ReminderItem[], missed: ReadonlyMap<string, string>, now: Date, tz: string): Promise<void> {
+  const today = localToday(now, tz);
   const { tasks, projects } = await listTasks(LOCAL_OWNER);
   for (const item of items) {
     const task = tasks.find((t) => t.id === item.taskId);
     if (!task) continue;
     const project = task.projectId ? (projects.find((p) => p.id === task.projectId)?.name ?? null) : null;
     if (task.recurrence && task.dueDate) item.occurrence = task.dueDate;
-    item.context = reminderContext(task, project, today);
+    const at = missed.get(item.notificationId);
+    item.context = reminderContext(task, project, today, at ? localToday(new Date(at), tz) : null);
   }
 }
 

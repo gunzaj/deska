@@ -17,6 +17,9 @@ export type StoredCompletion = { taskId: string; dueDate: string | null; at: str
 /** A project or a local day with its half-open UTC interval. */
 export type ProgressScope = { projectId: string } | { today: string; start: Date; end: Date };
 
+/** The `app_settings` row that holds when reminders were last checked. It is about this Mac's clock, so an import leaves it out. */
+export const REMINDERS_CHECKED_KEY = "reminders.checked-at";
+
 /** Most hits a task search returns. */
 export const SEARCH_LIMIT = 20;
 export type NewNotification = Omit<AppNotification, "id" | "createdAt" | "readAt"> & {
@@ -148,11 +151,18 @@ export interface TaskRepo {
 
   /** Insert unless the dedupe key exists; true when inserted. */
   addNotification(n: NewNotification): Promise<boolean>;
+  /**
+   * When reminders were last checked, to within an hour, or null before the
+   * first time. What came due since then was missed (lib/tasks/notify.ts).
+   */
+  remindersCheckedAt(): Promise<Date | null>;
+  setRemindersCheckedAt(at: Date): Promise<void>;
   /** When the notification with this dedupe key was created, or null. */
   notificationAt(dedupeKey: string): Promise<string | null>;
   /**
    * The newest notifications and the unread count. Left out: those of a deleted
-   * task, a reminder whose task or occurrence was completed, and any in `muted`.
+   * task, a reminder whose task or occurrence was completed or whose project is
+   * archived, and any in `muted`.
    */
   notifications(login: string, limit: number, muted?: readonly NotificationTopic[]): Promise<{ list: AppNotification[]; unread: number }>;
   markRead(login: string, ids: string[] | "all"): Promise<void>;

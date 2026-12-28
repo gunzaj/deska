@@ -265,3 +265,15 @@ test("Completed follows what is done in the task's panel", async ({ browser }) =
   await expect(row(1)).toHaveCount(0);
   await context.close();
 });
+
+test("the bell says which day a missed reminder was for", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const note = (id: string, title: string, missedAt: string | null) => ({ id, kind: "reminder", taskId: crypto.randomUUID(), title, createdAt: new Date().toISOString(), readAt: null, missedAt });
+  await page.route("**/api/notifications", (route) => route.fulfill({ json: { list: [note("a", "Pay rent", "2026-10-14T10:00:00Z"), note("b", "On time", null)], unread: 2 } }));
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Notifications, 2 unread" }).click();
+  const items = page.getByRole("list", { name: "Notifications" }).getByRole("listitem");
+  await expect(items.filter({ hasText: "Pay rent" })).toContainText(/Missed reminder from 14 Oct/);
+  await expect(items.filter({ hasText: "On time" })).not.toContainText("Missed");
+  await context.close();
+});

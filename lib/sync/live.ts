@@ -145,7 +145,7 @@ export function importClosedCutoff(now = Date.now()): string {
 export async function fetchRepoMetadata(
   token: string,
   target: GithubTarget = githubTarget(),
-): Promise<Pick<FullSnapshot, "projectId" | "fields" | "issueTypes" | "labels" | "milestones">> {
+): Promise<Pick<FullSnapshot, "projectId" | "fields" | "issueTypes" | "labels" | "milestones" | "completeMetadata">> {
   const rest = restClient(token);
   const { owner, repo, org, projectNumber: num } = target;
   const { projectId, fields, issueTypes } = await fetchMetadata(token, org, num);
@@ -175,7 +175,7 @@ export async function fetchRepoMetadata(
     state: m.state ?? "open",
     dueOn: m.due_on ?? null,
   }));
-  return { projectId, fields, issueTypes, labels, milestones };
+  return { projectId, fields, issueTypes, labels, milestones, completeMetadata: true };
 }
 
 type GhUser = FullSnapshot["ghUsers"][number];

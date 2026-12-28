@@ -3,7 +3,7 @@
 import { fetchPreloaded } from "@/lib/client/preload";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { shortAgo } from "@/lib/client/format";
+import { formatDate, shortAgo } from "@/lib/client/format";
 import { localTime, localToday } from "@/lib/tasks/dates";
 import type { AppNotification, Prefs, SidebarLayout } from "@/lib/tasks/model";
 import { Icon, type IconName } from "../icons";
@@ -94,8 +94,8 @@ function browserTz(): string {
 
 const POLL_MS = 30_000;
 
-const KIND_TEXT: Record<AppNotification["kind"], { icon: IconName; text: (n: AppNotification) => string }> = {
-  reminder: { icon: "clock", text: () => "Reminder" },
+const KIND_TEXT: Record<AppNotification["kind"], { icon: IconName; text: (n: AppNotification, tz: string) => string }> = {
+  reminder: { icon: "clock", text: (n, tz) => (n.missedAt ? `Missed reminder from ${formatDate(localToday(new Date(n.missedAt), tz))}` : "Reminder") },
   watch_digest: { icon: "star", text: () => "Watching" },
 };
 
@@ -186,7 +186,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         // The desktop app shows reminders natively from its main process (D12): a second banner from the page would double them.
         if (!window.deska && prefsRef.current.browserNotifications && typeof Notification !== "undefined" && Notification.permission === "granted") {
           for (const n of fresh.slice(0, 3)) {
-            const note = new Notification(`${KIND_TEXT[n.kind].text(n)}: ${n.title}`, { tag: n.id, body: "Deska" });
+            const note = new Notification(`${KIND_TEXT[n.kind].text(n, prefsRef.current.tz ?? browserTz())}: ${n.title}`, { tag: n.id, body: "Deska" });
             note.onclick = () => {
               window.focus();
               openNotification(n);
@@ -299,6 +299,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 /** The bell, with the unread count and the notification list: before Back and Forward (tabs.tsx), and in the window tools on a narrow screen. */
 export function NotificationBell() {
   const { list, unread, rings, markRead } = useNotifications();
+  const { tz } = usePrefs();
   const openNotification = useOpenNotification();
   const anchor = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -345,7 +346,7 @@ export function NotificationBell() {
             >
               <Icon name={KIND_TEXT[n.kind].icon} size={14} className="mt-0.5 text-faint" />
               <span className="min-w-0 flex-1">
-                <span className="block text-dxs text-muted">{KIND_TEXT[n.kind].text(n)}</span>
+                <span className="block text-dxs text-muted">{KIND_TEXT[n.kind].text(n, tz)}</span>
                 <span className="block truncate text-dsm">{n.title}</span>
               </span>
               <span className="shrink-0 text-dxs text-faint">{shortAgo(n.createdAt)}</span>

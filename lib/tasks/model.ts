@@ -411,6 +411,8 @@ export type AppNotification = {
   title: string;
   createdAt: string;
   readAt: string | null;
+  /** A reminder shown more than a day late (Deska was closed): when it should have come. */
+  missedAt?: string | null;
 };
 
 export const COMMENT_MAX = 10_000;

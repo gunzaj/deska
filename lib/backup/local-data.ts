@@ -23,6 +23,7 @@ import { GENERATION_KEY } from "../sync/generation";
 import { bumpGithubCacheEpoch } from "../sync/issue-import";
 import { withLockedSyncKv } from "../sync/runtime";
 import { syncService } from "../sync/service";
+import { REMINDERS_CHECKED_KEY } from "../tasks/store";
 import { invalidateReadCache } from "../store";
 import { resetViewSeedingFlag } from "../views/runtime";
 
@@ -235,7 +236,7 @@ export async function importLocalData(value: unknown): Promise<ImportResult> {
       for (const t of LOCAL_TABLES) {
         let rows = doc.tables[t.name];
         if (!rows?.length) continue;
-        if (t.name === "app_settings") rows = rows.filter((r) => !SIGN_IN_SETTINGS.has(String(r.key)));
+        if (t.name === "app_settings") rows = rows.filter((r) => !SIGN_IN_SETTINGS.has(String(r.key)) && r.key !== REMINDERS_CHECKED_KEY);
         if (t.name === "views") {
           rows = rows.filter((r) => {
             // A backup from before 0009 has no kind: its views were issue views.

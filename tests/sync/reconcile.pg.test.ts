@@ -132,6 +132,65 @@ describe("nightly reconcile (Postgres)", async () => {
     expect((await opt())?.missingAt).toBeNull();
   });
 
+  it("a label, milestone or type deleted on GitHub leaves the pickers and the issues that had it, and comes back if listed again", async () => {
+    const snap = fixtureSnapshot();
+    const had = snap.issues.find((i) => i.nodeId === "I_epic")!;
+    const [labelId, milestoneId, typeId] = [had.labelIds[0]!, had.milestoneId!, had.typeId!];
+    const complete = { projectId: snap.projectId, fields: snap.fields, issueTypes: snap.issueTypes, labels: snap.labels, milestones: snap.milestones, completeMetadata: true };
+    const read = async () => {
+      invalidateReadCache();
+      const body = await (await data(new NextRequest("http://x/api/data"))).json();
+      const issue = body.issues.find((i: { id: string }) => i.id === "I_epic");
+      return {
+        listed: [body.meta.labels, body.meta.milestones, body.meta.issueTypes].map((l: { id: string }[], i) => l.some((x) => x.id === [labelId, milestoneId, typeId][i])),
+        onIssue: [(issue.lb ?? []).includes(labelId), issue.ms === milestoneId, issue.ty === typeId],
+      };
+    };
+    const run = async (over: Partial<typeof complete>) => {
+      const source = { ...fakeSource(), fetchMetadata: vi.fn(async () => ({ ...complete, ...over })) };
+      return (await reconcile(source, new PostgresStore(), new MapKv(), { closedCutoff: CUTOFF, now: NOW })).metadata;
+    };
+    expect(await read()).toEqual({ listed: [true, true, true], onIssue: [true, true, true] });
+
+    const without = {
+      labels: snap.labels.filter((l) => l.id !== labelId),
+      milestones: snap.milestones.filter((m) => m.id !== milestoneId),
+      issueTypes: snap.issueTypes.filter((t) => t.id !== typeId),
+    };
+    const before = await readGeneration();
+    expect(await run(without)).toMatchObject({ inserted: 0, updated: 3 });
+    expect(await readGeneration()).not.toBe(before);
+    expect(await read()).toEqual({ listed: [false, false, false], onIssue: [false, false, false] });
+    // Unchanged since: nothing is written.
+    expect(await run(without)).toMatchObject({ inserted: 0, updated: 0 });
+
+    expect(await run({})).toMatchObject({ inserted: 0, updated: 3 });
+    expect(await read()).toEqual({ listed: [true, true, true], onIssue: [true, true, true] });
+  });
+
+  it("an empty list of types (a token that may not read them) and a partial import mark nothing", async () => {
+    const snap = fixtureSnapshot();
+    const source = { ...fakeSource(), fetchMetadata: vi.fn(async () => ({ projectId: snap.projectId, fields: snap.fields, issueTypes: [], labels: snap.labels, milestones: snap.milestones, completeMetadata: true })) };
+    await reconcile(source, new PostgresStore(), new MapKv(), { closedCutoff: CUTOFF, now: NOW });
+    await importFull({ ...snap, labels: snap.labels.slice(0, 1), milestones: [], issueTypes: [] }, new PostgresStore());
+    invalidateReadCache();
+    const { meta } = await (await data(new NextRequest("http://x/api/data"))).json();
+    expect([meta.issueTypes.length, meta.labels.length, meta.milestones.length]).toEqual([snap.issueTypes.length, snap.labels.length, snap.milestones.length]);
+  });
+
+  it("a label deleted and made again under the same name is not put back on the issues that had the old one", async () => {
+    const snap = fixtureSnapshot();
+    const old = snap.labels.find((l) => l.id === snap.issues.find((i) => i.nodeId === "I_epic")!.labelIds[0])!;
+    const others = snap.labels.filter((l) => l.id !== old.id);
+    const run = (labels: typeof snap.labels) => importFull({ ...snap, issues: [], projectItems: [], labels, completeMetadata: true }, new PostgresStore());
+    await run(others);
+    // Seen by a poll before the metadata: not taken for the deleted one.
+    expect(await new PostgresStore().labelId(old.name)).toBe(old.name);
+    await run([...others, { ...old, id: "LA_again" }]);
+    const links = await getDb().execute(sql`SELECT label_id FROM issue_labels WHERE label_id IN (${old.id}, 'LA_again')`);
+    expect(links.rows).toEqual([]);
+  });
+
   it("respects rate limits like the scans", async () => {
     const kv = new MapKv();
     const source = fakeSource({ open: ["I_epic", "I_sub"] });
