@@ -11,8 +11,8 @@ const LOGIN = "watch-changes-user";
 const WATCHED = "I_watched";
 const OTHER = "I_other";
 
-async function change(nodeId: string, at: string) {
-  (await getStore()).fieldChanges.push({ issueNodeId: nodeId, field: "status", oldValue: "a", newValue: "b", observedAt: at, source: "sync" });
+async function change(nodeId: string, at: string, field = "status") {
+  (await getStore()).fieldChanges.push({ issueNodeId: nodeId, field, oldValue: "a", newValue: "b", observedAt: at, source: "sync" });
 }
 
 describe("collectWatchChanges (F6)", () => {
@@ -37,5 +37,17 @@ describe("collectWatchChanges (F6)", () => {
   it("ignores watches that are not the login's", async () => {
     const got = await collectWatchChanges(LOGIN, [{ kind: "issue", targetId: OTHER }]);
     expect(got).toEqual({});
+  });
+
+  // History keeps every single-select field, so a Status move is written twice:
+  // as `status` and as `dim:<Status field>`. Only what the page lists may count.
+  it("leaves out changes of fields that are not mapped dimensions", async () => {
+    const dim = (await getStore()).projectFieldMap().dimensions[0]!;
+    await addWatch(LOGIN, "issue", WATCHED, new Date("2026-10-13T08:00:00Z"));
+    await change(WATCHED, "2026-10-13T09:00:00Z");
+    await change(WATCHED, "2026-10-13T09:00:00Z", "dim:F_not_mapped");
+    await change(WATCHED, "2026-10-13T10:00:00Z", `dim:${dim.id}`);
+    const got = await collectWatchChanges(LOGIN, [{ kind: "issue", targetId: WATCHED }]);
+    expect(got[`issue:${WATCHED}`]!.map((c) => c.field).sort()).toEqual([`dim:${dim.id}`, "status"]);
   });
 });

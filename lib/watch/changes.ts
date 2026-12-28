@@ -3,6 +3,7 @@ import { listFieldChanges } from "@/lib/server/changes";
 import { localToday } from "@/lib/tasks/dates";
 import { getPrefs } from "@/lib/tasks/service";
 import { getStore } from "@/lib/store";
+import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
 import { runView } from "@/lib/views/engine";
 import { buildViewRows } from "@/lib/views/rows";
 import { viewsFor } from "@/lib/views/runtime";
@@ -69,6 +70,11 @@ export async function collectWatchChanges(
   }
   if (!wanted.length) return {};
   const coverage = await watchCoverage(owner, wanted, meLogin);
+  const store = await getStore().catch(() => null);
+  // The history also keeps single-selects by field ID (Status and Priority among
+  // them): only mapped dimensions have a line of their own (`isShownChange`), so
+  // the others must not count as changes either.
+  const dimensions = new Set(store?.projectFieldMap().dimensions.map((d) => d.id));
   const out: Record<string, FieldChange[]> = {};
   for (const w of wanted) {
     const k = keyOf(w.kind, w.targetId);
@@ -77,7 +83,7 @@ export async function collectWatchChanges(
     // After the last look, not at it: opening the item clears what came before.
     const since = new Date(Date.parse(w.lastSeenAt) + 1);
     const rows = await listFieldChanges({ since, issueNodeIds: nodeIds });
-    out[k] = rows.map((c) =>
+    out[k] = rows.filter((c) => !isDimKey(c.field) || dimensions.has(dimFieldId(c.field))).map((c) =>
       // Assignee values are GitHub user IDs in the history; people read logins.
       c.field === "assignees"
         ? { ...c, oldValue: c.oldValue && setValue(parseSetValue(c.oldValue).map(loginOf)), newValue: c.newValue && setValue(parseSetValue(c.newValue).map(loginOf)) }
