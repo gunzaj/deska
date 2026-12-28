@@ -27,3 +27,8 @@ export function sprintBucket(i: BucketInput, doneStatusIds: Iterable<string> = [
   return i.statusId && new Set(doneStatusIds).has(i.statusId) ? "done" : "remaining";
 }
 
+/** Whole percent of `counted` that is done; null when nothing is counted. 100 only when nothing remains: 199 of 200 is 99. */
+export function donePercent(done: number, counted: number): number | null {
+  if (!counted) return null;
+  return done < counted ? Math.min(99, Math.round((done / counted) * 100)) : 100;
+}

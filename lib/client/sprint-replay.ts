@@ -7,7 +7,7 @@
 // is not in the numbers of any day, as it is not in the header's.
 import { addDays, localToday } from "../tasks/dates";
 import { lastDay } from "./format";
-import { sprintBucket } from "./sprint-bucket";
+import { donePercent, sprintBucket } from "./sprint-bucket";
 import type { ClientIssue, ClientRelease } from "./types";
 
 export type ReplayFrame = {
@@ -87,7 +87,7 @@ export function replayFrames(input: ReplayInput): ReplayFrame[] {
       if (t.bucket === "done" && t.finishedDay === day) frame.finishedToday.push(t.issue);
     }
     frame.counted = frame.done + frame.remaining;
-    frame.pct = frame.counted ? Math.round((frame.done / frame.counted) * 100) : null;
+    frame.pct = donePercent(frame.done, frame.counted);
     return frame;
   });
 }
