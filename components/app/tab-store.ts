@@ -115,7 +115,8 @@ export function createStore(saved: unknown, persist: boolean): Store {
   /** Set by the first URL seen: the saved tabs are restored then, never later. */
   let started = false;
   let lastUrl = "";
-  let pending: { url: string; at: number } | null = null;
+  /** The navigation under way for a tab; `passed` are the ones it overtook, which may still land first. */
+  let pending: { url: string; at: number; passed: string[] } | null = null;
   let titleVersion = 0;
   let navigate: (url: string) => void = () => {};
   let notify: (message: string) => void = () => {};
@@ -143,12 +144,14 @@ export function createStore(saved: unknown, persist: boolean): Store {
     save();
   };
   const ensure = () => (state ??= initTabs(lastUrl || "/"));
-  /** Show `url` in the window, unless it already is. */
+  /**
+   * Show `url` in the window, unless it already is. With another tab's page
+   * still on its way it navigates even so: only that stops the router there.
+   */
   const go = (url: string, scroll?: number) => {
-    if (url !== lastUrl) {
-      pending = { url, at: Date.now() };
-      navigate(url);
-    }
+    const under = pending;
+    pending = url === lastUrl ? null : { url, at: Date.now(), passed: under ? [...under.passed, under.url] : [] };
+    if (pending || under) navigate(url);
     restoreScroll(scroll);
   };
   /** Show the tab `next` makes active; the tab being left keeps its scroll position. */
@@ -158,8 +161,7 @@ export function createStore(saved: unknown, persist: boolean): Store {
     set(leaving ? setScroll(next, s.active, mainScroller()?.scrollTop ?? 0) : next);
     const t = activeTab(state!);
     // A tab left at the top is shown at the top, also when the page under it stays mounted.
-    if (currentUrl(t) !== lastUrl) go(currentUrl(t), leaving ? (t.scroll ?? 0) : undefined);
-    else if (leaving) restoreScroll(t.scroll ?? 0);
+    go(currentUrl(t), leaving ? (t.scroll ?? 0) : undefined);
   };
   const ping = (id: string) => {
     flash = { id, at: Date.now() };
@@ -222,6 +224,8 @@ export function createStore(saved: unknown, persist: boolean): Store {
       // A tab's own navigation that never changed the URL (it led back here) has lapsed.
       if (pending && Date.now() - pending.at > PENDING_MS) pending = null;
       if (pending != null) {
+        // A page asked for before this one landed late: this one is still coming.
+        if (url !== pending.url && pending.passed.includes(url)) return;
         const was = pending.url;
         pending = null;
         // A redirect on the way (say "/" to "/my") replaces the entry the tab asked for.
