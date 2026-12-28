@@ -20,11 +20,16 @@ import { useTasks } from "./store";
 
 const NO_EVENTS: CalendarEventView[] = [];
 
-export type DaySlots = { feed: CalendarFeed; slots: ReadonlyMap<string, PlanSlot>; unplaced: number; /** The first read is still under way: no time is offered yet. */ waiting: boolean };
+export type DaySlots = { feed: CalendarFeed; /** What the grid shows and the free times go around. */ tasks: Task[]; slots: ReadonlyMap<string, PlanSlot>; unplaced: number; /** The first read is still under way: no time is offered yet. */ waiting: boolean };
 
 /** The free times today for the plan's tasks. Read by the list and the grid, so both offer the same. */
 export function useDaySlots(candidates: readonly PlanCandidate[]): DaySlots {
-  const { tasks, reload } = useTasks();
+  const { tasks: all, projects, reload } = useTasks();
+  // Tasks of archived projects take no time here, as they are not in Today or on the Home calendar.
+  const tasks = useMemo(() => {
+    const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
+    return all.filter((t) => !(t.projectId && archived.has(t.projectId)));
+  }, [all, projects]);
   const { today, now, tz } = useToday();
   const feed = useCalendar(today, tz, () => void reload());
   const waiting = !feed.data && !feed.error;
@@ -35,13 +40,12 @@ export function useDaySlots(candidates: readonly PlanCandidate[]): DaySlots {
     [waiting, candidates, tasks, events, today, now, tz, workStart, workEnd],
   );
   const slots = useMemo(() => new Map(plan.slots.map((s) => [s.taskId, s])), [plan]);
-  return { feed, slots, unplaced: plan.unplaced.length, waiting };
+  return { feed, tasks, slots, unplaced: plan.unplaced.length, waiting };
 }
 
 export function PlanTimeline({ day, onAccept, onOpenTask, active, onActive }: { day: DaySlots; onAccept: (task: Task, startMin: number) => void; /** A planned task opens beside the page: the dialog is in its way. */ onOpenTask: () => void; /** The task pointed at, in the list or here. */ active: string | null; onActive: (taskId: string | null) => void }) {
-  const { tasks } = useTasks();
   const { today, tz } = useToday();
-  const { feed, slots, unplaced, waiting } = day;
+  const { feed, tasks, slots, unplaced, waiting } = day;
   const planning = usePlanning({ day: today, tz, today, onDay: () => {} });
   const [open, setOpen] = useState<CalendarEventView | null>(null);
   const anchor = useRef<HTMLElement | null>(null);
