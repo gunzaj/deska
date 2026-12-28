@@ -33,3 +33,12 @@ export function withDefaultScope(filters: Filter[], base: Filter[], scope: Pick<
   if (mentions(filters, key) || mentions(base, key)) return filters;
   return [...filters, scopeFilter(scope)];
 }
+
+/**
+ * The same filters for a link that must open exactly these issues: "is any" on
+ * the default's dimension keeps `withDefaultScope` from narrowing them further.
+ */
+export function withoutDefaultScope(filters: Filter[], scope: Pick<DefaultScope, "dimension" | "optionId"> | null): Filter[] {
+  if (!scope || mentions(filters, dimKey(scope.dimension.id))) return filters;
+  return [...filters, { field: dimKey(scope.dimension.id), op: "in", values: [] }];
+}
