@@ -11,6 +11,7 @@
 // chip must read "Weekly sync · Thu 10:00" when the meeting is outside the
 // window Deska reads, or calendar access is off.
 import { z } from "zod";
+import { addDays } from "../tasks/dates";
 import type { CalendarEvent } from "./types";
 
 /** What the browser sends to link a meeting: the event and the copy to keep. */
@@ -160,7 +161,7 @@ export function meetingWhen(m: Pick<MeetingRef, "start" | "allDay">, tz: string,
   const ymd = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
   const day = ymd(start);
   const today = ymd(now);
-  const tomorrow = ymd(new Date(now.getTime() + 86_400_000));
+  const tomorrow = addDays(today, 1);
   const dayText =
     day === today
       ? "Today"
