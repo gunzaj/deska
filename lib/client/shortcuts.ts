@@ -30,6 +30,24 @@ export const TASK_LIST_KEYS: Record<string, TaskListAction> = {
   e: "complete",
 };
 
+/** The page of a G chord's second key; null when the key has none, or none now (no current release, or tasks-only mode). */
+export function chordPage(key: string, { releaseId, tasksOnly }: { releaseId: string | null; tasksOnly: boolean }): string | null {
+  const dest: Record<string, string | null> = {
+    h: "/home",
+    t: "/triage",
+    e: "/epics",
+    m: "/my",
+    d: "/tasks",
+    i: "/issues",
+    b: "/backlog",
+    r: releaseId ? `/releases/${releaseId}` : null,
+    v: "/views",
+  };
+  // Tasks-only mode has no GitHub pages, as in the sidebar and the Go menu.
+  if (tasksOnly && key !== "h" && key !== "d") return null;
+  return dest[key] ?? null;
+}
+
 export type HelpEntry<A extends string> = { action: A; keys: string[]; label: string };
 
 export const ISSUE_LIST_HELP: HelpEntry<IssueListAction>[] = [

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ISSUE_LIST_HELP, ISSUE_LIST_KEYS, TASK_LIST_HELP, TASK_LIST_KEYS } from "@/lib/client/shortcuts";
+import { chordPage, ISSUE_LIST_HELP, ISSUE_LIST_KEYS, TASK_LIST_HELP, TASK_LIST_KEYS } from "@/lib/client/shortcuts";
 import { MAX_SORT_KEYS, toggleSortKey } from "@/lib/client/sort";
 import { decodeViewState, encodeViewState } from "@/lib/views/url";
 
@@ -16,6 +16,19 @@ describe("shortcut help", () => {
     for (const [key, action] of Object.entries(ISSUE_LIST_KEYS)) {
       if (key.length === 1) expect(shown.has(key), `${key} (${action})`).toBe(true);
     }
+  });
+});
+
+describe("G chords", () => {
+  it("open a page each; R only with a current release, and other keys nothing", () => {
+    expect(chordPage("t", { releaseId: null, tasksOnly: false })).toBe("/triage");
+    expect(chordPage("r", { releaseId: "it1", tasksOnly: false })).toBe("/releases/it1");
+    expect(chordPage("r", { releaseId: null, tasksOnly: false })).toBeNull();
+    expect(chordPage("x", { releaseId: null, tasksOnly: false })).toBeNull();
+  });
+  it("in tasks-only mode only Home and Tasks Inbox: the rest needs GitHub", () => {
+    const open = [..."htemdibrv"].filter((k) => chordPage(k, { releaseId: "it1", tasksOnly: true }));
+    expect(open).toEqual(["h", "d"]);
   });
 });
 

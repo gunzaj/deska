@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newIssueUrl, searchTasks } from "@/lib/client/palette";
+import { needsGithub, newIssueUrl, searchTasks } from "@/lib/client/palette";
 import type { Task } from "@/lib/tasks/model";
 
 const task = (id: string, title: string): Task =>
@@ -8,6 +8,13 @@ const task = (id: string, title: string): Task =>
 describe("palette sources (U5)", () => {
   it("builds the New issue link from the configured repo", () => {
     expect(newIssueUrl("acme/widgets")).toBe("https://github.com/acme/widgets/issues/new");
+  });
+
+  it("tasks-only mode keeps what works without GitHub and drops the rest", () => {
+    const local = ["nav:home", "nav:tasks", "nav:all-tasks", "nav:today", "nav:upcoming", "nav:completed", "act:task", "act:theme", "act:home", "act:help", "settings:github", "task:t1"];
+    const github = ["nav:triage", "nav:watching", "nav:my", "nav:all", "nav:backlog", "nav:cur", "nav:plan", "nav:epics", "nav:insights", "nav:stale", "nav:views", "nav:newview", "view:v1", "dim:o1", "rel:it1", "issue:I_1", "tgt:gh", "lookup:12", "search-all", "act:sync", "act:newissue", "act:github"];
+    expect(local.filter(needsGithub)).toEqual([]);
+    expect(github.filter((id) => !needsGithub(id))).toEqual([]);
   });
 
   it("finds tasks by title", () => {

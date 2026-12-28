@@ -11,7 +11,7 @@ import { plainName } from "@/lib/client/format";
 import { COLOR_THEMES } from "@/lib/themes";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PRESETS } from "@/lib/client/presets";
-import { mergeTaskHits, searchTasks } from "@/lib/client/palette";
+import { mergeTaskHits, needsGithub, searchTasks } from "@/lib/client/palette";
 import { openCreateIssue } from "../issue/create-issue";
 import { matchesCommand, searchIssues } from "@/lib/client/search";
 import type { ClientIssue } from "@/lib/client/types";
@@ -26,6 +26,7 @@ import { PEEK_PARAM, recentIssues, useOpenIssue } from "./open-issue";
 import { useOpenIssueInTab } from "./tabs";
 import { useApp } from "./provider";
 import { CUSTOMIZE_SIDEBAR_EVENT } from "./sidebar-customize";
+import { useTasksOnly } from "./tasks-only";
 
 type Item = {
   id: string;
@@ -121,6 +122,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
   const app = useApp();
   const { data, views, syncNow, setTheme, theme, setColorTheme, colorTheme, byNumber } = app;
   const { openCompose, tasks } = useTasks();
+  const tasksOnly = useTasksOnly();
   const router = useRouter();
   const openIssue = useOpenIssue();
   const openInTab = useOpenIssueInTab();
@@ -251,11 +253,12 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     // Sprint features show only with a mapped Sprint field (§4.1).
     const sprints = sprintOn(meta);
     const sprintNav = new Set(["nav:backlog", "nav:cur", "nav:next", "nav:plan", "nav:releases"]);
-    return [...nav.filter((n) => sprints || !sprintNav.has(n.id)), ...viewItems, ...actions, ...teams, ...(sprints ? releases : []), ...settings];
-  }, [data, views, theme, colorTheme, openCompose, go, setTheme, setColorTheme, syncNow, router]);
+    const all = [...nav.filter((n) => sprints || !sprintNav.has(n.id)), ...viewItems, ...actions, ...teams, ...(sprints ? releases : []), ...settings];
+    return tasksOnly ? all.filter((c) => !needsGithub(c.id)) : all;
+  }, [data, tasksOnly, views, theme, colorTheme, openCompose, go, setTheme, setColorTheme, syncNow, router]);
 
   const targetActions = useMemo<Item[]>(() => {
-    if (!target) return [];
+    if (!target || tasksOnly) return [];
     const url = byNumber.get(target.n)?.url;
     if (!url) return [];
     const section = "This issue";
@@ -266,7 +269,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       { id: "tgt:copy", section, label: `Copy GitHub Link to #${target.n}`, keywords: "share url github", icon: ico("link"), run: () => void navigator.clipboard?.writeText(url) },
       { id: "tgt:gh", section, label: `Open #${target.n} on GitHub`, keywords: "external", icon: ico("external"), run: () => { if (!data.meta.demo) window.open(url, "_blank", "noopener"); } },
     ];
-  }, [target, byNumber, openCompose, data.meta.demo]);
+  }, [target, tasksOnly, byNumber, openCompose, data.meta.demo]);
 
   const items = useMemo<Item[]>(() => {
     const query = q.trim();
@@ -290,14 +293,13 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
       },
     });
     if (!query) {
-      const rec = recent
+      const rec = (tasksOnly ? [] : recent)
         .map((n) => byNumber.get(n))
         .filter((i): i is ClientIssue => !!i)
         .slice(0, 5)
         .map((i) => issueItem(i, "Recent issues"));
       return [...targetActions, ...rec, ...commands.filter((c) => c.section === "Go to" || c.section === "Actions")];
     }
-    const issues = searchIssues(data.issues, query, 8).map((i) => issueItem(i, "Issues"));
     const taskItems: Item[] = mergeTaskHits(searchTasks(tasks, query, 5), remote.q === query ? remote.hits : [], 6).map(({ task: t, in: where }) => ({
       id: `task:${t.id}`,
       section: "Tasks",
@@ -309,6 +311,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     }));
     // The open issue's own actions are found by typing too ("copy link"), first.
     const cmds = [...targetActions, ...commands].filter((c) => matchesCommand(c.label, c.keywords ?? "", query)).slice(0, 10);
+    if (tasksOnly) return [...cmds, ...taskItems];
+    const issues = searchIssues(data.issues, query, 8).map((i) => issueItem(i, "Issues"));
     const searchAll: Item = {
       id: "search-all",
       section: "Issues",
@@ -329,7 +333,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
     return [...issues, ...lookup, ...cmds, ...taskItems, searchAll];
     // openIssue and router are used above: without them the memo keeps a stale
     // openIssue after a client-side navigation.
-  }, [q, commands, data.issues, data.meta.demo, recent, byNumber, tasks, remote, targetActions, openIssue, openInTab, router]);
+  }, [q, tasksOnly, commands, data.issues, data.meta.demo, recent, byNumber, tasks, remote, targetActions, openIssue, openInTab, router]);
 
   const active = items.length ? Math.max(0, items.findIndex((it) => it.id === activeId)) : 0;
 
@@ -370,7 +374,7 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           aria-expanded
           aria-controls={listboxId}
           aria-activedescendant={items[active] ? `${listboxId}-${active}` : undefined}
-          placeholder="Search issues by title or #number, jump to a page, run a command…"
+          placeholder={tasksOnly ? "Search tasks, jump to a page, run a command…" : "Search issues by title or #number, jump to a page, run a command…"}
           aria-label="Search commands and issues"
           className="h-12 min-w-0 flex-1 bg-transparent text-dmd outline-none placeholder:text-faint"
         />
