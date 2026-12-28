@@ -105,6 +105,9 @@ describe("a link can never write", () => {
     expect(addText("x".repeat(ADD_TEXT_MAX + 50))).toHaveLength(ADD_TEXT_MAX);
     const long = parseDeepLink(`deska://add?text=${"y".repeat(ADD_TEXT_MAX + 50)}`);
     expect(long).toEqual({ kind: "add", text: "y".repeat(ADD_TEXT_MAX) });
+    // Every text that fits the field fits the link, whatever its script, and an emoji on the edge is dropped whole: half of one can't be put in an address again.
+    expect(parseDeepLink(`deska://add?text=${encodeURIComponent("日".repeat(ADD_TEXT_MAX))}`)).toEqual({ kind: "add", text: "日".repeat(ADD_TEXT_MAX) });
+    expect(addText(`${"x".repeat(ADD_TEXT_MAX - 1)}🚀 launch`)).toBe("x".repeat(ADD_TEXT_MAX - 1));
     // Markup and a second "command" are just text for the field.
     expect(parseDeepLink(`deska://add?text=${encodeURIComponent('<img src=x onerror=alert(1)> p1 #urgent')}`)).toEqual({ kind: "add", text: "<img src=x onerror=alert(1)> p1 #urgent" });
   });
