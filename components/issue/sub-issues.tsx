@@ -17,7 +17,7 @@ import { PEEK_PARAM, useOpenIssue } from "../app/open-issue";
 import { Icon } from "../icons";
 import { StatusIcon } from "../props";
 import { useIssueEdits } from "./edits";
-import { onChildrenChanged } from "@/lib/client/issue-events";
+import { announceChildrenChanged, onChildrenChanged } from "@/lib/client/issue-events";
 import { BreakdownDialog } from "./breakdown";
 import { openCreateIssue } from "./create-issue";
 import { IssuePicker } from "./relationships";
@@ -110,8 +110,10 @@ function SubIssueList({ issue, onBreakDown }: { issue: ClientIssue; onBreakDown:
     return s;
   }, [byNodeId, data.issues, issue.nodeId, live.items]);
   const change = async (added: string[], removed: string[]) => {
-    const out = await edit(issue, "subIssues", { added, removed });
-    if (out !== "pending") live.reload();
+    // Told by issue: another one may be open by the time GitHub answers.
+    const changed = () => announceChildrenChanged(issue.nodeId);
+    const out = await edit(issue, "subIssues", { added, removed }, { onLater: changed });
+    if (out !== "pending") changed();
   };
   const { reload } = live;
   useEffect(() => onChildrenChanged(issue.nodeId, reload), [issue.nodeId, reload]);
