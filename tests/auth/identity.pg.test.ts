@@ -33,6 +33,7 @@ const server = setupServer(
 const { getDb } = await import("@/db");
 const { setLocalToken, localToken } = await import("@/lib/github/local-token");
 const { cachedConnection, connectionStatus, noteSyncProblem, resetConnectionCache, savedIdentity } = await import("@/lib/connection");
+const { saveTasksOnly } = await import("@/lib/settings");
 const { MESSAGES } = await import("@/lib/github/token-states");
 const { getViewerLogin } = await import("@/lib/session");
 const { GET: connectionRoute } = await import("@/app/api/connection/route");
@@ -52,6 +53,7 @@ beforeEach(async () => {
   await getDb().execute(sql`TRUNCATE sync_state`);
 });
 afterEach(() => {
+  server.resetHandlers();
   for (const k of Object.keys(DESKTOP)) delete process.env[k];
   setLocalToken(null, "launch");
   vi.restoreAllMocks();
@@ -94,6 +96,30 @@ describe("the local user is the PAT owner", () => {
     expect(await getViewerLogin()).toBe("carol");
     setLocalToken(OTHER, "user");
     expect(await getViewerLogin()).toBe("dave");
+  });
+
+  it("a check that began before the project changed does not replace the answer for the new one", async () => {
+    setLocalToken(TOKEN, "user");
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    let first = true;
+    server.use(
+      http.get(`${API}/user`, async () => {
+        if (!first) return HttpResponse.json({ login: "carol", name: null, avatar_url: null });
+        first = false;
+        await held;
+        return HttpResponse.json({ message: "down" }, { status: 503 });
+      }),
+    );
+    const old = connectionStatus();
+    await vi.waitFor(() => expect(first).toBe(false));
+    // "Change project" (any saved setting the check depends on).
+    await saveTasksOnly(false);
+    const current = await connectionStatus();
+    expect(current.state).not.toBe("offline");
+    release();
+    await old;
+    expect(cachedConnection()?.state).toBe(current.state);
   });
 
   it("a token GitHub refuses has no owner", async () => {
