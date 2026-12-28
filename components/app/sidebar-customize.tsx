@@ -38,8 +38,12 @@ export function useSidebarLayout() {
   /** Save the favorites and the item order (sidebar-items.ts); the sections stay as they are. */
   const saveItems = (change: Pick<SidebarLayout, "favorites" | "items">) =>
     setPrefs({ sidebar: { order: layout?.order ?? [], hidden: layout?.hidden ?? [], ...(change.favorites && { favorites: change.favorites }), ...(change.items && { items: change.items }), ...gone } });
-  /** Save which single items are hidden (right-click › Hide from Sidebar); everything else stays as it is. */
-  const saveHiddenItems = (hiddenItems: string[]) => setPrefs({ sidebar: { order: layout?.order ?? [], hidden: layout?.hidden ?? [], ...kept, ...(hiddenItems.length && { hiddenItems }) } });
+  /**
+   * Save which single items are hidden (right-click › Hide from Sidebar); everything else stays as it is
+   * in `now`, which an Undo pressed later passes: this layout is the one from when its toast was made.
+   */
+  const saveHiddenItems = (hiddenItems: string[], now = layout) =>
+    setPrefs({ sidebar: { ...now, order: now?.order ?? [], hidden: now?.hidden ?? [], hiddenItems: hiddenItems.length ? hiddenItems : undefined } });
   return { layout, sections, save, saveItems, saveHiddenItems };
 }
 

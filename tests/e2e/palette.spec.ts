@@ -173,3 +173,58 @@ test("the palette never copies a local address: a deska:// link on a page, the G
   }
   await context.close();
 });
+
+test("the palette leaves Enter and Escape to an input method that is composing", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("epics");
+  await expect(page.getByRole("option", { name: "Epics" }).first()).toBeVisible();
+  for (const key of ["Enter", "Escape"]) {
+    await input.evaluate((el, key) => el.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true })), key);
+    await expect(input).toBeVisible();
+    await expect(page).toHaveURL(/\/my$/);
+  }
+  // The same keys, no longer composing, are the palette's.
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+  await context.close();
+});
+
+test("closing the palette, or the dialog it opened, gives the focus back to what had it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  const link = page.getByRole("navigation", { name: "Main" }).locator('a[href="/tasks/today"]');
+  await link.focus();
+  let input = await openPalette(page);
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(link).toBeFocused();
+
+  // New Task opens as the palette closes: it keeps the focus, then hands it back past the palette.
+  input = await openPalette(page);
+  await input.fill("new task");
+  await page.getByRole("option", { name: /^New Task/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await context.close();
+});
+
+test("on a dark system the palette offers the light appearance, not the dark one already shown", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme");
+  const input = await openPalette(page);
+  await input.fill("switch to");
+  await expect(page.getByRole("option", { name: "Switch to Light Appearance" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Switch to Dark Appearance" })).toHaveCount(0);
+  await context.close();
+});

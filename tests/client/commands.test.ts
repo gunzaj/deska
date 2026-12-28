@@ -1,9 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { acceleratorText, goPath, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
+import { acceleratorText, confirmedState, goPath, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type KeyPress } from "@/lib/client/commands";
 import { GO_PAGES, SHORTCUTS } from "@/desktop/menu-state";
 
 const press = (code: string, mods: Partial<Omit<KeyPress, "code" | "key">> = {}): KeyPress => ({ key: "", code, metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...mods });
 const commands = (e: KeyPress, mac = true) => shortcutsFor(e, mac).map((s) => s.command);
+
+describe("confirmedState", () => {
+  it("writes what the dialog said, and nothing when a sync already brought the issue there", () => {
+    expect([confirmedState("open", "open"), confirmedState("closed", "closed")]).toEqual(["closed", "open"]);
+    expect([confirmedState("open", "closed"), confirmedState("closed", "open")]).toEqual([null, null]);
+  });
+});
 
 describe("shortcutsFor", () => {
   it("finds the command of a key press on a Mac", () => {

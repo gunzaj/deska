@@ -91,6 +91,35 @@ describe("tab store", () => {
     expect(store.get().tabs[1]!.entries).toEqual(["/my"]);
   });
 
+  it("switching back before the other tab's page landed takes the window back too", () => {
+    const store = createStore(null, false);
+    const went: string[] = [];
+    store.setNavigate((u) => went.push(u));
+    store.observe("/backlog");
+    store.openIssue(101, false);
+    store.number(2);
+    store.number(1);
+    // The router is still on its way to /issues/101: only a newer navigation stops it.
+    expect(went).toEqual(["/issues/101", "/backlog"]);
+    // Nothing is left pending: the next page is a step of this tab, not a redirect.
+    store.observe("/epics");
+    expect(store.get().tabs[0]!.entries).toEqual(["/backlog", "/epics"]);
+    expect(store.get().tabs[1]!.entries).toEqual(["/issues/101"]);
+  });
+
+  it("a page that lands late, after another tab was picked, is not that tab's", () => {
+    const store = createStore(null, false);
+    store.setNavigate(() => {});
+    store.observe("/backlog");
+    store.openIssue(101, false);
+    store.openIssue(102, false);
+    store.number(2);
+    store.number(3);
+    store.observe("/issues/101");
+    store.observe("/issues/102");
+    expect(store.get().tabs.map((t) => t.entries)).toEqual([["/backlog"], ["/issues/101"], ["/issues/102"]]);
+  });
+
   it("a page that redirects on arrival takes the place of its own step, so Back leaves it", () => {
     const store = createStore(null, false);
     store.setNavigate(() => {});

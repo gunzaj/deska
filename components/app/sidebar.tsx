@@ -297,12 +297,9 @@ export function Sidebar({
     return { mine, backlog };
   }, [issues, viewer, scope]);
 
-  const { tasks, projects, labels } = useTasks();
+  const { tasks, projects, labels, loaded } = useTasks();
   const { today } = useToday();
   const { layout, sections, saveItems, saveHiddenItems } = useSidebarLayout();
-  // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
-  const layoutNow = useRef(layout);
-  layoutNow.current = layout;
   const [customize, setCustomize] = useState(false);
   const [renameProject, setRenameProject] = useState<string | null>(null);
   const [sectionFor, setSectionFor] = useState<string | null>(null);
@@ -366,7 +363,11 @@ export function Sidebar({
 
   // Everything a stored key can still point at, shown now or not (the other mode's pages, archived projects).
   const known = new Set([...taskItems, ...githubItems].map((i) => i.key).concat(projects.map((p) => projectKey(p.id))));
-  const exists = (key: string) => known.has(key);
+  // Until the tasks are read (or when that failed) nobody knows which projects exist: none is dropped.
+  const exists = (key: string) => !loaded || known.has(key);
+  // An Undo runs later: it reads the layout as it is then, not as it was when the toast was made.
+  const latest = useRef({ layout, exists });
+  latest.current = { layout, exists };
   const shown = () => ({
     favorites: lists.favorites.map((i) => i.key),
     sections: Object.fromEntries(SIDEBAR_SECTIONS.map((id) => [id, allRows(id).map((i) => i.key)])) as Record<SidebarSection, string[]>,
@@ -401,7 +402,7 @@ export function Sidebar({
           return;
         case "sidebar.hide":
           void saveHiddenItems(setItemHidden(layout, item.key, true, exists));
-          toast({ message: `“${item.label}” is hidden from the sidebar. ⌘K still opens it.`, action: { label: "Undo", name: "Hide from Sidebar", run: () => void saveHiddenItems(setItemHidden(layoutNow.current, item.key, false, exists)) } });
+          toast({ message: `“${item.label}” is hidden from the sidebar. ⌘K still opens it.`, action: { label: "Undo", name: "Hide from Sidebar", run: () => void saveHiddenItems(setItemHidden(latest.current.layout, item.key, false, latest.current.exists), latest.current.layout) } });
           return;
         case "sidebar.customize":
           setCustomize(true);
