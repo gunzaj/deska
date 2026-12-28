@@ -127,6 +127,42 @@ test("closing while recording stops it without transcribing", async ({ browser }
   await context.close();
 });
 
+test("a double click on Record opens the microphone once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.addInitScript(() => {
+    class FakeRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+      }
+    }
+    const w = window as unknown as { __opened: number };
+    w.__opened = 0;
+    Object.defineProperty(window, "MediaRecorder", { configurable: true, value: FakeRecorder });
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async () => {
+        w.__opened++;
+        await new Promise((r) => setTimeout(r, 400));
+        return { getTracks: () => [{ stop() {} }] };
+      },
+    });
+  });
+  await page.goto("/tasks");
+  await newMenu(page, "ramble");
+  const dialog = page.getByRole("dialog", { name: "Ramble" });
+  await dialog.getByRole("button", { name: "Record" }).dblclick();
+  await expect(dialog.locator("[data-ramble-recording]")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __opened: number }).__opened)).toBe(1);
+  await context.close();
+});
+
 test("microphone denial keeps the transcript and says why", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.addInitScript(() => {

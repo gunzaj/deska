@@ -3,7 +3,7 @@ import { dateFieldLabel, monthGrid, quickDates, reschedule, typedDate, typedDue 
 
 // 2026-12-01 is a Tuesday.
 const TUE = "2026-12-01";
-const task = (over: Partial<Parameters<typeof reschedule>[0]> = {}) => ({ dueDate: "2026-11-28", dueTime: null, dueTz: "Europe/Prague", recurrence: null, ...over });
+const task = (over: Partial<Parameters<typeof reschedule>[0]> = {}) => ({ dueDate: "2026-11-28", dueTime: null, dueTz: "Europe/Prague", durationMin: null, recurrence: null, ...over });
 
 describe("the quick dates of the reschedule menu", () => {
   it("offers today, tomorrow, the coming Saturday and the coming Monday", () => {
@@ -58,6 +58,15 @@ describe("rescheduling a task", () => {
     expect(out.patch).toEqual({ dueDate: null, dueTime: null });
     expect(out.undo).toEqual({ dueDate: "2026-11-28", dueTime: "09:30", recurrence });
     expect(out.message).toBe("Due date removed");
+  });
+
+  it("undo of no date brings the planned length back with the time", () => {
+    expect(reschedule(task({ dueTime: "09:30", durationMin: 45 }), null, TUE, "UTC")!.undo).toMatchObject({ dueTime: "09:30", durationMin: 45 });
+  });
+
+  it("undo of a moved date names the repeat: the server follows the date with a pinned day of the month", () => {
+    const recurrence = { rule: "FREQ=MONTHLY;BYMONTHDAY=31", text: "every month", fromCompletion: false };
+    expect(reschedule(task({ dueDate: "2026-10-31", recurrence }), "2026-11-15", TUE, "UTC")!.undo).toEqual({ dueDate: "2026-10-31", recurrence });
   });
 });
 

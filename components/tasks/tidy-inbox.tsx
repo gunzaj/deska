@@ -46,6 +46,8 @@ type Proposal = {
 };
 
 const ended = (j: Job) => j.state === "done" || j.state === "error" || j.state === "cancelled";
+const stopJobs = (jobs: Job[]) =>
+  Promise.all(jobs.filter((j) => !ended(j)).map((j) => aiCall(`/api/ai/jobs/${j.id}/cancel`, "POST").catch(() => null)));
 
 /** The task's current values, as the suggestion's input sees them. */
 function currentOf(task: Task) {
@@ -77,13 +79,16 @@ export function TidyInbox() {
   const [view, setView] = useState<TidyInboxView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [batchId, setBatchId] = useState<string | null>(null);
-  // Every job of the batch, by task id (`job.subject`): a job pruned from the
-  // runner's map stays counted from what the page already saw (SPEC §4.9).
+  // The latest job of each task, of this batch or one before it, by task id
+  // (`job.subject`): a job pruned from the runner's map stays counted from what
+  // the page already saw (SPEC §4.9).
   const [jobs, setJobs] = useState<Map<string, Job>>(new Map());
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   const [message, setMessage] = useState<string | null>(null);
   // A GET answer that arrives after the dialog closed must not fill it again.
   const seq = useRef(0);
+  // Nor may a batch whose answer comes after Cancel or closing: its jobs are stopped.
+  const run = useRef(0);
 
   const activeProjects = useMemo(() => projects.filter((p) => !p.archived), [projects]);
   const choices = useMemo<Choices>(
@@ -132,10 +137,9 @@ export function TidyInbox() {
 
   const close = useCallback(() => {
     seq.current++;
+    run.current++;
     // Closing during a batch would leave model calls running with nobody to show them.
-    for (const job of jobs.values()) {
-      if (job.state === "queued" || job.state === "running") void aiCall(`/api/ai/jobs/${job.id}/cancel`, "POST").catch(() => null);
-    }
+    void stopJobs([...jobs.values()]);
     setOpen(false);
     setPhase("closed");
     setView(null);
@@ -178,10 +182,12 @@ export function TidyInbox() {
   const count = view ? Math.min(view.total, view.tasks.length) : 0;
 
   const start = useCallback(async () => {
+    const my = ++run.current;
     setMessage(null);
     setPhase("running");
     try {
       const body = (await aiCall("/api/ai/tidy-inbox", "POST", { today, now, tz })) as unknown as { batchId: string; jobs: Job[]; total: number };
+      if (my !== run.current) return void stopJobs(body.jobs);
       setJobs(new Map(body.jobs.map((j) => [j.subject, j])));
       setBatchId(body.batchId);
       if (body.jobs.length === 0) {
@@ -191,6 +197,7 @@ export function TidyInbox() {
         setPhase("finished");
       }
     } catch (e) {
+      if (my !== run.current) return;
       setMessage(problemText(e));
       setPhase("finished");
     }
@@ -214,15 +221,15 @@ export function TidyInbox() {
   }, []);
   usePoll(poll, { every: 1000, enabled: phase === "running" });
 
-  const batchList = useMemo(() => [...jobs.values()], [jobs]);
+  const batchList = useMemo(() => [...jobs.values()].filter((j) => batchId !== null && j.batchId === batchId), [jobs, batchId]);
   // Every job has ended: the batch says how it went and stops polling.
   useEffect(() => {
     if (phase === "running" && batchList.length > 0 && batchList.every(ended)) setPhase("finished");
   }, [phase, batchList]);
 
   const cancel = useCallback(async () => {
-    const active = batchList.filter((j) => j.state === "queued" || j.state === "running");
-    await Promise.all(active.map((j) => aiCall(`/api/ai/jobs/${j.id}/cancel`, "POST").catch(() => null)));
+    run.current++;
+    await stopJobs(batchList);
     const cancelledAt = new Date().toISOString();
     setJobs((prev) => {
       const next = new Map(prev);
@@ -237,13 +244,19 @@ export function TidyInbox() {
     async (taskId: string) => {
       if (phase === "running") return;
       setMessage(null);
+      const my = ++run.current;
+      // The batch before is over: its jobs, all ended, must not end this one.
+      setBatchId(null);
       setPhase("running");
       try {
         const body = (await aiCall("/api/ai/tidy-inbox", "POST", { taskIds: [taskId], today, now, tz })) as unknown as { batchId: string; jobs: Job[]; total: number };
-        setJobs(new Map(body.jobs.map((j) => [j.subject, j])));
+        if (my !== run.current) return void stopJobs(body.jobs);
+        // The other tasks keep the suggestions they just got.
+        setJobs((prev) => new Map([...prev, ...body.jobs.map((j) => [j.subject, j] as const)]));
         setBatchId(body.batchId);
         if (body.jobs.length === 0 || body.jobs.every(ended)) setPhase("finished");
       } catch (e) {
+        if (my !== run.current) return;
         setMessage(problemText(e));
         setPhase("finished");
       }

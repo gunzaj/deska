@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
 import { addDays, dueLabel } from "@/lib/tasks/dates";
 import { compareCompleted, compareTasks, type PatchTaskInput, type Task, type TaskSection } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
@@ -14,7 +14,7 @@ import { TaskErrorBanner, TaskListState } from "../tasks/bits";
 import { useTextDrop } from "../tasks/drop";
 import { ColorDot, LabelDialog, ProjectDialog } from "../tasks/organize";
 import { DeleteSectionDialog, movedPosition, SectionDialog, SectionMenu } from "../tasks/sections";
-import { endPosition } from "@/lib/client/task-order";
+import { endPosition, rowAfterLeaving } from "@/lib/client/task-order";
 import { NEW_SOURCE } from "@/lib/client/project-source";
 import { ProjectSourceSection } from "../tasks/project-source";
 import { useAppViews } from "../app/provider";
@@ -208,7 +208,8 @@ function TaskList({ def }: { def: ViewDef }) {
   // then bounded no matter how many tasks a view matches. Scrolling to the end
   // adds the next page.
   const [rowCap, setRowCap] = useState(ROWS_PER_PAGE);
-  useEffect(() => setRowCap(ROWS_PER_PAGE), [def]);
+  // Another view starts over. Not another `def`: a page makes a new one when its tasks or labels are read again.
+  useEffect(() => setRowCap(ROWS_PER_PAGE), [def.title]);
   const more = useCallback(() => setRowCap((n) => n + ROWS_PER_PAGE), []);
   const shown = groups.filter((g) => !g.section?.collapsed);
   const totalRows = shown.reduce((n, g) => n + g.tasks.length, 0) + done.length;
@@ -222,6 +223,31 @@ function TaskList({ def }: { def: ViewDef }) {
     const doneTasks = showDone && left > 0 ? done.slice(0, left) : [];
     return { groups: out, done: doneTasks };
   }, [groups, done, showDone, rowCap]);
+
+  // The focused row leaves the list (completed, moved, rescheduled): the browser
+  // drops the focus with it, and J/K would do nothing. The next row takes it.
+  const order = useMemo(() => windowed.groups.flatMap((g) => g.tasks.map((t) => t.id)), [windowed]);
+  const list = useRef<HTMLDivElement>(null);
+  const shownOrder = useRef(order);
+  /** The row the focus is in, itself or a control of it. */
+  const inRow = useRef<string | null>(null);
+  const onFocus = (e: FocusEvent<HTMLElement>) => {
+    // A menu opened from the row is a portal: the focus is still that row's.
+    if (e.currentTarget.contains(e.target)) inRow.current = e.target.closest<HTMLElement>("[data-task-row]")?.dataset.taskRow ?? null;
+  };
+  const onBlur = (e: FocusEvent<HTMLElement>) => {
+    // Another window in front leaves the focus where it is.
+    if (document.activeElement === e.target) return;
+    const to = e.relatedTarget;
+    if (!to || !(e.currentTarget.contains(to) || to.closest('[role="dialog"]'))) inRow.current = null;
+  };
+  useLayoutEffect(() => {
+    const before = shownOrder.current;
+    shownOrder.current = order;
+    if (before === order || !inRow.current || document.activeElement !== document.body) return;
+    const next = rowAfterLeaving(before, order, inRow.current);
+    if (next) list.current?.querySelector<HTMLElement>(`[data-task-row="${CSS.escape(next)}"]`)?.focus({ preventScroll: true });
+  }, [order]);
 
   // A collapsed section hides its rows: Tab must land on one that is shown.
   const firstOpenId = shown.find((g) => g.tasks.length)?.tasks[0]?.id ?? null;
@@ -245,7 +271,7 @@ function TaskList({ def }: { def: ViewDef }) {
       }
     >
       {/* Inbox takes text dropped from another app, or an issue row: Quick Add opens with it. */}
-      <div {...(def.textDrop ? textDrop.handlers : {})} data-task-density={compact ? "compact" : "comfortable"} data-long-list={totalRows > ROWS_PER_PAGE ? "" : undefined} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
+      <div ref={list} onFocus={onFocus} onBlur={onBlur} {...(def.textDrop ? textDrop.handlers : {})} data-task-density={compact ? "compact" : "comfortable"} data-long-list={totalRows > ROWS_PER_PAGE ? "" : undefined} data-text-drop={def.textDrop ? "" : undefined} className={`min-h-full ${textDrop.over ? "shadow-[inset_0_0_0_2px_var(--brand-border)]" : ""}`}>
       <TaskErrorBanner />
       {def.banner}
       {!loaded ? (
@@ -351,7 +377,9 @@ export function TaskInboxPage() {
   const { labels } = useTasks();
   const router = useRouter();
   const params = useSearchParams();
-  const label = params.get("label");
+  // A label deleted since is no filter: the menu says "Any label" then, and so must the list.
+  const asked = params.get("label");
+  const label = labels.some((l) => l.id === asked) ? asked : null;
   const setParam = useCallback(
     (k: string, v: string) => {
       const u = new URL(window.location.href);

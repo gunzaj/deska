@@ -56,6 +56,9 @@ export function ComposeTask() {
   const tasksOnly = useTasksOnly();
   const clock = useToday();
   const issues = useMemo(() => ({ repo: data.meta.repo, list: data.issues, byNumber }), [data.meta.repo, data.issues, byNumber]);
+  // Shown in the dialog: the banner is behind it, and not on every page.
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => setError(null), [composeOpen, composePrefill]);
   const parent = composePrefill.parentId ? tasks.find((t) => t.id === composePrefill.parentId) : null;
   return (
     <Dialog open={composeOpen} onClose={closeCompose} label="New Task" width={600} instant>
@@ -69,7 +72,11 @@ export function ComposeTask() {
         prefill={composePrefill}
         parentTitle={parent?.title ?? null}
         clock={clock}
-        onCreate={create}
+        onCreate={(input) => {
+          setError(null);
+          return create(input, (message) => setError(`Could not create task: ${message}`));
+        }}
+        error={error}
         onCancel={closeCompose}
         onCreated={(id) => {
           closeCompose();
@@ -128,7 +135,7 @@ export function ComposeForm({
   onCreate: (input: CreateInput) => Promise<{ id: string } | null>;
   onCancel: () => void;
   onCreated: (id: string) => void;
-  /** A save failure the caller shows (the in-app store has its own banner). */
+  /** Why the last save failed. */
   error?: ReactNode;
   /** In place of the examples in the footer (the Quick Add panel says where the task goes). */
   footerHint?: string;
@@ -145,6 +152,7 @@ export function ComposeForm({
   // Guards double submits within one event (⌘↵ in the title reaches both the
   // input's and the form's key handlers before `busy` re-renders).
   const submitting = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const assist = useTaskAssist();
   const { today, now, tz } = clock;
   const byNumber = issues?.byNumber;
@@ -286,6 +294,8 @@ export function ComposeForm({
       fields.reset();
       setAttached([]);
       setMeetings([]);
+      // The button went disabled with the empty line: the next task is typed at once.
+      form.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
     } else {
       onCreated(t.id);
     }
@@ -293,6 +303,7 @@ export function ComposeForm({
 
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         void submit(false);

@@ -78,6 +78,28 @@ test("the description saves while typing, and Esc keeps the text", async ({ brow
   await context.close();
 });
 
+test("a title emptied while it is being saved comes back when the field is left", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const id = await newTask(page, unique("Emptied mid-save"));
+  await page.goto(`/tasks?task=${id}`);
+  const title = page.getByRole("complementary", { name: "Task" }).getByLabel("Title");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    return route.fallback();
+  });
+  const sending = page.waitForRequest((r) => r.method() === "PATCH");
+  await title.fill("The last title");
+  await sending;
+  await title.fill("");
+  await title.press("Enter");
+  await expect(title).toHaveValue("The last title");
+  release();
+  await expect.poll(async () => (await stored(page, id)).title).toBe("The last title");
+  await context.close();
+});
+
 test("a save that fails keeps the text, also after closing the panel", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Autosave refused");
@@ -150,5 +172,31 @@ test("an unsent comment, a comment edit and a sub-task line come back when the t
   await expect(panel.getByLabel("Add sub-task")).toHaveValue("");
   await expect(thread.getByLabel("Write a comment")).toHaveValue("");
   await expect(thread.getByLabel("Edit Comment")).toHaveCount(0);
+  await context.close();
+});
+
+test("text typed into a comment edit while it is being saved is kept", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const id = await newTask(page, unique("Comment edit"));
+  await page.request.post(`/api/tasks/${id}/comments`, { data: { body: "First" } });
+  await page.goto(`/tasks?task=${id}`);
+  const thread = page.getByRole("complementary", { name: "Task" }).getByRole("region", { name: "Comments" });
+  await thread.getByRole("button", { name: "Edit Comment" }).click();
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**/api/tasks/${id}/comments/*`, async (route) => {
+    await held;
+    return route.fallback();
+  });
+  const box = thread.getByRole("textbox", { name: "Edit Comment" });
+  await box.fill("Second");
+  const answered = page.waitForResponse((r) => r.request().method() === "PATCH");
+  await box.press("ControlOrMeta+Enter");
+  await box.fill("Second and more");
+  release();
+  await answered;
+  await expect(thread.locator(".gh-markdown")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(box).toHaveValue("Second and more");
   await context.close();
 });

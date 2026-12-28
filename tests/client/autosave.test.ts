@@ -80,6 +80,46 @@ describe("createAutosave", () => {
     expect(saved).toEqual(["old", "newer"]);
   });
 
+  it("an older save that fails does not come back once newer text was sent", async () => {
+    const answer: Record<string, (ok: boolean) => void> = {};
+    const { auto, saved } = setup((v) => new Promise<boolean>((r) => (answer[v] = r)));
+    auto.change("old");
+    void auto.flush();
+    auto.change("newer");
+    const second = auto.flush();
+    answer.old!(false);
+    await vi.advanceTimersByTimeAsync(0);
+    answer.newer!(true);
+    await expect(second).resolves.toBe(true);
+    expect(auto.state()).toBe("saved");
+    // Closing the panel must not send the old text over the newer one.
+    await expect(auto.flush()).resolves.toBe(true);
+    expect(saved).toEqual(["old", "newer"]);
+  });
+
+  it("two saves that both fail keep the newer text", async () => {
+    const answer: Record<string, (ok: boolean) => void> = {};
+    const { auto } = setup((v) => new Promise<boolean>((r) => (answer[v] = r)));
+    auto.change("old");
+    void auto.flush();
+    auto.change("newer");
+    const second = auto.flush();
+    answer.old!(false);
+    await vi.advanceTimersByTimeAsync(0);
+    answer.newer!(false);
+    await expect(second).resolves.toBe(false);
+    expect(auto.pending()).toBe("newer");
+  });
+
+  it("text taken back after a failed save leaves nothing unsaved", async () => {
+    const { auto, saved } = setup(() => false);
+    auto.change("refused");
+    await expect(auto.flush()).resolves.toBe(false);
+    auto.drop();
+    await expect(auto.flush()).resolves.toBe(true);
+    expect(saved).toEqual(["refused"]);
+  });
+
   it("a save that throws counts as failed", async () => {
     const auto = createAutosave({ save: () => Promise.reject(new Error("offline")) });
     auto.change("x");

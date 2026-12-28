@@ -2,10 +2,12 @@
 
 // Sidebar drop targets for tasks: drag a task row onto Inbox, Today, Upcoming,
 // a project or a label to file or reschedule it, with an Undo toast.
-import { useState, type DragEvent } from "react";
+import { useRef, useState, type DragEvent } from "react";
 import { droppedText } from "@/lib/client/row-clipboard";
 import { NAV_DRAG_TYPE } from "@/lib/client/sidebar-items";
-import { dropOutcome, TASK_DRAG_TYPE, type DropTarget } from "@/lib/client/task-drop";
+import { dropOutcome, replayDrop, TASK_DRAG_TYPE, type DropTarget } from "@/lib/client/task-drop";
+import { labelNameOf } from "@/lib/client/task-optimistic";
+import type { Task } from "@/lib/tasks/model";
 import { useToast } from "../ui/toast";
 import { useToday } from "./notifications";
 import { useTasks } from "./store";
@@ -52,6 +54,11 @@ export function useTaskDrop(target: DropTarget) {
   const { today } = useToday();
   const { toast } = useToast();
   const [over, setOver] = useState(false);
+  const names = (t: Task) => t.labels.map((id) => labelNameOf(id, labels)).filter((n): n is string => Boolean(n));
+  /** The task's labels when Undo or Redo runs, not when it was dropped. */
+  const namesNow = (dropped: Task) => names(tasks.find((t) => t.id === dropped.id) ?? dropped);
+  const latest = useRef(namesNow);
+  latest.current = namesNow;
   const isTask = (e: DragEvent) => e.dataTransfer.types.includes(TASK_DRAG_TYPE);
 
   const handlers = {
@@ -72,11 +79,11 @@ export function useTaskDrop(target: DropTarget) {
       const task = tasks.find((t) => t.id === e.dataTransfer.getData(TASK_DRAG_TYPE));
       // A sub-task lives under its parent; a project page would not list it (T-8).
       if (!task || (task.parentId && target.kind === "project")) return;
-      const names = task.labels.map((id) => labels.find((l) => l.id === id)?.name).filter((n): n is string => Boolean(n));
-      const out = dropOutcome(task, names, target, today);
+      const out = dropOutcome(task, names(task), target, today);
       if (!out) return;
       const res = await update(task.id, out.patch);
-      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", name: "Move Task", run: () => void update(task.id, out.undo), redo: () => void update(task.id, out.patch) } });
+      const replay = (way: "undo" | "redo") => void update(task.id, replayDrop(out, target, latest.current(task), way));
+      if (res) toast({ message: `${out.message}: “${task.title}”`, action: { label: "Undo", name: "Move Task", run: () => replay("undo"), redo: () => replay("redo") } });
     },
   };
   return { over: over || text.over, handlers };

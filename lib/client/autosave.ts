@@ -27,13 +27,14 @@ export type Autosave = {
 /**
  * Debounced saving of one text field. Saves may overlap (the caller's `save`
  * orders them); a save that fails puts its text back unless newer text is
- * already waiting.
+ * already waiting or on its way.
  */
 export function createAutosave(opts: { delay?: number; save: (value: string) => Promise<boolean>; onState?: (s: AutosaveState) => void }): Autosave {
   const delay = opts.delay ?? AUTOSAVE_MS;
   let waiting: string | undefined;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inFlight = 0;
+  let sent = 0;
   let everSaved = false;
   let last: Promise<boolean> = Promise.resolve(true);
 
@@ -47,22 +48,22 @@ export function createAutosave(opts: { delay?: number; save: (value: string) => 
 
   const flush = (): Promise<boolean> => {
     stop();
-    if (waiting === undefined) return last;
+    if (waiting === undefined) return inFlight > 0 ? last : Promise.resolve(true);
     const value = waiting;
+    const mine = ++sent;
     waiting = undefined;
     inFlight++;
     emit();
-    const before = last;
     last = opts
       .save(value)
       .catch(() => false)
-      .then(async (ok) => {
+      .then((ok) => {
         inFlight--;
         if (ok) everSaved = true;
-        else if (waiting === undefined) waiting = value;
+        // Only the newest text comes back: a later save already carries what replaced an older one.
+        else if (mine === sent && waiting === undefined) waiting = value;
         emit();
-        // An earlier save that failed left its text waiting unless this one replaced it.
-        return ok && (await before.catch(() => false), waiting === undefined);
+        return ok && waiting === undefined;
       });
     return last;
   };

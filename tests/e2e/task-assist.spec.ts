@@ -309,6 +309,40 @@ test("Tidy Inbox accepts a suggestion per task and all, with Undo", async ({ bro
   }
 });
 
+test("Tidy Inbox: running two outdated suggestions again finishes both and keeps the first", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const titles = [unique("Outdated one"), unique("Outdated two")];
+  const ids: string[] = [];
+  for (const title of titles) ids.push((await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string);
+  const result = (title: string) => ({ title, dueDate: null, dueTime: null, recurrence: null, priority: 2, reason: "It has a priority.", projectId: null, sectionId: null, labelIds: [], issueNumber: null });
+  const stored = (title: string) => ({ id: RESULT_ID, result: result(`${title} (old)`), provider: "openai", model: "tiny-model", createdAt: DONE_AT, acceptedAt: null, dismissedAt: null, fresh: false });
+  await page.route("**/api/ai/tidy-inbox", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { tasks: ids.map((taskId, i) => ({ taskId, title: titles[i], suggestion: stored(titles[i]!) })), total: 2, ai: { ready: true, reason: null } } });
+    // The batch is named after its one task, so the poll below knows whose job to end.
+    const taskId = (route.request().postDataJSON() as { taskIds: string[] }).taskIds[0]!;
+    return route.fulfill({ json: { batchId: taskId, jobs: [job("queued", null, { id: taskId, subject: taskId, batchId: taskId })], total: 2 } });
+  });
+  await page.route("**/api/ai/jobs?batch=*", (route) => {
+    const taskId = new URL(route.request().url()).searchParams.get("batch")!;
+    return route.fulfill({ json: { jobs: [job("done", result(`${titles[ids.indexOf(taskId)]} (new)`), { id: taskId, subject: taskId, batchId: taskId })] } });
+  });
+  try {
+    await page.goto("/tasks");
+    await expect(page.getByRole("listitem").filter({ hasText: titles[0] })).toBeVisible();
+    await page.locator("[data-ai-tidy-open]").click();
+    const row = (i: number) => page.locator(`[data-ai-tidy-task="${ids[i]}"]`);
+    for (const i of [0, 1]) {
+      await row(i).getByRole("button", { name: "Run Again" }).click();
+      await expect(row(i)).toContainText("(new)");
+    }
+    await expect(row(0)).toContainText("(new)");
+    await expect(page.locator("[data-ai-tidy-outdated]")).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});
+
 test("the global quick-add window shows AI chips and Enter saves them", async ({ browser }) => {
   const { context, page } = await as(browser);
   const { project, projectName, label, labelName } = await createProjectAndLabel(page);

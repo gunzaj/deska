@@ -386,3 +386,37 @@ test("the timeline offers free times around the meetings; one click plans a task
     await context.close();
   }
 });
+
+test("a timed task of an archived project is not on the timeline and takes no free time", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    const today = await todayOf(page);
+    const nine = new Date(`${today}T00:00:00`);
+    nine.setHours(9, 0, 0, 0);
+    await page.clock.setFixedTime(nine);
+    const task = await createOverdueTask(page, unique("Free at nine"), addDays(today, -1));
+    const project = (await (await page.request.post("/api/task-projects", { data: { name: unique("Shelved"), color: "blue" } })).json()) as { id: string };
+    const shelved = ((await (await page.request.post("/api/tasks", { data: { title: unique("Shelved plan"), dueDate: today, dueTime: "09:00", durationMin: 60, projectId: project.id } })).json()) as { task: Task }).task;
+    expect((await page.request.patch(`/api/task-projects/${project.id}`, { data: { archived: true } })).status()).toBe(200);
+    // Other specs' timed tasks would take the free times.
+    await page.route("**/api/tasks", async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      const response = await route.fetch();
+      const list = await response.json();
+      await route.fulfill({ response, json: { ...list, tasks: list.tasks.filter((t: { id: string }) => t.id === task.id || t.id === shelved.id) } });
+    });
+    await page.route("**/api/calendar/events**", (route) =>
+      route.fulfill({ json: { status: "fullAccess", connected: true, calendars: [], events: [], readAt: nine.toISOString(), prefs: { hideDeclined: true, weekStart: "monday", workStart: "08:00", workEnd: "18:00" } } }),
+    );
+    await mockPlan(page, { post: job("done", suggestion(task.id, today)), outcomes: [] });
+    await page.goto("/tasks/today");
+    await page.locator("[data-ai-plan-open]").click();
+    const dialog = page.getByRole("dialog", { name: "Plan My Day" });
+    await dialog.locator("[data-ai-plan-start]").click();
+    const timeline = dialog.locator("[data-ai-plan-timeline]");
+    await expect(timeline.locator(`[data-calendar-proposal="${task.id}"]`)).toHaveAttribute("data-calendar-proposal-time", "09:00–09:30");
+    await expect(timeline.locator(`[data-calendar-task="${shelved.id}"]`)).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

@@ -253,8 +253,8 @@ function TaskBody({
   };
   const leaveTitle = () => {
     if (titleSave.pending() === undefined) {
-      // Nothing left to send; while a save is on its way the typed text stays.
-      if (titleSave.state() !== "saving") setTitle(task.title);
+      // Nothing left to send; while a save is on its way the typed text stays, unless it is no title.
+      if (titleSave.state() !== "saving" || !title.trim()) setTitle(task.title);
       return;
     }
     setTitle(title.trim());
@@ -286,7 +286,10 @@ function TaskBody({
         <button
           type="button"
           // No question first: the toast offers Undo, and so does Edit › Undo after it.
-          onClick={() => void remove(task.id).then((ok) => ok && closeTask())}
+          onClick={() => void remove(task.id).then((ok) => {
+            // Another task may have been opened while this one was being deleted.
+            if (ok && new URLSearchParams(window.location.search).get(TASK_PARAM) === task.id) closeTask();
+          })}
           className={btn.icon}
           aria-label="Delete Task"
           title="Delete Task"

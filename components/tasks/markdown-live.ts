@@ -122,10 +122,12 @@ function livePreview(view: EditorView): DecorationSet {
   const active = activeLines(state);
   const out: Range<Decoration>[] = [];
   const isActive = (pos: number) => active.has(doc.lineAt(pos).number);
+  // CodeMirror throws when a plugin hides a line break: what wraps (a link's title, a box under its dash) stays, faint.
+  const wraps = (from: number, to: number) => doc.lineAt(from).to < to;
   /** A marker: hidden off the edited line (with the space after it), faint on it. */
   const marker = (from: number, to: number, withSpace = false) => {
     if (from >= to) return;
-    if (isActive(from)) out.push(faint.range(from, to));
+    if (isActive(from) || wraps(from, to)) out.push(faint.range(from, to));
     else out.push(hidden.range(from, withSpace && doc.sliceString(to, to + 1) === " " ? to + 1 : to));
   };
   const eachLine = (from: number, to: number, deco: Decoration) => {
@@ -239,7 +241,7 @@ function livePreview(view: EditorView): DecorationSet {
             const bulletList = item?.parent?.name === "BulletList";
             if (!bulletList) out.push(STYLE.olMark.range(node.from, node.to));
             else if (isActive(node.from)) out.push(faint.range(node.from, node.to));
-            else if (task) out.push(hidden.range(node.from, task.from));
+            else if (task && !wraps(node.from, task.from)) out.push(hidden.range(node.from, task.from));
             else out.push(bullet.range(node.from, node.to));
             return;
           }
