@@ -9,7 +9,8 @@ vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 const snoozeRoute = await import("@/app/api/tasks/[id]/snooze/route");
 const { __resetTasks, taskRepo } = await import("@/lib/tasks/repo");
 const { createTask, createProject, updateProject, updateTask, snoozeTask, markNotificationsRead } = await import("@/lib/tasks/service");
-const { createTaskSchema } = await import("@/lib/tasks/model");
+const { createTaskSchema, patchTaskSchema } = await import("@/lib/tasks/model");
+const { actionRequest } = await import("@/desktop/reminder-notification");
 const { dueCount } = await import("@/lib/tasks/counts");
 const { newReminderState, reminderTick, badgeChange, todaySummary, todayChange, TODAY_TASKS } = await import("@/lib/desktop/reminders");
 const { onTasksChanged } = await import("@/lib/desktop/events");
@@ -42,6 +43,20 @@ describe("reminders with no page polling (D12)", () => {
     // The next tick has nothing new: the notification isn't shown twice.
     vi.setSystemTime(new Date("2026-10-12T08:10:50Z"));
     expect((await reminderTick(state)).items).toEqual([]);
+  });
+
+  it("Complete on an old banner does not complete a later occurrence", async () => {
+    const state = newReminderState();
+    const t = await make({ title: "Stand-up notes", dueDate: "2026-10-12", dueTime: "08:10", recurrence: { rule: "FREQ=DAILY", text: "every day", fromCompletion: false } });
+    vi.setSystemTime(new Date("2026-10-12T08:10:20Z"));
+    const [item] = (await reminderTick(state)).items;
+    const press = () => updateTask(LOCAL_OWNER, t.id, patchTaskSchema.parse(actionRequest("complete", t.id, item!.occurrence).body));
+    // Done in the app; the banner is still in Notification Center.
+    await updateTask(LOCAL_OWNER, t.id, { completed: true });
+    expect(await press()).toMatchObject({ ok: true, value: { dueDate: "2026-10-13", completedAt: null } });
+    // Nothing done yet: it completes the day it was about.
+    await updateTask(LOCAL_OWNER, t.id, { undoOccurrence: "2026-10-12" });
+    expect(await press()).toMatchObject({ ok: true, value: { dueDate: "2026-10-13" } });
   });
 
   it("hands over a reminder the page's own poll already created", async () => {

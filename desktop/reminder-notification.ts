@@ -26,9 +26,9 @@ export function actionAt(index: number): ReminderAction | null {
 }
 
 /** The local API call an action makes (path and body); marking the notification read follows separately. */
-export function actionRequest(action: ReminderAction, taskId: string): { method: "PATCH" | "POST"; path: string; body: unknown } {
+export function actionRequest(action: ReminderAction, taskId: string, occurrence?: string): { method: "PATCH" | "POST"; path: string; body: unknown } {
   const id = encodeURIComponent(taskId);
-  if (action === "complete") return { method: "PATCH", path: `/api/tasks/${id}`, body: { completed: true } };
+  if (action === "complete") return { method: "PATCH", path: `/api/tasks/${id}`, body: { completed: true, ...(occurrence ? { occurrence } : {}) } };
   return { method: "POST", path: `/api/tasks/${id}/snooze`, body: { for: action === "snooze1h" ? "1h" : "tomorrow" } };
 }
 

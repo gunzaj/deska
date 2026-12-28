@@ -75,6 +75,7 @@ async function addContext(items: ReminderItem[], today: string): Promise<void> {
     const task = tasks.find((t) => t.id === item.taskId);
     if (!task) continue;
     const project = task.projectId ? (projects.find((p) => p.id === task.projectId)?.name ?? null) : null;
+    if (task.recurrence && task.dueDate) item.occurrence = task.dueDate;
     item.context = reminderContext(task, project, today);
   }
 }

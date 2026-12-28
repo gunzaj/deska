@@ -1066,7 +1066,7 @@ async function runReminderAction(item: ReminderItem, action: ReminderAction) {
   if (!server) return;
   const s = server;
   const secret = launchSecret;
-  const req = actionRequest(action, item.taskId);
+  const req = actionRequest(action, item.taskId, item.occurrence);
   try {
     await localApi(s.origin, secret, req.method, req.path, req.body);
     await localApi(s.origin, secret, "POST", "/api/notifications/read", { ids: [item.notificationId] });

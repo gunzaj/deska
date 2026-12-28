@@ -281,6 +281,9 @@ async function applyUpdate(repo: TaskRepo, me: string, id: string, patch: PatchT
   if (shared && patch.expectedUpdatedAt !== undefined && Date.parse(patch.expectedUpdatedAt) !== Date.parse(prev.updatedAt)) {
     return { ok: false, status: 409, error: "task changed elsewhere", current: await viewOne(repo, me, prev) };
   }
+  if (patch.completed && patch.occurrence !== undefined && prev.recurrence && (await repo.hasCompletionAfter(id, addDays(patch.occurrence, -1)))) {
+    return { ok: true, value: await viewOne(repo, me, prev) };
+  }
   const next: Partial<StoredTask> = {};
   if (patch.title !== undefined) next.title = patch.title;
   if (patch.description !== undefined) next.description = patch.description;

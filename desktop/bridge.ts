@@ -135,6 +135,8 @@ export type ReminderItem = {
   notificationId: string;
   taskId: string;
   title: string;
+  /** A repeating task's due date when the reminder fired: Complete means that day, not a later one. */
+  occurrence?: string;
   /** The notification's body: when it is due, its linked issue, its project. Built by the server. */
   context?: string;
 };
