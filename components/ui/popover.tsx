@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../icons";
+import { registerSurface } from "./focus-trap";
 import { usePresence } from "./presence";
 
 /**
@@ -150,7 +151,9 @@ export function Popover({
     if (!open) return;
     // The trigger as it was on open: some callers clear their anchor as they close.
     const opener = anchorRef.current.current;
+    const unregister = registerSurface(panel.current, opener ? [opener] : []);
     return () => {
+      unregister();
       const at = document.activeElement;
       if (opener?.isConnected && (!at || at === document.body)) opener.focus({ preventScroll: true });
     };

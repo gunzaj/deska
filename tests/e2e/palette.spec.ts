@@ -191,3 +191,27 @@ test("the palette leaves Enter and Escape to an input method that is composing",
   await expect(input).toHaveCount(0);
   await context.close();
 });
+
+test("closing the palette, or the dialog it opened, gives the focus back to what had it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  const link = page.getByRole("navigation", { name: "Main" }).locator('a[href="/tasks/today"]');
+  await link.focus();
+  let input = await openPalette(page);
+  await expect(input).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(link).toBeFocused();
+
+  // New Task opens as the palette closes: it keeps the focus, then hands it back past the palette.
+  input = await openPalette(page);
+  await input.fill("new task");
+  await page.getByRole("option", { name: /^New Task/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await context.close();
+});
