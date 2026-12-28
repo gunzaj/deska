@@ -80,6 +80,12 @@ describe("layoutDay (§3.5)", () => {
     expect(day.timed[0]!.endMin - day.timed[0]!.startMin).toBe(180);
   });
 
+  it("draws an event that spans the repeated hour of a fall-back day at its real length", () => {
+    // Prague, 25 October 2026: 02:30 CEST is 00:30Z, 02:15 CET is 01:15Z.
+    const day = layoutDay([event({ start: "2026-10-25T00:30:00Z", end: "2026-10-25T01:15:00Z" })], "2026-10-25", { ...opts, tz: "Europe/Prague" });
+    expect(day.timed.map((t) => [t.startMin, t.endMin])).toEqual([[150, 195]]);
+  });
+
   it("clips an event that crosses midnight to each day", () => {
     const night = event({ start: "2026-11-27T22:00:00Z", end: "2026-11-28T02:00:00Z" });
     const first = layoutDay([night], "2026-11-27", { ...opts, workStart: "00:00", workEnd: "24:00" });
