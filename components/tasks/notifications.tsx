@@ -13,6 +13,7 @@ import { openTask } from "./open-task";
 import { useTasks } from "./store";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
+import { prefsSaver } from "@/lib/client/prefs-save";
 
 /**
  * In-app notifications and per-user settings (SPEC §12.6). Polls every 30 s
@@ -107,6 +108,11 @@ function useOpenNotification() {
     [router],
   );
 }
+
+const savePrefs = prefsSaver(async (p) => {
+  const res = await fetch("/api/me/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(p) }).catch(() => null);
+  return res?.ok ?? false;
+});
 
 const SIDEBAR_KEY = "deska-sidebar";
 const TEAM_KEY = "deska-default-team";
@@ -262,16 +268,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setPrefs = useCallback(async (p: Partial<Prefs>) => {
-    const before = prefsRef.current;
+    const saved = savePrefs(p, prefsRef.current);
     edited.current = { ...edited.current, ...p };
     setPrefsState((x) => ({ ...x, ...p }));
     if (p.sidebar !== undefined) cacheSidebar(p.sidebar);
     if (p.defaultTeam !== undefined) cacheTeam(p.defaultTeam);
-    const res = await fetch("/api/me/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(p) }).catch(() => null);
-    if (res?.ok) return;
+    const undo = await saved;
+    if (!Object.keys(undo).length) return;
     // Not saved: put the changed settings back rather than show a setting that won't stick.
-    for (const k of Object.keys(p)) delete edited.current[k as keyof Prefs];
-    const undo = Object.fromEntries(Object.keys(p).map((k) => [k, before[k as keyof Prefs]])) as Partial<Prefs>;
+    for (const k of Object.keys(undo)) delete edited.current[k as keyof Prefs];
     setPrefsState((x) => ({ ...x, ...undo }));
     if (undo.sidebar !== undefined) cacheSidebar(undo.sidebar);
     if (undo.defaultTeam !== undefined) cacheTeam(undo.defaultTeam);
