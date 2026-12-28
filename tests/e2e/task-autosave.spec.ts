@@ -82,7 +82,7 @@ test("a title emptied while it is being saved comes back when the field is left"
   const { context, page } = await as(browser);
   const id = await newTask(page, unique("Emptied mid-save"));
   await page.goto(`/tasks?task=${id}`);
-  const title = page.getByRole("complementary", { name: "Task" }).getByLabel("Title");
+  const title = page.getByRole("complementary", { name: "Task" }).getByRole("textbox", { name: "Title" });
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
   await page.route(`**/api/tasks/${id}`, async (route) => {

@@ -327,7 +327,7 @@ test("Tidy Inbox suggests a time and a repeat for a task that already has a date
     await expect(row.locator('[data-ai-chip="due"]')).toContainText("10:00");
     await expect(row.locator('[data-ai-chip="recurrence"]')).toContainText("every day");
     await row.getByRole("button", { name: "Accept" }).click();
-    await expect.poll(() => patches).toEqual([{ dueDate: "2030-01-15", dueTime: "10:00", recurrence: daily }]);
+    await expect.poll(() => patches).toEqual([{ dueDate: "2030-01-15", dueTime: "10:00", recurrence: daily, expectedUpdatedAt: expect.any(String) }]);
   } finally {
     await context.close();
   }

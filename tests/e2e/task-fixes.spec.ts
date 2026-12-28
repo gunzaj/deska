@@ -258,6 +258,8 @@ test("Completed follows what is done in the task's panel", async ({ browser }) =
   await row(0).getByRole("button").last().click();
   await panel.getByRole("checkbox", { name: /as not done/ }).first().click();
   await expect(row(0)).toHaveCount(0);
+  // At this window width the panel lies over the list.
+  await panel.getByRole("button", { name: "Close task" }).click();
   await row(1).getByRole("button").last().click();
   await panel.getByRole("button", { name: "Delete Task" }).click();
   await expect(row(1)).toHaveCount(0);
