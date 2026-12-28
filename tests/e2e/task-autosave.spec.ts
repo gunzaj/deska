@@ -78,6 +78,28 @@ test("the description saves while typing, and Esc keeps the text", async ({ brow
   await context.close();
 });
 
+test("a title emptied while it is being saved comes back when the field is left", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const id = await newTask(page, unique("Emptied mid-save"));
+  await page.goto(`/tasks?task=${id}`);
+  const title = page.getByRole("complementary", { name: "Task" }).getByLabel("Title");
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**/api/tasks/${id}`, async (route) => {
+    if (route.request().method() === "PATCH") await held;
+    return route.fallback();
+  });
+  const sending = page.waitForRequest((r) => r.method() === "PATCH");
+  await title.fill("The last title");
+  await sending;
+  await title.fill("");
+  await title.press("Enter");
+  await expect(title).toHaveValue("The last title");
+  release();
+  await expect.poll(async () => (await stored(page, id)).title).toBe("The last title");
+  await context.close();
+});
+
 test("a save that fails keeps the text, also after closing the panel", async ({ browser }) => {
   const { context, page } = await as(browser);
   const title = unique("Autosave refused");

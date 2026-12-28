@@ -253,8 +253,8 @@ function TaskBody({
   };
   const leaveTitle = () => {
     if (titleSave.pending() === undefined) {
-      // Nothing left to send; while a save is on its way the typed text stays.
-      if (titleSave.state() !== "saving") setTitle(task.title);
+      // Nothing left to send; while a save is on its way the typed text stays, unless it is no title.
+      if (titleSave.state() !== "saving" || !title.trim()) setTitle(task.title);
       return;
     }
     setTitle(title.trim());
