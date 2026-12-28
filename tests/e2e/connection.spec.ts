@@ -207,3 +207,25 @@ test("Settings shows the owner, permissions, expiry and read-only status; discon
   expect((await calls()).clear).toBe(1);
   await context.close();
 });
+
+test("a replacement token GitHub refuses: onboarding says why there is no token now", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const calls = await fakeBridge(page);
+  let answer: Record<string, unknown> = {};
+  await connection(page, () => status(answer));
+  await page.goto("/settings/github");
+  await expect(page.getByText("Connected as")).toContainText("@alice");
+  answer = { state: "invalid", message: "Your GitHub token is invalid or expired", login: null, source: "token" };
+  await page.route("**/onboarding*", (route) => {
+    // The refused token is deleted by then.
+    answer = { state: "missing", message: "Connect GitHub to get started", login: null };
+    return route.continue();
+  });
+  await page.getByLabel("Personal access token").fill(TOKEN);
+  await page.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.locator("[data-token-refused]")).toContainText("GitHub refused the token you pasted");
+  await expect(page.getByLabel("Personal access token")).toBeVisible();
+  expect((await calls()).clear).toBe(1);
+  await context.close();
+});

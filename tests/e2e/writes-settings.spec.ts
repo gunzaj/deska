@@ -66,3 +66,25 @@ test("a token that can't write keeps the switch off and names why", async ({ bro
   await expect(section).toContainText("This token can't write");
   await context.close();
 });
+
+test("the switch follows the next check of the token, not only the page's first load", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  // The server turns writes off with a new token; what it can write is known after its check.
+  let current = gate({ allowed: true, settingOn: true });
+  let checks = 0;
+  await page.route("**/api/settings/writes", (route) => route.fulfill({ json: { writes: current } }));
+  await page.route("**/api/connection*", (route) =>
+    route.fulfill({
+      json: { source: "token", state: "ok", message: null, login: "alice", name: null, avatarUrl: null, scopes: null, expiresAt: null, expiryWarning: null, scopeWarning: null, readOnly: false, readOnlyMessage: null, writeAccessMessage: null, permissions: [], missing: [], command: null, rateLimitedUntil: null, checkedAt: `2026-11-06T09:00:0${checks}.000Z` },
+    }),
+  );
+  await page.goto("/settings/github");
+  const toggle = page.locator("#writes").getByRole("switch", { name: "GitHub writes" });
+  await expect(toggle).toBeChecked();
+  current = gate();
+  checks = 1;
+  await page.getByRole("button", { name: "Check Again" }).click();
+  await expect(toggle).not.toBeChecked();
+  await expect(page.locator("[data-writes-on]")).toHaveCount(0);
+  await context.close();
+});
