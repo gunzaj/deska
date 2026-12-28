@@ -47,3 +47,8 @@ export function mergeTaskHits(local: Task[], remote: SearchHit[], limit = 5): Se
   }
   return out.slice(0, limit);
 }
+
+/** ⌘K on macOS, where Ctrl+K deletes to the end of the line in a text field; Ctrl+K elsewhere. */
+export function isPaletteKey(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey">, mac: boolean): boolean {
+  return (mac ? e.metaKey : e.ctrlKey) && e.key.toLowerCase() === "k";
+}

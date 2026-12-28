@@ -11,7 +11,7 @@ import { plainName } from "@/lib/client/format";
 import { COLOR_THEMES } from "@/lib/themes";
 import { parseIssueNumber } from "@/lib/views/issue-number";
 import { PRESETS } from "@/lib/client/presets";
-import { mergeTaskHits, needsGithub, searchTasks } from "@/lib/client/palette";
+import { isPaletteKey, mergeTaskHits, needsGithub, searchTasks } from "@/lib/client/palette";
 import { openCreateIssue } from "../issue/create-issue";
 import { matchesCommand, searchIssues } from "@/lib/client/search";
 import type { ClientIssue } from "@/lib/client/types";
@@ -87,7 +87,7 @@ export function CommandPalette() {
       setOpen(true);
     };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if (isPaletteKey(e, /Mac|iPhone|iPad/.test(navigator.platform))) {
         e.preventDefault();
         if (open) setOpen(false);
         else show();
