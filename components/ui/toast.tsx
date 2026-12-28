@@ -59,6 +59,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const listRef = useRef(list);
   listRef.current = list;
   const seq = useRef(0);
+  // Each toast's action on the undo stack: a save can fail after its toast has gone.
+  const undoIds = useRef(new Map<number, number>());
   // Set below, once `dismiss` exists: the clock calls it when a toast's time is up.
   const onDone = useRef<(id: number) => void>(() => {});
   const [clock] = useState(() => new ToastClock((id) => onDone.current(id)));
@@ -81,7 +83,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const retract = useCallback(
     (id: number) => {
-      const undoId = listRef.current.find((x) => x.id === id)?.undoId;
+      const undoId = undoIds.current.get(id);
       if (undoId !== undefined) undoStack().forget(undoId);
       dismiss(id);
     },
@@ -100,6 +102,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = ++seq.current;
       const ms = input.duration ?? (input.kind === "error" ? 10_000 : 6_000);
       const undoId = input.action?.name ? undoStack().push({ name: input.action.name, undo: input.action.run, redo: input.action.redo }) : undefined;
+      if (undoId !== undefined) undoIds.current.set(id, undoId);
       setList((prev) => {
         const next = [...prev, { ...input, id, ms, undoId }];
         // Oldest go first when more than three pile up.
