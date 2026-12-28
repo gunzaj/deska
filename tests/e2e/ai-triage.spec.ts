@@ -124,6 +124,33 @@ test("Suggest for this queue confirms a big batch and can be cancelled", async (
     await expect(dialog.locator("[data-ai-queue-done]")).toContainText("Cancelled after 0 of 26.");
     expect(numbers).toHaveLength(26);
     expect(cancelled).toHaveLength(26);
+    // The cancelled batch is over: the button asks for a new one.
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await page.getByRole("button", { name: "Suggest for This Queue" }).click();
+    await expect(dialog.getByRole("button", { name: "Send 26 to the model" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("a batch the server lost ends as failed, and a failed poll doesn't stop it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const batchId = "11111111-1111-4111-8111-111111111111";
+  let polls = 0;
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { ready: true, reason: null } }));
+  await page.route("**/api/ai/triage-queue", (route) => route.fulfill({ json: { batchId, jobs: [job("running", { batchId })] } }));
+  // The first poll fails; then the server has restarted and knows no such batch.
+  await page.route("**/api/ai/jobs?batch=*", (route) => (++polls === 1 ? route.fulfill({ status: 500, json: { error: "boom" } }) : route.fulfill({ json: { jobs: [] } })));
+  try {
+    await page.goto("/triage?tab=needs");
+    await page.getByRole("button", { name: "Suggest for This Queue" }).click();
+    const dialog = page.getByRole("dialog", { name: "Suggest for This Queue" });
+    await dialog.locator("[data-ai-queue-confirm]").click();
+    await expect(dialog.locator("[data-ai-queue-done]")).toContainText("0 suggestions ready, 1 failed.");
+    expect(errors).toEqual([]);
   } finally {
     await context.close();
   }
