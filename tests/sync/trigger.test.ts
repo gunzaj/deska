@@ -128,6 +128,9 @@ describe("triggerSync", () => {
     expect(attemptedWithin(kv, 30_000)).toBe(false);
     kv.set("sync.lastAttemptAt", new Date(Date.now() - 5_000).toISOString());
     expect(attemptedWithin(kv, 30_000)).toBe(true);
+    // Stored while the clock was ahead: not "just now" until it catches up.
+    kv.set("sync.lastAttemptAt", new Date(Date.now() + 3600_000).toISOString());
+    expect(attemptedWithin(kv, 30_000)).toBe(false);
   });
 });
 

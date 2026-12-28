@@ -13,7 +13,7 @@ export type NightlyResult = { ran: false; reason: "not-due" } | { ran: true; rec
 /** Retention is idempotent, but there is no reason to redo it every trigger. */
 export function retentionDue(kv: Kv, nowMs = Date.now()): boolean {
   const last = Date.parse(kv.get("retention.lastRun") ?? "");
-  return !Number.isFinite(last) || nowMs - last >= RECONCILE_INTERVAL_MS;
+  return !Number.isFinite(last) || last > nowMs || nowMs - last >= RECONCILE_INTERVAL_MS;
 }
 
 /**

@@ -40,7 +40,7 @@ export type TriggerSources = {
 /** Whether any run (the loop, wake, Sync now) started less than `ms` ago. */
 export function attemptedWithin(kv: Kv, ms: number, nowMs = Date.now()): boolean {
   const last = Date.parse(kv.get("sync.lastAttemptAt") ?? "");
-  return Number.isFinite(last) && nowMs - last < ms;
+  return Number.isFinite(last) && last <= nowMs && nowMs - last < ms;
 }
 
 export type TriggerOptions = {

@@ -187,6 +187,9 @@ describe("project scan schedule and effects", () => {
     kv.set("project.lastScan", new Date().toISOString());
     expect(projectScanDue(kv)).toBe(false);
     expect(projectScanDue(kv, Date.now() + 10 * 3600_000)).toBe(true);
+    // Stored while the clock was a day ahead: due, not off for a day.
+    kv.set("project.lastScan", new Date(Date.now() + 24 * 3600_000).toISOString());
+    expect(projectScanDue(kv)).toBe(true);
   });
 
   it("applies field changes and records the scan time", async () => {

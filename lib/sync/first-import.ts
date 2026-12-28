@@ -33,6 +33,8 @@ export type IssuePage = {
   full: boolean;
   /** The newest `updated_at` on the page, pull requests included; null for an empty page. */
   maxUpdatedAt: string | null;
+  /** When GitHub answered, by its own clock. */
+  serverTime?: string | null;
 };
 
 /** What the first import reads from GitHub; GitHubImportSource in the app, fakes in tests. */
@@ -118,6 +120,10 @@ export async function runFirstImport(
     const since = kv.get(IMPORT_KEYS.since) || (state === "closed" ? kv.get(IMPORT_KEYS.cutoff) || importClosedCutoff(now().getTime()) : null);
     const page = Math.max(1, Number(kv.get(IMPORT_KEYS.page)) || 1);
     const res = await source.issuesPage(state, since, page);
+    // The cursor the import leaves behind is compared with GitHub's times: when
+    // this Mac's clock runs ahead, the start it recorded would skip every change
+    // made since the pages were read.
+    if (res.serverTime && res.serverTime < (kv.get(IMPORT_KEYS.startedAt) ?? "")) kv.set(IMPORT_KEYS.startedAt, res.serverTime);
     if (res.users.length) await importFull(partialSnapshot({ ghUsers: res.users }), store);
     // Pages overlap by the rows that share the boundary `updated_at`: count new rows only.
     count(IMPORT_KEYS.issues, (await importFull(partialSnapshot({ issues: res.issues }), store)).inserted);

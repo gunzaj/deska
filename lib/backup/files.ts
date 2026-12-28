@@ -257,7 +257,8 @@ export function readBackup(name: string): LocalData {
 export async function backupIfDue(now = new Date()): Promise<BackupInfo | null> {
   if (!backupDir()) return null;
   // An empty newest file (a crash between create and write) must not hold the next backup off.
-  const newest = listBackups().find((b) => b.bytes > 0);
+  // Nor one dated ahead of now, written while the clock was wrong.
+  const newest = listBackups().find((b) => b.bytes > 0 && Date.parse(b.createdAt) <= now.getTime());
   if (newest && now.getTime() - new Date(newest.createdAt).getTime() < DAY_MS) {
     syncMirror(now); // not due, but a drive plugged in since the last check catches up
     return null;

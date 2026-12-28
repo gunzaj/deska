@@ -69,7 +69,8 @@ export function reconcileDue(kv: Kv, nowMs = Date.now()): boolean {
   const failed = Date.parse(kv.get("reconcile.failedAt") ?? "");
   if (Number.isFinite(failed) && nowMs - failed >= 0 && nowMs - failed < RECONCILE_RETRY_MS) return false;
   const last = Date.parse(kv.get("reconcile.lastRun") ?? "");
-  return !Number.isFinite(last) || nowMs - last >= RECONCILE_INTERVAL_MS;
+  // A last run ahead of now is from when the clock was wrong: due.
+  return !Number.isFinite(last) || last > nowMs || nowMs - last >= RECONCILE_INTERVAL_MS;
 }
 
 /**

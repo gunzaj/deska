@@ -40,10 +40,10 @@ export type CycleResult = {
   project: Awaited<ReturnType<typeof scanProject>> | null;
 };
 
-/** Whether the scan stored under `key` is at least `minAgeMs` old (or never ran). */
+/** Whether the scan stored under `key` is at least `minAgeMs` old (or never ran). A time ahead of now, from when the clock was wrong, counts as old. */
 export function scanOlderThan(kv: Kv, key: "project.lastScan", minAgeMs: number, nowMs = Date.now()): boolean {
   const last = Date.parse(kv.get(key) ?? "");
-  return !Number.isFinite(last) || nowMs - last >= minAgeMs;
+  return !Number.isFinite(last) || last > nowMs || nowMs - last >= minAgeMs;
 }
 
 

@@ -293,7 +293,8 @@ export class GitHubImportSource implements ImportSource {
     }
     await addExtras(this.items, issues);
     const maxUpdatedAt = raw.reduce<string | null>((m, i) => (i.updated_at && (!m || i.updated_at > m) ? i.updated_at : m), null);
-    return { issues, users: [...users.values()], full: raw.length >= 100, maxUpdatedAt };
+    const answered = Date.parse(res.headers.date ?? "");
+    return { issues, users: [...users.values()], full: raw.length >= 100, maxUpdatedAt, serverTime: Number.isFinite(answered) ? new Date(answered).toISOString() : null };
   }
 
   scanProjectItems(cursor: string | null) {
