@@ -136,6 +136,11 @@ export function applyState(view: View, s: ExplorerState): View {
   return { ...view, ...s, groupBy: s.groupBy, boardColumnsField: s.boardColumnsField, columns: s.columns, columnWidths: s.columnWidths };
 }
 
+/** What "Clear All" would clear: each filter, and the search once, whether it is still being typed (`draft`) or already the `text` filter. */
+export function clearCount(filters: Filter[], draft: string): number {
+  return filters.filter((f) => f.field !== "text").length + (draft ? 1 : 0);
+}
+
 /** Stable comparison that ignores key order and absent-vs-undefined. */
 export function sameState(a: ExplorerState, b: ExplorerState): boolean {
   const norm = (s: ExplorerState) =>

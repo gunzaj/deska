@@ -9,6 +9,7 @@ import {
   CARD_PAGE,
   applyState,
   boardColumns,
+  clearCount,
   decodeState,
   describeFilter,
   encodeState,
@@ -29,7 +30,7 @@ import { withColumnWidth } from "@/lib/client/table-columns";
 import type { ClientIssue } from "@/lib/client/types";
 import { newViewId } from "@/lib/views/ids";
 import { parseIssueNumber } from "@/lib/views/issue-number";
-import { viewSchema, type Filter, type View } from "@/lib/views/view";
+import { VIEW_LIMITS, viewSchema, type Filter, type View } from "@/lib/views/view";
 import { Page } from "../app/shell";
 import { connectionProblem, problemHint, useConnection } from "../app/connection";
 import { useAppData, useAppSync, useAppViews } from "../app/provider";
@@ -182,8 +183,9 @@ export function Explorer({
   }, [pool, state.filters, state.sort, data.meta, onlyIds, base, teamScope.scope]);
   // Everything the user can still remove to see more: their filters and the "My default" value (§4.2).
   const defaultApplies = useDefaultScopeApplies(state.filters, base);
-  /** What "Clear All" would clear: the filters, and the search when there is one. */
-  const clearable = state.filters.length + (q ? 1 : 0);
+  const clearable = clearCount(state.filters, q);
+  /** Something other than the search narrows the list. */
+  const narrowed = clearCount(state.filters, "") > 0 || (defaultApplies && !teamScope.off);
   const clearAll = () => {
     setQ("");
     setState({ ...state, filters: [] });
@@ -420,6 +422,7 @@ export function Explorer({
           ref={searchRef}
           value={q}
           onChange={(e) => setQ(e.target.value)}
+          maxLength={VIEW_LIMITS.text}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
               if (q) setQ("");
@@ -535,7 +538,7 @@ export function Explorer({
                   : emptyHint
               }
               action={
-                state.filters.length || (defaultApplies && !teamScope.off) ? (
+                narrowed || q || textValue ? (
                   <div className="flex flex-wrap justify-center gap-2">
                     {/* A number that matched nothing here: the issue is hidden by the filters, or not in the cache yet (the panel looks it up). */}
                     {searchedNumber != null && (
@@ -543,23 +546,25 @@ export function Explorer({
                         Open #{searchedNumber}
                       </button>
                     )}
-                    <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
-                      Clear Filters
-                    </button>
+                    {narrowed ? (
+                      <button type="button" onClick={clearAll} className={buttonClass("outline", "md")} data-clear-filters>
+                        Clear Filters
+                      </button>
+                    ) : (
+                      // Only the search hides the rows: taking it away is the way on.
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQ("");
+                          searchRef.current?.focus();
+                        }}
+                        className={buttonClass("outline", "md")}
+                        data-empty-clear-search
+                      >
+                        Clear Search
+                      </button>
+                    )}
                   </div>
-                ) : q ? (
-                  // Only the search hides the rows: taking it away is the way on.
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQ("");
-                      searchRef.current?.focus();
-                    }}
-                    className={buttonClass("outline", "md")}
-                    data-empty-clear-search
-                  >
-                    Clear Search
-                  </button>
                 ) : pool.length === 0 ? (
                   // Nothing is cached for this page at all: asking GitHub again is the one thing to do.
                   <button type="button" onClick={() => void syncNow()} disabled={sync.busy} className={buttonClass("outline", "md")} data-empty-sync>

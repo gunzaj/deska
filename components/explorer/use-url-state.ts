@@ -37,7 +37,9 @@ export function useUrlExplorerState<S>({
   // has to follow the URL, or the next edit writes the stale state over it.
   const lastS = useRef(params.get("s"));
   useEffect(() => {
-    const s = params.get("s");
+    // Read from the window: `params` can lag behind what this hook wrote a moment
+    // ago, and would bring that older state back over a newer one.
+    const s = new URLSearchParams(window.location.search).get("s");
     if (lastKey.current === savedKey && lastS.current === s) return;
     lastKey.current = savedKey;
     lastS.current = s;
