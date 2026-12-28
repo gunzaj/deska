@@ -355,6 +355,8 @@ async function resolvePath(): Promise<string> {
  */
 async function applyGh(s: Server, source: "launch" | "user", opts: { force?: boolean; reread?: boolean } = {}): Promise<GhRead> {
   const read = await readGhToken(loginPath);
+  // Disconnect GitHub, or a pasted token, while `gh` was answering: its token is no longer the one to use.
+  if (prefs.githubAuthSource !== "gh") return read;
   const token = read.state === "ok" ? read.token : null;
   const same = ghSent?.state === read.state && ghSent.token === token;
   if (!same || opts.force) await tokenStore.send(s, token, { source, auth: { source: "gh", cli: read.state }, reread: opts.reread });

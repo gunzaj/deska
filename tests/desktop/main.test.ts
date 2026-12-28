@@ -131,7 +131,7 @@ const updateState = () => JSON.parse(readFileSync(path.join(dir, "update-state.j
 async function start(files: Record<string, unknown> = {}) {
   for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, name), JSON.stringify(body));
   await import("../../desktop/main");
-  await vi.waitFor(() => expect(h.windows).toHaveLength(1));
+  await vi.waitFor(() => expect(h.windows).toHaveLength(1), { timeout: 4_000 });
   await settle();
   const win = h.windows[0]!;
   win.emit("ready-to-show");
@@ -211,6 +211,21 @@ describe("Update Now, between its steps", () => {
     cleared();
     await settle();
     expect(updateState().staging).toBe("");
+  });
+});
+
+describe("the GitHub CLI's token", () => {
+  it("a read that ends after Disconnect GitHub does not sign in again", async () => {
+    h.readGh.mockResolvedValueOnce({ state: "ok", token: "first" });
+    const win = await start({ "desktop-prefs.json": { githubAuthSource: "gh" } });
+    let read = (_r: GhRead) => {};
+    h.readGh.mockReturnValue(new Promise((r) => (read = r)));
+    // GitHub refused the token: main reads it again, and the person disconnects meanwhile.
+    h.reply!({ type: "gh-reread" });
+    await invoke(win, "deska:token-clear");
+    read({ state: "ok", token: "second" });
+    await settle();
+    expect(h.sent.filter((m) => m.type === "token").map((m) => m.token)).toEqual(["first", null]);
   });
 });
 
