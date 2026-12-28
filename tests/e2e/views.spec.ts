@@ -148,3 +148,20 @@ test("a table column is resized by drag and by keyboard, the view saves the widt
   await page.request.delete(`/api/views?id=${encodeURIComponent(id)}`);
   await context.close();
 });
+
+test("a view that could not be saved says so and keeps the dialog with the name", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.route("**/api/views", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500, json: { error: "x" } }) : route.fallback()));
+  await page.goto("/views/new");
+  const dialog = page.getByRole("dialog", { name: "Save as View" });
+  // A click before the page hydrated opens nothing.
+  await expect(async () => {
+    await page.locator("main").getByRole("button", { name: "Save View" }).click();
+    await expect(dialog).toBeVisible({ timeout: 1_500 });
+  }).toPass();
+  await dialog.getByLabel("View name").fill("Kept name");
+  await dialog.getByRole("button", { name: "Save View" }).click();
+  await expect(page.getByText("Could not save this view")).toBeVisible();
+  await expect(dialog.getByLabel("View name")).toHaveValue("Kept name");
+  await context.close();
+});

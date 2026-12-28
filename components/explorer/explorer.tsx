@@ -352,9 +352,11 @@ export function Explorer({
   const [dialog, setDialog] = useState<null | "new" | "rename">(null);
   // Only a saved view or a built-in page keeps a state of its own; on /views/new "Save View" is always offered.
   const modified = (!!view || !!prefsKey) && !sameState(state, saved);
-  const dropUrlState = () => {
-    // The saved defaults now say the same, so the URL need not carry them.
+  const urlState = () => new URL(window.location.href).searchParams.get("s");
+  const dropUrlState = (written: string | null) => {
+    // The saved defaults now say the same, so the URL need not carry them. Unless the list was changed while they were being saved.
     const url = new URL(window.location.href);
+    if (url.searchParams.get("s") !== written) return;
     url.searchParams.delete("s");
     window.history.replaceState(null, "", url);
   };
@@ -366,14 +368,20 @@ export function Explorer({
       filters: view ? state.filters : [...base, ...state.filters],
     };
     const res = await upsertView(v);
+    if (!res) {
+      // The dialog stays open: the name typed in it is not lost.
+      toast({ message: "Could not save this view", kind: "error" });
+      return;
+    }
     setDialog(null);
-    if (res) router.push(`/views/${res.id}`);
+    router.push(`/views/${res.id}`);
   };
   /** A saved view or a built-in page: both keep the current state as their own. */
   const saveCurrent = async () => {
+    const written = urlState();
     if (view) {
-      const res = await upsertView(applyState(view, state));
-      if (res) dropUrlState();
+      if (await upsertView(applyState(view, state))) dropUrlState(written);
+      else toast({ message: "Could not save this view", kind: "error" });
       return;
     }
     if (!prefsKey) return;
@@ -381,17 +389,18 @@ export function Explorer({
       toast({ message: "Could not save these defaults", kind: "error" });
       return;
     }
-    dropUrlState();
+    dropUrlState(written);
     toast({ message: `Saved for ${typeof title === "string" ? title : "this page"}` });
   };
   /** Forget a built-in page's saved defaults: it opens the factory way again. */
   const resetPage = async () => {
     if (!prefsKey) return;
+    const written = urlState();
     if (!(await clearListPref(prefsKey))) {
       toast({ message: "Could not reset this page", kind: "error" });
       return;
     }
-    dropUrlState();
+    dropUrlState(written);
     toast({ message: "Reset to the default view" });
   };
 
@@ -626,8 +635,8 @@ export function Explorer({
         initialName={dialog === "rename" ? (view?.name ?? "") : view ? `${view.name} (copy)` : typeof title === "string" ? title : ""}
         onSave={async (name) => {
           if (dialog === "rename" && view) {
-            await upsertView({ ...view, name });
-            setDialog(null);
+            if (await upsertView({ ...view, name })) setDialog(null);
+            else toast({ message: "Could not rename this view", kind: "error" });
           } else await saveAs(name);
         }}
       />

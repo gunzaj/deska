@@ -132,6 +132,7 @@ export function ViewActions({
               name: "Delete View",
               run: async () => {
                 if (await restoreView(view.id)) router.push(`/views/${view.id}`);
+                else toast({ message: `Could not restore “${view.name}”`, kind: "error" });
               },
             },
           });
