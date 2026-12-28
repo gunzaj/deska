@@ -1,7 +1,7 @@
 // SPEC §4.7 / D8 against the embedded database: export, import, both resets.
 import { beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDb, onQuery } from "@/db";
 import { exportLocalData, importLocalData, LocalDataError, LOCAL_TABLES, resetEverything, resetGithubCache } from "@/lib/backup/local-data";
 import { setLocalToken } from "@/lib/github/local-token";
 import { readMapping, readTarget, resetSettingsCache, saveMapping, saveTarget } from "@/lib/settings";
@@ -68,6 +68,28 @@ describe("export", () => {
     expect(text).not.toContain(TOKEN);
     expect(text).not.toContain("github_pat_");
     expect(text).toContain("[redacted]");
+  });
+
+  it("is one moment in time: a section and its task added while it runs are both in or both out", async () => {
+    await seedLocal();
+    const S2 = "60000000-0000-0000-0000-0000000000c2";
+    let sectionsRead = false;
+    let write: Promise<unknown> | null = null;
+    // Lands right after the export has read the sections, before it reads the tasks.
+    const stop = onQuery((text) => {
+      if (write) return;
+      if (!sectionsRead) return void (sectionsRead = /FROM task_sections t\b/.test(text));
+      write = getDb().transaction(async (tx) => {
+        await tx.execute(sql.raw(`INSERT INTO task_sections (id, owner_login, project_id, name, position) VALUES ('${S2}', 'local', '${P1}', 'Bakery', 3)`));
+        await tx.execute(sql.raw(`INSERT INTO tasks (creator_login, title, section_id) VALUES ('local', 'Buy bread', '${S2}')`));
+      });
+    });
+    const doc = await exportLocalData().finally(stop);
+    await write;
+    expect(write).not.toBeNull();
+    await resetEverything();
+    const res = await importLocalData(JSON.parse(JSON.stringify(doc)));
+    expect(res.tables.tasks!.skipped).toBe(0);
   });
 });
 
