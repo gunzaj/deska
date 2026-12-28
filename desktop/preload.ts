@@ -70,6 +70,7 @@ const bridge: DeskaBridge = {
   token: {
     set: (token) => invoke("deska:token-set", String(token)),
     clear: () => invoke("deska:token-clear"),
+    restore: () => invoke("deska:token-restore"),
     status: () => invoke("deska:token-status"),
   },
   aiKey: {

@@ -10,7 +10,7 @@ import type { SetupState } from "@/lib/server/project-setup";
 import { Logo } from "../icons";
 import { fetchConnection } from "../app/connection";
 import { loadSetup, ProjectPicker } from "./mapping";
-import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
+import { GithubCliOption, hasBridge, TOKEN_REFUSED_KEPT, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
 import { buttonClass } from "../ui/button";
 
 /** Step 2: pick the project and map its fields; the app opens once both are stored. */
@@ -82,7 +82,7 @@ export function Onboarding() {
   const [replacing, setReplacing] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [checking, setChecking] = useState(false);
-  // Settings → "Replace Token" ended here: GitHub refused the new one and it was deleted.
+  // GitHub refused a pasted token: it was deleted (Settings → "Replace Token" ended here), or gave way to the one before it.
   const [refused, setRefused] = useState(false);
   const { cli, reload: reloadCli } = useGithubCli();
   // The GitHub CLI source with something wrong (not installed, logged out, a missing scope, refused).
@@ -123,6 +123,11 @@ export function Onboarding() {
           </p>
         ) : null}
 
+        {refused && connected && (
+          <p role="alert" data-token-refused className="mt-6 text-dsm font-medium text-critical">
+            {TOKEN_REFUSED_KEPT}
+          </p>
+        )}
         {refused && status?.state === "missing" && (
           <p role="alert" data-token-refused className="mt-6 text-dsm font-medium text-critical">
             GitHub refused the token you pasted (it is invalid or expired), so Deska deleted it. Your tasks and the cached GitHub data are still here: paste a token that works.
@@ -168,6 +173,7 @@ export function Onboarding() {
                 cli={cli}
                 label="Use my GitHub CLI login"
                 onChecked={(s) => {
+                  setRefused(false);
                   setStatus(s);
                   setReplacing(false);
                 }}
@@ -178,7 +184,8 @@ export function Onboarding() {
                 {cliProblem ? "Paste a Token Instead" : cli?.cli === "ok" ? "Or paste a token" : "Paste a token"}
               </h2>
               <TokenForm
-                onChecked={(s) => {
+                onChecked={(s, tokenRefused) => {
+                  setRefused(tokenRefused);
                   setStatus(s);
                   setReplacing(false);
                 }}

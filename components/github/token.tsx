@@ -20,6 +20,9 @@ function bridgeError(e: unknown): string {
   return msg.replace(/^Error invoking remote method '[^']*':\s*(?:Error:\s*)?/, "") || "Deska couldn't save the token.";
 }
 
+/** A pasted token was refused, and the app went back to the sign-in it had. */
+export const TOKEN_REFUSED_KEPT = "GitHub refused the token you pasted (it is invalid or expired), so Deska kept the sign-in you had. \"GitHub writes\" is off, as after any token change.";
+
 export function hasBridge(): boolean {
   return typeof window !== "undefined" && !!window.deska;
 }
@@ -95,10 +98,11 @@ export function GithubCliOption({ cli, label, always = false, onChecked }: { cli
 }
 
 /**
- * Paste → bridge → `GET /user` and the permission checks. An invalid token is
- * deleted again, so the app never keeps a token GitHub refuses.
+ * Paste → bridge → `GET /user` and the permission checks. The app never keeps a
+ * token GitHub refuses: it goes back to the sign-in it had before (`refused`
+ * with that one's status), or deletes the token when there was none that works.
  */
-export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?: string; onChecked: (s: ConnectionStatus | null) => void }) {
+export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?: string; onChecked: (s: ConnectionStatus | null, refused: boolean) => void }) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,10 +127,16 @@ export function TokenForm({ submitLabel = "Connect", onChecked }: { submitLabel?
       setBusy(false);
       return;
     }
-    const status = await fetchConnection(true);
-    if (status?.state === "invalid") await bridge.token.clear().catch(() => undefined);
+    let status = await fetchConnection(true);
+    const refused = status?.state === "invalid";
+    if (refused) {
+      await bridge.token.restore().catch(() => undefined);
+      const before = await fetchConnection(true);
+      if (before?.state === "invalid" || before?.state === "missing") await bridge.token.clear().catch(() => undefined);
+      else if (before) status = before;
+    }
     setBusy(false);
-    onChecked(status);
+    onChecked(status, refused);
   }
 
   return (

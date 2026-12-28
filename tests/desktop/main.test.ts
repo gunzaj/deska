@@ -229,6 +229,50 @@ describe("the GitHub CLI's token", () => {
   });
 });
 
+describe("a pasted token GitHub refuses", () => {
+  // Obviously fake; assembled so no token-shaped literal is committed.
+  const token = (name: string) => ["github", "pat", "TEST", name, "0".repeat(24)].join("_");
+  const sent = () => h.sent.filter((m) => m.type === "token").map((m) => [m.token, m.auth?.source]);
+  const stored = () => readFileSync(path.join(dir, "github-token.bin"), "utf8");
+  const prefs = () => JSON.parse(readFileSync(path.join(dir, "desktop-prefs.json"), "utf8")) as { githubAuthSource: string };
+
+  it("gives way to the token that was there before", async () => {
+    const win = await start();
+    await invoke(win, "deska:token-set", token("GOOD"));
+    await invoke(win, "deska:token-set", token("BAD"));
+    const answer = await invoke(win, "deska:token-restore");
+    expect(stored()).toBe(token("GOOD"));
+    expect(sent()).toEqual([[token("GOOD"), "token"], [token("BAD"), "token"], [token("GOOD"), "token"]]);
+    // The page hears that a token is stored, never which.
+    expect(answer).toEqual({ stored: true, encryptionAvailable: true });
+  });
+
+  it("gives way to the GitHub CLI's login, and the refused token leaves the disk", async () => {
+    h.readGh.mockResolvedValue({ state: "ok", token: "cli" });
+    const win = await start({ "desktop-prefs.json": { githubAuthSource: "gh" } });
+    await invoke(win, "deska:token-set", token("BAD"));
+    expect(await invoke(win, "deska:token-restore")).toMatchObject({ stored: false });
+    expect(prefs().githubAuthSource).toBe("gh");
+    expect(sent()).toEqual([["cli", "gh"], [token("BAD"), "token"], ["cli", "gh"]]);
+  });
+
+  it("is deleted when there was none before", async () => {
+    const win = await start();
+    await invoke(win, "deska:token-set", token("BAD"));
+    expect(await invoke(win, "deska:token-restore")).toMatchObject({ stored: false });
+    expect(sent().at(-1)).toEqual([null, "token"]);
+  });
+
+  it("a disconnected token does not come back", async () => {
+    const win = await start();
+    await invoke(win, "deska:token-set", token("GOOD"));
+    await invoke(win, "deska:token-set", token("NEXT"));
+    await invoke(win, "deska:token-clear");
+    expect(await invoke(win, "deska:token-restore")).toMatchObject({ stored: false });
+    expect(sent().at(-1)).toEqual([null, "token"]);
+  });
+});
+
 describe("a window that stopped", () => {
   it("while hidden: the sheet is not put on it", async () => {
     const win = await start();

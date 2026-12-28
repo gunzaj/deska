@@ -64,6 +64,9 @@ export function registerIpc(d: IpcDeps): void {
     const body = typeof n?.body === "string" ? n.body.slice(0, 1000) : undefined;
     if (title) new Notification({ title, body }).show();
   });
+  // What the app used before the token pasted last, for when GitHub refuses that
+  // one. In this process's memory only, and gone once used or disconnected.
+  let before: { source: DesktopPrefs["githubAuthSource"]; token: string | null } | null = null;
   // Errors thrown here reach the page as the rejection message: they never
   // include the token.
   ipcMain.handle(CHANNELS.tokenSet, async (e, token: unknown) => {
@@ -72,6 +75,7 @@ export function registerIpc(d: IpcDeps): void {
     const value = typeof token === "string" ? token.trim() : "";
     if (!FINE_GRAINED_TOKEN.test(value) && !CLASSIC_TOKEN.test(value)) throw new Error("Deska needs a GitHub personal access token. It starts with github_pat_ (fine-grained) or ghp_ (classic).");
     if (!safeStorage.isEncryptionAvailable()) throw new Error("The system keychain is not available.");
+    before = { source: d.prefs().githubAuthSource, token: d.tokenStore.read() };
     d.tokenStore.write(value);
     d.setAuthSource("token");
     await d.tokenStore.send(server, value, { source: "user", auth: { source: "token" } });
@@ -82,9 +86,23 @@ export function registerIpc(d: IpcDeps): void {
     if (!d.fromApp(e) || !server) return d.tokenStore.status();
     // "Disconnect GitHub": the stored token goes, and the GitHub CLI source is
     // turned off (the CLI itself stays logged in).
+    before = null;
     d.tokenStore.clear();
     d.setAuthSource("token");
     await d.tokenStore.send(server, null, { source: "user", auth: { source: "token" } });
+    return d.tokenStore.status();
+  });
+  ipcMain.handle(CHANNELS.tokenRestore, async (e) => {
+    const server = d.server();
+    if (!d.fromApp(e) || !server || !before) return d.tokenStore.status();
+    const was = before;
+    before = null;
+    if (was.token) d.tokenStore.write(was.token);
+    else d.tokenStore.clear();
+    d.setAuthSource(was.source);
+    // "user": a token change like any other, so "GitHub writes" stays off (SPEC §3.4).
+    if (was.source === "gh") await d.applyGh(server, "user", { force: true });
+    else await d.tokenStore.send(server, was.token, { source: "user", auth: { source: "token" } });
     return d.tokenStore.status();
   });
   // Errors thrown here reach the page as the rejection message: never the key.
@@ -132,6 +150,7 @@ export function registerIpc(d: IpcDeps): void {
     // Nothing to switch to: the page shows what is wrong with the CLI.
     if (read.state !== "ok") return d.githubAuthStatus(read);
     // The stored token goes first: with this source nothing of the token is on disk.
+    before = null;
     d.tokenStore.clear();
     d.setAuthSource("gh");
     await d.tokenStore.send(server, read.token, { source: "user", auth: { source: "gh", cli: "ok" } });
