@@ -362,6 +362,20 @@ test("Settings → Calendar lists the calendars and saves each change", async ({
   await section.getByRole("combobox", { name: "Week starts on" }).selectOption("sunday");
   await expect.poll(() => patches).toContainEqual({ weekStart: "sunday" });
 
+  // Saved when the field is left: while "17" is typed it reads 01:00, before the start.
+  const ends = section.getByLabel("Work day ends");
+  await ends.fill("01:00");
+  await expect(ends).toHaveValue("01:00");
+  await ends.fill("17:30");
+  await ends.blur();
+  await expect.poll(() => patches).toContainEqual({ workStart: "08:00", workEnd: "17:30" });
+  expect(patches.filter((p) => "workEnd" in p)).toHaveLength(1);
+  // An end before the start is refused in words, and the saved time comes back.
+  await ends.fill("07:00");
+  await ends.blur();
+  await expect(section.locator("[data-calendar-settings-message]")).toHaveText("The work day must end after it starts.");
+  await expect(ends).toHaveValue("17:30");
+
   await section.getByRole("button", { name: "Disconnect" }).click();
   await expect.poll(() => patches).toContainEqual({ enabled: false, calendarIds: [] });
   await expect(section.getByRole("button", { name: "Connect Calendars" })).toBeVisible();
