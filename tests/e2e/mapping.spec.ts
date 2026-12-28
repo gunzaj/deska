@@ -25,3 +25,53 @@ test("Settings shows the project and the suggested mapping by field ID, with dim
   await expect(page.locator("[data-missing-field]")).toHaveCount(0);
   await context.close();
 });
+
+const target = { repo: "acme/widgets", org: "acme", projectNumber: 1, projectId: "PVT_acme_widgets_roadmap", projectTitle: "Roadmap", source: "settings" };
+const field = (id: string, name: string) => ({ id, name, dataType: "SINGLE_SELECT", options: [{ id: `${id}_todo`, name: "Todo", color: "GRAY" }], iterations: 0 });
+const mappingOf = (f: { id: string; name: string }) => ({ status: { id: f.id, name: f.name }, priority: null, sprint: null, dimensions: [], priorityOrder: "highest-first", doneStatusIds: [] });
+
+test("Change Project shows the fields of the project picked last, whichever answers first", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const one = field("F_one", "Status of one");
+  const two = field("F_two", "Status of two");
+  await page.route("**/api/settings/project", (route) => route.fulfill({ json: { target, mapping: mappingOf(one), suggestion: mappingOf(one), fields: [one], missing: [], canDiscover: true } }));
+  await page.route("**/api/settings/projects?*", (route) =>
+    route.fulfill({ json: { projects: [2, 3, 4].map((n) => ({ id: `P${n}`, number: n, title: `Project ${n}`, closed: false })) } }),
+  );
+  let release = () => {};
+  const slow = new Promise<void>((r) => (release = r));
+  await page.route("**/api/settings/project/preview?*", async (route) => {
+    const first = new URL(route.request().url()).searchParams.get("number") === "2";
+    if (first) await slow;
+    const f = first ? one : two;
+    await route.fulfill({ json: { project: { title: first ? "Project 2" : "Project 3" }, fields: [f], suggestion: mappingOf(f) } });
+  });
+  await page.goto("/settings/project");
+  await page.getByRole("button", { name: "Change Project…" }).click();
+  await page.getByRole("button", { name: "Find Projects" }).click();
+  await page.getByRole("radio", { name: /Project 2/ }).check();
+  await page.getByRole("radio", { name: /Project 3/ }).check();
+  await expect(page.locator("#map-status")).toHaveValue("F_two");
+  const late = page.waitForResponse(/preview\?.*number=2/);
+  release();
+  await late;
+  await expect(page.getByRole("heading", { name: "Map the fields of “Project 3”" })).toBeVisible();
+  await expect(page.locator("#map-status")).toHaveValue("F_two");
+  await context.close();
+});
+
+test("\"Saved\" goes away when the mapping is changed again", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const one = field("F_one", "Status of one");
+  const team = field("F_team", "Team");
+  const state = { target, mapping: mappingOf(one), suggestion: mappingOf(one), fields: [one, team], missing: [], canDiscover: true };
+  await page.route("**/api/settings/project", (route) => route.fulfill({ json: state }));
+  await page.route("**/api/settings/mapping", (route) => route.fulfill({ json: state }));
+  await page.goto("/settings/project");
+  const form = page.locator("[data-mapping-form]");
+  await form.getByRole("button", { name: "Save Mapping" }).click();
+  await expect(form.getByText("Saved", { exact: true })).toBeVisible();
+  await form.getByRole("checkbox", { name: /^Team/ }).check();
+  await expect(form.getByText("Saved", { exact: true })).toHaveCount(0);
+  await context.close();
+});

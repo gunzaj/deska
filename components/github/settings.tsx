@@ -8,11 +8,12 @@ import { useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { useAppData } from "../app/provider";
 import { useConnection } from "../app/connection";
+import type { ConnectionStatus } from "@/lib/github/token-states";
 import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
 import { buttonClass } from "../ui/button";
 
 export function GithubSettings() {
-  const { viewer } = useAppData();
+  const { viewer, refresh } = useAppData();
   const { status, checking, recheck } = useConnection();
   const [desktop, setDesktop] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -20,9 +21,12 @@ export function GithubSettings() {
   const { cli } = useGithubCli();
   const viaCli = status?.source === "gh";
   /** A different owner is a different local user: reload the app. */
-  const afterSwitch = (login: string | null | undefined) => {
-    if (!login || login !== viewer) window.location.assign(login ? "/issues" : "/onboarding");
-    else void recheck();
+  const afterSwitch = (s: ConnectionStatus | null) => {
+    // A refused token is already deleted, so onboarding finds none: tell it why.
+    if (!s?.login) window.location.assign(s?.state === "invalid" && s.source === "token" ? "/onboarding?refused=1" : "/onboarding");
+    else if (s.login !== viewer) window.location.assign("/issues");
+    // Any switch turned "GitHub writes" off: the edit controls follow the payload.
+    else void recheck().then(refresh);
   };
 
   useEffect(() => setDesktop(hasBridge()), []);
@@ -65,7 +69,7 @@ export function GithubSettings() {
             Sign in with the GitHub CLI (<code>gh</code>) you already use instead of a pasted token. The stored token is deleted; Deska reads the CLI&apos;s token when it starts and never stores it.
             &quot;GitHub writes&quot; turns off, as after any token change.
           </p>
-          <GithubCliOption cli={cli} label="Use GitHub CLI login" always onChecked={(s) => afterSwitch(s?.login)} />
+          <GithubCliOption cli={cli} label="Use GitHub CLI login" always onChecked={afterSwitch} />
         </div>
       )}
 
@@ -77,7 +81,7 @@ export function GithubSettings() {
               ? "A pasted token replaces the GitHub CLI login as the source. \"GitHub writes\" turns off, as after any token change. Your tasks and the cached GitHub data stay."
               : "A new token replaces the stored one. Your tasks and the cached GitHub data stay."}
           </p>
-          <TokenForm submitLabel={viaCli ? "Use This Token" : "Replace"} onChecked={(s) => afterSwitch(s?.login)} />
+          <TokenForm submitLabel={viaCli ? "Use This Token" : "Replace"} onChecked={afterSwitch} />
           <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-dsm font-medium text-brand-text hover:underline">
             {showGuide ? "Hide" : "How to create it"}
           </button>

@@ -273,7 +273,7 @@ test("Tidy Inbox accepts a suggestion per task and all, with Undo", async ({ bro
     // Accept one task: the local edit goes through the normal task PATCH; Undo puts it back.
     await rowA.getByRole("button", { name: "Accept" }).click();
     await expect.poll(() => patches.length).toBe(1);
-    expect(patches[0]).toMatchObject({ title: `${titleA} (tidied)`, dueDate: "2030-01-15", dueTime: null, priority: 2, projectId: project.id, sectionId: null, labels: [labelName] });
+    expect(patches[0]).toMatchObject({ title: `${titleA} (tidied)`, dueDate: "2030-01-15", priority: 2, projectId: project.id, sectionId: null, labels: [labelName] });
     const toastA = page.locator("[data-toast]").filter({ hasText: "Tidied" });
     await expect(toastA).toBeVisible();
     await toastA.getByRole("button", { name: "Undo" }).click();

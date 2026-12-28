@@ -82,6 +82,8 @@ export function Onboarding() {
   const [replacing, setReplacing] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [checking, setChecking] = useState(false);
+  // Settings → "Replace Token" ended here: GitHub refused the new one and it was deleted.
+  const [refused, setRefused] = useState(false);
   const { cli, reload: reloadCli } = useGithubCli();
   // The GitHub CLI source with something wrong (not installed, logged out, a missing scope, refused).
   const cliProblem = !!status && status.source === "gh" && status.state !== "ok";
@@ -98,7 +100,9 @@ export function Onboarding() {
   useEffect(() => {
     setDesktop(hasBridge());
     // `/onboarding?step=2`: the app sends a connected user here until a project is chosen.
-    if (new URLSearchParams(window.location.search).get("step") === "2") setStep(2);
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("step") === "2") setStep(2);
+    setRefused(query.get("refused") === "1");
     void fetchConnection().then(setStatus);
   }, []);
 
@@ -118,6 +122,12 @@ export function Onboarding() {
             Token entry is only available in the Deska desktop app. This preview runs on sample data.
           </p>
         ) : null}
+
+        {refused && status?.state === "missing" && (
+          <p role="alert" data-token-refused className="mt-6 text-dsm font-medium text-critical">
+            GitHub refused the token you pasted (it is invalid or expired), so Deska deleted it. Your tasks and the cached GitHub data are still here: paste a token that works.
+          </p>
+        )}
 
         {status && !connected && status.state !== "missing" && status.state !== "preview" && (
           <div className="mt-6 space-y-3">

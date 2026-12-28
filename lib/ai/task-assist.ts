@@ -269,9 +269,11 @@ export function tidyPatch(input: Pick<TaskAssistInput, "projects" | "labels" | "
   const s = normalizeTaskSuggestion(input, suggestion);
   const patch: PatchTaskInput = {};
   if (s.title !== null && s.title !== current.title) patch.title = s.title;
-  if (s.dueDate !== null && (s.dueDate !== current.dueDate || s.dueTime !== current.dueTime)) {
+  // A date without a time keeps the task's own: clearing it would take its length along.
+  const newTime = s.dueTime !== null && s.dueTime !== current.dueTime;
+  if (s.dueDate !== null && (s.dueDate !== current.dueDate || newTime)) {
     patch.dueDate = s.dueDate;
-    patch.dueTime = s.dueTime;
+    if (newTime) patch.dueTime = s.dueTime;
   }
   if (s.recurrence !== null && (!current.recurrence || current.recurrence.rule !== s.recurrence.rule || current.recurrence.fromCompletion !== s.recurrence.fromCompletion)) {
     patch.recurrence = s.recurrence;

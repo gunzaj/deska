@@ -91,6 +91,21 @@ test("search finds an individual setting and points at its row", async ({ browse
   await context.close();
 });
 
+test("the arrow keys keep the chosen result in view", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/settings/general");
+  const search = page.getByPlaceholder("Search settings");
+  // One letter matches nearly every setting: far more than fits.
+  await search.fill("a");
+  const active = async () => page.locator(`#${await search.getAttribute("aria-activedescendant")}`);
+  for (let i = 0; i < 20; i++) await search.press("ArrowDown");
+  await expect(await active()).toBeInViewport();
+  // Up from the first one wraps to the last.
+  for (let i = 0; i < 21; i++) await search.press("ArrowUp");
+  await expect(await active()).toBeInViewport();
+  await context.close();
+});
+
 test("a result on the page already open ends the search and points at its row", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.goto("/settings/general");

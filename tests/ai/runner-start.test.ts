@@ -5,16 +5,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod/v4";
 import type { AiTask } from "@/lib/ai/prompt";
 
-const settings = vi.hoisted(() => ({ fail: false }));
+const settings = vi.hoisted(() => ({ fail: false, on: false, recheck: null as Promise<void> | null, reads: 0 }));
 vi.mock("@/lib/settings", () => ({
   readAiSettings: async () => {
     if (settings.fail) throw new Error("database unavailable");
-    return { provider: "off" };
+    if (settings.reads++ > 0) await settings.recheck; // the first read starts the job, the next is its turn
+    return settings.on ? { provider: "claude-code", model: "m", baseUrl: "", extraInstructions: "" } : { provider: "off" };
   },
-  readAiVerified: async () => null,
+  readAiVerified: async () => (settings.on ? verifyId({ ...DEFAULT_AI_SETTINGS, provider: "claude-code", model: "m", baseUrl: "" }) : null),
 }));
+const askModel = vi.hoisted(() => vi.fn(async () => ({ ok: true as const, output: { status: "todo" }, costUsd: null, timings: { durationMs: null, apiMs: null } })));
+vi.mock("@/lib/ai/provider", () => ({ askModel }));
+vi.mock("@/lib/ai/results", () => ({ saveResult: async () => null }));
 
-const { activeJobs, resetJobs, startJob, startJobs } = await import("@/lib/ai/runner");
+const { DEFAULT_AI_SETTINGS, verifyId } = await import("@/lib/ai/types");
+const { activeJobs, cancelJob, getJob, idle, jobsOfBatch, resetJobs, startJob, startJobs } = await import("@/lib/ai/runner");
 
 const task = (subject: string): AiTask => ({
   feature: "issue-triage",
@@ -29,7 +34,8 @@ const task = (subject: string): AiTask => ({
 
 beforeEach(() => {
   resetJobs();
-  settings.fail = false;
+  Object.assign(settings, { fail: false, on: false, recheck: null, reads: 0 });
+  askModel.mockClear();
 });
 
 describe("starting jobs", () => {
@@ -51,5 +57,28 @@ describe("starting jobs", () => {
       ["b2", "error", "off"],
       ["b2", "error", "off"],
     ]);
+  });
+});
+
+describe("a job that leaves the queue", () => {
+  it("stays cancelled when Cancel comes while its settings are read again, and sends nothing", async () => {
+    settings.on = true;
+    let release = () => {};
+    settings.recheck = new Promise((r) => (release = r));
+    const { id } = await startJob(task("1"));
+    await new Promise((r) => setTimeout(r)); // the job's turn has come: it waits for the settings
+    expect(cancelJob(id)?.state).toBe("cancelled");
+    release();
+    await idle();
+    expect(getJob(id)).toMatchObject({ state: "cancelled", error: { code: "cancelled" } });
+    expect(askModel).not.toHaveBeenCalled();
+  });
+
+  it("a full batch is still there for a page that polls again only after it finished", async () => {
+    settings.on = true;
+    // The biggest batch (the triage queue, Tidy Inbox) is 200; a hidden window does not poll.
+    await startJobs(Array.from({ length: 200 }, (_, i) => task(String(i))), { batchId: "big" });
+    await idle();
+    expect(jobsOfBatch("big").filter((j) => j.state === "done")).toHaveLength(200);
   });
 });
