@@ -120,7 +120,9 @@ export async function fetchIssueComments(number: number, token: string, repoFull
     error = e instanceof Error ? e.message : "could not load comments";
   }
   pruneComments(Date.now());
-  commentsCache.set(key, { at: Date.now(), comments, error });
+  // A failure is not kept: the next read asks again.
+  if (error) commentsCache.delete(key);
+  else commentsCache.set(key, { at: Date.now(), comments, error });
   return { comments, error };
 }
 
@@ -151,7 +153,9 @@ export async function fetchIssueDetail(number: number, token: string, repoFull: 
     source: "github",
   };
   pruneCache(Date.now());
-  cache.set(key, { at: Date.now(), detail });
+  // Without its comments or its history it is not kept: opening the issue again asks again.
+  if (thread.error || (history.error && !history.events.length)) cache.delete(key);
+  else cache.set(key, { at: Date.now(), detail });
   return detail;
 }
 
