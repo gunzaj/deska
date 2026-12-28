@@ -270,4 +270,11 @@ describe("parsing", () => {
     expect(classify({ status: 403, headers: { "x-ratelimit-remaining": "4999" }, data: NOT_ACCESSIBLE }, NOW).kind).toBe("denied");
     expect(classify({ status: 403, headers: { "x-ratelimit-remaining": "0", "x-ratelimit-reset": "1" }, data: {} }, NOW).kind).toBe("rate-limited");
   });
+
+  it("a secondary rate limit without rate-limit headers is a rate limit, not a bad token", async () => {
+    const data = { message: "You have exceeded a secondary rate limit. Please wait a few minutes before you try again." };
+    expect(classify({ status: 403, headers: { "x-ratelimit-remaining": "4999" }, data }, NOW)).toMatchObject({ kind: "rate-limited", until: new Date(NOW.getTime() + 60_000) });
+    server.use(...github({ user: () => HttpResponse.json(data, { status: 403 }) }));
+    expect((await check()).state).toBe("rate-limited");
+  });
 });
