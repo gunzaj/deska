@@ -7,7 +7,7 @@ import { checkClaudeCli, callClaude, claudeArgs, claudeCapabilities, claudeEnv, 
 import { claudeLoginState, LOGIN_WARN_DAYS } from "@/lib/ai/claude-login";
 import { callOpenAi, listModels } from "@/lib/ai/openai";
 import { checkBaseUrl, isLocalNetworkHost } from "@/lib/ai/url";
-import { DEFAULT_AI_SETTINGS, parseAiSettings } from "@/lib/ai/types";
+import { aiSettingsBody, DEFAULT_AI_SETTINGS, parseAiSettings, withProvider } from "@/lib/ai/types";
 import { claudeError, claudeOk, chatOk, fakeClaude, mockEndpoint, type FakeClaude, type MockEndpoint } from "./helpers";
 
 const SCHEMA = { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"], additionalProperties: false };
@@ -296,5 +296,30 @@ describe("OpenAI-compatible provider", () => {
   it("times out", async () => {
     ep.handle(() => [0, {}]);
     expect(await ask({ timeoutMs: 200 })).toMatchObject({ ok: false, code: "timeout" });
+  });
+});
+
+describe("choosing another provider in Settings", () => {
+  const openai = { ...DEFAULT_AI_SETTINGS, provider: "openai" as const, baseUrl: "http://localhost:11434/v1", model: "tiny-model" };
+
+  it("Off can always be saved, whatever the hidden fields were left as", () => {
+    let d = withProvider(DEFAULT_AI_SETTINGS, "openai", DEFAULT_AI_SETTINGS);
+    expect(d.model).toBe(""); // an endpoint's model has to be typed
+    d = withProvider({ ...d, timeoutSec: 0 }, "off", DEFAULT_AI_SETTINGS);
+    expect(aiSettingsBody.safeParse(d).success).toBe(true);
+    expect(aiSettingsBody.safeParse(withProvider({ ...openai, model: "" }, "off", openai)).success).toBe(true);
+  });
+
+  it("back to the saved provider brings its saved model back", () => {
+    const claude = withProvider(openai, "claude-code", openai);
+    expect(claude.model).toBe("sonnet");
+    expect(withProvider(claude, "openai", openai)).toEqual(openai);
+    const saved = { ...DEFAULT_AI_SETTINGS, provider: "claude-code" as const, model: "opus" };
+    expect(withProvider(withProvider(saved, "openai", saved), "claude-code", saved)).toEqual(saved);
+  });
+
+  it("a cleared transcription model is the default its placeholder shows", () => {
+    expect(aiSettingsBody.parse({ ...DEFAULT_AI_SETTINGS, transcribeModel: " " }).transcribeModel).toBe("whisper-1");
+    expect(aiSettingsBody.safeParse({ ...DEFAULT_AI_SETTINGS, transcribeModel: "two words" }).success).toBe(false);
   });
 });
