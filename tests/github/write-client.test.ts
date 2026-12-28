@@ -446,6 +446,32 @@ describe("GitHubWriteClient", () => {
     expect(await client().findCreatedIssue({ ...payload, title: "Nothing like it" }, since)).toBeNull();
   });
 
+  it("does not take an identical issue or comment from before the job for the one it made", async () => {
+    // GitHub's clock runs 60 s ahead of this Mac's.
+    const queued = new Date();
+    const github = (ms: number) => new Date(queued.getTime() + 60_000 + ms).toISOString();
+    server.use(
+      http.get("https://api.github.com/user", () => HttpResponse.json({ login: "alice" }, { headers: { date: new Date(Date.now() + 60_000).toUTCString() } })),
+      http.get("https://api.github.com/repos/:owner/:repo/issues", () =>
+        HttpResponse.json([
+          { node_id: "I_made", number: 12, title: "New", body: "x", created_at: github(1_000) },
+          { node_id: "I_twin", number: 11, title: "New", body: "x", created_at: github(-500) },
+          { node_id: "I_earlier", number: 10, title: "New", body: "x", created_at: github(-120_000) },
+        ].filter((i) => i.node_id !== hidden)),
+      ),
+      http.get("https://api.github.com/repos/:owner/:repo/issues/:n/comments", () =>
+        HttpResponse.json([{ id: 1, user: { login: "alice" }, body: "+1", created_at: github(-30_000), html_url: "https://github.com/acme/widgets/issues/4242#issuecomment-1" }]),
+      ),
+    );
+    let hidden = "";
+    const payload = { title: "New", body: "x", labelNames: [], assigneeLogins: [], milestoneNumber: null, typeId: null, fields: [] };
+    expect(await client().findCreatedIssue(payload, queued, ["I_twin"])).toEqual({ nodeId: "I_made", number: 12 });
+    // GitHub never made it: another job's issue and an older one are not it.
+    hidden = "I_made";
+    expect(await client().findCreatedIssue(payload, queued, ["I_twin"])).toBeNull();
+    expect(await client().findComment("I_1", "+1", queued)).toBeNull();
+  });
+
   it("posts a comment on the issue's number and returns its ID and link", async () => {
     server.use(
       http.post("https://api.github.com/repos/:owner/:repo/issues/:n/comments", async ({ request }) => {

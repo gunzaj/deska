@@ -17,7 +17,7 @@
 //   closing again or reporting the user's own close as a conflict;
 // - every finished row writes an audit_log row; a done write is re-read from
 //   GitHub into the cache by the caller-supplied `refresh`.
-import { and, asc, desc, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditLog, outbox } from "@/db/schema";
 import { LOCAL_OWNER } from "@/lib/local-owner";
@@ -209,7 +209,7 @@ export async function recoverSending(olderThanMs?: number): Promise<number> {
 
 /**
  * Fail every edit still waiting to be sent (SPEC §3.4, §4.8): after the GitHub
- * sign-in or the project changed, a queued label change or create must not go
+ * sign-in or the project changed or writes were turned off, a queued label change or create must not go
  * out later under another account or into another project. A row being sent
  * right now finishes, but is not tried again (runAttempt); nothing here touches
  * GitHub.
@@ -240,9 +240,10 @@ export async function failPendingEdits(reason: string): Promise<number> {
 }
 
 export const SIGN_IN_CHANGED = "The GitHub sign-in changed before this was sent. Nothing was written; make the change again.";
+export const WRITES_TURNED_OFF = "GitHub writes were turned off before this was sent. Nothing was written.";
 export const PROJECT_CHANGED = "The project changed before this was sent. Nothing was written.";
 /** For a job whose first step GitHub already has: "nothing was written" would invite a second issue. */
-export const PARTLY_SENT = "The GitHub sign-in or the project changed before this was finished. Part of it is on GitHub: check it there before doing it again.";
+export const PARTLY_SENT = "GitHub writes were turned off, or the sign-in or the project changed, before this was finished. Part of it is on GitHub: check it there before doing it again.";
 
 /** The last `failPendingEdits`. On globalThis: Next.js can load this module more than once. */
 type Cutoff = { reason: string };
@@ -297,6 +298,17 @@ export async function recordAttempt(tx: Tx, raw: Raw, r: Attempt): Promise<Outbo
   return toRow(saved);
 }
 
+/** What the other jobs of this kind made, by ID (`OutboxEntry.taken`). Only a retried create or comment looks for its own. */
+async function takenBy(row: OutboxRow): Promise<string[]> {
+  if (row.attempts === 0 || (row.op !== "create" && row.op !== "comment")) return [];
+  const key = row.op === "create" ? "nodeId" : "id";
+  const rows = await getDb()
+    .select({ id: sql<string | null>`${outbox.resultJson} ->> ${key}::text` })
+    .from(outbox)
+    .where(and(eq(outbox.op, row.op), ne(outbox.id, row.id), isNotNull(outbox.resultJson)));
+  return rows.flatMap((r) => r.id || []);
+}
+
 /**
  * One try at an already-claimed row. The GitHub read and write run with no
  * transaction open; only recording the result touches the database. A throw never
@@ -304,6 +316,7 @@ export async function recordAttempt(tx: Tx, raw: Raw, r: Attempt): Promise<Outbo
  */
 async function runAttempt(raw: Raw, deps: ProcessDeps): Promise<OutboxRow | null> {
   const row = toRow(raw);
+  const taken = await takenBy(row);
   const before = lastCutoff();
   const r = await attemptEntry(
     {
@@ -321,6 +334,7 @@ async function runAttempt(raw: Raw, deps: ProcessDeps): Promise<OutboxRow | null
       attempts: row.attempts,
       error: row.error,
       createdAt: row.createdAt,
+      taken,
     },
     deps.client,
     deps.doneStatusOptionId,

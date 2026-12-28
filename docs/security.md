@@ -69,6 +69,7 @@ Instead of pasting a token, the user can pick "Use my GitHub CLI login" when the
 - Main accepts only fine-grained (`github_pat_…`) and classic (`ghp_…`) tokens, encrypts the token with Electron `safeStorage` (the key is held in the macOS Keychain) and stores only the ciphertext (`github-token.bin`) in the app data folder.
 - Main hands the plaintext to the local server over IPC. The server keeps it **in memory only**.
 - The token is never in the renderer, environment variables, logs, error messages, API answers, the database, exports or backups. Every console line of the server process goes through redaction, which replaces `github_pat_…` strings (and the classic `gh?_…` shapes) and any value equal to the token; API errors are generic and their detail goes to the log only.
+- When a token is pasted over a sign-in that was there, main keeps the earlier token in its own memory, so that a paste GitHub refuses gives way to it again. It is dropped once used, on "Disconnect GitHub", on a switch to the GitHub CLI login and on quit. The page is only told whether a token is stored.
 - "Disconnect GitHub" in Settings deletes the stored token. The local GitHub cache and personal tasks stay.
 
 ### Checking a token in the app

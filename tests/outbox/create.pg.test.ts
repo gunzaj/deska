@@ -262,6 +262,25 @@ describe("creating an issue (W3)", async () => {
     expect((await getEdit(first.body.entry!.id))?.result).toEqual({ nodeId: "I_created", number: 999 });
   });
 
+  it("a retried create is told which issues other jobs made: an identical one is not its own", async () => {
+    await submit({ title: "New issue" }, fake());
+    const lost = fake();
+    lost.createIssue = async () => {
+      throw Object.assign(new Error("reset"), { status: 0 });
+    };
+    await submit({ title: "New issue" }, lost);
+    const taken: unknown[] = [];
+    const second = Object.assign(fake(), {
+      findCreatedIssue: async (_p: unknown, _since: Date, ids: readonly string[]) => {
+        taken.push(...ids);
+        return null;
+      },
+    });
+    await getDb().execute(sql`UPDATE outbox SET next_attempt_at = now() - interval '1 second' WHERE status = 'pending'`);
+    await drainOutbox(async () => ({ client: second, doneStatusOptionId: "a0000006", recordStep: (id, step, result) => saveStep(id, step, result) }));
+    expect(taken).toEqual(["I_created"]);
+  });
+
   it("a retried create that GitHub never made is sent again", async () => {
     const lost = fake();
     lost.createIssue = async () => {

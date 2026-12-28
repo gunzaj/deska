@@ -25,16 +25,16 @@ export interface WriteClient {
   /**
    * The issue an earlier, unconfirmed try of this create already made, or null
    * (W3). Called before a create is sent again, so a lost answer never becomes a
-   * second issue.
+   * second issue. `taken` are the issues other jobs made: never this one's.
    */
-  findCreatedIssue?(payload: CreateIssuePayload, since: Date): Promise<{ nodeId: string; number: number } | null>;
+  findCreatedIssue?(payload: CreateIssuePayload, since: Date, taken?: readonly string[]): Promise<{ nodeId: string; number: number } | null>;
   /** Post a comment on the issue and return its ID and link (SPEC §4.8). */
   addComment?(issueNodeId: string, body: string): Promise<PostedComment>;
   /**
    * The comment an earlier, unconfirmed try of this job already posted, or null.
    * Called before a comment is sent again, so a lost answer never posts it twice.
    */
-  findComment?(issueNodeId: string, body: string, since: Date): Promise<PostedComment | null>;
+  findComment?(issueNodeId: string, body: string, since: Date, taken?: readonly string[]): Promise<PostedComment | null>;
 }
 
 /** A comment GitHub confirmed: its REST ID and its link. */
@@ -245,7 +245,7 @@ async function findEarlierCreate(entry: OutboxEntry, client: WriteClient, payloa
   if (!client.findCreatedIssue || !entry.createdAt) {
     throw new NonRetryableError("an earlier try may already have created this issue; check GitHub before creating it again");
   }
-  return client.findCreatedIssue(payload, new Date(entry.createdAt));
+  return client.findCreatedIssue(payload, new Date(entry.createdAt), entry.taken ?? []);
 }
 
 /**
@@ -264,7 +264,7 @@ async function applyComment(entry: OutboxEntry, client: WriteClient, onStep?: (s
       if (!client.findComment || !entry.createdAt) {
         throw new NonRetryableError("an earlier try may already have posted this comment; check GitHub before posting it again");
       }
-      posted = await client.findComment(entry.issueNodeId, body, new Date(entry.createdAt));
+      posted = await client.findComment(entry.issueNodeId, body, new Date(entry.createdAt), entry.taken ?? []);
     }
     if (!posted) posted = await client.addComment(entry.issueNodeId, body);
     await onStep?.("add-comment", posted);

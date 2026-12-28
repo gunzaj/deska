@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore, replaceStep } from "@/components/app/tab-store";
 import { currentUrl } from "@/lib/client/tabs";
 
@@ -168,5 +168,76 @@ describe("tab store", () => {
     expect(urls(store.get())).toEqual(["/issues/101", "/my", "/issues/102"]);
     expect(store.get().tabs.map((t) => t.pinned === true)).toEqual([true, false, false]);
     expect(went).toEqual([]);
+  });
+});
+
+describe("saving the tabs", () => {
+  type Sent = { init: RequestInit; answer: (ok: boolean) => Promise<void> };
+  let sent: Sent[];
+  const urlsOf = (s: Sent) => (JSON.parse(String(s.init.body)) as { tabs: { entries: string[] }[] }).tabs.map((t) => t.entries.at(-1));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sent = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => new Promise((resolve) => sent.push({ init, answer: async (ok) => { resolve({ ok }); await vi.advanceTimersByTimeAsync(0); } }))),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const open = () => {
+    const store = createStore(null, true);
+    store.setNavigate(() => {});
+    store.observe("/my");
+    return store;
+  };
+
+  it("sends a normal save without keepalive, which refuses more than 64 KB", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent.map((s) => s.init.keepalive ?? false)).toEqual([false]);
+    // The page going away needs keepalive, as long as it fits.
+    await sent[0]!.answer(true);
+    store.openIssue(102, false);
+    store.flush();
+    expect(sent[1]!.init.keepalive).toBe(true);
+    await sent[1]!.answer(true);
+    for (let i = 0; i < 48; i++) store.observe(`/tasks/p/${i}?q=${"a".repeat(1800)}`);
+    store.flush();
+    expect(String(sent[2]!.init.body).length).toBeGreaterThan(64 * 1024);
+    expect(sent[2]!.init.keepalive ?? false).toBe(false);
+  });
+
+  it("one save at a time, the newest tabs last", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    store.openIssue(102, false);
+    await vi.advanceTimersByTimeAsync(400);
+    store.openIssue(103, false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent).toHaveLength(1);
+    await sent[0]!.answer(true);
+    expect(sent).toHaveLength(2);
+    expect([...urlsOf(sent[1]!)].sort()).toEqual(["/issues/101", "/issues/102", "/issues/103", "/my"]);
+    await sent[1]!.answer(true);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("a failed save is tried again", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    await sent[0]!.answer(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(2);
+    expect(urlsOf(sent[1]!)).toContain("/issues/101");
+    await sent[1]!.answer(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(2);
   });
 });

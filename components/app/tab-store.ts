@@ -80,6 +80,12 @@ export function replaceStep() {
 /** How long a tab's own navigation may take before a URL change counts as the user's again. */
 const PENDING_MS = 4000;
 
+/** Chromium refuses a `keepalive` body over 64 KiB, bytes of other requests included. */
+const KEEPALIVE_BYTES = 60_000;
+/** A failed save is tried again this often, this many times; the next change starts over. */
+const RETRY_MS = 5000;
+const RETRIES = 3;
+
 const BLANK: TabsState = { tabs: [{ id: "blank", entries: ["/"], index: 0 }], active: "blank", closed: [] };
 
 /** Home routes "/" redirects to: launching on one of them shows the saved active tab. */
@@ -125,17 +131,38 @@ export function createStore(saved: unknown, persist: boolean): Store {
   const listeners = new Set<() => void>();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const send = () => {
+  let sending = false;
+  /** The tabs changed while a save was out: one more follows it, with the newest tabs. */
+  let again = false;
+  let failures = 0;
+
+  const post = (body: string, keepalive: boolean) =>
+    fetch("/api/settings/tabs", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive }).then(
+      (res) => res.ok,
+      () => false,
+    );
+  // One at a time, so an older save never lands after a newer one.
+  const send = async () => {
     saveTimer = null;
     if (!state) return;
-    void fetch("/api/settings/tabs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(serialize(state)), keepalive: true }).catch(() => {
-      /* cosmetic: a failed save only loses the tabs on the next launch */
-    });
+    if (sending) {
+      again = true;
+      return;
+    }
+    sending = true;
+    const ok = await post(JSON.stringify(serialize(state)), false);
+    sending = false;
+    failures = ok ? 0 : failures + 1;
+    if (again) {
+      again = false;
+      void send();
+    } else if (!ok && !saveTimer && failures <= RETRIES) saveTimer = setTimeout(() => void send(), RETRY_MS);
   };
   const save = () => {
     if (!persist || !state) return;
+    failures = 0;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(send, 400);
+    saveTimer = setTimeout(() => void send(), 400);
   };
   const set = (next: TabsState) => {
     if (next === state) return;
@@ -257,9 +284,13 @@ export function createStore(saved: unknown, persist: boolean): Store {
     title: (url) => titles.get(url),
     titleVersion: () => titleVersion,
     flush: () => {
-      if (!saveTimer) return;
-      clearTimeout(saveTimer);
-      send();
+      // A save still out would end with the page: it is sent again too.
+      if (!state || (!saveTimer && !sending)) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      again = false;
+      const body = JSON.stringify(serialize(state));
+      void post(body, new TextEncoder().encode(body).length <= KEEPALIVE_BYTES);
     },
   };
   return store;
