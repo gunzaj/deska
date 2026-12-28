@@ -243,3 +243,23 @@ test("a task opened while another is being deleted stays open", async ({ browser
   await expect(panel.getByLabel("Title")).toHaveValue(titles[1]!);
   await context.close();
 });
+
+test("Completed follows what is done in the task's panel", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const ids: string[] = [];
+  for (const title of [unique("Reopened in the panel"), unique("Deleted in the panel")]) {
+    const id = (await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string;
+    await page.request.patch(`/api/tasks/${id}`, { data: { completed: true } });
+    ids.push(id);
+  }
+  await page.goto("/tasks/completed");
+  const row = (i: number) => page.locator(`[data-completed-row="${ids[i]}"]`);
+  const panel = page.getByRole("complementary", { name: "Task" });
+  await row(0).getByRole("button").last().click();
+  await panel.getByRole("checkbox", { name: /as not done/ }).first().click();
+  await expect(row(0)).toHaveCount(0);
+  await row(1).getByRole("button").last().click();
+  await panel.getByRole("button", { name: "Delete Task" }).click();
+  await expect(row(1)).toHaveCount(0);
+  await context.close();
+});
