@@ -546,7 +546,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
 
   const composeDefaults = useRef<ComposePrefill | null>(null);
+  const composeOpenRef = useRef(composeOpen);
+  composeOpenRef.current = composeOpen;
   const openCompose = useCallback((prefill?: ComposePrefill) => {
+    // ⌘N while Quick Add is open: the form on screen, and what is typed in it, stays.
+    if (composeOpenRef.current && !prefill) return;
     setComposePrefill(prefill ?? composeDefaults.current ?? {});
     setComposeOpen(true);
   }, []);

@@ -141,3 +141,16 @@ test("a list read while an edit is on its way does not put the old value back", 
   await expect(row).toHaveCount(0);
   await context.close();
 });
+
+test("New Task (⌘N) while Quick Add is open keeps what is typed in it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/issues");
+  await expect(page.locator('[data-issue="101"]')).toBeVisible();
+  await page.keyboard.press("q");
+  const field = page.getByRole("dialog", { name: "New Task" }).getByRole("combobox", { name: "Task" });
+  await field.fill("half a thought");
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:command", { detail: { command: "task.new" } })));
+  await page.waitForTimeout(200);
+  await expect(field).toHaveValue("half a thought");
+  await context.close();
+});
