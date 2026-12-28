@@ -49,13 +49,14 @@ export function pinMonthDay<R extends { rule: string; fromCompletion: boolean }>
 /**
  * The rule for a task whose due date moved to `newDate`. A BYMONTHDAY that
  * `pinMonthDay` took from the old date follows the new one ("every month"
- * created on the 30th, moved to the 15th, repeats on the 15th). One the user
+ * created on the 30th, moved to the 15th, repeats on the 15th), and a rule
+ * without one gets it when the date moves to the 29th–31st. One the user
  * chose ("every month on the 30th", from quick add or the repeat picker) says
  * so in its text and stays.
  */
 export function repinMonthDay<R extends { rule: string; text: string; fromCompletion: boolean }>(r: R, newDate: string): R {
   const p = parseRule(r.rule);
-  if (!p || (p.freq !== "MONTHLY" && p.freq !== "YEARLY") || p.byMonthDay == null || r.fromCompletion || /\bon the\b/i.test(r.text)) return r;
+  if (!p || (p.freq !== "MONTHLY" && p.freq !== "YEARLY") || r.fromCompletion || /\bon the\b/i.test(r.text)) return r;
   const bare = r.rule
     .split(";")
     .filter((part) => !/^BYMONTHDAY=/i.test(part))

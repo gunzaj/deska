@@ -138,6 +138,13 @@ describe("a day of the month taken from the date follows the date", () => {
     expect((await update(t.id, { dueDate: "2026-12-29" })).recurrence?.rule).toBe("FREQ=MONTHLY;BYMONTHDAY=29");
   });
 
+  it("every month, created on the 15th and moved to the 31st, does not drift to the 28th", async () => {
+    const t = await make({ title: "Rent", dueDate: "2027-01-15", recurrence: { rule: "FREQ=MONTHLY", text: "every month" } });
+    await update(t.id, { dueDate: "2027-01-31" });
+    expect((await update(t.id, { completed: true })).dueDate).toBe("2027-02-28");
+    expect((await update(t.id, { completed: true })).dueDate).toBe("2027-03-31");
+  });
+
   it("every year from 29 Feb, moved to 10 Mar, repeats on 10 Mar", async () => {
     const t = await make({ title: "Leap", dueDate: "2028-02-29", recurrence: { rule: "FREQ=YEARLY", text: "every year" } });
     expect(t.recurrence?.rule).toBe("FREQ=YEARLY;BYMONTHDAY=29");
