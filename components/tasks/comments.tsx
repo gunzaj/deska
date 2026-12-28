@@ -92,6 +92,11 @@ export function TaskComments({ taskId }: { taskId: string }) {
     }
   };
 
+  const saveEdit = async ({ id, body }: Editing) => {
+    // Close only if unchanged: don't drop text typed while saving.
+    if ((await send(`/api/tasks/${taskId}/comments/${id}`, "PATCH", { body })) && readEditing(taskId)?.body === body) setEditing(null);
+  };
+
   return (
     <section className="mt-5 border-t border-line pt-3" aria-label="Comments">
       <h3 className="mb-2 flex items-center gap-2 text-dsm font-semibold text-muted">
@@ -126,9 +131,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                     onChange={(e) => setEditing({ id: c.id, body: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                        void send(`/api/tasks/${taskId}/comments/${c.id}`, "PATCH", { body: editing.body }).then((ok) => {
-                          if (ok) setEditing(null);
-                        });
+                        void saveEdit(editing);
                       }
                       if (e.key === "Escape" && !e.nativeEvent.isComposing) {
                         e.stopPropagation();
@@ -138,11 +141,7 @@ export function TaskComments({ taskId }: { taskId: string }) {
                     className="min-h-16 w-full resize-y rounded-lg border border-line bg-surface p-2 text-dsm outline-none focus:border-[var(--focus)]"
                   />
                   <div className="mt-1 flex gap-1.5">
-                    <button type="button" disabled={busy} onClick={() =>
-                        void send(`/api/tasks/${taskId}/comments/${c.id}`, "PATCH", { body: editing.body }).then((ok) => {
-                          if (ok) setEditing(null);
-                        })
-                      } className={btn.outline}>
+                    <button type="button" disabled={busy} onClick={() => void saveEdit(editing)} className={btn.outline}>
                       Save
                     </button>
                     <button type="button" onClick={() => setEditing(null)} className={btn.ghost}>
