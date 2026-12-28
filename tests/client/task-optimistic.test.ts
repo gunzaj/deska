@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { labelNameOf, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
-import { endPosition } from "@/lib/client/task-order";
+import { endPosition, rowAfterLeaving } from "@/lib/client/task-order";
 import { nameTaken } from "@/lib/client/task-names";
 import { sidebarCounts } from "@/lib/tasks/counts";
 import { isCompleteDate } from "@/lib/tasks/dates";
@@ -149,6 +149,20 @@ describe("taking back a failed edit", () => {
     s.edit({ title: "Second" });
     s.fail(first);
     expect(s.shown()).toMatchObject({ title: "Second", priority: 4 });
+  });
+});
+
+describe("the focused row when its task leaves the list", () => {
+  const before = ["a", "b", "c"];
+  it("the next row takes the focus, the one above when it was the last", () => {
+    expect(rowAfterLeaving(before, ["a", "c"], "b")).toBe("c");
+    expect(rowAfterLeaving(before, ["a", "b"], "c")).toBe("b");
+    // Two left at once.
+    expect(rowAfterLeaving(before, ["a"], "b")).toBe("a");
+    expect(rowAfterLeaving(before, [], "b")).toBeNull();
+  });
+  it("a task that only moved to another group keeps the focus", () => {
+    expect(rowAfterLeaving(before, ["b", "c", "a"], "a")).toBe("a");
   });
 });
 
