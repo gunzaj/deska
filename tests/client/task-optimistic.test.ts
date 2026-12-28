@@ -203,6 +203,7 @@ describe("sidebar counts (T-8)", () => {
       task({ id: "d" }),
       task({ id: "e", parentId: "d" }),
       task({ id: "f", projectId: "archived" }),
+      task({ id: "g", parentId: "f" }),
     ];
     const c = sidebarCounts(tasks, [{ id: "p1", archived: false }, { id: "archived", archived: true }], "2026-10-12");
     expect(c.all).toBe(4); // Both open sub-tasks, no completed or archived tasks.

@@ -16,12 +16,18 @@ export class MemoryTaskRepo implements TaskRepo {
   notes: (AppNotification & { login: string; dedupeKey: string; topic: NotificationTopic | null; occurrence: string | null })[] = [];
   prefMap = new Map<string, Prefs>();
 
+  /** The project a task is in: a sub-task's is its parent's (`archivedTest`). */
+  private projectOf(t: StoredTask, login: string): string | null {
+    const parent = t.parentId ? this.map.get(t.parentId) : undefined;
+    return this.place.get(`${parent && !parent.deletedAt ? parent.id : t.id}|${login}`)?.projectId ?? null;
+  }
+
   async dueCount(login: string, today: string) {
     const archived = new Set((await this.projects(login)).filter((p) => p.archived).map((p) => p.id));
     let n = 0;
     for (const t of this.map.values()) {
       if (t.deletedAt || t.completedAt || !t.dueDate || t.dueDate > today) continue;
-      const projectId = this.place.get(`${t.id}|${login}`)?.projectId ?? null;
+      const projectId = this.projectOf(t, login);
       if (projectId && archived.has(projectId)) continue;
       n++;
     }
@@ -44,7 +50,7 @@ export class MemoryTaskRepo implements TaskRepo {
       if (time < start.getTime() || time >= end.getTime()) return;
       const task = this.map.get(id);
       if (!task || task.deletedAt) return;
-      const p = this.projectMap.get(project(id) ?? "");
+      const p = this.projectMap.get(this.projectOf(task, login) ?? "");
       if (p?.owner === login && p.archived) return;
       done.add(`${id}|${due}`);
     };

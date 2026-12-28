@@ -67,6 +67,7 @@ describe.each([{ name: "memory", Repo: repos.MemoryTaskRepo }, { name: "Postgres
     const gone = task({ deletedAt: at });
     const end = "2026-03-29T21:00:00.000Z";
     for (const t of [parent, series, archived, gone, task({ parentId: parent.id, dueDate: "2026-03-28", completedAt: "2026-03-29T20:59:59.999Z" }),
+      task({ parentId: archived.id }),
       task({ completedAt: end }), task({ completedAt: "2026-03-28T21:59:59.999Z" }), task({ dueDate: null }), task({ dueDate: "2026-03-30" })]) {
       await repo.insert(t);
     }

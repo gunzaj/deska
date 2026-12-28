@@ -10,6 +10,7 @@ import { planDay, type PlanCandidate, type PlanSlot } from "@/lib/calendar/day-p
 import { minutesToHhmm } from "@/lib/calendar/layout";
 import { DEFAULT_CALENDAR_PREFS } from "@/lib/calendar/settings";
 import type { CalendarEventView } from "@/lib/calendar/types";
+import { archivedTest } from "@/lib/tasks/archived";
 import type { Task } from "@/lib/tasks/model";
 import { CalendarDayGrid, type Proposal } from "../calendar/day-grid";
 import { EventPopover } from "../calendar/event-popover";
@@ -27,8 +28,8 @@ export function useDaySlots(candidates: readonly PlanCandidate[]): DaySlots {
   const { tasks: all, projects, reload } = useTasks();
   // Tasks of archived projects take no time here, as they are not in Today or on the Home calendar.
   const tasks = useMemo(() => {
-    const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
-    return all.filter((t) => !(t.projectId && archived.has(t.projectId)));
+    const isArchived = archivedTest(all, projects);
+    return all.filter((t) => !isArchived(t));
   }, [all, projects]);
   const { today, now, tz } = useToday();
   const feed = useCalendar(today, tz, () => void reload());

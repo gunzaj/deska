@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 // placements, labels, comments, completions, notifications and preferences in
 // their own tables. All of it belongs to this install (§4.6).
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, notExists, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { getDb } from "@/db";
 import {
   notifications as notificationsTable,
@@ -212,6 +213,13 @@ async function together<const T extends readonly (() => Promise<unknown>)[]>(fns
   return out as never;
 }
 
+// The project a task is in: a sub-task's is its parent's (`archivedTest`).
+const parents = alias(tasksTable, "parents");
+const parentPlacements = alias(taskPlacements, "parent_placements");
+const projectOf = sql<string | null>`CASE WHEN ${parents.id} IS NULL THEN ${taskPlacements.projectId} ELSE ${parentPlacements.projectId} END`;
+const liveParent = () => and(eq(parents.id, tasksTable.parentId), isNull(parents.deletedAt));
+const parentPlacement = (login: string) => and(eq(parentPlacements.taskId, parents.id), eq(parentPlacements.login, login));
+
 const isUuid = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
 export class PostgresTaskRepo implements TaskRepo {
@@ -226,12 +234,14 @@ export class PostgresTaskRepo implements TaskRepo {
       .select({ n: count() })
       .from(tasksTable)
       .leftJoin(taskPlacements, and(eq(taskPlacements.taskId, tasksTable.id), eq(taskPlacements.login, login)))
+      .leftJoin(parents, liveParent())
+      .leftJoin(parentPlacements, parentPlacement(login))
       .where(
         and(
           isNull(tasksTable.deletedAt),
           isNull(tasksTable.completedAt),
           lte(tasksTable.dueDate, today),
-          archived.length ? or(isNull(taskPlacements.projectId), sql`${taskPlacements.projectId} NOT IN (${sql.join(archived.map((a) => sql`${a}`), sql`, `)})`) : undefined,
+          archived.length ? or(isNull(projectOf), sql`${projectOf} NOT IN (${sql.join(archived.map((a) => sql`${a}`), sql`, `)})`) : undefined,
         ),
       );
     return Number(rows[0]?.n ?? 0);
@@ -255,7 +265,9 @@ export class PostgresTaskRepo implements TaskRepo {
     const [row] = await db.select({ n: count() }).from(occurrences)
       .innerJoin(tasksTable, eq(tasksTable.id, occurrences.id))
       .leftJoin(taskPlacements, placement)
-      .leftJoin(taskProjects, and(eq(taskProjects.id, taskPlacements.projectId), eq(taskProjects.ownerLogin, login)))
+      .leftJoin(parents, liveParent())
+      .leftJoin(parentPlacements, parentPlacement(login))
+      .leftJoin(taskProjects, and(eq(taskProjects.id, projectOf), eq(taskProjects.ownerLogin, login)))
       .where(and(isNull(tasksTable.deletedAt), isNull(taskProjects.archivedAt)));
     return row?.n ?? 0;
   }

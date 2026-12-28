@@ -183,10 +183,14 @@ describe("PostgresTaskRepo", () => {
       const t = row({ creator: "dc", ...p });
       await repo.insert(t);
       if (projectId) await repo.setPlacement(t.id, "dc", { projectId, position: 1 });
+      return t.id;
     };
     await mk({ dueDate: "2026-10-19" }, null); // overdue: counts
     await mk({ dueDate: today }, live.id); // today, live project: counts
-    await mk({ dueDate: today, parentId: null }, archived.id); // archived project: no
+    const old = await mk({ dueDate: today, parentId: null }, archived.id); // archived project: no
+    const before = await repo.dueCount("dc", today);
+    await mk({ dueDate: today, parentId: old }, null); // its sub-task: no
+    expect(await repo.dueCount("dc", today)).toBe(before);
     await mk({ dueDate: "2026-10-21" }, null); // tomorrow: no
     await mk({ dueDate: today, completedAt: "2026-10-19T00:00:00.000Z" }, null); // done: no
     await mk({ dueDate: today, deletedAt: "2026-10-19T00:00:00.000Z" }, null); // deleted: no

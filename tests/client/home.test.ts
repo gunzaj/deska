@@ -131,7 +131,7 @@ describe("the summary line says each fact once, and each count is what its page 
   });
 
   it("due today and overdue add up to the Today count (sidebar and Dock badge)", async () => {
-    const tasks = [task({ dueDate: TODAY }), task({ dueDate: "2026-10-10" }), task({ dueDate: "2026-10-13" }), task({ dueDate: TODAY, completedAt: "2026-10-12T09:00:00Z" }), task({ dueDate: TODAY, projectId: "arch" }), task({ dueDate: TODAY, parentId: "t1" })];
+    const tasks = [task({ dueDate: TODAY }), task({ dueDate: "2026-10-10" }), task({ dueDate: "2026-10-13" }), task({ dueDate: TODAY, completedAt: "2026-10-12T09:00:00Z" }), task({ id: "old", dueDate: TODAY, projectId: "arch" }), task({ dueDate: TODAY, parentId: "old" }), task({ dueDate: TODAY, parentId: "t1" })];
     const projects = [{ id: "arch", archived: true }];
     const m = model(await client(), { tasks, projects });
     expect([part(m, "due")!.text, part(m, "overdue")!.text]).toEqual(["2 due today", "1 overdue"]);

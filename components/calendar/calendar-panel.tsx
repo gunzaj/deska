@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { PLAN_DAYS_AHEAD } from "@/lib/calendar/drop";
 import { countMeetings, nextMeeting } from "@/lib/calendar/layout";
 import { eventKey, meetingDue, meetingRefOf } from "@/lib/calendar/meeting-link";
+import { archivedTest } from "@/lib/tasks/archived";
 import { addDays } from "@/lib/tasks/dates";
 import type { CalendarEventView } from "@/lib/calendar/types";
 import { Icon } from "../icons";
@@ -100,8 +101,8 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
   const { tasks, projects, openCompose, toggleComplete } = useTasks();
   // Tasks of archived projects are not planned here, as they are not in My work, Today or Upcoming.
   const planned = useMemo(() => {
-    const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
-    return tasks.filter((t) => !(t.projectId && archived.has(t.projectId)));
+    const isArchived = archivedTest(tasks, projects);
+    return tasks.filter((t) => !isArchived(t));
   }, [tasks, projects]);
   const byMeeting = useMemo(() => tasksByMeeting(tasks), [tasks]);
   const planning = usePlanning({ day, tz, today, onDay: setDay });

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react";
+import { archivedTest } from "@/lib/tasks/archived";
 import { addDays, dueLabel } from "@/lib/tasks/dates";
 import { compareCompleted, compareTasks, type PatchTaskInput, type Task, type TaskSection } from "@/lib/tasks/model";
 import { Page } from "../app/shell";
@@ -113,20 +114,20 @@ function TaskList({ def }: { def: ViewDef }) {
   const { today, now } = useToday();
 
   const c: Ctx = useMemo(() => ({ today, byId: new Map(tasks.map((t) => [t.id, t])) }), [today, tasks]);
-  const archived = useMemo(() => new Set(projects.filter((p) => p.archived).map((p) => p.id)), [projects]);
+  const isArchived = useMemo(() => archivedTest(tasks, projects), [tasks, projects]);
   const subs = useMemo(() => subCounts(tasks), [tasks]);
 
   const { groups, done } = useMemo(() => {
     const scoped = tasks.filter(
       (t) =>
         (def.withSubtasks || !(t.parentId && c.byId.has(t.parentId))) &&
-        (def.withArchived || !(t.projectId && archived.has(t.projectId))) &&
+        (def.withArchived || !isArchived(t)) &&
         def.filter(t, c),
     );
     const open = scoped.filter((t) => !t.completedAt).sort(def.manual ? (a, b) => a.position - b.position : compareTasks);
     const done = !def.openOnly && showDone ? scoped.filter((t) => t.completedAt).sort(compareCompleted) : [];
     return { groups: def.group(open, c).filter((g) => g.tasks.length || g.keepEmpty), done };
-  }, [tasks, def, c, archived, showDone]);
+  }, [tasks, def, c, isArchived, showDone]);
 
   const openCount = groups.reduce((n, g) => n + g.tasks.length, 0);
   const prefill = def.prefill?.(c) ?? {};

@@ -147,7 +147,8 @@ describe("the menu bar icon's list (DESIGN-PASS-2 §7.3)", () => {
   it("shows five at most and leaves out an archived project's tasks", async () => {
     const project = await createProject(LOCAL_OWNER, { name: "Old", color: "blue" });
     if (!project.ok) throw new Error(project.error);
-    await make({ title: "Archived", dueDate: "2026-10-12", projectId: project.value.id });
+    const old = await make({ title: "Archived", dueDate: "2026-10-12", projectId: project.value.id });
+    await make({ title: "Its sub-task", dueDate: "2026-10-11", parentId: old.id });
     await updateProject(LOCAL_OWNER, project.value.id, { archived: true });
     for (let i = 0; i < 7; i++) await make({ title: `Task ${i}`, dueDate: "2026-10-12", dueTime: `1${i}:00` });
     const s = await todaySummary(new Date(), "UTC");
@@ -210,7 +211,8 @@ describe("snooze (D12)", () => {
 });
 
 describe("Dock badge (D12)", () => {
-  const T = (over: object) => ({ completedAt: null, projectId: null, dueDate: null as string | null, ...over });
+  let n = 0;
+  const T = (over: object) => ({ id: `t${++n}`, parentId: null, completedAt: null, projectId: null, dueDate: null as string | null, ...over });
 
   it("counts open tasks overdue or due today, sub-tasks included, archived projects left out", () => {
     const projects = [{ id: "p1", archived: false }, { id: "p2", archived: true }];
@@ -220,7 +222,8 @@ describe("Dock badge (D12)", () => {
       T({ dueDate: "2026-10-13" }), // tomorrow
       T({}), // no date
       T({ dueDate: "2026-10-12", completedAt: "2026-10-12T07:00:00Z" }), // done
-      T({ dueDate: "2026-10-12", projectId: "p2" }), // archived project
+      T({ id: "old", dueDate: "2026-10-12", projectId: "p2" }), // archived project
+      T({ dueDate: "2026-10-12", parentId: "old" }), // its sub-task goes with it
       T({ dueDate: "2026-10-12", projectId: "p1" }),
     ];
     expect(dueCount(tasks, projects, "2026-10-12")).toBe(3);

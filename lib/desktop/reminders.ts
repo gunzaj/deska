@@ -10,6 +10,7 @@
 import type { ReminderItem, TodaySummary, TrayTask } from "../../desktop/bridge";
 import { LOCAL_OWNER } from "../local-owner";
 import { readSyncState } from "../sync/runtime";
+import { archivedTest } from "../tasks/archived";
 import { localToday } from "../tasks/dates";
 import { mutedTopics } from "../tasks/model";
 import { fireReminders } from "../tasks/notify";
@@ -87,8 +88,8 @@ async function addContext(items: ReminderItem[], today: string): Promise<void> {
 export async function todaySummary(now = new Date(), tz?: string): Promise<TodaySummary> {
   const today = localToday(now, tz ?? (await zone()));
   const { tasks, projects } = await listTasks(LOCAL_OWNER);
-  const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
-  const due = tasks.filter((t) => !t.completedAt && t.dueDate && t.dueDate <= today && !(t.projectId && archived.has(t.projectId)));
+  const isArchived = archivedTest(tasks, projects);
+  const due = tasks.filter((t) => !t.completedAt && t.dueDate && t.dueDate <= today && !isArchived(t));
   // All-day tasks after the timed ones of the same day.
   const key = (t: (typeof due)[number]) => `${t.dueDate} ${t.dueTime ?? "99:99"}`;
   due.sort((a, b) => key(a).localeCompare(key(b)));
