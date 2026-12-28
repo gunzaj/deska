@@ -278,6 +278,13 @@ describe("tidyPatch (§4.9 a suggestion only becomes an edit when accepted)", ()
     expect(tidyPatch(inbox(), answer({ projectId: "p2", sectionId: "s3" }))).toEqual({ projectId: "p2", sectionId: "s3" });
   });
 
+  it("keeps the task's time when the suggestion names only a date (null keeps the current value)", () => {
+    // CURRENT is due 2026-11-12 09:00: naming the same date again changes nothing.
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-12", dueTime: null }))).toBeNull();
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-13", dueTime: null }))).toEqual({ dueDate: "2026-11-13" });
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-12", dueTime: "10:00" }))).toEqual({ dueDate: "2026-11-12", dueTime: "10:00" });
+  });
+
   it("keeps the current labels when it adds one, and the current links when it adds one", () => {
     const oneLabel = inbox({ current: { ...CURRENT, labelIds: ["l1"] } });
     expect(tidyPatch(oneLabel, answer({ labelIds: ["l2"] }))).toEqual({ labels: ["errand", "urgent"] });
