@@ -357,7 +357,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       }
       // Another edit of this task is queued behind this one: its answer carries
       // this edit too, and applying this one now would show the older state.
-      if (queues.current.get(id) === undefined) replace(body.task);
+      // A reopened task the store didn't hold (an old completion) joins the list.
+      if (queues.current.get(id) === undefined) replace(body.task, !before && patch.completed === false);
       // Completing a recurring task also reopens its sub-tasks on the server.
       if (recurs) void reload();
       else refreshLabels(patch.labels);

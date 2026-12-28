@@ -62,7 +62,11 @@ test("T-5: a completed task the store doesn't hold opens from Completed", async 
   });
   await page.goto("/tasks/completed");
   await page.getByRole("button", { name: title, exact: true }).click();
-  await expect(page.getByRole("complementary", { name: "Task" }).getByLabel("Title")).toHaveValue(title);
+  const panel = page.getByRole("complementary", { name: "Task" });
+  await expect(panel.getByLabel("Title")).toHaveValue(title);
+  // Reopened from its panel, it shows as open there and in the lists at once.
+  await panel.getByRole("checkbox", { name: `Mark "${title}" as not done` }).click();
+  await expect(panel.getByRole("checkbox", { name: `Complete "${title}"` })).toBeVisible();
   await page.request.delete(`/api/tasks/${oldest}`);
   await context.close();
 });
