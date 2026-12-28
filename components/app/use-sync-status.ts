@@ -20,6 +20,14 @@ export type SyncState = {
   notice: string | null;
 };
 
+/** `prev` with a status just read. A sync that worked since a failed "Sync now" ends its error. */
+export function withStatus(prev: SyncState, next: Omit<SyncState, "busy" | "error" | "notice">): SyncState {
+  // The poll runs every 30 s: keep the same state object when nothing
+  // moved, so nothing that reads it re-renders (v5 3.2).
+  if ((Object.keys(next) as (keyof typeof next)[]).every((k) => prev[k] === next[k])) return prev;
+  return { ...prev, ...next, error: next.lastSync === prev.lastSync ? prev.error : null };
+}
+
 /**
  * The sync chip's state: `/api/sync-status` polled while the tab is visible,
  * and "Sync now". `refresh` reloads the issue data after a manual sync.
@@ -57,9 +65,7 @@ export function useSyncStatus(refresh: () => Promise<void>) {
         lastError: s.lastError ?? null,
         consecutiveFailures: Number(s.consecutiveFailures) || 0,
       };
-      // The poll runs every 30 s: keep the same state object when nothing
-      // moved, so nothing that reads it re-renders (v5 3.2).
-      setSync((prev) => ((Object.keys(next) as (keyof typeof next)[]).every((k) => prev[k] === next[k]) ? prev : { ...prev, ...next }));
+      setSync((prev) => withStatus(prev, next));
     } catch {
       /* offline */
     }
