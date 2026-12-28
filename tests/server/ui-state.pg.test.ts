@@ -38,6 +38,11 @@ describe("stored UI state", async () => {
     expect((await readUiState()).homeTab).toBeNull();
   });
 
+  it("two changes at once both stay", async () => {
+    await Promise.all([post({ hiddenIssueFields: ["milestone"] }), post({ homeTab: "upcoming" }), post({ sidebarWidth: 300 })]);
+    expect(await readUiState()).toMatchObject({ hiddenIssueFields: ["milestone"], homeTab: "upcoming", sidebarWidth: 300 });
+  });
+
   it("stores eight recent issues at most and no page name that is not one", async () => {
     await post({ recent: Array.from({ length: 20 }, (_, i) => i + 1), settingsPage: "../../etc" });
     const s = await readUiState();

@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { SIDEBAR } from "@/lib/client/sidebar-size";
-import { HIDDEN_FIELDS_MAX, ISSUE_FIELD, parseUiState } from "@/lib/client/ui-state";
+import { HIDDEN_FIELDS_MAX, ISSUE_FIELD } from "@/lib/client/ui-state";
 import { route } from "@/lib/server/route";
-import { readUiState, saveUiState } from "@/lib/settings";
+import { updateUiState } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,6 @@ const body = z
  * setting only (ADR-001: `localStorage` is emptied on every launch).
  */
 export const POST = route({ auth: "viewer", body, invalid: "invalid state" }, async ({ body }) => {
-  const next = parseUiState({ ...(await readUiState()), ...body });
-  await saveUiState(next);
+  await updateUiState(body);
   return { ok: true };
 });
