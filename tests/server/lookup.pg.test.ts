@@ -83,6 +83,18 @@ describe("POST /api/issues/{n}/lookup (Postgres, fake GitHub)", async () => {
     expect(calls.fetchNodes).toBe(1);
   });
 
+  it("an aged-out issue looked up again is kept by the next age-out", async () => {
+    // Aged out by an earlier reconcile: the row is there, marked deleted.
+    await getDb().execute(sql`INSERT INTO issues (gh_node_id, number, title, state, closed_at, deleted, deleted_reason) VALUES ('I_old', 4242, 'Closed long ago', 'closed', '2020-02-01T08:00:00Z', true, 'aged-out')`);
+    expect(await (await post("4242")).json()).toEqual({ found: true, cached: false });
+    const { reconcile } = await import("@/lib/sync/reconcile");
+    const { MapKv } = await import("@/lib/sync/poll");
+    const { PostgresStore } = await import("@/lib/sync/store-postgres");
+    const source = { repoName: "acme/widgets", fetchMetadata: async () => ({ projectId: "", fields: [], issueTypes: [], labels: [], milestones: [] }), listOpenNodeIds: async () => ({ issues: [] }), fetchNodes: async () => new Map() };
+    await reconcile(source, new PostgresStore(), new MapKv(), { closedCutoff: "2026-07-15T00:00:00Z" });
+    expect((await getDb().execute(sql`SELECT deleted, origin FROM issues WHERE gh_node_id = 'I_old'`)).rows).toEqual([{ deleted: false, origin: "lookup" }]);
+  });
+
   it("an issue from another repository never lands in this cache", async () => {
     calls.foreignRepo = true;
     expect(await (await post("4242")).json()).toEqual({ found: false, reason: "failed" });
