@@ -15,8 +15,8 @@
 // the two).
 
 export const LINK_SCHEME = "deska";
-/** Longer than any link Deska writes; a longer one is not a Deska link. */
-export const LINK_MAX = 4000;
+/** Longer than any link Deska writes (500 characters for Quick Add are up to 4,500 once encoded); a longer one is not a Deska link. */
+export const LINK_MAX = 5000;
 /** What Quick Add takes from a link, like a drop from outside (lib/client/row-clipboard.ts). */
 export const ADD_TEXT_MAX = 500;
 
@@ -35,10 +35,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** A list's filters and display options, as the page writes them into `?s=` (base64url). */
 const STATE = /^[A-Za-z0-9_-]{1,3000}$/;
 
-/** One line of plain text: control characters and runs of white space become one space. */
+/** One line of plain text: control characters and runs of white space become one space. An emoji the cut goes through is left out: half of one makes `encodeURIComponent` throw. */
 export function addText(raw: string): string {
   // eslint-disable-next-line no-control-regex
-  return raw.replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim().slice(0, ADD_TEXT_MAX);
+  return raw.replace(/[\u0000-\u001f\u007f\s]+/g, " ").trim().slice(0, ADD_TEXT_MAX).replace(/[\ud800-\udbff]$/, "");
 }
 
 /** The link, or null for anything that is not exactly one of the forms above. */
