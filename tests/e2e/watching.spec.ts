@@ -74,3 +74,37 @@ test("the watchlist API validates its input, needs a session, and belongs to thi
   await a.context.close();
   await b.context.close();
 });
+
+test("an item looked at while its changes are being read again stays without changes", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await cleanup(page);
+  const data = await (await page.request.get("/api/data")).json();
+  const issue = data.issues.find((i: { n: number }) => i.n === 102);
+  const [from, to] = data.meta.fields.status as { id: string }[];
+  expect((await page.request.put("/api/watches", { data: { kind: "issue", targetId: issue.id } })).ok()).toBe(true);
+  // The second answer is held back: it was asked for before the look, and arrives after it.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  let asked = 0;
+  await page.route("**/api/watches/changes", async (route) => {
+    asked += 1;
+    if (asked > 1) await held;
+    await route.fulfill({ json: { changes: { [`issue:${issue.id}`]: [{ issueNodeId: issue.id, field: "status", oldValue: from!.id, newValue: to!.id, observedAt: new Date().toISOString(), source: "sync" }] } } });
+  });
+  await page.clock.install();
+  await page.goto("/watching");
+  const row = page.locator(`[data-watch="issue:${issue.id}"]`);
+  await expect(row.locator("[data-change-count]")).toHaveText("1 change");
+  // The list is read again every two minutes.
+  await page.clock.fastForward(121_000);
+  await expect.poll(() => asked).toBe(2);
+  await row.getByRole("button", { name: /Bug: crash on start/ }).first().click();
+  await expect(row.locator("[data-change-count]")).toHaveText("no changes");
+  const answered = page.waitForResponse("**/api/watches/changes");
+  answer();
+  await answered;
+  await page.waitForTimeout(300);
+  await expect(row.locator("[data-change-count]")).toHaveText("no changes");
+  await cleanup(page);
+  await context.close();
+});

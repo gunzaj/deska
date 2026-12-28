@@ -48,6 +48,8 @@ export function WatchProvider({ children }: { children: ReactNode }) {
   // Only the newest refresh may apply its result (the mount refresh and a poll
   // can otherwise land out of order).
   const seq = useRef(0);
+  // Watch key → the edit that marked it seen: an answer asked for before that still lists its changes.
+  const seenEdit = useRef(new Map<string, number>());
   // (The browser no longer works out what a watched view covers: the server ignores
   // that set and computes it itself, v4 1.2; v5 3.10.)
   const latest = useRef({ watches });
@@ -57,14 +59,16 @@ export function WatchProvider({ children }: { children: ReactNode }) {
   changesRef.current = changes;
 
   const loadChanges = useCallback(
-    async (list: WatchItem[]) => {
+    async (list: WatchItem[], started: number, my: number) => {
       if (!list.length) {
         setChanges({});
         return;
       }
       const res = await fetch("/api/watches/changes", { method: "POST", headers: json, body: JSON.stringify({ items: list.map((w) => ({ kind: w.kind, targetId: w.targetId })) }) }).catch(() => null);
       if (isUnauthorized(res) || !res?.ok) return;
-      setChanges(((await res.json()) as { changes: Record<string, FieldChange[]> }).changes);
+      const got = ((await res.json()) as { changes: Record<string, FieldChange[]> }).changes;
+      if (my !== seq.current) return;
+      setChanges(Object.fromEntries(Object.entries(got).filter(([key]) => (seenEdit.current.get(key) ?? 0) <= started)));
     },
     [],
   );
@@ -86,7 +90,7 @@ export function WatchProvider({ children }: { children: ReactNode }) {
       return;
     }
     setWatches(list);
-    await loadChanges(list);
+    await loadChanges(list, started, my);
     setLoaded(true);
   }, [loadChanges]);
 
@@ -122,8 +126,8 @@ export function WatchProvider({ children }: { children: ReactNode }) {
   const markSeen = useCallback(
     async (kind: WatchKind, id: string) => {
       if (!latest.current.watches.some((w) => w.kind === kind && w.targetId === id)) return;
-      edits.current++;
       const key = watchKey(kind, id);
+      seenEdit.current.set(key, ++edits.current);
       const removed = changesRef.current[key];
       setChanges((c) => {
         const { [key]: _gone, ...rest } = c;
