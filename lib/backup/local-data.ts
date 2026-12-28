@@ -191,6 +191,13 @@ const REMAPPED_REFS: Record<string, { table: "task_projects" | "task_labels"; co
   task_label_links: [{ table: "task_labels", column: "label_id" }],
 };
 
+/**
+ * Settings that belong to the sign-in they were made under (SPEC §3.4), not to
+ * the data: a file from another Mac or account must not turn GitHub writes on
+ * for the token that is here now.
+ */
+const SIGN_IN_SETTINGS = new Set(["github.writes", "github.write-access"]);
+
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
 /**
@@ -228,6 +235,7 @@ export async function importLocalData(value: unknown): Promise<ImportResult> {
       for (const t of LOCAL_TABLES) {
         let rows = doc.tables[t.name];
         if (!rows?.length) continue;
+        if (t.name === "app_settings") rows = rows.filter((r) => !SIGN_IN_SETTINGS.has(String(r.key)));
         if (t.name === "views") {
           rows = rows.filter((r) => {
             // A backup from before 0009 has no kind: its views were issue views.

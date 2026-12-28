@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { getDb, onQuery } from "@/db";
 import { exportLocalData, importLocalData, LocalDataError, LOCAL_TABLES, resetEverything, resetGithubCache } from "@/lib/backup/local-data";
 import { setLocalToken } from "@/lib/github/local-token";
-import { readMapping, readTarget, resetSettingsCache, saveMapping, saveTarget } from "@/lib/settings";
+import { readMapping, readTarget, readWriteAccess, readWrites, resetSettingsCache, saveMapping, saveTarget, saveWriteAccess, saveWrites } from "@/lib/settings";
 import { effectiveMapping } from "@/lib/sync/field-map";
 
 const q = async (text: string) => (await getDb().execute(sql.raw(text))).rows as Record<string, unknown>[];
@@ -163,6 +163,16 @@ describe("import", () => {
     expect((await q(`SELECT title FROM tasks ORDER BY title`)).map((r) => r.title)).toEqual(["Changed here", "Oat milk"]);
     // A second import adds nothing.
     expect((await importLocalData(doc)).added).toBe(0);
+  });
+
+  it("never turns GitHub writes on: that is said once per sign-in, on this Mac", async () => {
+    await saveWrites(true);
+    await saveWriteAccess({ state: "yes", message: null, checkedAt: "2026-11-01T00:00:00Z" });
+    const doc = await exportLocalData();
+    await resetEverything();
+    await importLocalData(doc);
+    expect(await readWrites()).toBe(false);
+    expect((await readWriteAccess()).state).toBe("unknown");
   });
 
   it("does not touch the GitHub cache", async () => {
