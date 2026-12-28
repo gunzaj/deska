@@ -12,6 +12,7 @@ import type { Job } from "@/lib/ai/runner";
 import { normalizeTaskSuggestion, tidyPatch, type TaskAssistSuggestion } from "@/lib/ai/task-assist";
 import { undoPatchOf } from "@/lib/tasks/undo";
 import type { TaskSuggestionView, TidyInboxView } from "@/lib/ai/task-assist-service";
+import { mergeBatch } from "@/lib/client/ai-poll";
 import { usePoll } from "@/lib/client/poll";
 import type { PatchTaskInput, Task } from "@/lib/tasks/model";
 import { Elapsed } from "../ai/elapsed";
@@ -158,7 +159,7 @@ export function TidyInbox() {
         const task = tasks.find((x) => x.id === t.taskId) ?? null;
         const job = jobs.get(t.taskId) ?? null;
         if (job && job.state === "done" && job.result != null) {
-          const result = normalizeTaskSuggestion({ projects: choices.projects, labels: choices.labels, current: null }, job.result as TaskAssistSuggestion);
+          const result = normalizeTaskSuggestion({ projects: choices.projects, labels: choices.labels, current: task && currentOf(task) }, job.result as TaskAssistSuggestion);
           return {
             taskId: t.taskId,
             title: t.title,
@@ -172,7 +173,7 @@ export function TidyInbox() {
           taskId: t.taskId,
           title: t.title,
           task,
-          suggestion: t.suggestion ? { ...t.suggestion, result: normalizeTaskSuggestion({ projects: choices.projects, labels: choices.labels, current: null }, t.suggestion.result) } : null,
+          suggestion: t.suggestion ? { ...t.suggestion, result: normalizeTaskSuggestion({ projects: choices.projects, labels: choices.labels, current: task && currentOf(task) }, t.suggestion.result) } : null,
           job: null,
         };
       });
@@ -210,11 +211,7 @@ export function TidyInbox() {
     if (!id) return;
     try {
       const body = (await aiCall(`/api/ai/jobs?batch=${encodeURIComponent(id)}`, "GET")) as unknown as { jobs: Job[] };
-      setJobs((prev) => {
-        const next = new Map(prev);
-        for (const job of body.jobs) next.set(job.subject, job);
-        return next;
-      });
+      setJobs((prev) => mergeBatch(prev, id, body.jobs, new Date().toISOString()));
     } catch {
       /* a transient poll failure: try again next tick */
     }

@@ -309,6 +309,30 @@ test("Tidy Inbox accepts a suggestion per task and all, with Undo", async ({ bro
   }
 });
 
+test("Tidy Inbox suggests a time and a repeat for a task that already has a date", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Water the plants");
+  const task = (await (await page.request.post("/api/tasks", { data: { title, dueDate: "2030-01-15" } })).json()).task as { id: string };
+  const daily = { rule: "FREQ=DAILY", text: "every day", fromCompletion: false };
+  const result = { title: null, dueDate: null, dueTime: "10:00", recurrence: daily, priority: null, reason: "It comes back.", projectId: null, sectionId: null, labelIds: [], issueNumber: null };
+  const suggestion = { id: RESULT_ID, result, provider: "openai", model: "tiny-model", createdAt: DONE_AT, acceptedAt: null, dismissedAt: null, fresh: true };
+  await page.route("**/api/ai/tidy-inbox", (route) => route.fulfill({ json: { tasks: [{ taskId: task.id, title, suggestion }], total: 1, ai: { ready: true, reason: null } } }));
+  await page.route("**/api/ai/results/*/outcome", (route) => route.fulfill({ json: { outcome: "accepted" } }));
+  const patches = watchPatches(page);
+  try {
+    await page.goto("/tasks");
+    await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+    await page.locator("[data-ai-tidy-open]").click();
+    const row = page.locator(`[data-ai-tidy-task="${task.id}"]`);
+    await expect(row.locator('[data-ai-chip="due"]')).toContainText("10:00");
+    await expect(row.locator('[data-ai-chip="recurrence"]')).toContainText("every day");
+    await row.getByRole("button", { name: "Accept" }).click();
+    await expect.poll(() => patches).toEqual([{ dueDate: "2030-01-15", dueTime: "10:00", recurrence: daily }]);
+  } finally {
+    await context.close();
+  }
+});
+
 test("Tidy Inbox: running two outdated suggestions again finishes both and keeps the first", async ({ browser }) => {
   const { context, page } = await as(browser);
   const titles = [unique("Outdated one"), unique("Outdated two")];

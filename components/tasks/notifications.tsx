@@ -13,6 +13,7 @@ import { openTask } from "./open-task";
 import { useTasks } from "./store";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
+import { prefsSaver } from "@/lib/client/prefs-save";
 
 /**
  * In-app notifications and per-user settings (SPEC §12.6). Polls every 30 s
@@ -65,13 +66,15 @@ export function useToday(): Clock {
   return shared ?? { today: localToday(new Date(), tz), now: localTime(new Date(), tz), tz };
 }
 
-/** The one clock: a single timer re-renders its readers once a minute, so "today" and due times roll over on their own. */
+/**
+ * The one clock: a single timer re-renders its readers once a minute, so
+ * "today" and due times roll over on their own. The timer stands still while
+ * the Mac sleeps, so coming back to the window reads the time again too.
+ */
 function ClockProvider({ tz, children }: { tz: string; children: ReactNode }) {
   const [tick, setTick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => setTick((x) => x + 1), 60_000);
-    return () => clearInterval(t);
-  }, []);
+  const read = useCallback(() => setTick((x) => x + 1), []);
+  usePoll(read, { every: 60_000, immediate: false });
   const value = useMemo<Clock>(() => {
     const d = new Date();
     return { today: localToday(d, tz), now: localTime(d, tz), tz };
@@ -107,6 +110,11 @@ function useOpenNotification() {
     [router],
   );
 }
+
+const savePrefs = prefsSaver(async (p) => {
+  const res = await fetch("/api/me/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(p) }).catch(() => null);
+  return res?.ok ?? false;
+});
 
 const SIDEBAR_KEY = "deska-sidebar";
 const TEAM_KEY = "deska-default-team";
@@ -262,16 +270,15 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setPrefs = useCallback(async (p: Partial<Prefs>) => {
-    const before = prefsRef.current;
+    const saved = savePrefs(p, prefsRef.current);
     edited.current = { ...edited.current, ...p };
     setPrefsState((x) => ({ ...x, ...p }));
     if (p.sidebar !== undefined) cacheSidebar(p.sidebar);
     if (p.defaultTeam !== undefined) cacheTeam(p.defaultTeam);
-    const res = await fetch("/api/me/prefs", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(p) }).catch(() => null);
-    if (res?.ok) return;
+    const undo = await saved;
+    if (!Object.keys(undo).length) return;
     // Not saved: put the changed settings back rather than show a setting that won't stick.
-    for (const k of Object.keys(p)) delete edited.current[k as keyof Prefs];
-    const undo = Object.fromEntries(Object.keys(p).map((k) => [k, before[k as keyof Prefs]])) as Partial<Prefs>;
+    for (const k of Object.keys(undo)) delete edited.current[k as keyof Prefs];
     setPrefsState((x) => ({ ...x, ...undo }));
     if (undo.sidebar !== undefined) cacheSidebar(undo.sidebar);
     if (undo.defaultTeam !== undefined) cacheTeam(undo.defaultTeam);
