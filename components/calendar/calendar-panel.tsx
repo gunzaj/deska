@@ -97,12 +97,17 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
   const unavailable = status === "unavailable";
   const events = data?.events ?? [];
   const last = addDays(today, PLAN_DAYS_AHEAD);
-  const { tasks, openCompose, toggleComplete } = useTasks();
+  const { tasks, projects, openCompose, toggleComplete } = useTasks();
+  // Tasks of archived projects are not planned here, as they are not in My work, Today or Upcoming.
+  const planned = useMemo(() => {
+    const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
+    return tasks.filter((t) => !(t.projectId && archived.has(t.projectId)));
+  }, [tasks, projects]);
   const byMeeting = useMemo(() => tasksByMeeting(tasks), [tasks]);
   const planning = usePlanning({ day, tz, today, onDay: setDay });
   // Tasks due on a later day with no time are listed above the grid, to be
   // dragged onto it. Today's are in My work, next to this panel.
-  const untimed = useMemo(() => (day === today ? [] : tasks.filter((t) => t.dueDate === day && !t.dueTime && !t.completedAt && !t.parentId)), [tasks, day, today]);
+  const untimed = useMemo(() => (day === today ? [] : planned.filter((t) => t.dueDate === day && !t.dueTime && !t.completedAt && !t.parentId)), [planned, day, today]);
   const meetingsToday = countMeetings(events, today, tz);
 
   async function connect() {
@@ -204,7 +209,7 @@ function CalendarPanelBody({ feed, today, tz }: CalendarPanelProps) {
               hideDeclined={false}
               now={new Date()}
               emptyNote={day === today ? "No meetings today" : day === addDays(today, 1) ? "Nothing tomorrow" : `Nothing on ${weekdayName(day)}`}
-              tasks={tasks}
+              tasks={planned}
               untimed={untimed}
               linked={byMeeting}
               planning={planning}

@@ -325,6 +325,24 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   await context.close();
 });
 
+test("a timed task of an archived project is not on the grid", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await mockFeed(page, () => feed([]));
+  const project = (await (await page.request.post("/api/task-projects", { data: { name: `Archive ${Date.now()}`, color: "blue" } })).json()) as { id: string };
+  const dueDate = new Date().toLocaleDateString("en-CA");
+  const make = async (title: string, projectId: string | null) => ((await (await page.request.post("/api/tasks", { data: { title, dueDate, dueTime: "10:00", projectId } })).json()) as { task: { id: string } }).task.id;
+  const [kept, archived] = [await make("Still planned", null), await make("Archived plan", project.id)];
+  await page.goto("/home");
+  const panel = page.locator('[data-home-panel="calendar"]');
+  await expect(panel.locator(`[data-calendar-task="${archived}"]`)).toBeVisible();
+  await page.request.patch(`/api/task-projects/${project.id}`, { data: { archived: true } });
+  await page.reload();
+  await expect(panel.locator(`[data-calendar-task="${kept}"]`)).toBeVisible();
+  await expect(panel.locator(`[data-calendar-task="${archived}"]`)).toHaveCount(0);
+  for (const id of [kept, archived]) await page.request.delete(`/api/tasks/${id}`);
+  await context.close();
+});
+
 test("Settings → Calendar lists the calendars and saves each change", async ({ browser }) => {
   const { context, page } = await as(browser);
   const prefs = { enabled: true, calendarIds: ["work"], hideDeclined: true, weekStart: "monday", workStart: "08:00", workEnd: "18:00" };
