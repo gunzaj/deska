@@ -49,9 +49,13 @@ export function isRateLimit(e: unknown): boolean {
   return /rate limit/i.test(String(asError(e)?.message ?? ""));
 }
 
-/** GitHub's "no such node" GraphQL error, which still carries partial data. */
+/**
+ * GitHub's "no such node" GraphQL error, which still carries partial data. Not
+ * when another node of the same answer failed for a reason of GitHub's own: it
+ * is null too, and reading it as gone marked a live issue deleted.
+ */
 export function isNotFound(e: unknown): boolean {
-  return hasGqlError(e, "NOT_FOUND");
+  return hasGqlError(e, "NOT_FOUND") && asError(e)!.errors!.every((x) => x?.type === "NOT_FOUND" || x?.type === "FORBIDDEN");
 }
 
 /** A 403 that is not throttling: a missing permission or an unapproved app. */
