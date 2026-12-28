@@ -41,6 +41,16 @@ export function clampDuration(durationMin: number, startMin: number): number {
   return Math.max(SLOT_MIN, Math.min(most, snap(durationMin)));
 }
 
+/**
+ * The length of a block whose bottom edge was dragged `movedMin` minutes. Less
+ * than half a slot is a click or a slip: the length stays as it is, also one
+ * off the quarter hour (40 min, from quick add).
+ */
+export function draggedLength(length: number, movedMin: number, startMin: number): number {
+  if (Math.abs(movedMin) < SLOT_MIN / 2) return length;
+  return clampDuration(length + movedMin, startMin);
+}
+
 /** "45 min", "1 h", "1 h 30 min". */
 export function durationLabel(min: number): string {
   const h = Math.floor(min / 60);

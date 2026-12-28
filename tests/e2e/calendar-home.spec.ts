@@ -275,8 +275,12 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–15:00");
   await expect.poll(async () => (await stored())?.durationMin).toBe(45);
 
-  // The bottom edge resizes: down to 16:00.
+  // A click on the bottom edge changes nothing.
   const handle = block.locator("[data-calendar-resize]");
+  await handle.click();
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–15:00");
+
+  // The bottom edge resizes: down to 16:00.
   const edge = (await handle.boundingBox())!;
   const top = (await column.boundingBox())!.y;
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);

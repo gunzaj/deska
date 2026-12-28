@@ -5,7 +5,7 @@
 // `lib/calendar/drop.ts`; this file only draws it and reads the pointer. The
 // Planner (C2) will draw the same grid for a week, so it takes the day explicitly.
 import { useMemo, useRef, useState, type DragEvent } from "react";
-import { clampDuration, durationLabel, pointerMinute, slotStart, SLOT_MIN, type PlanKey } from "@/lib/calendar/drop";
+import { draggedLength, durationLabel, pointerMinute, slotStart, SLOT_MIN, type PlanKey } from "@/lib/calendar/drop";
 import { DAY_MINUTES, layoutDay, minutesToHhmm, type GridEvent, type GridTask } from "@/lib/calendar/layout";
 import { eventKey } from "@/lib/calendar/meeting-link";
 import type { CalendarEventView } from "@/lib/calendar/types";
@@ -358,7 +358,7 @@ export function CalendarDayGrid({
   const [overBand, setOverBand] = useState(false);
   // A dragged task is over a meeting: the drop links, so no slot is previewed.
   const [overMeeting, setOverMeeting] = useState(false);
-  const [resizing, setResizing] = useState<{ task: Task; startMin: number; length: number } | null>(null);
+  const [resizing, setResizing] = useState<{ task: Task; startMin: number; /** The length drawn, and where the pointer was, when the drag began. */ from: number; y: number; length: number } | null>(null);
 
   const slotUnder = (e: DragEvent<HTMLElement>): number => {
     const top = e.currentTarget.getBoundingClientRect().top;
@@ -401,19 +401,17 @@ export function CalendarDayGrid({
     },
   };
 
-  const lengthAt = (startMin: number, clientY: number): number => {
-    const top = column.current?.getBoundingClientRect().top ?? 0;
-    return clampDuration(pointerMinute(clientY - top, px, layout.windowStart) - startMin, startMin);
-  };
+  /** Measured from the grid, so a scroll during the drag does not count as a move. */
+  const yInGrid = (clientY: number) => clientY - (column.current?.getBoundingClientRect().top ?? 0);
   const resize = planning && {
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
       if (!resizing) return;
-      const length = lengthAt(resizing.startMin, e.clientY);
+      const length = draggedLength(resizing.from, (yInGrid(e.clientY) - resizing.y) / px, resizing.startMin);
       if (length !== resizing.length) setResizing({ ...resizing, length });
     },
     onPointerUp() {
       if (!resizing) return;
-      planning.resize(resizing.task, resizing.length);
+      if (resizing.length !== resizing.from) planning.resize(resizing.task, resizing.length);
       setResizing(null);
     },
     onPointerCancel: () => setResizing(null),
@@ -503,7 +501,7 @@ export function CalendarDayGrid({
                 windowStart={layout.windowStart}
                 planning={planning}
                 length={resizing?.task.id === item.task.id ? resizing.length : null}
-                onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, length: lengthAt(item.startMin, e.clientY) })}
+                onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, from: item.endMin - item.startMin, y: yInGrid(e.clientY), length: item.endMin - item.startMin })}
               />
             ))}
           {proposals.map((item) => (

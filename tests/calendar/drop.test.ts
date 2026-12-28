@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampDuration, durationLabel, planAllDay, planAt, planDayLabel, planKey, PLAN_DAYS_AHEAD, pointerMinute, resizeTo, slotStart } from "@/lib/calendar/drop";
+import { clampDuration, draggedLength, durationLabel, planAllDay, planAt, planDayLabel, planKey, PLAN_DAYS_AHEAD, pointerMinute, resizeTo, slotStart } from "@/lib/calendar/drop";
 import { addDays } from "@/lib/tasks/dates";
 import type { Recurrence, Task } from "@/lib/tasks/model";
 
@@ -81,6 +81,14 @@ describe("resizing", () => {
 
   it("stops at midnight", () => {
     expect(clampDuration(300, 23 * 60)).toBe(60);
+  });
+
+  it("follows how far the edge was dragged; a click on it keeps the length", () => {
+    expect(draggedLength(40, 0, 600)).toBe(40);
+    expect(draggedLength(5, 3, 600)).toBe(5);
+    expect(draggedLength(30, 75, 600)).toBe(105);
+    expect(draggedLength(60, -500, 600)).toBe(15);
+    expect(draggedLength(30, 300, 23 * 60)).toBe(60);
   });
 
   it("sets the length, and Undo puts back 'not set'", () => {
