@@ -71,6 +71,26 @@ describe("triggerSync", () => {
     expect(source.scanProjectItems).toHaveBeenCalledTimes(1);
   });
 
+  it("a stopped cycle ends after the page it is on, and the next one resumes there", async () => {
+    const kv = await getSyncKv();
+    kv.set("project.lastScan", "");
+    const stop = new AbortController();
+    const cursors: (string | null)[] = [];
+    const source = {
+      ...fakeSource(),
+      scanProjectItems: vi.fn(async (cursor: string | null) => {
+        cursors.push(cursor);
+        stop.abort();
+        const next = Number(cursor ?? 0) + 1;
+        return { items: [], nextCursor: next < 3 ? String(next) : null, total: 0 };
+      }),
+    };
+    await expect(triggerSync(source, new MemoryStore(), { manual: false, signal: stop.signal })).rejects.toThrow("sync stopped");
+    expect(cursors).toEqual([null]);
+    expect((await triggerSync(source, new MemoryStore(), { manual: false })).kind).toBe("ran");
+    expect(cursors).toEqual([null, "1", "2"]);
+  });
+
   it("does not throttle the sync loop", async () => {
     const source = fakeSource();
     const store = new MemoryStore();

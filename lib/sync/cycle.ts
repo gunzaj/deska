@@ -47,7 +47,7 @@ export function scanOlderThan(kv: Kv, key: "project.lastScan", minAgeMs: number,
 }
 
 
-/** Thrown between pages when the app quits; the checkpoint makes the next run resume. */
+/** Thrown between pages when the app quits or the sync is paused; the checkpoint makes the next run resume. */
 export class SyncStopped extends Error {
   constructor() {
     super("sync stopped: the app is quitting");
@@ -148,7 +148,7 @@ export async function runSyncCycle(
   source: CycleSource,
   store: ImportStore,
   kv: Kv,
-  opts: { forceProjectScan?: boolean } = {},
+  opts: { forceProjectScan?: boolean; signal?: AbortSignal } = {},
 ): Promise<CycleResult> {
   const nowIso = new Date().toISOString();
   const nowMs = Date.parse(nowIso);
@@ -162,7 +162,7 @@ export async function runSyncCycle(
   const ok = () => !isRateLimited(kv);
   const forced = (key: "project.lastScan") => !!opts.forceProjectScan && scanOlderThan(kv, key, FORCED_SCAN_MIN_AGE_MS, nowMs);
   const project =
-    ok() && (forced("project.lastScan") || projectScanDue(kv, nowMs)) ? await rateLimitAware(kv, () => scanProject(source, store, kv, nowIso)) : null;
+    ok() && (forced("project.lastScan") || projectScanDue(kv, nowMs)) ? await rateLimitAware(kv, () => scanProject(source, store, kv, nowIso, { signal: opts.signal })) : null;
   return { issues, project };
 }
 

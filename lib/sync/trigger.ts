@@ -50,7 +50,7 @@ export type TriggerOptions = {
   importer?: ImportSource;
   /** The daily reconcile, when due. */
   reconciler?: ReconcileSource;
-  /** Stops the first import between pages (the app is quitting). */
+  /** Stops the first import or a project scan between pages (the app is quitting, or something needs the sync paused). */
   signal?: AbortSignal;
   onProgress?: () => void;
 };
@@ -116,7 +116,7 @@ async function triggerWith(resolve: () => TriggerSources | null | Promise<Trigge
       if (!kv.get("issues.since") && importer) {
         return { kind: "imported", result: await runFirstImport(importer, store, kv, { signal: opts.signal, onProgress: opts.onProgress }) };
       }
-      const result = await runSyncCycle(source, store, kv, { forceProjectScan: opts.manual });
+      const result = await runSyncCycle(source, store, kv, { forceProjectScan: opts.manual, signal: opts.signal });
       // Reconcile once a day (on launch when the last one is older than that).
       // Not while rate limited or before the first import.
       const reached = result.issues.applied || result.issues.reason === "not-modified";
