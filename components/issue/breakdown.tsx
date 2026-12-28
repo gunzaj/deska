@@ -107,7 +107,7 @@ function BreakdownForm({ issue, creating, setCreating, onClose }: { issue: Clien
   const create = async () => {
     const problem = rowsProblem(plan.rows);
     setError(problem);
-    if (problem || !ready.length || creating || disabledReason) return;
+    if (problem || !ready.length || creating || thinking || disabledReason) return;
     stop.current = false;
     setCreating(true);
     const done: string[] = [];
@@ -252,7 +252,11 @@ function BreakdownForm({ issue, creating, setCreating, onClose }: { issue: Clien
             onEdit={(patch) => edit(r.id, patch)}
             onRemove={() => remove(r.id)}
             onEnter={() => addAfter(r.id)}
-            onPasteList={(titles) => setPlan((p) => ({ ...p, rows: pasteRows(p.rows, r.id, titles) }))}
+            onPasteList={(titles) => {
+              const { rows, left } = pasteRows(plan.rows, r.id, titles);
+              setPlan((p) => ({ ...p, rows }));
+              setError(left ? `At most ${MAX_ROWS} tickets at once: the last ${pluralize(left, "line")} of the list did not fit.` : null);
+            }}
           />
         ))}
       </ol>

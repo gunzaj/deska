@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sanitizeHtml } from "@/lib/server/issue-detail";
+import { renderMarkdown } from "@/lib/markdown/render";
 
 describe("sanitizeHtml bypasses", () => {
   const cases = [
@@ -18,6 +19,29 @@ describe("sanitizeHtml bypasses", () => {
       expect(sanitizeHtml(html)).not.toMatch(/\son\w+=|javascript|&#|data:text|<animate/i);
     });
   }
+
+  // Each of these reaches the browser with a live handler unless the tag is read the way it reads it.
+  const live = [
+    `<div><img src=x' onerror=alert(1)></div>`,
+    `<div><img src=x" onerror=alert(1)></div>`,
+    `<div><img ' src=x onerror=alert(1)></div>`,
+    `<div><img =" src=x b=" c> " onerror=alert(1) ></div>`,
+    `<p title="<a onmouseover=alert(1) ">x</p>`,
+    `<video title="a><img src=x onerror=alert(1)>"></video>`,
+  ];
+  for (const html of live) {
+    it(`leaves no handler outside a quoted value: ${html}`, () => {
+      for (const out of [sanitizeHtml(html), sanitizeHtml(renderMarkdown(html, "acme/widgets"))]) {
+        // Tags as a browser cuts them: values are quoted only right after "=".
+        const attrs = [...out.matchAll(/<[a-z][^\s/>]*((?:=\s*"[^"]*"|=\s*'[^']*'|[^>])*)>/gi)].map((m) => m[1]!.replace(/=\s*(?:"[^"]*"|'[^']*')/g, ""));
+        expect(attrs.join("|")).not.toMatch(/\son\w+\s*=/i);
+      }
+    });
+  }
+
+  it("shows a tag that never ends as text", () => {
+    expect(sanitizeHtml(`<b>a</b> <img src="x onerror=alert(1)>`)).toBe(`<b>a</b> &lt;img src="x onerror=alert(1)>`);
+  });
 
   it("makes a description video playable", () => {
     const out = sanitizeHtml('<video src="https://github.com/acme/widgets/assets/1/clip.mp4"></video>');

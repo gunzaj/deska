@@ -3,7 +3,7 @@
 // The viewer's triage snoozes (IMPROVEMENTS F3): loaded once, changed
 // optimistically. Kept in Deska only, so they work with writes off.
 import { fetchPreloaded } from "@/lib/client/preload";
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
 import { useToast } from "../ui/toast";
 
@@ -25,6 +25,9 @@ export function useSnoozes(): Ctx {
 export function SnoozeProvider({ children }: { children: ReactNode }) {
   const { toast } = useToast();
   const [map, setMap] = useState<Map<string, string>>(() => new Map());
+  // Undo is called from a toast made before the snooze: it needs the snoozes of now.
+  const current = useRef(map);
+  current.current = map;
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -47,7 +50,7 @@ export function SnoozeProvider({ children }: { children: ReactNode }) {
 
   const snooze = useCallback(
     async (nodeId: string, until: string) => {
-      const before = map.get(nodeId);
+      const before = current.current.get(nodeId);
       setMap((m) => new Map(m).set(nodeId, until));
       const res = await fetch("/api/triage/snoozes", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ nodeId, until }) }).catch(() => null);
       if (!res?.ok) {
@@ -60,12 +63,12 @@ export function SnoozeProvider({ children }: { children: ReactNode }) {
         toast({ kind: "error", message: "Couldn't snooze that issue" });
       }
     },
-    [map, toast],
+    [toast],
   );
 
   const unsnooze = useCallback(
     async (nodeId: string) => {
-      const before = map.get(nodeId);
+      const before = current.current.get(nodeId);
       setMap((m) => {
         const next = new Map(m);
         next.delete(nodeId);
@@ -77,7 +80,7 @@ export function SnoozeProvider({ children }: { children: ReactNode }) {
         toast({ kind: "error", message: "Couldn't undo the snooze" });
       }
     },
-    [map, toast],
+    [toast],
   );
 
   const value = useMemo(() => ({ snoozes: map, loaded, snooze, unsnooze }), [map, loaded, snooze, unsnooze]);

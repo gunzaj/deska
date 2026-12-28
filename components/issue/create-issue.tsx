@@ -8,6 +8,7 @@
 // viewer's "My default" team is preselected (lib/client/create-defaults.ts).
 import { createIssueRequest, fieldList } from "@/lib/client/create-request";
 import { announceChildrenChanged } from "@/lib/client/issue-events";
+import { createdWithProblem, type CreateDraft } from "@/lib/client/queued";
 import type { IssueTemplate } from "@/lib/server/issue-templates";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EDITING_OFF } from "@/lib/client/edit";
@@ -27,7 +28,7 @@ import { useFrequentChoices } from "./use-frequent";
 
 /** Ask the shell to open the create dialog (the sidebar's + and the palette), or a sub-issue's (the issue panel). */
 export const CREATE_ISSUE_EVENT = "deska:create-issue";
-export function openCreateIssue(opts: { parentNodeId?: string } = {}) {
+export function openCreateIssue(opts: Partial<CreateDraft> = {}) {
   window.dispatchEvent(new CustomEvent(CREATE_ISSUE_EVENT, { detail: opts }));
 }
 
@@ -61,6 +62,10 @@ export function CreateIssue() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<Form>(empty);
   const [saving, setSaving] = useState(false);
+  const sending = useRef(saving);
+  sending.current = saving;
+  // Not while GitHub is asked: a failure needs the form, and an answer would close the next one.
+  const close = () => !saving && setOpen(false);
   const [error, setError] = useState<string | null>(null);
   // The form starts in the To do Status and the viewer's default team (the
   // saved one, even while it is off for the session). Read at open, not at mount.
@@ -75,7 +80,10 @@ export function CreateIssue() {
 
   useEffect(() => {
     const onOpen = (e: Event) => {
-      setForm(startForm.current((e as CustomEvent<{ parentNodeId?: string } | null>).detail?.parentNodeId));
+      // The form stays while it is being sent: replacing it would lose what a failure gives back.
+      if (sending.current) return;
+      const { parentNodeId, title = "", body = "" } = (e as CustomEvent<Partial<CreateDraft> | null>).detail ?? {};
+      setForm({ ...startForm.current(parentNodeId), title, body });
       setError(null);
       setOpen(true);
     };
@@ -127,6 +135,7 @@ export function CreateIssue() {
         return;
       }
       setOpen(false);
+      setSaving(false);
       if (form.labelIds.size || form.assigneeLogins.size) refreshFrequentSoon();
       if (form.parentNodeId && out.kind !== "queued") announceChildrenChanged(form.parentNodeId);
       // The create job re-read the issue into the cache: the list shows it once.
@@ -151,7 +160,7 @@ export function CreateIssue() {
 
   const writesOff = !meta.writeMode;
   return (
-    <Dialog open={open} onClose={() => setOpen(false)} label="New Issue" width={560}>
+    <Dialog open={open} onClose={close} label="New Issue" width={560}>
       {open && (
         <form
           className="space-y-3 p-4"
@@ -287,7 +296,7 @@ export function CreateIssue() {
           </div>
 
           <div className="sticky bottom-0 -mx-4 -mb-4 flex justify-end gap-1.5 border-t border-line-soft bg-popover px-4 py-3">
-            <button type="button" onClick={() => setOpen(false)} className={btn.ghost}>
+            <button type="button" onClick={close} disabled={saving} className={btn.ghost}>
               Cancel
             </button>
             <button type="submit" className={btn.outline} disabled={writesOff || saving || !form.title.trim()} title={writesOff ? (meta.editOffReason ?? EDITING_OFF) : undefined} data-create-submit>
@@ -404,9 +413,4 @@ function ChipPicker({
       </Popover>
     </div>
   );
-}
-
-/** What the form says when the issue was created but a later step of the job failed. */
-export function createdWithProblem(number: number, error: string | null | undefined): string {
-  return `Created #${number}, but not everything was set${error ? `: ${error}` : "."} Open the issue to finish it.`;
 }

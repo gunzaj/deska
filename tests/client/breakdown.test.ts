@@ -14,9 +14,19 @@ describe("a pasted list", () => {
 
   it("takes the place of an empty row, goes after a filled one, and stops at the limit", () => {
     const [a, b, c] = [newRow({ title: "A" }), newRow(), newRow({ title: "C" })];
-    expect(titles(pasteRows([a, b, c], b.id, ["x", "y"]))).toEqual(["A", "x", "y", "C"]);
-    expect(titles(pasteRows([a, b, c], a.id, ["x", "y"]))).toEqual(["A", "x", "y", "", "C"]);
-    expect(pasteRows([b], b.id, Array.from({ length: 50 }, (_, i) => `t${i}`))).toHaveLength(MAX_ROWS);
+    expect(titles(pasteRows([a, b, c], b.id, ["x", "y"]).rows)).toEqual(["A", "x", "y", "C"]);
+    expect(titles(pasteRows([a, b, c], a.id, ["x", "y"]).rows)).toEqual(["A", "x", "y", "", "C"]);
+    expect(pasteRows([b], b.id, Array.from({ length: 50 }, (_, i) => `t${i}`)).rows).toHaveLength(MAX_ROWS);
+  });
+
+  it("too long to fit, never pushes out a ticket already there, and says how many lines are left out", () => {
+    const [a, b, c] = [newRow({ title: "A" }), newRow(), newRow({ title: "C", body: "Written by hand" })];
+    const long = Array.from({ length: 50 }, (_, i) => `t${i}`);
+    const { rows, left } = pasteRows([a, b, c], b.id, long);
+    expect(rows).toHaveLength(MAX_ROWS);
+    expect([rows[0], rows.at(-1)]).toEqual([a, c]);
+    expect(left).toBe(50 - (MAX_ROWS - 2));
+    expect(pasteRows([a, b, c], b.id, ["x"]).left).toBe(0);
   });
 });
 

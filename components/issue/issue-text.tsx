@@ -30,6 +30,10 @@ function EditButton({ label, onClick, className = "" }: { label: string; onClick
   );
 }
 
+// Titles that could not be saved, by issue: the pencil starts from one, also
+// when it failed after another issue was opened or while the outbox had it.
+const unsavedTitles = new Map<string, string>();
+
 /** The issue's title, with a pencil that turns it into a field. Mount it keyed by the issue. */
 export function IssueTitle({ issue, as: Tag }: { issue: ClientIssue; as: "h1" | "h2" }) {
   const { edit, isPending } = useIssueEdits();
@@ -40,21 +44,27 @@ export function IssueTitle({ issue, as: Tag }: { issue: ClientIssue; as: "h1" | 
     if (editing) field.current?.select();
   }, [editing]);
 
+  const cancel = () => {
+    unsavedTitles.delete(issue.nodeId);
+    setDraft(null);
+  };
   const save = async () => {
     const next = issueTitle(draft ?? "");
     if (!next) return;
-    setDraft(null);
+    cancel();
     if (next === issue.title) return;
     // The new title shows at once; one that could not be saved comes back as the draft.
-    const out = await edit(issue, "title", next);
-    if (out === "failed" || out === "refused") setDraft((d) => d ?? next);
+    const out = await edit(issue, "title", next, { onLater: (later) => later === "failed" && unsavedTitles.set(issue.nodeId, next) });
+    if (out !== "failed" && out !== "refused") return;
+    unsavedTitles.set(issue.nodeId, next);
+    setDraft((d) => d ?? next);
   };
 
   if (!editing) {
     return (
       <div className="flex items-start gap-1.5">
         <Tag className="max-h-[12dvh] min-w-0 overflow-y-auto text-dlg font-semibold tracking-tight [overflow-wrap:anywhere]">{issue.title}</Tag>
-        {isPending(issue.nodeId, "title") ? <Spinner label="Saving" /> : <EditButton label="Edit Title" onClick={() => setDraft(issue.title)} className="mt-0.5" />}
+        {isPending(issue.nodeId, "title") ? <Spinner label="Saving" /> : <EditButton label="Edit Title" onClick={() => setDraft(unsavedTitles.get(issue.nodeId) ?? issue.title)} className="mt-0.5" />}
       </div>
     );
   }
@@ -84,14 +94,14 @@ export function IssueTitle({ issue, as: Tag }: { issue: ClientIssue; as: "h1" | 
           } else if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
-            setDraft(null);
+            cancel();
           }
         }}
         className="block w-full resize-none rounded-lg border border-line bg-surface px-2.5 py-1.5 text-dlg font-semibold tracking-tight outline-none focus:border-[var(--focus)]"
       />
       <div className="mt-1.5 flex items-center justify-end gap-1.5">
         <span className="mr-auto text-dxs text-faint">↵ to save · Esc to cancel</span>
-        <button type="button" onClick={() => setDraft(null)} className={btn.ghost}>
+        <button type="button" onClick={cancel} className={btn.ghost}>
           Cancel
         </button>
         <button type="submit" disabled={!issueTitle(draft)} className={btn.outline}>
@@ -102,8 +112,11 @@ export function IssueTitle({ issue, as: Tag }: { issue: ClientIssue; as: "h1" | 
   );
 }
 
-/** `base` is what GitHub held when the draft was started: the save is compared with it. */
-type Draft = { base: string; text: string };
+/**
+ * `base` is what GitHub held when the draft was started: the save is compared
+ * with it. `landed`: GitHub has the text, and the editor closes once it is re-read.
+ */
+type Draft = { base: string; text: string; landed?: true };
 // Kept outside the component: closing the panel or opening another issue keeps the text.
 const drafts = new Map<string, Draft>();
 
@@ -124,6 +137,9 @@ export function useDescriptionDraft(nodeId: string | null, onSettled: () => Prom
   useEffect(() => {
     if (!nodeId) return;
     return onBodySettled(nodeId, () => {
+      const saved = drafts.get(nodeId);
+      if (saved) drafts.set(nodeId, { ...saved, landed: true });
+      redraw((n) => n + 1);
       // The new text first, then the editor goes: the old one never flashes between.
       void settled.current().finally(() => {
         drafts.delete(nodeId);
@@ -141,7 +157,8 @@ export function EditDescription({ body, onEdit }: { body: string; onEdit: (draft
 
 export function DescriptionEditor({ issue, draft, put }: { issue: ClientIssue; draft: Draft; put: (next: Draft | null) => void }) {
   const { edit, isPending, disabledReason } = useIssueEdits();
-  const saving = isPending(issue.nodeId, "body");
+  // Text typed after it landed would go with the editor.
+  const saving = isPending(issue.nodeId, "body") || draft.landed === true;
   const changed = issueBody(draft.text) !== draft.base;
   const tooLong = draft.text.length > ISSUE_BODY_MAX;
   const blocked = disabledReason ?? (tooLong ? "The description is too long for GitHub" : null);

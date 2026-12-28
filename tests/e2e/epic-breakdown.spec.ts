@@ -236,6 +236,76 @@ test("Break Down with AI: suggestions are editable rows and nothing is created u
   await context.close();
 });
 
+test("Break Down: ⌘↵ creates nothing while the model is still thinking", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const sent = await createRoute(page, () => made(920));
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { ready: true, reason: null } }));
+  await page.route("**/api/issues/100/breakdown", () => {}); // Never answers.
+  const panel = await openEpic(page);
+  await panel.getByRole("button", { name: "Break Down…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Break Down #100" });
+  await dialog.getByLabel("Ticket 1 title").fill("Mine");
+  await dialog.getByRole("button", { name: "Suggest Tickets" }).click();
+  await expect(dialog.getByRole("status")).toContainText("Reading the issue");
+  await dialog.getByLabel("Ticket 1 title").press("ControlOrMeta+Enter");
+  await expect(dialog.getByRole("button", { name: "Create 1 Sub-issue" })).toBeDisabled();
+  await expect(dialog.getByLabel("Ticket 1 title")).toHaveValue("Mine");
+  expect(sent).toHaveLength(0);
+  await context.close();
+});
+
+test("a description that lands while another issue is open is no unsaved draft on return", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const github = { body: "Old goal" };
+  await detailRoute(page, github);
+  let land = () => {};
+  const asked = new Promise<void>((r) => (land = r));
+  await editRoute(page, async (body) => {
+    await asked;
+    github.body = String(body.next);
+    return done(body);
+  });
+  const panel = await openEpic(page);
+  await panel.getByRole("button", { name: "Edit Description" }).click();
+  await expect(panel.getByRole("textbox", { name: "Description" })).toBeFocused();
+  await page.keyboard.type(" and more");
+  await page.keyboard.press("ControlOrMeta+Enter");
+  await expect(panel.locator("[data-description-editor]")).toContainText("Saving to GitHub");
+  await panel.locator("[data-sub-issue='101'] [data-tab-issue='101']").click();
+  await expect(panelOf(page, 101).locator("[data-issue-description]")).toBeVisible();
+  const saved = page.waitForResponse("**/api/issues/100/edit");
+  land();
+  await saved;
+  await panelOf(page, 101).getByRole("navigation", { name: "Parent issues" }).getByRole("button").click();
+  await expect(panel.locator("[data-description-editor]")).toHaveCount(0);
+  await expect(panel.locator("[data-issue-description]")).toContainText("Old goal and more");
+  await context.close();
+});
+
+test("a sub-issue removed as another issue is opened leaves that issue's own list alone", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  let land = () => {};
+  const asked = new Promise<void>((r) => (land = r));
+  await editRoute(page, async (body) => {
+    await asked;
+    return done(body);
+  });
+  const panel = await openEpic(page);
+  await panel.getByRole("button", { name: "Remove sub-issue #101" }).click();
+  await panel.locator("[data-sub-issue='101'] [data-tab-issue='101']").click();
+  const child = panelOf(page, 101);
+  await expect(child.locator("[data-issue-description]")).toBeVisible();
+  const saved = page.waitForResponse("**/api/issues/100/edit");
+  land();
+  await saved;
+  await page.waitForTimeout(500);
+  await expect(child.locator("[data-sub-issue='101']")).toHaveCount(0);
+  await context.close();
+});
+
 test("with writes off nothing can be edited or added, and the buttons say why", async ({ browser }) => {
   const { context, page } = await as(browser);
   const panel = await openEpic(page);

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "../ui/spinner";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
+import { commentDrafts, commentInFlight, queuedComments, sendComment, takePosted, type PostedComment, type QueuedComment } from "@/lib/client/comment-send";
 import type { ClientIssue } from "@/lib/client/types";
 import { useAppData } from "../app/provider";
 import { Icon } from "../icons";
@@ -15,36 +16,25 @@ import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
 import { useIssueEdits } from "./edits";
 
-/** A comment GitHub confirmed, to show before the thread is read again. */
-export type PostedComment = { id: string; url: string; body: string };
-
 type Entry = { idempotencyKey?: string; status: string; error: string | null };
-type Queued = { id: string; body: string };
-
-// Kept outside the component: opening another issue and coming back keeps the
-// text, and a comment the outbox still holds is watched again.
-const drafts = new Map<number, string>();
-const queuedComments = new Map<number, Queued>();
 
 const POLL_MS = 3_000;
-/** Longest the box waits on one request; past this the outbox has the comment. */
-const SEND_TIMEOUT_MS = 20_000;
 
 export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: (comment: PostedComment | null) => void }) {
   const { data, avatarOf } = useAppData();
   const { disabledReason } = useIssueEdits();
   const { toast } = useToast();
   const number = issue.number;
-  const [text, setText] = useState(() => drafts.get(number) ?? "");
-  const [sending, setSending] = useState(false);
-  const [queued, setQueued] = useState<Queued | null>(() => queuedComments.get(number) ?? null);
+  const [text, setText] = useState(() => commentDrafts.get(number) ?? "");
+  const [sending, setSending] = useState(() => commentInFlight(number));
+  const [queued, setQueued] = useState<QueuedComment | null>(() => queuedComments.get(number) ?? null);
   const onPostedRef = useRef(onPosted);
   onPostedRef.current = onPosted;
 
   const write = (value: string) => {
     setText(value);
-    if (value) drafts.set(number, value);
-    else drafts.delete(number);
+    if (value) commentDrafts.set(number, value);
+    else commentDrafts.delete(number);
   };
 
   // A comment the outbox is still sending (GitHub was slow or failed for a
@@ -64,8 +54,8 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
       return;
     }
     // It never reached GitHub: give the text back, unless a new draft was started.
-    if (!drafts.get(number)) {
-      drafts.set(number, waiting.body);
+    if (!commentDrafts.get(number)) {
+      commentDrafts.set(number, waiting.body);
       setText(waiting.body);
     }
     toast({ message: `Couldn't post the comment on #${number}: ${entry.error ?? entry.status}`, kind: "error" });
@@ -75,40 +65,26 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
   const send = async () => {
     const body = text.trim();
     if (!body || sending || queued || disabledReason) return;
-    setSending(true);
-    const id = crypto.randomUUID();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), SEND_TIMEOUT_MS);
-    let timedOut = false;
-    const res = await fetch(`/api/issues/${number}/comments`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body, idempotencyKey: id }),
-      signal: ctrl.signal,
-    }).catch(() => {
-      timedOut = ctrl.signal.aborted;
-      return null;
-    });
-    const out = (await res?.json().catch(() => null)) as { entry?: { result?: { id?: string; url?: string } | null; error?: string | null }; error?: string } | null;
-    clearTimeout(timer);
-    setSending(false);
-    if (isUnauthorized(res)) return;
-    if (res?.status === 201) {
-      write("");
-      const made = out?.entry?.result;
-      onPosted(made?.id ? { id: made.id, url: made.url ?? "", body } : null);
-      return;
-    }
-    if (res?.status === 202 || timedOut) {
-      // The outbox has it and sends it as soon as GitHub answers.
-      const waiting = { id, body };
-      queuedComments.set(number, waiting);
-      setQueued(waiting);
-      write("");
-      return;
-    }
-    toast({ message: `Couldn't post the comment: ${out?.error ?? out?.entry?.error ?? (res ? `HTTP ${res.status}` : "network error")}`, kind: "error" });
+    const run = sendComment(number, body);
+    setSending(run);
+    const out = await run;
+    if (out.kind === "failed") toast({ message: `Couldn't post the comment: ${out.error}`, kind: "error" });
   };
+  // How a request ended, also one that was sent before another issue was opened.
+  useEffect(() => {
+    let here = true;
+    void Promise.resolve(sending).then(() => {
+      if (!here) return;
+      setSending(null);
+      setText(commentDrafts.get(number) ?? "");
+      setQueued(queuedComments.get(number) ?? null);
+      const made = takePosted(number);
+      if (made !== undefined) onPostedRef.current(made);
+    });
+    return () => {
+      here = false;
+    };
+  }, [sending, number]);
 
   // Opened on an issue whose comment was still queued: look right away.
   useEffect(() => {
@@ -116,7 +92,7 @@ export function CommentBox({ issue, onPosted }: { issue: ClientIssue; onPosted: 
   }, [number, check]);
 
   const off = disabledReason != null;
-  const busy = sending || queued != null;
+  const busy = sending != null || queued != null;
   return (
     <form
       data-comment-box

@@ -28,13 +28,14 @@ import { IssueAsk } from "../ai/ask";
 import { FieldPicker } from "./field-picker";
 import { Relationships } from "./relationships";
 import { useMediaRefresh } from "./media-refresh";
-import { CommentBox, type PostedComment } from "./comment-box";
+import { isFresh } from "@/lib/client/detail-cache";
+import type { PostedComment } from "@/lib/client/comment-send";
+import { CommentBox } from "./comment-box";
 import { MissingIssue } from "./missing";
 import { SettingsLink } from "../settings/settings-link";
 
 // Client cache so flipping between issues with j/k is instant on revisit.
 const detailCache = new Map<number, { at: number; detail: IssueDetail }>();
-const FRESH_MS = 60_000;
 
 export function useIssueDetail(number: number | null) {
   const [state, setState] = useState<{ detail: IssueDetail | null; error: string | null; loading: boolean }>({ detail: null, error: null, loading: false });
@@ -42,7 +43,7 @@ export function useIssueDetail(number: number | null) {
     if (number == null) return;
     const hit = detailCache.get(number);
     setState({ detail: hit?.detail ?? null, error: null, loading: !hit });
-    if (hit && Date.now() - hit.at < FRESH_MS) return;
+    if (hit && isFresh(hit)) return;
     const ctrl = new AbortController();
     fetch(`/api/issues/${number}`, { signal: ctrl.signal, cache: "no-store" })
       .then(async (res) => {
@@ -57,6 +58,8 @@ export function useIssueDetail(number: number | null) {
       });
     return () => ctrl.abort();
   }, [number]);
+  const current = useRef(number);
+  current.current = number;
   /** Read the thread from GitHub again, past the one-minute caches (a comment was just posted). */
   const reload = useCallback(async () => {
     if (number == null) return;
@@ -64,7 +67,8 @@ export function useIssueDetail(number: number | null) {
     const body = res?.ok ? ((await res.json().catch(() => null)) as IssueDetail | null) : null;
     if (!body) return;
     detailCache.set(number, { at: Date.now(), detail: body });
-    setState((s) => (s.detail && s.detail.number !== body.number ? s : { detail: body, error: null, loading: false }));
+    // Another issue may be open by now, with its own thread still loading.
+    if (current.current === number) setState({ detail: body, error: null, loading: false });
   }, [number]);
   return { ...state, reload };
 }

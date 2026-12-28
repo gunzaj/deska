@@ -28,14 +28,19 @@ export function titlesFrom(text: string): string[] {
 
 const blank = (r: TicketRow) => !r.title.trim() && !r.body.trim();
 
-/** Put a pasted list in place of the row it was pasted into, when that row is still empty; after it otherwise. */
-export function pasteRows(rows: TicketRow[], at: string, titles: string[]): TicketRow[] {
+/**
+ * Put a pasted list in place of the row it was pasted into, when that row is
+ * still empty; after it otherwise. The rows already there stay: `left` is how
+ * many lines found no room.
+ */
+export function pasteRows(rows: TicketRow[], at: string, titles: string[]): { rows: TicketRow[]; left: number } {
   const i = rows.findIndex((r) => r.id === at);
-  if (i < 0) return rows;
-  const made = titles.map((title) => newRow({ title }));
+  if (i < 0) return { rows, left: 0 };
   const keep = rows[i]!.title.trim() ? [rows[i]!] : [];
+  const room = MAX_ROWS - (rows.length - 1 + keep.length);
+  const made = titles.slice(0, room).map((title) => newRow({ title }));
   if (!keep.length && made[0]) made[0].body = rows[i]!.body;
-  return [...rows.slice(0, i), ...keep, ...made, ...rows.slice(i + 1)].slice(0, MAX_ROWS);
+  return { rows: [...rows.slice(0, i), ...keep, ...made, ...rows.slice(i + 1)], left: titles.length - made.length };
 }
 
 /** A new suggestion replaces the last one's untouched rows and the empty ones; what the user wrote stays, first. */
