@@ -126,6 +126,15 @@ export function goPath(page: GoPage, currentReleaseId: string | null): string | 
 }
 export const isGoPage = (v: unknown): v is GoPage => GO_PAGES.some((p) => p.id === v);
 
+/**
+ * The state the confirmed Close/Reopen Issue dialog writes: the one it named,
+ * for the issue as it was when it opened (`asked`). Null when a sync got the
+ * issue there meanwhile (`now`): there is nothing left to write.
+ */
+export function confirmedState(asked: string, now: string): "open" | "closed" | null {
+  return asked !== now ? null : asked === "open" ? "closed" : "open";
+}
+
 /** The day a Schedule item means; null for "Pick Date…" (the task opens with its date field). Next Week is the coming Monday. */
 export function scheduleDay(schedule: TaskSchedule, today: string): string | null {
   if (schedule === "today") return today;

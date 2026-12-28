@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { APPEARANCES, GO_PAGES, TASK_SCHEDULES, type Appearance, type MenuCommand, type MenuState, type TaskSchedule } from "@/desktop/menu-state";
 import { isSelection, issueTargets, listTarget, subscribeListTarget } from "@/lib/client/command-target";
 import { INBOX_OPTION } from "@/desktop/row-menus";
-import { COMMAND_EVENT, goPath, isGoPage, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn, type KeyPress } from "@/lib/client/commands";
+import { COMMAND_EVENT, confirmedState, goPath, isGoPage, menuEchoesKey, scheduleDay, shortcutsFor, yieldsToTextField, type CommandDetail, type CommandOn, type KeyPress } from "@/lib/client/commands";
 import { keyboardBusy } from "@/lib/client/keyboard";
 import { issueLink, pageLink, taskLink } from "@/lib/client/deska-link";
 import { issueClip, taskClip, writeClip, type RowClip } from "@/lib/client/row-clipboard";
@@ -524,8 +524,9 @@ export function CommandCenter({
               type="button"
               onClick={() => {
                 const issue = byNumber.get(closing.number) ?? closing;
+                const next = confirmedState(closing.state, issue.state);
                 setClosing(null);
-                void edit(issue, "state", issue.state === "open" ? "closed" : "open");
+                if (next) void edit(issue, "state", next);
               }}
               className={btn.primary}
             >
