@@ -111,7 +111,7 @@ export function Popover({
       close.current();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
+      if (e.key === "Escape" && !e.isComposing && isTop()) {
         e.stopPropagation();
         close.current();
         anchor.current?.focus();
@@ -256,6 +256,8 @@ export function PickList({
           aria-activedescendant={capped[active] ? `${listId}-${capped[active]!.id}` : undefined}
           className="h-9 min-w-0 flex-1 bg-transparent text-dsm outline-none placeholder:text-faint"
           onKeyDown={(e) => {
+            // The keys of an input method (Enter takes its word) are not the list's.
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setActive((a) => Math.min(a + 1, capped.length - 1));

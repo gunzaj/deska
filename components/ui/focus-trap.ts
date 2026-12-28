@@ -30,6 +30,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean, 
       (focusables(p)[0] ?? p).focus();
     });
     const onKey = (e: KeyboardEvent) => {
+      // Escape (or Tab) while an input method is composing is the input method's.
+      if (e.isComposing) return;
       if (e.key === "Escape") {
         escapeRef.current?.(e);
         return;

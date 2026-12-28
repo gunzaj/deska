@@ -173,3 +173,21 @@ test("the palette never copies a local address: a deska:// link on a page, the G
   }
   await context.close();
 });
+
+test("the palette leaves Enter and Escape to an input method that is composing", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.goto("/my");
+  await expect(page.getByRole("heading", { name: "My Issues" })).toBeVisible();
+  const input = await openPalette(page);
+  await input.fill("epics");
+  await expect(page.getByRole("option", { name: "Epics" }).first()).toBeVisible();
+  for (const key of ["Enter", "Escape"]) {
+    await input.evaluate((el, key) => el.dispatchEvent(new KeyboardEvent("keydown", { key, isComposing: true, bubbles: true, cancelable: true })), key);
+    await expect(input).toBeVisible();
+    await expect(page).toHaveURL(/\/my$/);
+  }
+  // The same keys, no longer composing, are the palette's.
+  await page.keyboard.press("Escape");
+  await expect(input).toHaveCount(0);
+  await context.close();
+});

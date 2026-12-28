@@ -358,6 +358,8 @@ function PaletteBody({ q, onQuery, recent, target, onClose }: BodyProps) {
           value={q}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={(e) => {
+            // The keys of an input method (Enter takes its word) are not the list's.
+            if (e.nativeEvent.isComposing) return;
             if (e.key === "ArrowDown" || (e.ctrlKey && e.key === "n")) {
               e.preventDefault();
               setActiveId(items[Math.min(active + 1, items.length - 1)]?.id ?? null);
