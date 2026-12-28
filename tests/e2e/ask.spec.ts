@@ -382,3 +382,28 @@ test("Save as checklist makes one sub-task per issue in the answer, and Undo rem
     await context.close();
   }
 });
+
+test("an answer that is ready but could not be read says so and is read again on Try Again", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let asked = false;
+  let broken = true;
+  await page.route("**/api/issues/102/ask", async (route) => {
+    if (route.request().method() === "POST") {
+      asked = true;
+      return route.fulfill({ json: { job: job("running") } });
+    }
+    if (asked && broken) return route.fulfill({ status: 500, json: { error: "The database is busy." } });
+    return route.fulfill({ json: { answer: asked ? answerOf(QUESTION, ANSWER, ANSWER_HTML, [100], true) : null, ai: { ready: true, reason: null } } });
+  });
+  await page.route("**/api/ai/jobs/*", (route) => route.fulfill({ json: { job: job("done") } }));
+  await page.goto("/issues/102");
+  const section = page.getByRole("region", { name: "Ask about this issue" });
+  await section.getByLabel("Your question").fill(QUESTION);
+  await section.locator("[data-ask-run]").click();
+  await expect(section.getByRole("alert")).toContainText("Could not read the answer: The database is busy.");
+  broken = false;
+  await section.locator("[data-ask-retry]").click();
+  await expect(section.locator("[data-ask-answer]")).toContainText(ANSWER);
+  await expect(section.getByRole("alert")).toHaveCount(0);
+  await context.close();
+});
