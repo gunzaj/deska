@@ -2,7 +2,7 @@
 // and the macOS update tools stood in for: what goes wrong between two things
 // that are each right on their own (an answer that lands late, a hidden window).
 import { EventEmitter } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,6 +126,7 @@ let dir: string;
 const settle = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
 };
+const updateState = () => JSON.parse(readFileSync(path.join(dir, "update-state.json"), "utf8")) as { staging: string; toldVersion: string; checkedAt: number };
 /** Starts the app and waits for its window. */
 async function start(files: Record<string, unknown> = {}) {
   for (const [name, body] of Object.entries(files)) writeFileSync(path.join(dir, name), JSON.stringify(body));
@@ -175,6 +176,31 @@ describe("Update Now, between its steps", () => {
     await settle();
     expect(messages()).toEqual(["Deska 1.6.3 is available", "Deska 1.6.3 is ready to install"]);
     expect(h.dialog.showMessageBox.mock.calls[1]).toHaveLength(1);
+  });
+
+  it("an automatic check that answers late forgets nothing and doesn't ask again", async () => {
+    vi.stubEnv("DESKA_TEST_RELEASE", undefined);
+    const win = await start();
+    const answers: (() => void)[] = [];
+    vi.stubGlobal("fetch", () => new Promise((r) => answers.push(() => r({ status: 200, json: async () => JSON.parse(release) as unknown }))));
+    try {
+      h.stage.mockReturnValue(new Promise(() => {}));
+      h.dialog.showMessageBox.mockResolvedValue({ response: 0 });
+      // Settings: the automatic check is turned on, and Check for Updates… pressed right after.
+      invoke(win, "deska:desktop-set", { autoUpdateCheck: true });
+      const asked = invoke(win, "deska:desktop-check-updates");
+      await settle();
+      answers[1]!();
+      await asked;
+      expect(updateState().staging).toBe("/Applications/.Deska-update-abc123");
+      answers[0]!();
+      await settle();
+      expect(updateState()).toMatchObject({ staging: "/Applications/.Deska-update-abc123", toldVersion: "1.6.3" });
+      expect(updateState().checkedAt).toBeGreaterThan(0);
+      expect(messages()).toEqual(["Deska 1.6.3 is available"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

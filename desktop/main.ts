@@ -967,9 +967,13 @@ function checkForUpdates(parent?: BrowserWindow | null): Promise<UpdateAnswer> {
  */
 async function autoUpdateCheck() {
   if (updating || !prefs.autoUpdateCheck || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
-  const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: updateState, now: Date.now(), fetchJson: fetchRelease });
-  if (out.state !== updateState) saveUpdateState(out.state);
-  if (out.tell) await showUpdateSheet(out.tell, mainWindow);
+  const before = updateState;
+  const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: before, now: Date.now(), fetchJson: fetchRelease });
+  if (out.state === before) return;
+  // While GitHub was answering, Check for Updates… may have told already, or an update started: then nothing is said, and what they stored stays.
+  const tell = updating || checkingForUpdates || out.tell?.release.version === updateState.toldVersion || !onScreen(mainWindow) ? null : out.tell;
+  saveUpdateState({ ...updateState, checkedAt: out.state.checkedAt, ...(tell && { toldVersion: tell.release.version }) });
+  if (tell) await showUpdateSheet(tell, mainWindow);
 }
 
 /**
