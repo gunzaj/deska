@@ -158,6 +158,28 @@ test("a save that fails after its toast was dismissed takes Edit › Undo back t
   await context.close();
 });
 
+test("undoing Move to Project puts the task back where it was in its list", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const menu = await fakeMenu(page);
+  const project = await (await page.request.post("/api/task-projects", { data: { name: unique("Move back"), color: "teal" } })).json();
+  const ids: string[] = [];
+  for (const title of ["First", "Second", "Third"]) {
+    ids.push((await (await page.request.post("/api/tasks", { data: { title: unique(title), projectId: project.id } })).json()).task.id);
+  }
+  await page.goto(`/tasks/p/${project.id}`);
+  const order = async () => page.locator("[data-task-row]").evaluateAll((els) => els.map((e) => e.getAttribute("data-task-row")));
+  await expect.poll(order).toEqual(ids);
+  await page.locator(`[data-task-row="${ids[0]}"]`).focus();
+  await expect.poll(async () => (await menu.state())?.task).toEqual({ done: false });
+
+  await menu.command("task.project", "inbox");
+  await expect.poll(order).toEqual([ids[1], ids[2]]);
+  await expect.poll(async () => (await menu.state())?.undo).toBe("Move Task");
+  await menu.command("undo");
+  await expect.poll(order).toEqual(ids);
+  await context.close();
+});
+
 test("a toast's Undo and Edit › Undo are one action: used once, it is gone from both", async ({ browser }) => {
   const { context, page } = await as(browser);
   const menu = await fakeMenu(page);

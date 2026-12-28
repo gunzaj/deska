@@ -371,7 +371,8 @@ export function CommandCenter({
         const project = arg === INBOX_OPTION ? null : projects.find((p) => p.id === arg && !p.archived);
         if (project === undefined || (project?.id ?? null) === task.projectId) return;
         const { id, title } = task;
-        const before = { projectId: task.projectId, sectionId: task.sectionId };
+        // The server puts a moved task last: Undo names its old place too.
+        const before = { projectId: task.projectId, sectionId: task.sectionId, position: task.position };
         const patch = { projectId: project?.id ?? null };
         void update(id, patch).then((ok) => {
           if (ok) toast({ message: `Moved “${title}” to ${project?.name ?? "Inbox"}`, action: { label: "Undo", name: "Move Task", run: () => void update(id, before), redo: () => void update(id, patch) } });
