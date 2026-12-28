@@ -39,3 +39,27 @@ test("Export downloads a JSON file and Import merges it without adding duplicate
   await expect(page.getByRole("alert").filter({ hasText: "not valid JSON" })).toBeVisible();
   await context.close();
 });
+
+test("imported views show in the sidebar without a reload", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  // The import and the views are answered here: the database is shared with the other specs.
+  let imported = false;
+  await page.route("**/api/local-data/import", (route) => {
+    imported = true;
+    return route.fulfill({ json: { added: 2, tables: { views: { rows: 2, added: 2, skipped: 0, remapped: 0 } } } });
+  });
+  await page.route("**/api/views", (route) => route.fulfill({ json: imported ? [{ id: "v-imported", name: "Imported board", layout: "board", filters: [], sort: [] }] : [] }));
+  await page.route("**/api/views?kind=tasks", (route) => route.fulfill({ json: imported ? [{ id: "imported-tasks", kind: "tasks", name: "Imported today", filter: {} }] : [] }));
+  try {
+    await page.goto("/settings/data");
+    await expect(page.getByRole("heading", { name: "Local data" })).toBeVisible();
+    const sidebar = page.locator("[data-app-sidebar]");
+    await expect(sidebar.locator('[href="/views/v-imported"]')).toHaveCount(0);
+    await page.locator('input[type="file"]').setInputFiles({ name: "export.json", mimeType: "application/json", buffer: Buffer.from("{}") });
+    await expect(page.getByRole("status").filter({ hasText: "Imported 2 new rows" })).toBeVisible();
+    await expect(sidebar.locator('[href="/views/v-imported"]')).toHaveCount(1);
+    await expect(sidebar.locator('[href="/tasks/views/imported-tasks"]')).toHaveCount(1);
+  } finally {
+    await context.close();
+  }
+});

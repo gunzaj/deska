@@ -18,13 +18,13 @@ const OUTDATED = "The issue changed since this suggestion was made. Run it again
 import { longAgo, plainName } from "@/lib/client/format";
 import { Elapsed } from "../ai/elapsed";
 import { useAiJob } from "../ai/use-ai-job";
+import { AI_READY_EVENT } from "../ai/use-ai-ready";
 import { useAppData } from "../app/provider";
 import { useOpenIssue } from "../app/open-issue";
 import { Icon } from "../icons";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
-import { SettingsLink } from "../settings/settings-link";
 
 /** The free key in triage mode (SPEC §4.9, AI1): asks for a suggestion for the issue on screen. */
 export const AI_TRIAGE_EVENT = "deska:ai-triage";
@@ -113,19 +113,29 @@ export function IssueAiSuggestion({ number }: { number: number }) {
     load(ctrl.signal).catch((e) => {
       if (!ctrl.signal.aborted) setLoadError(problemText(e));
     });
-    return () => ctrl.abort();
+    // AI was turned on or off in Settings, over this issue: show or hide the button now.
+    const onReady = () =>
+      void load(ctrl.signal).then(
+        () => !ctrl.signal.aborted && setLoadError(null),
+        () => null, // what is on screen stays
+      );
+    window.addEventListener(AI_READY_EVENT, onReady);
+    return () => {
+      ctrl.abort();
+      window.removeEventListener(AI_READY_EVENT, onReady);
+    };
   }, [load]);
 
   const { running, start, cancel, clear } = ai;
   const run = useCallback(async () => {
-    if (running) return;
+    if (running || busy) return;
     if (!view?.ai.ready) {
       // Nothing is sent when AI can't run: say why (SPEC §4.9).
       if (view?.ai.reason) toast({ message: view.ai.reason });
       return;
     }
     await start(async () => ((await call(`/api/issues/${number}/ai`, "POST")) as unknown as { job: Job }).job);
-  }, [number, running, start, toast, view?.ai.ready, view?.ai.reason]);
+  }, [number, running, busy, start, toast, view?.ai.ready, view?.ai.reason]);
 
   // The free key in triage mode asks the same thing as the button (AI1).
   const runRef = useRef(run);
@@ -231,7 +241,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
         )}
       </div>
 
-      {running ? (
+      {running || busy ? (
         <div className="flex items-center gap-2 text-dsm text-muted" role="status">
           <Spinner label="Asking the model" />
           Asking the model…
@@ -374,16 +384,7 @@ export function IssueAiSuggestion({ number }: { number: number }) {
             )}
           </Dialog>
         </>
-      ) : (
-        <div className="space-y-1.5">
-          <p role="alert" className="text-dsm text-critical">
-            {view.ai.reason ?? "AI assist is off. Choose a provider in Settings → AI."}
-          </p>
-          <SettingsLink page="ai" className="text-dsm font-medium text-brand hover:underline">
-            Settings → AI
-          </SettingsLink>
-        </div>
-      )}
+      ) : null}
     </section>
   );
 }

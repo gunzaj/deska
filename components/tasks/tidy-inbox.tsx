@@ -211,7 +211,7 @@ export function TidyInbox() {
     if (!id) return;
     try {
       const body = (await aiCall(`/api/ai/jobs?batch=${encodeURIComponent(id)}`, "GET")) as unknown as { jobs: Job[] };
-      setJobs((prev) => mergeBatch(prev, id, body.jobs, new Date().toISOString()));
+      setJobs((prev) => mergeBatch(prev, id, body.jobs, new Date().toISOString(), "subject"));
     } catch {
       /* a transient poll failure: try again next tick */
     }

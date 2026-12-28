@@ -66,17 +66,22 @@ describe("goneJob", () => {
 
 describe("mergeBatch", () => {
   const NOW = "2026-11-10T09:05:00.000Z";
-  const of = (subject: string, state: Job["state"], batchId = "b1") => job(state, { id: subject, subject, batchId });
+  const of = (id: string, state: Job["state"], batchId = "b1") => job(state, { id, subject: `subject-${id}`, batchId });
+
+  it.each(["id", "subject"] as const)("takes the server's jobs over the ones on the page (by %s)", (key) => {
+    const jobs = new Map([of("a", "queued"), of("b", "queued")].map((j) => [j[key], j]));
+    const next = mergeBatch(jobs, "b1", [of("a", "done"), of("b", "running")], NOW, key);
+    expect([...next].map(([k, j]) => [k, j.state])).toEqual(key === "id" ? [["a", "done"], ["b", "running"]] : [["subject-a", "done"], ["subject-b", "running"]]);
+  });
 
   it("ends a waiting job the server no longer has, so the batch can finish", () => {
-    const jobs = new Map([["t1", of("t1", "running")], ["t2", of("t2", "queued")]]);
-    const next = mergeBatch(jobs, "b1", [of("t2", "running")], NOW);
-    expect(next.get("t1")).toMatchObject({ state: "error", finishedAt: NOW, error: { message: JOB_GONE } });
-    expect(next.get("t2")!.state).toBe("running");
+    const next = mergeBatch(new Map([["a", of("a", "running")], ["b", of("b", "queued")]]), "b1", [of("b", "running")], NOW, "id");
+    expect(next.get("a")).toEqual(goneJob(of("a", "running"), NOW));
+    expect(next.get("b")!.state).toBe("running");
   });
 
   it("keeps an ended job the server has pruned, and the jobs of other batches", () => {
-    const jobs = new Map([["t1", of("t1", "done")], ["t2", of("t2", "queued", "b0")]]);
-    expect(mergeBatch(jobs, "b1", [], NOW)).toEqual(jobs);
+    const jobs = new Map([["a", of("a", "done")], ["b", of("b", "queued", "b0")]]);
+    expect(mergeBatch(jobs, "b1", [], NOW, "id")).toEqual(jobs);
   });
 });

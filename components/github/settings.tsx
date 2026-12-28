@@ -9,8 +9,10 @@ import { Icon } from "../icons";
 import { useAppData } from "../app/provider";
 import { useConnection } from "../app/connection";
 import type { ConnectionStatus } from "@/lib/github/token-states";
-import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
+import { GithubCliOption, hasBridge, TOKEN_REFUSED_KEPT, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
 import { buttonClass } from "../ui/button";
+
+const REFUSED_KEY = "deska.token-refused";
 
 export function GithubSettings() {
   const { viewer, refresh } = useAppData();
@@ -20,10 +22,25 @@ export function GithubSettings() {
   const [showGuide, setShowGuide] = useState(false);
   const { cli } = useGithubCli();
   const viaCli = status?.source === "gh";
+  // A refused token that gave way to the sign-in from before it: said after the reload below.
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(REFUSED_KEY)) setRefused(true);
+      sessionStorage.removeItem(REFUSED_KEY);
+    } catch {}
+  }, []);
   /** A different owner is a different local user: reload the app. */
-  const afterSwitch = (s: ConnectionStatus | null) => {
+  const afterSwitch = (s: ConnectionStatus | null, tokenRefused = false) => {
+    if (tokenRefused && s?.login) {
+      // While GitHub was refusing it, the app's polls got a 401 and stopped: load the app again.
+      try {
+        sessionStorage.setItem(REFUSED_KEY, "1");
+      } catch {}
+      window.location.assign("/settings/github?highlight=github-token");
+    }
     // A refused token is already deleted, so onboarding finds none: tell it why.
-    if (!s?.login) window.location.assign(s?.state === "invalid" && s.source === "token" ? "/onboarding?refused=1" : "/onboarding");
+    else if (!s?.login) window.location.assign(s?.state === "invalid" && s.source === "token" ? "/onboarding?refused=1" : "/onboarding");
     else if (s.login !== viewer) window.location.assign("/issues");
     // Any switch turned "GitHub writes" off: the edit controls follow the payload.
     else void recheck().then(refresh);
@@ -81,6 +98,11 @@ export function GithubSettings() {
               ? "A pasted token replaces the GitHub CLI login as the source. \"GitHub writes\" turns off, as after any token change. Your tasks and the cached GitHub data stay."
               : "A new token replaces the stored one. Your tasks and the cached GitHub data stay."}
           </p>
+          {refused && (
+            <p role="alert" data-token-refused className="text-dsm font-medium text-critical">
+              {TOKEN_REFUSED_KEPT}
+            </p>
+          )}
           <TokenForm submitLabel={viaCli ? "Use This Token" : "Replace"} onChecked={afterSwitch} />
           <button type="button" onClick={() => setShowGuide((v) => !v)} className="text-dsm font-medium text-brand-text hover:underline">
             {showGuide ? "Hide" : "How to create it"}

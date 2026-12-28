@@ -201,6 +201,12 @@ export interface DeskaBridge {
     set(token: string): Promise<TokenStatus>;
     /** "Disconnect GitHub": deletes the stored token. */
     clear(): Promise<TokenStatus>;
+    /**
+     * GitHub refused the token just set: main goes back to what the app used
+     * before it (the stored token, the GitHub CLI's login, or nothing). The
+     * page never sees a token.
+     */
+    restore(): Promise<TokenStatus>;
     status(): Promise<TokenStatus>;
   };
   /**
@@ -295,6 +301,7 @@ export const CHANNELS = {
   notify: "deska:notify",
   tokenSet: "deska:token-set",
   tokenClear: "deska:token-clear",
+  tokenRestore: "deska:token-restore",
   tokenStatus: "deska:token-status",
   aiKeySet: "deska:ai-key-set",
   aiKeyClear: "deska:ai-key-clear",
