@@ -79,6 +79,8 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
   // One id per open dialog: an answer from a closed one (a recording stopped by
   // Cancel, a parse that finished after closing) must not land in the next.
   const session = useRef(0);
+  /** The session that is asking for the microphone: a second click on Record must not open it twice. */
+  const starting = useRef<number | null>(null);
 
   const stopRecording = useCallback(() => {
     if (timer.current) clearInterval(timer.current);
@@ -241,6 +243,8 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   async function record() {
     const s = session.current;
+    if (starting.current === s) return;
+    starting.current = s;
     setError(null);
     try {
       const media = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -275,6 +279,8 @@ export function RambleDialog({ open, onClose }: { open: boolean; onClose: () => 
       if (s !== session.current) return;
       setError("Microphone access was denied. Allow Deska to use the microphone in System Settings, then try again. You can also type the tasks below.");
       setPhase("ready");
+    } finally {
+      if (starting.current === s) starting.current = null;
     }
   }
 
