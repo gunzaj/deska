@@ -55,6 +55,15 @@ export function optimisticFields(task: Task, patch: PatchTaskInput, labels: read
   return o;
 }
 
+/**
+ * The sub-tasks that completing `parent` closes with it. None when it repeats:
+ * it moves on to its next date and they stay open for that (the server does the same).
+ */
+export function cascadedIds(tasks: readonly Task[], parent: Task, patch: PatchTaskInput): string[] {
+  if (!patch.completed || !patch.cascade || (parent.recurrence && !patch.endRecurrence)) return [];
+  return tasks.filter((t) => t.parentId === parent.id && !t.completedAt).map((t) => t.id);
+}
+
 /** A label's name for display and editing; an ID the browser made up for a new label carries its name. */
 export function labelNameOf(id: string, labels: readonly TaskLabel[]): string | undefined {
   return id.startsWith("pending:") ? id.slice("pending:".length) : labels.find((l) => l.id === id)?.name;

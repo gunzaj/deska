@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelNameOf, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
+import { cascadedIds, labelNameOf, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
 import { endPosition, rowAfterLeaving } from "@/lib/client/task-order";
 import { nameTaken } from "@/lib/client/task-names";
 import { sidebarCounts } from "@/lib/tasks/counts";
@@ -96,6 +96,22 @@ describe("end of a list (T-6)", () => {
   it("puts the first task after the last, and does nothing for the last one", () => {
     expect(endPosition(rows, "a")).toBe(6);
     expect(endPosition(rows, "c")).toBeNull();
+  });
+});
+
+describe("completing a parent with its sub-tasks", () => {
+  const recurrence = { rule: "FREQ=WEEKLY", text: "every week", fromCompletion: false };
+  const parent = task({ id: "p", dueDate: "2026-10-12" });
+  const subs = [task({ id: "open", parentId: "p" }), task({ id: "done", parentId: "p", completedAt: "2026-10-02T00:00:00.000Z" }), task({ id: "other", parentId: "q" })];
+  it("closes its open sub-tasks, when asked to", () => {
+    expect(cascadedIds(subs, parent, { completed: true, cascade: true })).toEqual(["open"]);
+    expect(cascadedIds(subs, parent, { completed: true, cascade: false })).toEqual([]);
+  });
+  it("leaves them open when the parent repeats: it only moves to its next date (§12.5)", () => {
+    const repeating = { ...parent, recurrence };
+    expect(cascadedIds(subs, repeating, { completed: true, cascade: true })).toEqual([]);
+    // Completed for good, it closes like any other.
+    expect(cascadedIds(subs, repeating, { completed: true, cascade: true, endRecurrence: true })).toEqual(["open"]);
   });
 });
 

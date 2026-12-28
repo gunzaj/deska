@@ -5,7 +5,7 @@ import { fetchPreloaded } from "@/lib/client/preload";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
-import { mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
+import { cascadedIds, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
 import type { CreateTaskInput, MeetingRef, PatchTaskInput, Task, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { Dialog } from "../ui/dialog";
 import { useToast } from "../ui/toast";
@@ -302,13 +302,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         if (patch.completed !== undefined && !recurs) o.completedAt = patch.completed ? new Date().toISOString() : null;
         optimistic.set(id, o);
         rollback.set(id, Object.fromEntries(Object.keys(o).map((k) => [k, before[k as keyof Task]])) as Partial<Task>);
-        if (patch.cascade && patch.completed) {
-          const now = new Date().toISOString();
-          for (const c of tasksRef.current) {
-            if (c.parentId !== id || c.completedAt) continue;
-            optimistic.set(c.id, { completedAt: now });
-            rollback.set(c.id, { completedAt: null });
-          }
+        const now = new Date().toISOString();
+        for (const child of cascadedIds(tasksRef.current, before, patch)) {
+          optimistic.set(child, { completedAt: now });
+          rollback.set(child, { completedAt: null });
         }
         patchLocal(optimistic);
         flights.current.push(rollback);
@@ -375,7 +372,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
    */
   const complete = useCallback(
     async (task: Task, cascade?: boolean) => {
-      const closedChildren = cascade ? tasksRef.current.filter((t) => t.parentId === task.id && !t.completedAt).map((t) => t.id) : [];
+      const closedChildren = cascadedIds(tasksRef.current, task, { completed: true, cascade });
       // Completing a recurring task reopens its done sub-tasks for the next
       // occurrence; Undo must close them again.
       const reopenedChildren = task.recurrence && task.dueDate ? tasksRef.current.filter((t) => t.parentId === task.id && t.completedAt).map((t) => t.id) : [];
@@ -416,7 +413,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           name: "Complete Task",
           run: async () => {
             if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
-            for (const id of closedChildren) await update(id, { completed: false });
           },
         },
       });
