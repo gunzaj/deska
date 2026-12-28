@@ -52,6 +52,8 @@ type SyncCtx = {
 };
 
 type ViewsCtx = {
+  /** Read the views and the lists' defaults again, after an import. */
+  reloadViews: () => Promise<void>;
   views: View[];
   upsertView: (v: View) => Promise<View | null>;
   removeView: (id: string) => Promise<boolean>;
@@ -163,7 +165,7 @@ function Loaded({
 }) {
   const { data, refresh, staleSince, wireIssue, overlayIssue, clearOverlay, commitIssue } = useIssueData(viewer, initialWire, initialEtag);
   const { sync, syncNow } = useSyncStatus(refresh);
-  const { views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref } = useViews(
+  const { reloadViews, views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref } = useViews(
     initialViews,
     initialTaskViews,
     initialListPrefs,
@@ -202,8 +204,8 @@ function Loaded({
   }, [data, refresh, wireIssue, overlayIssue, clearOverlay, commitIssue]);
   const syncValue = useMemo<SyncCtx>(() => ({ sync, syncNow, staleSince }), [sync, syncNow, staleSince]);
   const viewsValue = useMemo<ViewsCtx>(
-    () => ({ views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref }),
-    [views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref],
+    () => ({ reloadViews, views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref }),
+    [reloadViews, views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref],
   );
   const themeValue = useMemo<ThemeCtx>(() => ({ theme, setTheme, colorTheme, setColorTheme, macAccent }), [theme, setTheme, colorTheme, setColorTheme, macAccent]);
 

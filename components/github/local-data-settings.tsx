@@ -7,6 +7,7 @@ import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useState } from "react";
 import { Icon } from "../icons";
 import { importSummary } from "@/lib/client/import-summary";
+import { useAppViews } from "../app/provider";
 import { buttonClass } from "../ui/button";
 
 type Backup = { name: string; createdAt: string; reason: string; bytes: number };
@@ -31,6 +32,7 @@ async function post(url: string, body?: unknown): Promise<Record<string, unknown
 }
 
 export function LocalDataSettings() {
+  const { reloadViews } = useAppViews();
   const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -73,7 +75,10 @@ export function LocalDataSettings() {
       } catch {
         throw new Error("This file is not valid JSON.");
       }
-      return importSummary((await post("/api/local-data/import", doc)) as Parameters<typeof importSummary>[0]);
+      const out = (await post("/api/local-data/import", doc)) as Parameters<typeof importSummary>[0];
+      // Settings is a dialog over the app: its sidebar shows the imported views now.
+      await reloadViews();
+      return importSummary(out);
     });
   }
 
