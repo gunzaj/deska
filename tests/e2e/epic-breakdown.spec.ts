@@ -247,7 +247,7 @@ test("Break Down: ⌘↵ creates nothing while the model is still thinking", asy
   const dialog = page.getByRole("dialog", { name: "Break Down #100" });
   await dialog.getByLabel("Ticket 1 title").fill("Mine");
   await dialog.getByRole("button", { name: "Suggest Tickets" }).click();
-  await expect(dialog.getByRole("status")).toContainText("Reading the issue");
+  await expect(dialog.getByText("Reading the issue")).toBeVisible();
   await dialog.getByLabel("Ticket 1 title").press("ControlOrMeta+Enter");
   await expect(dialog.getByRole("button", { name: "Create 1 Sub-issue" })).toBeDisabled();
   await expect(dialog.getByLabel("Ticket 1 title")).toHaveValue("Mine");
