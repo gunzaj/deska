@@ -5,7 +5,7 @@ import { fetchPreloaded } from "@/lib/client/preload";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
-import { mergeServerTask, optimisticFields } from "@/lib/client/task-optimistic";
+import { mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
 import type { CreateTaskInput, MeetingRef, PatchTaskInput, Task, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { Dialog } from "../ui/dialog";
 import { useToast } from "../ui/toast";
@@ -280,6 +280,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   // change is not a conflict. An identical edit (a double-click) is not, so
   // the server refuses the second one with 409.
   const queues = useRef(new Map<string, Promise<unknown>>());
+  // Optimistic edits not answered yet, oldest first: a failed one is taken back past the later ones.
+  const flights = useRef<Flight[]>([]);
   const applied = useRef(new Map<string, { from: string; to: string; patch: string }[]>());
 
   const update = useCallback(
@@ -289,7 +291,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       // Only the fields this patch touches are applied and rolled back, so two
       // quick edits (e.g. clearing date and time) don't undo each other.
       const optimistic = new Map<string, Partial<Task>>();
-      const rollback = new Map<string, Partial<Task>>();
+      const rollback: Flight = new Map();
       const recurs = Boolean(patch.completed && before?.recurrence && !patch.endRecurrence);
       if (before) {
         const o = optimisticFields(before, patch, labelsRef.current);
@@ -306,6 +308,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           }
         }
         patchLocal(optimistic);
+        flights.current.push(rollback);
       }
       const patchKey = JSON.stringify(patch);
       const run = async () => {
@@ -325,8 +328,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       queues.current.set(id, queued);
       const { res: body, conflict } = await queued;
       if (queues.current.get(id) === queued) queues.current.delete(id);
+      if (!body) patchLocal(takeBack(flights.current, rollback));
+      flights.current = flights.current.filter((f) => f !== rollback);
       if (!body) {
-        patchLocal(rollback);
         if (conflict) {
           // Changed in another tab or by someone else: show their version. A
           // repeat of this tab's own last edit (a double-click) is not news.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { labelNameOf, mergeServerTask, optimisticFields } from "@/lib/client/task-optimistic";
+import { labelNameOf, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
 import { endPosition } from "@/lib/client/task-order";
 import { nameTaken } from "@/lib/client/task-names";
 import { sidebarCounts } from "@/lib/tasks/counts";
@@ -96,6 +96,59 @@ describe("end of a list (T-6)", () => {
   it("puts the first task after the last, and does nothing for the last one", () => {
     expect(endPosition(rows, "a")).toBe(6);
     expect(endPosition(rows, "c")).toBeNull();
+  });
+});
+
+describe("taking back a failed edit", () => {
+  // What the store does: each edit shows at once and remembers what it replaced.
+  const run = () => {
+    let list = [task({ title: "Saved", priority: 4 })];
+    const flights: Flight[] = [];
+    const show = (changes: Flight) => (list = list.map((t) => ({ ...t, ...changes.get(t.id) })));
+    return {
+      edit(fields: Partial<Task>): Flight {
+        const before = list[0]!;
+        const flight: Flight = new Map([["t1", Object.fromEntries(Object.keys(fields).map((k) => [k, before[k as keyof Task]])) as Partial<Task>]]);
+        flights.push(flight);
+        show(new Map([["t1", fields]]));
+        return flight;
+      },
+      fail(flight: Flight) {
+        const back = takeBack(flights, flight);
+        flights.splice(flights.indexOf(flight), 1);
+        show(back);
+      },
+      land: (flight: Flight) => void flights.splice(flights.indexOf(flight), 1),
+      shown: () => list[0]!,
+    };
+  };
+
+  it("two edits of one field that both fail show the saved value again", () => {
+    const s = run();
+    const first = s.edit({ title: "First" });
+    const second = s.edit({ title: "Second", priority: 1 });
+    s.fail(first);
+    // The second edit is still on its way: it stays on screen.
+    expect(s.shown().title).toBe("Second");
+    s.fail(second);
+    expect(s.shown()).toMatchObject({ title: "Saved", priority: 4 });
+  });
+
+  it("a failed edit after one that landed goes back to the landed value", () => {
+    const s = run();
+    const first = s.edit({ title: "First" });
+    const second = s.edit({ title: "Second" });
+    s.land(first);
+    s.fail(second);
+    expect(s.shown().title).toBe("First");
+  });
+
+  it("only the fields of the failed edit go back", () => {
+    const s = run();
+    const first = s.edit({ priority: 2 });
+    s.edit({ title: "Second" });
+    s.fail(first);
+    expect(s.shown()).toMatchObject({ title: "Second", priority: 4 });
   });
 });
 

@@ -72,3 +72,26 @@ export function mergeServerTask(prev: Task[], task: Task, insert: boolean): Task
   if (cur.updatedAt > task.updatedAt) return prev;
   return prev.map((t) => (t.id === task.id ? task : t));
 }
+
+/** An edit on its way: per task it shows, the fields it changed and their values before it. */
+export type Flight = Map<string, Partial<Task>>;
+
+/**
+ * What to show once `failed` is refused. A field a later edit has changed since
+ * stays as that edit shows it; the older value goes to that edit instead, so if
+ * it fails too the task is back to what was saved, not to the text that wasn't.
+ */
+export function takeBack(flights: readonly Flight[], failed: Flight): Flight {
+  const later = flights.slice(flights.indexOf(failed) + 1);
+  const back: Flight = new Map();
+  for (const [id, fields] of failed) {
+    const show: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(fields)) {
+      const next = later.find((f) => key in (f.get(id) ?? {}));
+      if (next) next.set(id, { ...next.get(id), [key]: value });
+      else show[key] = value;
+    }
+    back.set(id, show);
+  }
+  return back;
+}
