@@ -31,7 +31,8 @@ type TasksCtx = {
   loadError: string | null;
   error: string | null;
   clearError: () => void;
-  create: (input: CreateInput) => Promise<Task | null>;
+  /** `onError`: show the failure there instead of in the banner (quick add covers it). */
+  create: (input: CreateInput, onError?: (message: string) => void) => Promise<Task | null>;
   update: (id: string, patch: PatchTaskInput) => Promise<{ task: Task; descriptionHtml: string } | null>;
   /** Complete or reopen; asks first when completing a parent with open sub-tasks (§12.1). */
   toggleComplete: (task: Task) => void;
@@ -266,8 +267,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
 
   const create = useCallback(
-    async (input: CreateInput) => {
-      const body = await send<{ task: Task }>("/api/tasks", json("POST", input), "create task");
+    async (input: CreateInput, onError?: (message: string) => void) => {
+      const body = await send<{ task: Task }>("/api/tasks", json("POST", input), "create task", undefined, onError);
       if (!body) return null;
       replace(body.task, true);
       refreshLabels(input.labels);

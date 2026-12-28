@@ -154,3 +154,20 @@ test("New Task (⌘N) while Quick Add is open keeps what is typed in it", async 
   await expect(field).toHaveValue("half a thought");
   await context.close();
 });
+
+test("a task that can't be created says so in Quick Add, on any page, and keeps the line", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.route("**/api/tasks", (route) =>
+    route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "boom" }) }) : route.fallback(),
+  );
+  await page.goto("/issues");
+  await expect(page.locator('[data-issue="101"]')).toBeVisible();
+  await page.keyboard.press("q");
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  const field = dialog.getByRole("combobox", { name: "Task" });
+  await field.fill("refused");
+  await field.press("Enter");
+  await expect(dialog.getByRole("alert")).toContainText("Could not create task: boom");
+  await expect(field).toHaveValue("refused");
+  await context.close();
+});
