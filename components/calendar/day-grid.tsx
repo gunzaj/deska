@@ -358,7 +358,7 @@ export function CalendarDayGrid({
   const [overBand, setOverBand] = useState(false);
   // A dragged task is over a meeting: the drop links, so no slot is previewed.
   const [overMeeting, setOverMeeting] = useState(false);
-  const [resizing, setResizing] = useState<{ task: Task; startMin: number; /** The length drawn, and where the pointer was, when the drag began. */ from: number; y: number; length: number } | null>(null);
+  const [resizing, setResizing] = useState<{ task: Task; startMin: number; /** The length drawn, and the minute under the pointer, when the drag began. */ from: number; grabbed: number; length: number } | null>(null);
 
   const slotUnder = (e: DragEvent<HTMLElement>): number => {
     const top = e.currentTarget.getBoundingClientRect().top;
@@ -402,11 +402,11 @@ export function CalendarDayGrid({
   };
 
   /** Measured from the grid, so a scroll during the drag does not count as a move. */
-  const yInGrid = (clientY: number) => clientY - (column.current?.getBoundingClientRect().top ?? 0);
+  const minuteAt = (clientY: number) => pointerMinute(clientY - (column.current?.getBoundingClientRect().top ?? 0), px, layout.windowStart);
   const resize = planning && {
     onPointerMove(e: React.PointerEvent<HTMLElement>) {
       if (!resizing) return;
-      const length = draggedLength(resizing.from, (yInGrid(e.clientY) - resizing.y) / px, resizing.startMin);
+      const length = draggedLength(resizing.from, resizing.grabbed, minuteAt(e.clientY), resizing.startMin);
       if (length !== resizing.length) setResizing({ ...resizing, length });
     },
     onPointerUp() {
@@ -501,7 +501,7 @@ export function CalendarDayGrid({
                 windowStart={layout.windowStart}
                 planning={planning}
                 length={resizing?.task.id === item.task.id ? resizing.length : null}
-                onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, from: item.endMin - item.startMin, y: yInGrid(e.clientY), length: item.endMin - item.startMin })}
+                onResizeStart={(task, e) => setResizing({ task, startMin: item.startMin, from: item.endMin - item.startMin, grabbed: minuteAt(e.clientY), length: item.endMin - item.startMin })}
               />
             ))}
           {proposals.map((item) => (

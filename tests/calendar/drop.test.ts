@@ -84,11 +84,13 @@ describe("resizing", () => {
   });
 
   it("follows how far the edge was dragged; a click on it keeps the length", () => {
-    expect(draggedLength(40, 0, 600)).toBe(40);
-    expect(draggedLength(5, 3, 600)).toBe(5);
-    expect(draggedLength(30, 75, 600)).toBe(105);
-    expect(draggedLength(60, -500, 600)).toBe(15);
-    expect(draggedLength(30, 300, 23 * 60)).toBe(60);
+    expect(draggedLength(40, 638, 638, 600)).toBe(40);
+    expect(draggedLength(5, 604, 607, 600)).toBe(5);
+    expect(draggedLength(30, 628, 703, 600)).toBe(105);
+    expect(draggedLength(60, 658, 158, 600)).toBe(15);
+    expect(draggedLength(30, 23 * 60 + 28, 23 * 60 + 328, 23 * 60)).toBe(60);
+    // Grabbed a little above the edge (14:52 of 15:00): dropped on the 16:00 line, it ends at 16:00.
+    expect(draggedLength(45, 14 * 60 + 52, 16 * 60 + 1, 14 * 60 + 15)).toBe(105);
   });
 
   it("sets the length, and Undo puts back 'not set'", () => {

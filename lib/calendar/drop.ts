@@ -42,13 +42,14 @@ export function clampDuration(durationMin: number, startMin: number): number {
 }
 
 /**
- * The length of a block whose bottom edge was dragged `movedMin` minutes. Less
- * than half a slot is a click or a slip: the length stays as it is, also one
- * off the quarter hour (40 min, from quick add).
+ * The length of a block whose bottom edge was dragged from the minute `grabbed`
+ * to `at`: it ends at the slot line under the pointer. Moved less than half a
+ * slot is a click or a slip: the length stays as it is, also one off the
+ * quarter hour (40 min, from quick add).
  */
-export function draggedLength(length: number, movedMin: number, startMin: number): number {
-  if (Math.abs(movedMin) < SLOT_MIN / 2) return length;
-  return clampDuration(length + movedMin, startMin);
+export function draggedLength(length: number, grabbed: number, at: number, startMin: number): number {
+  if (Math.abs(at - grabbed) < SLOT_MIN / 2) return length;
+  return clampDuration(at - startMin, startMin);
 }
 
 /** "45 min", "1 h", "1 h 30 min". */

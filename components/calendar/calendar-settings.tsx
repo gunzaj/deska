@@ -4,7 +4,7 @@
 // calendars to show, and the drawing rules. Reading stays on this Mac; prefs
 // are one `app_settings` value and travel with backups.
 import { problemText } from "@/lib/client/problem";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarInfo } from "@/lib/calendar/types";
 import { Icon } from "../icons";
 import { fieldClass } from "../ui/button";
@@ -19,9 +19,16 @@ const field = fieldClass("md");
  */
 function WorkHour({ value, label, onSave }: { value: string; label: string; /** False when the time is refused: the field goes back to the saved one. */ onSave: (time: string) => boolean }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  // What the field last saved or was given. Its answer must not replace a time typed since.
+  const settled = useRef(value);
+  useEffect(() => {
+    const before = settled.current;
+    settled.current = value;
+    setDraft((d) => (d === before ? value : d));
+  }, [value]);
   const commit = () => {
     if (!draft || (draft !== value && !onSave(draft))) setDraft(value);
+    else settled.current = draft;
   };
   return <input type="time" value={draft} aria-label={label} className={field} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
 }
