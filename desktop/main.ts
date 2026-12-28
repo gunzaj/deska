@@ -870,6 +870,17 @@ const showProgress = (part: number) => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(part);
 };
 
+/** Removes an update's folder, then forgets it: one that is still there (Deska quit first, or it couldn't be removed) is the next launch's to clear. */
+async function clearUpdateFolder(staging: string, bundle: string) {
+  try {
+    await clearStaging(staging, bundle, run, removeFolder);
+    // Another update may have started since: its folder stays remembered.
+    if (updateState.staging === staging) saveUpdateState({ ...updateState, staging: "" });
+  } catch (err) {
+    logError(err);
+  }
+}
+
 /** Update Now: everything up to the restart happens beside the installed app, which stays as it is. */
 async function installUpdate(release: Release) {
   const bundle = appBundle();
@@ -897,8 +908,7 @@ async function installUpdate(release: Release) {
     logError(err);
     updating = null;
     showProgress(-1);
-    if (staging) await clearStaging(staging, bundle, run, removeFolder).catch(logError);
-    saveUpdateState({ ...updateState, staging: "" });
+    if (staging) await clearUpdateFolder(staging, bundle);
     if ((await askSheet(failedSheet(app.getVersion(), installFailure(err)), mainWindow)) === 1) openReleasePage(release.url);
     return;
   }
@@ -929,9 +939,9 @@ async function finishUpdate() {
   const { staging } = updateState;
   if (!bundle || (!staging && !updateState.installing)) return;
   const outcome = swapOutcome(updateState, app.getVersion());
-  saveUpdateState({ ...updateState, staging: "", installing: "" });
+  saveUpdateState({ ...updateState, installing: "" });
   if (outcome) log(`deska: update: ${outcome}`);
-  await clearStaging(staging, bundle, run, removeFolder).catch(logError);
+  await clearUpdateFolder(staging, bundle);
   if (outcome !== "failed") return;
   const reason = "macOS didn't let Deska replace itself. If it asked about managing apps, allow Deska in System Settings › Privacy & Security › App Management, or install the update by hand.";
   if ((await askSheet(failedSheet(app.getVersion(), reason), mainWindow)) === 1) openReleasePage(RELEASES_URL);

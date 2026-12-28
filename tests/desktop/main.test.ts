@@ -202,6 +202,16 @@ describe("Update Now, between its steps", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("an update folder that is not gone yet is still remembered for the next launch", async () => {
+    let cleared = () => {};
+    h.clear.mockReturnValue(new Promise((r) => (cleared = r)));
+    await start({ "update-state.json": { staging: "/Applications/.Deska-update-old123" } });
+    expect(updateState().staging).toBe("/Applications/.Deska-update-old123");
+    cleared();
+    await settle();
+    expect(updateState().staging).toBe("");
+  });
 });
 
 describe("a window that stopped", () => {
