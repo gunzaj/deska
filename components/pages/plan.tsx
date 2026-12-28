@@ -86,7 +86,7 @@ function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview;
         {formatDate(r.startDate)} – {formatDate(lastDay(r.endDate))}
       </p>
       <p className="mt-3 text-dsm text-muted" data-plan-counts>
-        <span className="text-dlg font-medium tabular-nums text-fg">{load.total}</span> issues · {load.open} open · {load.closed} closed
+        <span className="text-dlg font-medium tabular-nums text-fg">{load.total}</span> {load.total === 1 ? "issue" : "issues"} · {load.open} open · {load.closed} closed
         {load.unassigned > 0 && <span className="text-warning"> · {load.unassigned} open unassigned</span>}
       </p>
       {preview && (

@@ -205,7 +205,7 @@ test("the default Team scopes Release Planning: the load, the leftovers and what
     await expect(chip).toContainText("Core");
     await expect(rows).toHaveCount(2);
     await expect(page.locator("[data-carry-count]")).toContainText("Core · 2 / 4 (filtered)");
-    await expect(next.locator("[data-plan-counts]")).toContainText("1 open");
+    await expect(next.locator("[data-plan-counts]")).toContainText("1 issue · 1 open");
     // Only the team's people, and no one-bar "By Team".
     await expect(next).toContainText("carol");
     await expect(next).not.toContainText("bob");
