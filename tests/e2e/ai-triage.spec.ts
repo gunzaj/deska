@@ -80,6 +80,35 @@ test("the issue panel shows a suggestion and Accept is disabled while writes are
   }
 });
 
+test("the first run says it is asking while its request is still out; turning AI on in Settings shows the button", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let ready = false;
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/issues/102/ai", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { suggestion: null, ai: { ready, reason: ready ? null : "AI assist is off." } } });
+    await held;
+    await route.fulfill({ json: { job: job("running") } });
+  });
+  await page.route("**/api/ai/jobs/*", (route) => route.fulfill({ json: { job: job("done") } }));
+  try {
+    const off = page.waitForResponse("**/api/issues/102/ai");
+    await page.goto("/issues/102");
+    await off;
+    const section = page.getByRole("region", { name: "AI suggestion" });
+    await expect(section).toHaveCount(0);
+    ready = true;
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:ai-ready")));
+    await section.getByRole("button", { name: "Suggest with AI" }).click();
+    await expect(section).toContainText("Asking the model…");
+    await expect(section.getByRole("alert")).toHaveCount(0);
+    answer();
+    await expect(section).toContainText("The app crashes when it starts.");
+  } finally {
+    await context.close();
+  }
+});
+
 test("the free key in triage mode asks for a suggestion", async ({ browser }) => {
   const { context, page } = await as(browser);
   await mockSuggestion(page);
