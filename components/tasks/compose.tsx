@@ -152,6 +152,7 @@ export function ComposeForm({
   // Guards double submits within one event (⌘↵ in the title reaches both the
   // input's and the form's key handlers before `busy` re-renders).
   const submitting = useRef(false);
+  const form = useRef<HTMLFormElement>(null);
   const assist = useTaskAssist();
   const { today, now, tz } = clock;
   const byNumber = issues?.byNumber;
@@ -293,6 +294,8 @@ export function ComposeForm({
       fields.reset();
       setAttached([]);
       setMeetings([]);
+      // The button went disabled with the empty line: the next task is typed at once.
+      form.current?.querySelector<HTMLElement>('[role="combobox"]')?.focus();
     } else {
       onCreated(t.id);
     }
@@ -300,6 +303,7 @@ export function ComposeForm({
 
   return (
     <form
+      ref={form}
       onSubmit={(e) => {
         e.preventDefault();
         void submit(false);

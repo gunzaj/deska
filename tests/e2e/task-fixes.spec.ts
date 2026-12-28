@@ -171,3 +171,19 @@ test("a task that can't be created says so in Quick Add, on any page, and keeps 
   await expect(field).toHaveValue("refused");
   await context.close();
 });
+
+test("Add Another leaves the keyboard in the line for the next task", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("One of two");
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "New Task" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "New Task" });
+  const field = dialog.getByRole("combobox", { name: "Task" });
+  await field.fill(title);
+  await dialog.getByRole("button", { name: "Add Another" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("two");
+  await expect(field).toHaveValue("two");
+  await context.close();
+});
