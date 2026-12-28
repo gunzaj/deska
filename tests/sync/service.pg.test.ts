@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetTables } from "../setup/db";
 import { sql } from "drizzle-orm";
-import { fakeGitHub, gate, type FakeGitHub } from "./fake-github";
+import { fakeGitHub, gate, httpError, type FakeGitHub } from "./fake-github";
 
 // Belt and braces: anything that slipped past the fakes hits a closed local port, never GitHub.
 process.env.DESKA_GITHUB_API_URL = "http://127.0.0.1:10";
@@ -201,6 +201,27 @@ describe("cycles after the import", () => {
     gh.current!.fail = null;
     setLocalToken(TOKEN, "user");
     expect((await syncService().request("token")).kind).toBe("ran");
+  });
+
+  it("a 401 for a token that was replaced meanwhile does not mark the new one invalid", async () => {
+    await imported();
+    const { noteSyncOk } = await import("@/lib/connection");
+    noteSyncOk();
+    const hold = gate();
+    const real = gh.current!.cycleSource();
+    gh.current!.cycleSource = () => ({
+      ...real,
+      checkChanges: async () => {
+        await hold.promise;
+        throw httpError(401, "Bad credentials");
+      },
+    });
+    const run = syncService().request("wake");
+    await vi.waitFor(() => expect(syncService().state.running).toBe(true));
+    setLocalToken(`${TOKEN}2`, "launch");
+    hold.open();
+    expect(await run).toMatchObject({ kind: "failed", failure: "invalid" });
+    expect(cachedConnection()?.state ?? null).not.toBe("invalid");
   });
 
   it("reconciles when the last reconcile is older than 24 h, not otherwise", async () => {

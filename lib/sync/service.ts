@@ -155,7 +155,8 @@ class SyncService {
       // The banner says so over the cached data (SPEC §3.3), right away.
       if (failure === "invalid") {
         this.refusedGeneration = generation;
-        noteSyncProblem("invalid");
+        // Replaced while this run was going: the refusal is about the old token.
+        if (tokenState().generation === generation) noteSyncProblem("invalid");
       } else if (failure === "offline") noteSyncProblem("offline");
       this.state = { ...this.state, lastFailure: { failure, message, at: new Date().toISOString() } };
       return { kind: "failed", failure, message };
