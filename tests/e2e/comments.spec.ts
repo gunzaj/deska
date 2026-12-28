@@ -225,3 +225,30 @@ test("a queued comment (202) is watched: once the outbox has sent it the thread 
   await expect(box).toHaveValue("");
   await context.close();
 });
+
+test("a comment still being sent is not offered again after a look at another issue", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  let land = () => {};
+  const asked = new Promise<void>((r) => (land = r));
+  let posts = 0;
+  await page.route("**/api/issues/100/comments", async (route) => {
+    posts += 1;
+    await asked;
+    await route.fulfill(posted);
+  });
+  await page.goto("/backlog?issue=100");
+  const panel = page.getByRole("complementary", { name: "Issue #100" });
+  const box = panel.getByRole("textbox", { name: "Add a comment" });
+  await box.fill("Once only");
+  await box.press("ControlOrMeta+Enter");
+  await panel.locator("[data-sub-issue='101'] [data-tab-issue='101']").click();
+  const child = page.getByRole("complementary", { name: "Issue #101" });
+  await child.getByRole("navigation", { name: "Parent issues" }).getByRole("button").click();
+  await expect(panel.getByRole("button", { name: "Comment" })).toBeDisabled();
+  land();
+  await expect(box).toHaveValue("");
+  await expect(panel.getByText("Once only")).toBeVisible();
+  expect(posts).toBe(1);
+  await context.close();
+});
