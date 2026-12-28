@@ -208,7 +208,8 @@ function TaskList({ def }: { def: ViewDef }) {
   // then bounded no matter how many tasks a view matches. Scrolling to the end
   // adds the next page.
   const [rowCap, setRowCap] = useState(ROWS_PER_PAGE);
-  useEffect(() => setRowCap(ROWS_PER_PAGE), [def]);
+  // Another view starts over. Not another `def`: a page makes a new one when its tasks or labels are read again.
+  useEffect(() => setRowCap(ROWS_PER_PAGE), [def.title]);
   const more = useCallback(() => setRowCap((n) => n + ROWS_PER_PAGE), []);
   const shown = groups.filter((g) => !g.section?.collapsed);
   const totalRows = shown.reduce((n, g) => n + g.tasks.length, 0) + done.length;

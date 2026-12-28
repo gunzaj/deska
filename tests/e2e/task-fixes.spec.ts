@@ -187,3 +187,28 @@ test("Add Another leaves the keyboard in the line for the next task", async ({ b
   await expect(field).toHaveValue("two");
   await context.close();
 });
+
+test("a long list stays as far open as it was scrolled when a task in it changes", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const project = await (await page.request.post("/api/task-projects", { data: { name: unique("Long"), color: "teal" } })).json();
+  const id = (await (await page.request.post("/api/tasks", { data: { title: unique("Real row"), projectId: project.id } })).json()).task.id as string;
+  // 250 copies of it, in the browser's list only.
+  await page.route("**/api/tasks", async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const response = await route.fetch();
+    const json = await response.json();
+    const real = json.tasks.find((t: { id: string }) => t.id === id);
+    const copies = Array.from({ length: 250 }, (_, i) => ({ ...real, id: crypto.randomUUID(), title: `Copy ${i}`, position: real.position + i + 1 }));
+    await route.fulfill({ response, json: { ...json, tasks: [...json.tasks, ...copies] } });
+  });
+  await page.goto(`/tasks/p/${project.id}`);
+  const rows = page.locator("[data-task-row]");
+  await expect(rows).toHaveCount(200);
+  await rows.last().scrollIntoViewIfNeeded();
+  await expect(rows).toHaveCount(251);
+  await page.locator(`[data-task-row="${id}"]`).getByRole("checkbox").click();
+  await expect(rows).toHaveCount(250);
+  await page.waitForTimeout(300);
+  await expect(rows).toHaveCount(250);
+  await context.close();
+});
