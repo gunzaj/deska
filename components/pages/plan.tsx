@@ -15,9 +15,9 @@ import { encodeState, primaryDimension, runExplorer } from "@/lib/client/explore
 import { scopeFilter } from "@/lib/client/team-scope";
 import type { Filter } from "@/lib/views/view";
 import { formatDate, lastDay, plainName } from "@/lib/client/format";
-import { carryOver, githubSearch, githubSearchUrl, previewLoad, releaseLoad, type LoadPreview, type LoadRow, type PreviewRow, type ReleaseLoad } from "@/lib/client/planning";
+import { carryOver, githubSearch, githubSearchUrl, loadFilters, previewLoad, releaseLoad, type LoadPreview, type LoadRow, type PreviewRow, type ReleaseLoad } from "@/lib/client/planning";
 import { PRESETS } from "@/lib/client/presets";
-import type { ClientIssue, DimKey } from "@/lib/client/types";
+import type { ClientIssue } from "@/lib/client/types";
 import { DefaultScopeChip } from "../app/default-scope-chip";
 import { useAppData } from "../app/provider";
 import { Page } from "../app/shell";
@@ -66,8 +66,7 @@ function Bars({ rows, href, title }: { rows: (LoadRow | PreviewRow)[]; href: (r:
   );
 }
 
-const exploreUrl = (releaseId: string, extra: { field: DimKey | "assignee"; values: string[] } | null) =>
-  `/issues?s=${encodeState({ ...PRESETS.all, filters: [{ field: "release", op: "in", values: [releaseId] }, ...(extra ? [{ field: extra.field, op: "in" as const, values: extra.values }] : [])] as Filter[] })}`;
+const exploreUrl = (filters: Filter[]) => `/issues?s=${encodeState({ ...PRESETS.all, filters })}`;
 
 function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview; label: string; /** Said under the counts while leftovers can be picked. */ preview?: string }) {
   const { release: r } = load;
@@ -87,7 +86,7 @@ function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview;
         {formatDate(r.startDate)} – {formatDate(lastDay(r.endDate))}
       </p>
       <p className="mt-3 text-dsm text-muted" data-plan-counts>
-        <span className="text-dlg font-medium tabular-nums text-fg">{load.total}</span> issues · {load.open} open · {load.closed} closed
+        <span className="text-dlg font-medium tabular-nums text-fg">{load.total}</span> {load.total === 1 ? "issue" : "issues"} · {load.open} open · {load.closed} closed
         {load.unassigned > 0 && <span className="text-warning"> · {load.unassigned} open unassigned</span>}
       </p>
       {preview && (
@@ -98,11 +97,11 @@ function LoadColumn({ load, label, preview }: { load: ReleaseLoad | LoadPreview;
       {dim && (
         <>
           <h3 className="mb-1.5 mt-4 text-dxs font-semibold text-muted">By {dim.name}</h3>
-          <Bars rows={load.byDim} title={`Release ${r.title} by ${dim.name}`} href={(row) => exploreUrl(r.id, row.key === "__none" ? null : { field: dim.key, values: [row.key] })} />
+          <Bars rows={load.byDim} title={`Release ${r.title} by ${dim.name}`} href={(row) => exploreUrl(loadFilters(r.id, dim.key, row))} />
         </>
       )}
       <h3 className="mb-1.5 mt-4 text-dxs font-semibold text-muted">By assignee</h3>
-      <Bars rows={load.byAssignee} title={`Release ${r.title} by assignee`} href={(row) => exploreUrl(r.id, { field: "assignee", values: [row.label] })} />
+      <Bars rows={load.byAssignee} title={`Release ${r.title} by assignee`} href={(row) => exploreUrl(loadFilters(r.id, "assignee", row))} />
     </section>
   );
 }

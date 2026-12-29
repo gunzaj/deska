@@ -34,3 +34,19 @@ export function readJobPoll(status: number, body: unknown): JobPoll {
 export function goneJob(job: Job, now: string): Job {
   return { ...job, state: "error", finishedAt: job.finishedAt ?? now, error: { code: "failed", message: JOB_GONE } };
 }
+
+/**
+ * A batch's jobs after one poll, kept by the `key` the page looks them up with.
+ * The server names every job it still holds: one that was waiting and is missing
+ * is gone (a restart), so it ends here instead of running for ever, while one
+ * that had ended was only pruned and stays as the page saw it.
+ */
+export function mergeBatch(jobs: ReadonlyMap<string, Job>, batchId: string, answer: Job[], now: string, key: "id" | "subject"): Map<string, Job> {
+  const next = new Map(jobs);
+  const held = new Set(answer.map((j) => j.id));
+  for (const [k, job] of jobs) {
+    if (job.batchId === batchId && !held.has(job.id) && (job.state === "queued" || job.state === "running")) next.set(k, goneJob(job, now));
+  }
+  for (const job of answer) next.set(job[key], job);
+  return next;
+}

@@ -39,6 +39,13 @@ describe("the window's place", () => {
     expect(placeWindow(saved, [PRIMARY], PRIMARY)).toMatchObject({ x: 0, y: 25, width: 1440, height: 875 });
   });
 
+  it("and moved so that all of it shows: cut to the display's size, it only fits at its edge", () => {
+    const saved = { x: 400, y: 200, width: 2000, height: 1300, maximized: false, fullScreen: false };
+    expect(placeWindow(saved, [PRIMARY], PRIMARY)).toMatchObject(PRIMARY);
+    // A side that was not cut stays where it was left, also partly off the display.
+    expect(placeWindow({ ...saved, width: 1200 }, [PRIMARY], PRIMARY)).toMatchObject({ x: 400, y: 25, width: 1200, height: 875 });
+  });
+
   it("the default never exceeds a small display", () => {
     const small: Rect = { x: 0, y: 25, width: 1024, height: 700 };
     expect(placeWindow(null, [small], small)).toMatchObject({ x: 0, y: 25, width: 1024, height: 700 });

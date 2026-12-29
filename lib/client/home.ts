@@ -2,6 +2,7 @@
 // tasks and GitHub work. Pure: the page only renders what this returns, and
 // every number here comes from the definition its own page uses, so a tile can
 // never disagree with the page it opens.
+import { archivedTest } from "../tasks/archived";
 import { addDays } from "../tasks/dates";
 import { compareTasks, type Task, type TaskProject } from "../tasks/model";
 import type { FieldChange } from "../sync/changes";
@@ -152,8 +153,8 @@ export function longDate(date: string): string {
 
 /** Open tasks outside archived projects: what Today, Upcoming and the Today badge count from. */
 function liveTasks(tasks: readonly Task[], projects: HomeInput["projects"]): Task[] {
-  const archived = new Set(projects.filter((p) => p.archived).map((p) => p.id));
-  return tasks.filter((t) => !t.completedAt && !(t.projectId && archived.has(t.projectId)));
+  const isArchived = archivedTest(tasks, projects);
+  return tasks.filter((t) => !t.completedAt && !isArchived(t));
 }
 
 /** The Today page's set: open tasks due today or earlier, overdue first, then by time, then priority. */

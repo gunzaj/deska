@@ -43,11 +43,12 @@ async function connection(page: Page, next: (refresh: boolean) => unknown) {
 
 /** A fake preload bridge; what the page hands it is recorded here, across navigations. */
 async function fakeBridge(page: Page) {
-  const calls = { set: [] as string[], clear: 0 };
+  const calls = { set: [] as string[], clear: 0, restore: 0 };
   await page.exposeFunction("__bridgeSet", (t: string) => void calls.set.push(t));
   await page.exposeFunction("__bridgeClear", () => void calls.clear++);
+  await page.exposeFunction("__bridgeRestore", () => void calls.restore++);
   await page.addInitScript(() => {
-    const w = window as unknown as { deska: unknown; __bridgeSet(t: string): Promise<void>; __bridgeClear(): Promise<void> };
+    const w = window as unknown as { deska: unknown; __bridgeSet(t: string): Promise<void>; __bridgeClear(): Promise<void>; __bridgeRestore(): Promise<void> };
     const ok = { stored: true, encryptionAvailable: true };
     w.deska = {
       appInfo: async () => ({ name: "Deska", version: "1.0.0", platform: "darwin" }),
@@ -61,6 +62,10 @@ async function fakeBridge(page: Page) {
         clear: async () => {
           await w.__bridgeClear();
           return { stored: false, encryptionAvailable: true };
+        },
+        restore: async () => {
+          await w.__bridgeRestore();
+          return ok;
         },
         status: async () => ok,
       },
@@ -204,6 +209,44 @@ test("Settings shows the owner, permissions, expiry and read-only status; discon
   await page.getByRole("button", { name: "Disconnect GitHub…" }).click();
   await page.getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(page).toHaveURL(/\/onboarding$/);
+  expect((await calls()).clear).toBe(1);
+  await context.close();
+});
+
+test("a replacement token GitHub refuses gives way to the one that worked", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const calls = await (await fakeBridge(page))();
+  // Refused from the paste until main has put the old token back.
+  await connection(page, () => (calls.set.length > calls.restore ? status({ state: "invalid", message: "Your GitHub token is invalid or expired", login: null, source: "token" }) : status()));
+  await page.goto("/settings/github");
+  await expect(page.getByText("Connected as")).toContainText("@alice");
+  await page.getByLabel("Personal access token").fill(TOKEN);
+  await page.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page.locator("[data-token-refused]")).toContainText("Deska kept the sign-in you had");
+  await expect(page.getByText("Connected as")).toContainText("@alice");
+  await expect(page).not.toHaveURL(/onboarding/);
+  expect(calls).toMatchObject({ restore: 1, clear: 0 });
+  await context.close();
+});
+
+test("a replacement token GitHub refuses, with none before it that works: onboarding says why there is no token now", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const calls = await fakeBridge(page);
+  let answer: Record<string, unknown> = {};
+  await connection(page, () => status(answer));
+  await page.goto("/settings/github");
+  await expect(page.getByText("Connected as")).toContainText("@alice");
+  answer = { state: "invalid", message: "Your GitHub token is invalid or expired", login: null, source: "token" };
+  await page.route("**/onboarding*", (route) => {
+    // The refused token is deleted by then.
+    answer = { state: "missing", message: "Connect GitHub to get started", login: null };
+    return route.continue();
+  });
+  await page.getByLabel("Personal access token").fill(TOKEN);
+  await page.getByRole("button", { name: "Replace", exact: true }).click();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.locator("[data-token-refused]")).toContainText("GitHub refused the token you pasted");
+  await expect(page.getByLabel("Personal access token")).toBeVisible();
   expect((await calls()).clear).toBe(1);
   await context.close();
 });

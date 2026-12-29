@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore, replaceStep } from "@/components/app/tab-store";
 import { currentUrl } from "@/lib/client/tabs";
 
@@ -91,6 +91,35 @@ describe("tab store", () => {
     expect(store.get().tabs[1]!.entries).toEqual(["/my"]);
   });
 
+  it("switching back before the other tab's page landed takes the window back too", () => {
+    const store = createStore(null, false);
+    const went: string[] = [];
+    store.setNavigate((u) => went.push(u));
+    store.observe("/backlog");
+    store.openIssue(101, false);
+    store.number(2);
+    store.number(1);
+    // The router is still on its way to /issues/101: only a newer navigation stops it.
+    expect(went).toEqual(["/issues/101", "/backlog"]);
+    // Nothing is left pending: the next page is a step of this tab, not a redirect.
+    store.observe("/epics");
+    expect(store.get().tabs[0]!.entries).toEqual(["/backlog", "/epics"]);
+    expect(store.get().tabs[1]!.entries).toEqual(["/issues/101"]);
+  });
+
+  it("a page that lands late, after another tab was picked, is not that tab's", () => {
+    const store = createStore(null, false);
+    store.setNavigate(() => {});
+    store.observe("/backlog");
+    store.openIssue(101, false);
+    store.openIssue(102, false);
+    store.number(2);
+    store.number(3);
+    store.observe("/issues/101");
+    store.observe("/issues/102");
+    expect(store.get().tabs.map((t) => t.entries)).toEqual([["/backlog"], ["/issues/101"], ["/issues/102"]]);
+  });
+
   it("a page that redirects on arrival takes the place of its own step, so Back leaves it", () => {
     const store = createStore(null, false);
     store.setNavigate(() => {});
@@ -139,5 +168,76 @@ describe("tab store", () => {
     expect(urls(store.get())).toEqual(["/issues/101", "/my", "/issues/102"]);
     expect(store.get().tabs.map((t) => t.pinned === true)).toEqual([true, false, false]);
     expect(went).toEqual([]);
+  });
+});
+
+describe("saving the tabs", () => {
+  type Sent = { init: RequestInit; answer: (ok: boolean) => Promise<void> };
+  let sent: Sent[];
+  const urlsOf = (s: Sent) => (JSON.parse(String(s.init.body)) as { tabs: { entries: string[] }[] }).tabs.map((t) => t.entries.at(-1));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    sent = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => new Promise((resolve) => sent.push({ init, answer: async (ok) => { resolve({ ok }); await vi.advanceTimersByTimeAsync(0); } }))),
+    );
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+  const open = () => {
+    const store = createStore(null, true);
+    store.setNavigate(() => {});
+    store.observe("/my");
+    return store;
+  };
+
+  it("sends a normal save without keepalive, which refuses more than 64 KB", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent.map((s) => s.init.keepalive ?? false)).toEqual([false]);
+    // The page going away needs keepalive, as long as it fits.
+    await sent[0]!.answer(true);
+    store.openIssue(102, false);
+    store.flush();
+    expect(sent[1]!.init.keepalive).toBe(true);
+    await sent[1]!.answer(true);
+    for (let i = 0; i < 48; i++) store.observe(`/tasks/p/${i}?q=${"a".repeat(1800)}`);
+    store.flush();
+    expect(String(sent[2]!.init.body).length).toBeGreaterThan(64 * 1024);
+    expect(sent[2]!.init.keepalive ?? false).toBe(false);
+  });
+
+  it("one save at a time, the newest tabs last", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    store.openIssue(102, false);
+    await vi.advanceTimersByTimeAsync(400);
+    store.openIssue(103, false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(sent).toHaveLength(1);
+    await sent[0]!.answer(true);
+    expect(sent).toHaveLength(2);
+    expect([...urlsOf(sent[1]!)].sort()).toEqual(["/issues/101", "/issues/102", "/issues/103", "/my"]);
+    await sent[1]!.answer(true);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("a failed save is tried again", async () => {
+    const store = open();
+    store.openIssue(101, false);
+    await vi.advanceTimersByTimeAsync(400);
+    await sent[0]!.answer(false);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(2);
+    expect(urlsOf(sent[1]!)).toContain("/issues/101");
+    await sent[1]!.answer(true);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(2);
   });
 });

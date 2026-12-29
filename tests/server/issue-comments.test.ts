@@ -2,7 +2,7 @@
 // The cached body is already in the read model, so reading it again from GitHub
 // was a needless live request per issue.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchIssueComments } from "@/lib/server/issue-detail";
+import { fetchIssueComments, fetchIssueDetail } from "@/lib/server/issue-detail";
 
 const TOKEN = ["github", "pat", "TEST", "COMMENTS", "0".repeat(24)].join("_");
 const requests: string[] = [];
@@ -48,5 +48,34 @@ describe("fetchIssueComments", () => {
     const out = await fetchIssueComments(903, TOKEN, "acme/widgets");
     expect(out.comments).toEqual([]);
     expect(out.error).toBeTruthy();
+  });
+});
+
+describe("a failed read is not kept", () => {
+  const failing = () => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: "boom" }), { status: 500, headers: { "content-type": "application/json" } })));
+  const comment = { id: 1, user: { login: "alice" }, created_at: "2026-01-01T00:00:00Z", body: "hi", body_html: "<p>hi</p>", html_url: "https://github.com/acme/widgets/issues/904#issuecomment-1" };
+  const answer = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+
+  it("the thread is asked for again the next time", async () => {
+    failing();
+    expect((await fetchIssueComments(904, TOKEN, "acme/widgets")).error).toBeTruthy();
+    vi.stubGlobal("fetch", vi.fn(async () => answer([comment])));
+    expect(await fetchIssueComments(904, TOKEN, "acme/widgets")).toMatchObject({ error: null, comments: [{ author: "alice" }] });
+  });
+
+  it("nor is the panel's answer, when its comments or its history failed", async () => {
+    let up = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input instanceof Request ? input.url : input);
+        if (url.endsWith("/graphql")) return up ? answer({ data: { repository: { issue: { timelineItems: { pageInfo: { hasNextPage: false }, nodes: [] } } } } }) : new Response("{}", { status: 502 });
+        if (url.includes("/comments")) return answer([comment]);
+        return answer({ body: "text", body_html: "<p>text</p>" });
+      }),
+    );
+    expect((await fetchIssueDetail(905, TOKEN, "acme/widgets")).eventsError).toBeTruthy();
+    up = true;
+    expect(await fetchIssueDetail(905, TOKEN, "acme/widgets")).toMatchObject({ body: "text", eventsError: null, commentsError: null });
   });
 });

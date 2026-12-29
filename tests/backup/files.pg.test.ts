@@ -97,6 +97,13 @@ describe("daily", () => {
     expect(await backupIfDue(new Date(day(0).getTime() + 25 * 3_600_000))).toMatchObject({ reason: "daily" });
     expect(listBackups()).toHaveLength(2);
   });
+
+  it("a backup dated ahead (the clock was wrong) does not hold the daily one off", async () => {
+    await writeBackup("daily", day(30));
+    expect(await backupIfDue(day(0))).toMatchObject({ reason: "daily" });
+    expect(await backupIfDue(new Date(day(0).getTime() + 3_600_000))).toBeNull();
+    expect(await backupIfDue(new Date(day(0).getTime() + 25 * 3_600_000))).toMatchObject({ reason: "daily" });
+  });
 });
 
 describe("before a migration", () => {

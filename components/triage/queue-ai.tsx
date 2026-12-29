@@ -7,6 +7,7 @@
 import { problemText, requestProblem } from "@/lib/client/problem";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Job } from "@/lib/ai/runner";
+import { mergeBatch } from "@/lib/client/ai-poll";
 import { usePoll } from "@/lib/client/poll";
 import { Elapsed } from "../ai/elapsed";
 import { Icon } from "../icons";
@@ -108,12 +109,15 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
   const poll = useCallback(async () => {
     const id = batch.current;
     if (!id) return;
-    const body = (await call(`/api/ai/jobs?batch=${encodeURIComponent(id)}`, "GET")) as unknown as { jobs: Job[] };
-    setJobs((prev) => {
-      const next = new Map(prev);
-      for (const j of body.jobs) next.set(j.id, j);
-      return next;
-    });
+    let answer: Job[];
+    try {
+      answer = ((await call(`/api/ai/jobs?batch=${encodeURIComponent(id)}`, "GET")) as unknown as { jobs: Job[] }).jobs;
+    } catch {
+      return; // a transient poll failure: try again next tick
+    }
+    // Another batch started while this answer was in flight.
+    if (id !== batch.current) return;
+    setJobs((prev) => mergeBatch(prev, id, answer, new Date().toISOString(), "id"));
   }, []);
   const running = phase === "running";
   usePoll(poll, { every: 1000, enabled: running });
@@ -129,11 +133,21 @@ export function QueueAi({ label, numbers }: { label: string; numbers: number[] }
   }, [phase, list]);
 
   const cancel = useCallback(async () => {
-    await Promise.all(
+    const stopped = await Promise.all(
       [...jobs.values()]
         .filter((j) => j.state === "queued" || j.state === "running")
-        .map((j) => call(`/api/ai/jobs/${j.id}/cancel`, "POST").catch(() => null)),
+        .map((j) => call(`/api/ai/jobs/${j.id}/cancel`, "POST").then(() => j.id, () => null)),
     );
+    // The poll stops here, so the page ends them itself: left "running", the
+    // next click on the button showed this batch again instead of a new one.
+    setJobs((prev) => {
+      const next = new Map(prev);
+      for (const id of stopped) {
+        const j = id && next.get(id);
+        if (j && !finished(j)) next.set(j.id, { ...j, state: "cancelled" });
+      }
+      return next;
+    });
     setPhase("finished");
     setMessage(`Cancelled after ${done} of ${jobs.size}.`);
   }, [done, jobs]);

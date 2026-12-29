@@ -17,7 +17,7 @@
 //   closing again or reporting the user's own close as a conflict;
 // - every finished row writes an audit_log row; a done write is re-read from
 //   GitHub into the cache by the caller-supplied `refresh`.
-import { and, asc, desc, eq, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import { auditLog, outbox } from "@/db/schema";
 import { LOCAL_OWNER } from "@/lib/local-owner";
@@ -209,15 +209,18 @@ export async function recoverSending(olderThanMs?: number): Promise<number> {
 
 /**
  * Fail every edit still waiting to be sent (SPEC §3.4, §4.8): after the GitHub
- * sign-in or the project changed, a queued label change or create must not go
+ * sign-in or the project changed or writes were turned off, a queued label change or create must not go
  * out later under another account or into another project. A row being sent
- * right now finishes; nothing here touches GitHub.
+ * right now finishes, but is not tried again (runAttempt); nothing here touches
+ * GitHub.
  */
 export async function failPendingEdits(reason: string): Promise<number> {
+  // Before the sweep: a row being sent right now is not pending yet, and must not become it afterwards.
+  (globalThis as Record<symbol, Cutoff | undefined>)[CUTOFF] = { reason };
   return getDb().transaction(async (tx) => {
     const rows = await tx
       .update(outbox)
-      .set({ status: "failed", error: reason, nextAttemptAt: null, updatedAt: new Date() })
+      .set({ status: "failed", error: sql`CASE WHEN ${outbox.step} IS NULL THEN ${reason}::text ELSE ${PARTLY_SENT}::text END`, nextAttemptAt: null, updatedAt: new Date() })
       .where(eq(outbox.status, "pending"))
       .returning();
     if (rows.length) {
@@ -237,7 +240,15 @@ export async function failPendingEdits(reason: string): Promise<number> {
 }
 
 export const SIGN_IN_CHANGED = "The GitHub sign-in changed before this was sent. Nothing was written; make the change again.";
+export const WRITES_TURNED_OFF = "GitHub writes were turned off before this was sent. Nothing was written.";
 export const PROJECT_CHANGED = "The project changed before this was sent. Nothing was written.";
+/** For a job whose first step GitHub already has: "nothing was written" would invite a second issue. */
+export const PARTLY_SENT = "GitHub writes were turned off, or the sign-in or the project changed, before this was finished. Part of it is on GitHub: check it there before doing it again.";
+
+/** The last `failPendingEdits`. On globalThis: Next.js can load this module more than once. */
+type Cutoff = { reason: string };
+const CUTOFF = Symbol.for("deska.outboxCutoff");
+const lastCutoff = () => (globalThis as Record<symbol, Cutoff | undefined>)[CUTOFF];
 
 /** Persist a finished step of a multi-step job, before the next step starts (W0). */
 export async function saveStep(id: string, step: string, result?: unknown): Promise<void> {
@@ -287,6 +298,17 @@ export async function recordAttempt(tx: Tx, raw: Raw, r: Attempt): Promise<Outbo
   return toRow(saved);
 }
 
+/** What the other jobs of this kind made, by ID (`OutboxEntry.taken`). Only a retried create or comment looks for its own. */
+async function takenBy(row: OutboxRow): Promise<string[]> {
+  if (row.attempts === 0 || (row.op !== "create" && row.op !== "comment")) return [];
+  const key = row.op === "create" ? "nodeId" : "id";
+  const rows = await getDb()
+    .select({ id: sql<string | null>`${outbox.resultJson} ->> ${key}::text` })
+    .from(outbox)
+    .where(and(eq(outbox.op, row.op), ne(outbox.id, row.id), isNotNull(outbox.resultJson)));
+  return rows.flatMap((r) => r.id || []);
+}
+
 /**
  * One try at an already-claimed row. The GitHub read and write run with no
  * transaction open; only recording the result touches the database. A throw never
@@ -294,6 +316,8 @@ export async function recordAttempt(tx: Tx, raw: Raw, r: Attempt): Promise<Outbo
  */
 async function runAttempt(raw: Raw, deps: ProcessDeps): Promise<OutboxRow | null> {
   const row = toRow(raw);
+  const taken = await takenBy(row);
+  const before = lastCutoff();
   const r = await attemptEntry(
     {
       id: row.id,
@@ -310,21 +334,29 @@ async function runAttempt(raw: Raw, deps: ProcessDeps): Promise<OutboxRow | null
       attempts: row.attempts,
       error: row.error,
       createdAt: row.createdAt,
+      taken,
     },
     deps.client,
     deps.doneStatusOptionId,
     deps.recordStep ? (step, result) => deps.recordStep!(row.id, step, result) : undefined,
   );
-  return getDb().transaction((tx) => recordAttempt(tx, raw, r));
+  return getDb().transaction(async (tx) => {
+    // The sign-in or the project changed during this try: a retry would go out under the new one.
+    const now = lastCutoff();
+    if (r.status !== "retry" || !now || now === before) return recordAttempt(tx, raw, r);
+    const [at] = await tx.select({ step: outbox.step }).from(outbox).where(eq(outbox.id, row.id));
+    return recordAttempt(tx, raw, { ...r, status: "failed", error: at?.step ? PARTLY_SENT : now.reason });
+  });
 }
 
 /**
  * After a write, and after a conflict (SPEC §4.8: "the issue is re-read and
  * GitHub's resulting state shown"), re-read the issue so Deska shows what GitHub
- * holds now.
+ * holds now. After a failed try too: part of it may be there (a close whose
+ * Status was refused, the first of two labels).
  */
 async function afterDone(row: OutboxRow, deps: ProcessDeps) {
-  if ((row.status !== "done" && row.status !== "conflict") || !deps.refresh) return;
+  if (row.status === "pending" || (row.status === "failed" && row.attempts === 0) || !deps.refresh) return;
   const id = targetNodeId(row);
   if (!id) return;
   // A failed re-read only delays the cache until the next sync cycle.
@@ -339,7 +371,7 @@ async function afterDone(row: OutboxRow, deps: ProcessDeps) {
  * removed sub-issues (their parent).
  * "Blocked by" is not cached, so those need no re-read.
  */
-export function relatedNodeIds(row: Pick<OutboxRow, "op" | "field" | "base" | "next" | "status">): string[] {
+function relatedNodeIds(row: Pick<OutboxRow, "op" | "field" | "base" | "next" | "status">): string[] {
   if (row.op === "create") {
     const parent = (row.next as { parentNodeId?: unknown } | null)?.parentNodeId;
     return typeof parent === "string" && parent ? [parent] : [];
@@ -374,7 +406,10 @@ export async function processEdit(id: string, deps: ProcessDeps): Promise<Outbox
     await afterDone(out, deps);
     await processFollowers(out, deps);
   };
-  if (deps.background) {
+  // A create that failed after GitHub made the issue (adding it to the project
+  // was refused, say) is re-read before the answer: the form then shows the
+  // issue, instead of leaving the user to create it a second time.
+  if (deps.background && !(out.op === "create" && out.status === "failed")) {
     void rest().catch((e) => console.error(`outbox: background follow-up failed: ${e instanceof Error ? e.message : String(e)}`));
     return out;
   }

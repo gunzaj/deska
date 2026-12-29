@@ -77,10 +77,12 @@ export function ImportProgress() {
   }, [start]);
 
   // A refused permission is named by the connection check (§3.3).
+  // Asked again after every try: the failure can stay "forbidden" for another reason.
   const failure = status?.failure ?? null;
+  const trying = retrying || !!status?.running;
   useEffect(() => {
-    if (failure === "forbidden" || failure === "other") void fetchConnection(true).then(setConnection);
-  }, [failure]);
+    if (!trying && (failure === "forbidden" || failure === "other")) void fetchConnection(true).then(setConnection);
+  }, [failure, trying]);
 
   const p = status?.import;
   // Everything the screen shows is derived here (lib/import-view.ts), so the

@@ -205,7 +205,7 @@ test("the default Team scopes Release Planning: the load, the leftovers and what
     await expect(chip).toContainText("Core");
     await expect(rows).toHaveCount(2);
     await expect(page.locator("[data-carry-count]")).toContainText("Core · 2 / 4 (filtered)");
-    await expect(next.locator("[data-plan-counts]")).toContainText("1 open");
+    await expect(next.locator("[data-plan-counts]")).toContainText("1 issue · 1 open");
     // Only the team's people, and no one-bar "By Team".
     await expect(next).toContainText("carol");
     await expect(next).not.toContainText("bob");
@@ -224,6 +224,27 @@ test("the default Team scopes Release Planning: the load, the leftovers and what
     await expect(page.locator("[data-toast]")).toContainText("Moved 2 issues");
     expect(sent).toHaveLength(2);
   } finally {
+    await context.close();
+  }
+});
+
+test("a Team saved in the Release page's own filters scopes the overview too", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    await bend(page);
+    const data = (await (await page.request.get("/api/data")).json()) as WireData;
+    const dim = data.meta.dimensions[0]!;
+    const [core, checkout] = dim.options;
+    await page.request.patch("/api/me/prefs", { data: { defaultTeam: core!.id } });
+    const saved = { filters: [{ field: `dim:${dim.id}`, op: "in", values: [checkout!.id] }], sort: [{ field: "updated", dir: "desc" }], layout: "list", groupBy: "sprintState" };
+    expect((await page.request.patch("/api/me/list-prefs", { data: { key: "release", state: saved } })).ok()).toBe(true);
+    // No `s` in the address: the list opens with the saved filters, and the numbers above it are the same team's.
+    await page.goto(`/releases/${CURRENT}`);
+    await expect(page.locator("[data-row-id]")).toHaveCount(2);
+    await expect(page.locator("[data-sprint-done]")).toContainText("1 / 2");
+    await expect(page.locator('[data-risk="no-owner"] [data-risk-count]')).toHaveText("1");
+  } finally {
+    await page.request.patch("/api/me/prefs", { data: { defaultTeam: null } });
     await context.close();
   }
 });

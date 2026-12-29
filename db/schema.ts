@@ -39,6 +39,8 @@ export const issueTypes = pgTable("issue_types", {
   name: text("name").notNull(),
   color: text("color"),
   description: text("description"),
+  /** Set when GitHub stopped listing it (deleted there), as for options and iterations (S6). */
+  missingAt: timestamp("missing_at"),
 });
 
 export const labels = pgTable(
@@ -48,6 +50,7 @@ export const labels = pgTable(
     name: text("name").notNull(),
     color: text("color"),
     description: text("description"),
+    missingAt: timestamp("missing_at"),
   },
   // Case-insensitive, like every lookup by name (S7).
   (t) => [uniqueIndex("labels_name_lower_uniq").on(sql`lower(${t.name})`)],
@@ -59,6 +62,7 @@ export const milestones = pgTable("milestones", {
   title: text("title").notNull(),
   state: text("state").notNull().default("open"),
   dueOn: timestamp("due_on"),
+  missingAt: timestamp("missing_at"),
 });
 
 export const issues = pgTable(
@@ -532,6 +536,8 @@ export const notifications = pgTable(
     topic: text("topic").$type<NotificationTopic>(),
     /** A reminder's occurrence: the task's due date when it fired. Completing that occurrence hides it. */
     occurrence: date("occurrence", { mode: "string" }),
+    /** A reminder shown more than a day late: when it should have come. Null when it came on time. */
+    missedAt: timestamp("missed_at", { withTimezone: true }),
   },
   (t) => [uniqueIndex("notifications_dedupe_uniq").on(t.dedupeKey), index("notifications_login_idx").on(t.login, t.readAt, t.createdAt)],
 );

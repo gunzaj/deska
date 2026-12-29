@@ -28,12 +28,13 @@ import { partialSnapshot, type FullSnapshot } from "./types";
 export const RECONCILE_INTERVAL_MS = 24 * 3600_000;
 
 export interface ReconcileSource {
-  /** Project fields with options and iterations, issue types, labels, milestones. */
+  /** Project fields with options and iterations, issue types, labels, milestones, and the assignable users. */
   fetchMetadata(): Promise<
     Pick<
       FullSnapshot,
       "projectId" | "fields" | "issueTypes" | "labels" | "milestones"
-    >
+    > &
+      Partial<Pick<FullSnapshot, "ghUsers">>
   >;
   /** Node IDs of every open issue in the repo. */
   listOpenNodeIds(): Promise<{ issues: string[] }>;
@@ -68,7 +69,8 @@ export function reconcileDue(kv: Kv, nowMs = Date.now()): boolean {
   const failed = Date.parse(kv.get("reconcile.failedAt") ?? "");
   if (Number.isFinite(failed) && nowMs - failed >= 0 && nowMs - failed < RECONCILE_RETRY_MS) return false;
   const last = Date.parse(kv.get("reconcile.lastRun") ?? "");
-  return !Number.isFinite(last) || nowMs - last >= RECONCILE_INTERVAL_MS;
+  // A last run ahead of now is from when the clock was wrong: due.
+  return !Number.isFinite(last) || last > nowMs || nowMs - last >= RECONCILE_INTERVAL_MS;
 }
 
 /**

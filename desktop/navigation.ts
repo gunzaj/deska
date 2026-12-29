@@ -64,6 +64,8 @@ export function requestAllowed(url: string, resourceType: string, appOrigin: str
     return false;
   }
   if (u.origin === appOrigin) return true;
+  // `next dev`'s hot reload (pnpm desktop:dev).
+  if (u.protocol === "ws:" && `http://${u.host}` === appOrigin) return true;
   if (u.protocol === "data:" || u.protocol === "blob:" || u.protocol === "devtools:") return true;
   return (resourceType === "image" || resourceType === "media") && u.protocol === "https:" && GITHUB_ASSET_HOST.test(u.hostname);
 }

@@ -33,9 +33,23 @@ export function WritesSettings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A check of the token (another one was pasted, "Check Again", the one every
+  // few minutes) may have turned writes off or found what the token can write.
+  const checkedAt = status?.checkedAt;
   useEffect(() => {
-    load().then(setGate, (e: unknown) => setError(problemText(e)));
-  }, []);
+    let live = true;
+    load().then(
+      (g) => {
+        if (!live) return;
+        setGate(g);
+        setError(null);
+      },
+      (e: unknown) => live && setError(problemText(e)),
+    );
+    return () => {
+      live = false;
+    };
+  }, [checkedAt]);
 
   async function toggle(on: boolean) {
     setSaving(true);
@@ -106,7 +120,7 @@ export function WritesSettings() {
             ) : (
               <span className="flex items-start gap-1.5 text-muted">
                 <Icon name="lock" size={12} className="mt-[2px] shrink-0" />
-                <span>This build is read-only: it was built with DESKA_WRITES=off and never writes to GitHub.</span>
+                <span>This build is read-only: it is a test build and never writes to GitHub. The build on the Releases page can.</span>
               </span>
             )}
           </p>

@@ -195,6 +195,28 @@ test("a sidebar page's menu: Open in New Tab, Favorites, and Hide from Sidebar w
   await context.close();
 });
 
+test("a star set while the tasks could not be read keeps the starred projects", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const saved: { sidebar?: { favorites?: string[] } }[] = [];
+  await page.route("**/api/me/prefs", async (route) => {
+    if (route.request().method() === "PATCH") {
+      saved.push(route.request().postDataJSON());
+      return route.fulfill({ json: {} });
+    }
+    const prefs = await (await route.fetch()).json();
+    return route.fulfill({ json: { ...prefs, sidebar: { order: [], hidden: [], favorites: ["/home", "/tasks/p/p1"] } } });
+  });
+  await page.route("**/api/tasks", (route) => route.fulfill({ status: 500, json: { error: "database unavailable" } }));
+  await page.goto("/my");
+  const nav = page.getByRole("navigation", { name: "Main" });
+  // The saved favorites are in: Triage is back in its own section.
+  await expect(nav.locator('[data-sidebar-section="Favorites"] [data-nav-item="/triage"]')).toHaveCount(0);
+  await nav.locator('[data-nav-item="/epics"]').click({ button: "right" });
+  await item(page, "Add to Favorites").click();
+  await expect.poll(() => saved.find((s) => s.sidebar)?.sidebar?.favorites).toEqual(["/home", "/tasks/p/p1", "/epics"]);
+  await context.close();
+});
+
 test("a project in the sidebar: Rename…, Add Section and Hide from Sidebar", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.route("**/api/me/prefs", (route) => (route.request().method() === "PATCH" ? route.fulfill({ json: {} }) : route.fallback()));

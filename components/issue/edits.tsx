@@ -7,22 +7,21 @@
 // conflict dialog.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EDITING_OFF, editRequest, wirePatch, type Delta, type EditField } from "@/lib/client/edit";
-import { announceBodySettled } from "@/lib/client/issue-events";
+import { formReports } from "@/lib/client/create-request";
+import { announceBodySettled, announceChildrenChanged } from "@/lib/client/issue-events";
+import { clientKey, createDraft, createdWithProblem, entryKey, fieldKey, inFlight, lostEntries, madeNumber, type OutboxEntry as Entry } from "@/lib/client/queued";
 import { loadFrequent, refreshFrequentSoon } from "@/lib/client/frequent";
 import { isUnauthorized } from "@/lib/client/session";
 import { dimFieldId, isDimKey } from "@/lib/sync/field-map";
 import { composed, dropEdit, overlayKeys, pushEdit, settleEdit, type IssueOverlay } from "@/lib/client/overlay";
 import { usePoll } from "@/lib/client/poll";
 import type { ClientIssue, ClientMeta } from "@/lib/client/types";
+import { useOpenIssue } from "../app/open-issue";
 import { useAppData } from "../app/provider";
 import { Dialog } from "../ui/dialog";
 import { btn } from "../ui/popover";
 import { useToast } from "../ui/toast";
-
-type Entry = { id: string; issueNodeId: string; op: string; field: string | null; idempotencyKey?: string; status: string; error: string | null; remote: unknown; next: unknown };
-
-/** Still with the outbox: waiting for a try, or being sent right now. */
-const inFlight = (status: string) => status === "pending" || status === "sending";
+import { openCreateIssue } from "./create-issue";
 
 type Conflict = { issue: ClientIssue; field: EditField; next: unknown; remote: unknown };
 
@@ -64,7 +63,6 @@ export function useIssueEdits(): EditsCtx {
   return c;
 }
 
-const fieldKey = (nodeId: string, field: string) => `${nodeId}:${field}`;
 /** A label or assignee was added: the pickers' frequent choices may have changed. */
 const isAdd = (field: string | null, next: unknown) => (field === "labels" || field === "assignees") && ((next as Delta | null)?.added?.length ?? 0) > 0;
 const POLL_MS = 10_000;
@@ -147,6 +145,15 @@ export function EditsProvider({ children }: { children: ReactNode }) {
   byNodeIdRef.current = byNodeId;
   const queuedRef = useRef(queued);
   queuedRef.current = queued;
+  // Rows seen waiting in the outbox, by ID, and the edits this page sent (they
+  // report themselves): what is left has nobody else to say how it ended.
+  const waiting = useRef(new Map<string, Entry | null>());
+  const sent = useRef(new Set<string>());
+  const pendingCreates = useRef(meta.pendingCreates);
+  pendingCreates.current = meta.pendingCreates;
+  const openIssue = useOpenIssue();
+  const openIssueRef = useRef(openIssue);
+  openIssueRef.current = openIssue;
 
   const bump = useCallback((key: string, by: number) => {
     setPending((prev) => {
@@ -161,26 +168,49 @@ export function EditsProvider({ children }: { children: ReactNode }) {
   // After a reload: show the edits the outbox still holds, and watch them
   // until they're written.
   const loadQueued = useCallback(async () => {
-    if (!meta.writeMode) return;
+    // Writes that went off while something was queued still have to be settled.
+    if (!meta.writeMode && !queuedRef.current.size) return;
+    const before = queuedRef.current;
+    for (const p of pendingCreates.current ?? []) if (!waiting.current.has(p.id)) waiting.current.set(p.id, null);
     const res = await fetch("/api/outbox?mine=1", { cache: "no-store" }).catch(() => null);
     if (isUnauthorized(res) || !res?.ok) return;
     const { entries } = (await res.json()) as { entries: Entry[] };
-    const keys = new Set(entries.filter((e) => inFlight(e.status)).map((e) => fieldKey(e.issueNodeId, e.field ?? "state")));
+    const keys = new Set(entries.filter(inFlight).map(entryKey));
+    const lost = lostEntries(new Set(waiting.current.keys()), entries, (key) => sent.current.has(key) || formReports(key));
+    const listed = new Set(entries.map((e) => e.id));
+    // Written: a parent's list of sub-issues has the new one now.
+    const written = [...waiting.current].filter(([id]) => !listed.has(id));
+    for (const e of entries) if (!inFlight(e)) waiting.current.delete(e.id);
+    for (const [id] of written) waiting.current.delete(id);
+    for (const e of entries) if (inFlight(e)) waiting.current.set(e.id, e);
     // Something we were waiting for went through (or failed): fetch the new
     // data, then drop its overlay, so the row never shows a value in between.
-    const gone = [...queuedRef.current].filter((k) => !keys.has(k));
-    setQueued(keys);
-    if (!gone.length) return;
+    const gone = [...before].filter((k) => !keys.has(k));
+    // An edit queued while this was read is not in the answer: keep watching it.
+    setQueued((now) => new Set([...keys, ...[...now].filter((k) => !before.has(k))]));
+    if (!gone.length && !lost.length && !written.length) return;
     // A queued add may be written now.
     refreshFrequentSoon();
     await refresh();
     // The server keys an edit by `<login>:<client id>`; done rows are not listed.
     const byClientId = new Map<string, Entry>();
     for (const e of entries) {
-      const clientId = e.idempotencyKey?.slice(e.idempotencyKey.indexOf(":") + 1);
+      const clientId = clientKey(e);
       if (clientId) byClientId.set(clientId, e);
     }
-    const failed: Entry[] = [];
+    for (const [, e] of written) {
+      const parent = e?.op === "create" ? createDraft(e).parentNodeId : undefined;
+      if (parent) announceChildrenChanged(parent);
+    }
+    const failed: Entry[] = lost.filter((e) => e.op !== "create");
+    for (const e of lost) {
+      if (e.op !== "create") continue;
+      const number = madeNumber(e);
+      const draft = createDraft(e);
+      // The form is long gone: clicking the message opens the issue, or the form with its text again.
+      if (number) toast({ message: createdWithProblem(number, e.error), open: { title: `Open #${number}`, run: () => openIssueRef.current(number), issue: number } });
+      else toast({ message: `Couldn't create “${draft.title}”: ${e.error ?? e.status}. Click to open it in the form again.`, kind: "error", duration: 60_000, open: { title: "Open New Issue with this text", run: () => openCreateIssue(draft) } });
+    }
     for (const k of gone) {
       const o = queuedOverlays.current.get(k);
       if (!o) continue;
@@ -216,6 +246,11 @@ export function EditsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     void loadQueued();
   }, [loadQueued]);
+  // A create the form left to the outbox: watch it too.
+  const creating = (meta.pendingCreates?.length ?? 0) > 0;
+  useEffect(() => {
+    if (creating) void loadQueued();
+  }, [creating, loadQueued]);
   useEffect(() => void loadFrequent(), []);
   // Only while something is queued; not in a hidden tab, not after the session expired.
   usePoll(loadQueued, { every: POLL_MS, enabled: queued.size > 0, immediate: false });
@@ -233,6 +268,7 @@ export function EditsProvider({ children }: { children: ReactNode }) {
       const w = wireIssue(issue.nodeId);
       if (!w) return "refused";
       const id = crypto.randomUUID();
+      sent.current.add(id);
       const key = fieldKey(issue.nodeId, field);
       setLayers(issue.nodeId, pushEdit(overlays.current.get(issue.nodeId), w, { id, field, next }));
       bump(key, 1);

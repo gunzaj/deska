@@ -19,7 +19,10 @@ function pruneCache(now: number): void {
 }
 
 // An opening tag (name, attribute text), honouring quoted values that contain ">".
-const TAG = /<([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+// A quote opens a value only right after "=", as browsers read it: in
+// `<img src=x' onerror=…>` it is part of the value. What starts like a tag and
+// is none (a value that never closes) matches as the bare "<", to be escaped.
+const TAG = /<([a-z][^\s/>]*)((?:=\s*"[^"]*"|=\s*'[^']*'|=(?!\s*["'])|[^>=])*)>|<(?=[a-z])/gi;
 // One attribute, tokenised the way browsers do: `<img/onerror=…>` and
 // `<img src="x"onerror=…>` both carry an onerror attribute, and an unquoted
 // value runs to the next space, so `href=x/onclick=y` is one href.
@@ -51,26 +54,28 @@ export function sanitizeHtml(html: string): string {
   return html
     .replace(/<\s*(script|style|iframe|object|embed|form|textarea|noscript)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
     .replace(/<\s*\/?\s*(script|style|iframe|object|embed|form|textarea|noscript|meta|link|base|animate|set|animatemotion|animatetransform)\b[^>]*>/gi, "")
-    .replace(TAG, (_tag, name: string, rest: string) => {
+    .replace(TAG, (_tag, name: string | undefined, rest: string) => {
+      if (name === undefined) return "&lt;";
       const kept: string[] = [];
+      const names = new Set<string>();
       for (const [, attr, value] of rest.matchAll(ATTR)) {
         const n = attr!.toLowerCase();
         if (n.startsWith("on")) continue;
         if (value && URL_ATTRS.has(n) && scriptUrl(value)) continue;
+        // An opening quote with no closing one would swallow what follows the tag.
+        if (value && /^["']/.test(value) && !/^(["'])[\s\S]*\1$/.test(value)) continue;
+        names.add(n);
         kept.push(value === undefined ? ` ${attr}` : ` ${attr}=${value}`);
       }
+      const tag = name.toLowerCase();
+      // Added here, tag by tag: a pass over the finished HTML would also find
+      // "<a " inside a quoted value and write its own quotes into it.
+      // A footnote's #link stays in the page.
+      if (tag === "a" && kept.length && !kept.some((k) => /^ href=["']?#/i.test(k))) kept.unshift(' target="_blank" rel="noreferrer noopener"');
+      // Videos in a description must be playable: GitHub sometimes leaves the
+      // attributes off, and Electron refuses a video without controls.
+      if (tag === "video") for (const attr of ["controls", "playsinline", 'preload="metadata"']) if (!names.has(attr.split("=")[0]!)) kept.push(` ${attr}`);
       return `<${name}${kept.join("")}${/\/\s*$/.test(rest) ? " /" : ""}>`;
-    })
-    // A footnote's #link stays in the page.
-    .replace(/<a\s(?![^>]*\bhref="#)/gi, '<a target="_blank" rel="noreferrer noopener" ')
-    // Videos in a description must be playable: GitHub sometimes leaves the
-    // attributes off, and Electron refuses a video without controls.
-    .replace(/<video\b([^>]*)>/gi, (_tag, attrs: string) => {
-      let out = `<video${attrs}>`;
-      for (const attr of ["controls", "playsinline", 'preload="metadata"']) {
-        if (!new RegExp(`\\b${attr.split("=")[0]}\\b`, "i").test(attrs)) out = out.replace(/>$/, ` ${attr}>`);
-      }
-      return out;
     });
 }
 
@@ -120,7 +125,9 @@ export async function fetchIssueComments(number: number, token: string, repoFull
     error = e instanceof Error ? e.message : "could not load comments";
   }
   pruneComments(Date.now());
-  commentsCache.set(key, { at: Date.now(), comments, error });
+  // A failure is not kept: the next read asks again.
+  if (error) commentsCache.delete(key);
+  else commentsCache.set(key, { at: Date.now(), comments, error });
   return { comments, error };
 }
 
@@ -151,7 +158,9 @@ export async function fetchIssueDetail(number: number, token: string, repoFull: 
     source: "github",
   };
   pruneCache(Date.now());
-  cache.set(key, { at: Date.now(), detail });
+  // Without its comments or its history it is not kept: opening the issue again asks again.
+  if (thread.error || (history.error && !history.events.length)) cache.delete(key);
+  else cache.set(key, { at: Date.now(), detail });
   return detail;
 }
 

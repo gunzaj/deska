@@ -9,7 +9,8 @@ vi.mock("@/lib/session", () => ({ getViewerLogin: async () => "alice" }));
 const snoozeRoute = await import("@/app/api/tasks/[id]/snooze/route");
 const { __resetTasks, taskRepo } = await import("@/lib/tasks/repo");
 const { createTask, createProject, updateProject, updateTask, snoozeTask, markNotificationsRead } = await import("@/lib/tasks/service");
-const { createTaskSchema } = await import("@/lib/tasks/model");
+const { createTaskSchema, patchTaskSchema } = await import("@/lib/tasks/model");
+const { actionRequest } = await import("@/desktop/reminder-notification");
 const { dueCount } = await import("@/lib/tasks/counts");
 const { newReminderState, reminderTick, badgeChange, todaySummary, todayChange, TODAY_TASKS } = await import("@/lib/desktop/reminders");
 const { onTasksChanged } = await import("@/lib/desktop/events");
@@ -42,6 +43,20 @@ describe("reminders with no page polling (D12)", () => {
     // The next tick has nothing new: the notification isn't shown twice.
     vi.setSystemTime(new Date("2026-10-12T08:10:50Z"));
     expect((await reminderTick(state)).items).toEqual([]);
+  });
+
+  it("Complete on an old banner does not complete a later occurrence", async () => {
+    const state = newReminderState();
+    const t = await make({ title: "Stand-up notes", dueDate: "2026-10-12", dueTime: "08:10", recurrence: { rule: "FREQ=DAILY", text: "every day", fromCompletion: false } });
+    vi.setSystemTime(new Date("2026-10-12T08:10:20Z"));
+    const [item] = (await reminderTick(state)).items;
+    const press = () => updateTask(LOCAL_OWNER, t.id, patchTaskSchema.parse(actionRequest("complete", t.id, item!.occurrence).body));
+    // Done in the app; the banner is still in Notification Center.
+    await updateTask(LOCAL_OWNER, t.id, { completed: true });
+    expect(await press()).toMatchObject({ ok: true, value: { dueDate: "2026-10-13", completedAt: null } });
+    // Nothing done yet: it completes the day it was about.
+    await updateTask(LOCAL_OWNER, t.id, { undoOccurrence: "2026-10-12" });
+    expect(await press()).toMatchObject({ ok: true, value: { dueDate: "2026-10-13" } });
   });
 
   it("hands over a reminder the page's own poll already created", async () => {
@@ -132,7 +147,8 @@ describe("the menu bar icon's list (DESIGN-PASS-2 §7.3)", () => {
   it("shows five at most and leaves out an archived project's tasks", async () => {
     const project = await createProject(LOCAL_OWNER, { name: "Old", color: "blue" });
     if (!project.ok) throw new Error(project.error);
-    await make({ title: "Archived", dueDate: "2026-10-12", projectId: project.value.id });
+    const old = await make({ title: "Archived", dueDate: "2026-10-12", projectId: project.value.id });
+    await make({ title: "Its sub-task", dueDate: "2026-10-11", parentId: old.id });
     await updateProject(LOCAL_OWNER, project.value.id, { archived: true });
     for (let i = 0; i < 7; i++) await make({ title: `Task ${i}`, dueDate: "2026-10-12", dueTime: `1${i}:00` });
     const s = await todaySummary(new Date(), "UTC");
@@ -195,7 +211,8 @@ describe("snooze (D12)", () => {
 });
 
 describe("Dock badge (D12)", () => {
-  const T = (over: object) => ({ completedAt: null, projectId: null, dueDate: null as string | null, ...over });
+  let n = 0;
+  const T = (over: object) => ({ id: `t${++n}`, parentId: null, completedAt: null, projectId: null, dueDate: null as string | null, ...over });
 
   it("counts open tasks overdue or due today, sub-tasks included, archived projects left out", () => {
     const projects = [{ id: "p1", archived: false }, { id: "p2", archived: true }];
@@ -205,7 +222,8 @@ describe("Dock badge (D12)", () => {
       T({ dueDate: "2026-10-13" }), // tomorrow
       T({}), // no date
       T({ dueDate: "2026-10-12", completedAt: "2026-10-12T07:00:00Z" }), // done
-      T({ dueDate: "2026-10-12", projectId: "p2" }), // archived project
+      T({ id: "old", dueDate: "2026-10-12", projectId: "p2" }), // archived project
+      T({ dueDate: "2026-10-12", parentId: "old" }), // its sub-task goes with it
       T({ dueDate: "2026-10-12", projectId: "p1" }),
     ];
     expect(dueCount(tasks, projects, "2026-10-12")).toBe(3);

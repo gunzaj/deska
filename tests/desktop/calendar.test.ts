@@ -103,3 +103,18 @@ describe("CalendarHelper fixtures (§2.2)", () => {
     expect(await denied.event("a")).toBeNull();
   });
 });
+
+describe("CalendarHelper with a helper process", () => {
+  it("a helper that died in the middle of a line does not spoil the next one's answer", async () => {
+    const bin = path.join(dir, "helper.sh");
+    // The first run stops halfway through an answer; the second answers in full.
+    writeFileSync(bin, `#!/bin/sh\nread -r line\nif [ -e "${dir}/ran" ]; then echo '{"id":2,"ok":true,"result":"fullAccess"}'; cat > /dev/null; else touch "${dir}/ran"; printf '{"id":1,"ok":tr'; fi\n`, { mode: 0o755 });
+    const helper = new CalendarHelper(bin, null);
+    try {
+      expect(await helper.status()).toBe("unavailable");
+      expect(await Promise.race([helper.status(), new Promise((r) => setTimeout(() => r("no answer"), 2_000))])).toBe("fullAccess");
+    } finally {
+      helper.stop();
+    }
+  });
+});

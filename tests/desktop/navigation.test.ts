@@ -74,6 +74,10 @@ describe("requestAllowed", () => {
     expect(requestAllowed(`${APP}/_next/static/chunks/app.js`, "script", APP)).toBe(true);
     expect(requestAllowed(`${APP}/api/data`, "xhr", APP)).toBe(true);
     expect(requestAllowed("data:image/png;base64,AAAA", "image", APP)).toBe(true);
+    // The hot reload of `pnpm desktop:dev` is a WebSocket to the same server, and only that one.
+    expect(requestAllowed(`${APP.replace("http:", "ws:")}/_next/webpack-hmr`, "webSocket", APP)).toBe(true);
+    expect(requestAllowed("ws://127.0.0.1:9/_next/webpack-hmr", "webSocket", APP)).toBe(false);
+    expect(requestAllowed("wss://evil.example/socket", "webSocket", APP)).toBe(false);
   });
 
   it("allows GitHub images only", () => {

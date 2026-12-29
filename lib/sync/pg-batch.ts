@@ -14,13 +14,13 @@
 // The per-table writes live in lib/sync/pg/ (sql-helpers, metadata, issues,
 // items); this file is the entry point that orders them (v5 4.5).
 import { getDb } from "@/db";
-import { projectScanSeen } from "@/db/schema";
+import { issueTypes, labels, milestones, projectScanSeen } from "@/db/schema";
 import type { ImportOptions } from "./changes";
 import { bumpGeneration } from "./generation";
 import type { StoreStats } from "./import";
 import type { FullSnapshot, SnapshotIssue } from "./types";
 import { type Db, type Result, type Tx, add, diffChildren, emptyStats, lastByKey, newCtx, pages, uuidsOf } from "./pg/sql-helpers";
-import { upsertFields, upsertIssueTypes, upsertLabels, upsertMilestones, upsertUsers } from "./pg/metadata";
+import { markGone, upsertFields, upsertIssueTypes, upsertLabels, upsertMilestones, upsertUsers } from "./pg/metadata";
 import { importIssuePage, setParents, upsertIssueRows } from "./pg/issues";
 import { importItemPage } from "./pg/items";
 
@@ -38,7 +38,7 @@ export async function importSnapshot(snapshot: FullSnapshot, db: Db = getDb(), o
   const stats = emptyStats();
   const ctx = newCtx(opts);
   const page = async (fn: (tx: Tx) => Promise<StoreStats>) => add(stats, await writeTx(db, fn));
-  if (snapshot.fields.length || snapshot.issueTypes.length || snapshot.labels.length || snapshot.milestones.length || snapshot.ghUsers.length) {
+  if (snapshot.completeMetadata || snapshot.fields.length || snapshot.issueTypes.length || snapshot.labels.length || snapshot.milestones.length || snapshot.ghUsers.length) {
     await page(async (tx) => {
       const s = emptyStats();
       add(
@@ -54,6 +54,12 @@ export async function importSnapshot(snapshot: FullSnapshot, db: Db = getDb(), o
       add(s, await upsertLabels(tx, snapshot.labels));
       add(s, await upsertMilestones(tx, snapshot.milestones));
       add(s, await upsertUsers(tx, snapshot.ghUsers));
+      if (snapshot.completeMetadata) {
+        add(s, await markGone(tx, labels, snapshot.labels.map((l) => l.id)));
+        add(s, await markGone(tx, milestones, snapshot.milestones.map((m) => m.id)));
+        // An empty list is also what a token that may not read the types gets.
+        if (snapshot.issueTypes.length) add(s, await markGone(tx, issueTypes, snapshot.issueTypes.map((t) => t.id)));
+      }
       return s;
     });
   }

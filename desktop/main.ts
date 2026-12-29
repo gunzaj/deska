@@ -125,6 +125,9 @@ let crashSheetOpen = false;
 /** Tests answer the sheet without macOS showing it; only with a throwaway profile. */
 const testCrashAnswer = () => (process.env.DESKA_USER_DATA_DIR ? process.env.DESKA_TEST_CRASH_ANSWER : undefined);
 
+/** The window when a sheet can go on it: a hidden one (closed with the red button) would hide the sheet too. */
+const onScreen = (win: BrowserWindow | null | undefined) => (win && !win.isDestroyed() && win.isVisible() ? win : null);
+
 /**
  * One sheet for the local server stopping and for a window's page crashing.
  * Restart reloads the window whose page stopped; a stopped server needs a new
@@ -148,7 +151,7 @@ function showCrash(what: Stopped, detail: { code?: number | null; reason?: strin
   };
   const test = testCrashAnswer();
   if (test) return answer(test === "restart");
-  const owner = win && !win.isDestroyed() ? win : mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() ? mainWindow : null;
+  const owner = onScreen(win) ?? onScreen(mainWindow);
   const opts = crashSheet(what);
   void (owner ? dialog.showMessageBox(owner, opts) : dialog.showMessageBox(opts)).then((r) => answer(r.response === RESTART));
 }
@@ -352,6 +355,8 @@ async function resolvePath(): Promise<string> {
  */
 async function applyGh(s: Server, source: "launch" | "user", opts: { force?: boolean; reread?: boolean } = {}): Promise<GhRead> {
   const read = await readGhToken(loginPath);
+  // Disconnect GitHub, or a pasted token, while `gh` was answering: its token is no longer the one to use.
+  if (prefs.githubAuthSource !== "gh") return read;
   const token = read.state === "ok" ? read.token : null;
   const same = ghSent?.state === read.state && ghSent.token === token;
   if (!same || opts.force) await tokenStore.send(s, token, { source, auth: { source: "gh", cli: read.state }, reread: opts.reread });
@@ -797,14 +802,14 @@ const fetchRelease: FetchJson = async (url) => {
   return { status: res.status, json: res.status === 200 ? ((await res.json()) as unknown) : null };
 };
 
-/** A sheet on `parent` (or alone when no window is open); resolves with the button. */
+/** A sheet on `parent` (or alone when it is not on screen); resolves with the button. */
 async function askSheet(sheet: Sheet, parent?: BrowserWindow | null): Promise<number> {
   // The version, never the notes.
   log(`deska: update check: ${sheet.message}`);
   const forced = testUpdateAnswer();
   if (forced !== undefined) return Number(forced);
   const options = { type: "info" as const, ...sheet };
-  const win = parent && !parent.isDestroyed() ? parent : null;
+  const win = onScreen(parent);
   return (await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options))).response;
 }
 
@@ -867,6 +872,17 @@ const showProgress = (part: number) => {
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setProgressBar(part);
 };
 
+/** Removes an update's folder, then forgets it: one that is still there (Deska quit first, or it couldn't be removed) is the next launch's to clear. */
+async function clearUpdateFolder(staging: string, bundle: string) {
+  try {
+    await clearStaging(staging, bundle, run, removeFolder);
+    // Another update may have started since: its folder stays remembered.
+    if (updateState.staging === staging) saveUpdateState({ ...updateState, staging: "" });
+  } catch (err) {
+    logError(err);
+  }
+}
+
 /** Update Now: everything up to the restart happens beside the installed app, which stays as it is. */
 async function installUpdate(release: Release) {
   const bundle = appBundle();
@@ -894,8 +910,7 @@ async function installUpdate(release: Release) {
     logError(err);
     updating = null;
     showProgress(-1);
-    if (staging) await clearStaging(staging, bundle, run, removeFolder).catch(logError);
-    saveUpdateState({ ...updateState, staging: "" });
+    if (staging) await clearUpdateFolder(staging, bundle);
     if ((await askSheet(failedSheet(app.getVersion(), installFailure(err)), mainWindow)) === 1) openReleasePage(release.url);
     return;
   }
@@ -926,9 +941,9 @@ async function finishUpdate() {
   const { staging } = updateState;
   if (!bundle || (!staging && !updateState.installing)) return;
   const outcome = swapOutcome(updateState, app.getVersion());
-  saveUpdateState({ ...updateState, staging: "", installing: "" });
+  saveUpdateState({ ...updateState, installing: "" });
   if (outcome) log(`deska: update: ${outcome}`);
-  await clearStaging(staging, bundle, run, removeFolder).catch(logError);
+  await clearUpdateFolder(staging, bundle);
   if (outcome !== "failed") return;
   const reason = "macOS didn't let Deska replace itself. If it asked about managing apps, allow Deska in System Settings › Privacy & Security › App Management, or install the update by hand.";
   if ((await askSheet(failedSheet(app.getVersion(), reason), mainWindow)) === 1) openReleasePage(RELEASES_URL);
@@ -964,9 +979,13 @@ function checkForUpdates(parent?: BrowserWindow | null): Promise<UpdateAnswer> {
  */
 async function autoUpdateCheck() {
   if (updating || !prefs.autoUpdateCheck || !mainWindow || mainWindow.isDestroyed() || !mainWindow.isVisible()) return;
-  const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: updateState, now: Date.now(), fetchJson: fetchRelease });
-  if (out.state !== updateState) saveUpdateState(out.state);
-  if (out.tell) await showUpdateSheet(out.tell, mainWindow);
+  const before = updateState;
+  const out = await autoCheck({ on: prefs.autoUpdateCheck, current: app.getVersion(), state: before, now: Date.now(), fetchJson: fetchRelease });
+  if (out.state === before) return;
+  // While GitHub was answering, Check for Updates… may have told already, or an update started: then nothing is said, and what they stored stays.
+  const tell = updating || checkingForUpdates || out.tell?.release.version === updateState.toldVersion || !onScreen(mainWindow) ? null : out.tell;
+  saveUpdateState({ ...updateState, checkedAt: out.state.checkedAt, ...(tell && { toldVersion: tell.release.version }) });
+  if (tell) await showUpdateSheet(tell, mainWindow);
 }
 
 /**
@@ -1047,7 +1066,7 @@ async function runReminderAction(item: ReminderItem, action: ReminderAction) {
   if (!server) return;
   const s = server;
   const secret = launchSecret;
-  const req = actionRequest(action, item.taskId);
+  const req = actionRequest(action, item.taskId, item.occurrence);
   try {
     await localApi(s.origin, secret, req.method, req.path, req.body);
     await localApi(s.origin, secret, "POST", "/api/notifications/read", { ids: [item.notificationId] });

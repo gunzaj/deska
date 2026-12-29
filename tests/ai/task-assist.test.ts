@@ -254,6 +254,13 @@ describe("normalizeTaskSuggestion (§4.9 closed choices, one last check)", () =>
     ).toMatchObject({ dueDate: null, dueTime: null, recurrence: null });
   });
 
+  it("keeps a due time and a recurrence for a task that already has a date (null keeps the date)", () => {
+    const daily = { rule: "FREQ=DAILY", text: "every day", fromCompletion: false };
+    expect(normalizeTaskSuggestion(inbox(), answer({ dueTime: "10:00", recurrence: daily }))).toMatchObject({ dueDate: null, dueTime: "10:00", recurrence: daily });
+    const undated = inbox({ current: { ...CURRENT, dueDate: null, dueTime: null, recurrence: null } });
+    expect(normalizeTaskSuggestion(undated, answer({ dueTime: "10:00", recurrence: daily }))).toMatchObject({ dueTime: null, recurrence: null });
+  });
+
   it("drops a project the user no longer has, and a value the schema could not say", () => {
     expect(normalizeTaskSuggestion(quick("x"), answer({ projectId: "gone", sectionId: "s1" }))).toMatchObject({ projectId: null, sectionId: null });
     expect(normalizeTaskSuggestion(quick("x"), answer({ priority: 9, labelIds: ["l9"] }))).toMatchObject({ priority: null, labelIds: undefined });
@@ -276,6 +283,19 @@ describe("tidyPatch (§4.9 a suggestion only becomes an edit when accepted)", ()
     expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-13", dueTime: "08:30" }))).toEqual({ dueDate: "2026-11-13", dueTime: "08:30" });
     expect(tidyPatch(inbox(), answer({ priority: 1 }))).toEqual({ priority: 1 });
     expect(tidyPatch(inbox(), answer({ projectId: "p2", sectionId: "s3" }))).toEqual({ projectId: "p2", sectionId: "s3" });
+  });
+
+  it("keeps the task's time when the suggestion names only a date (null keeps the current value)", () => {
+    // CURRENT is due 2026-11-12 09:00: naming the same date again changes nothing.
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-12", dueTime: null }))).toBeNull();
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-13", dueTime: null }))).toEqual({ dueDate: "2026-11-13" });
+    expect(tidyPatch(inbox(), answer({ dueDate: "2026-11-12", dueTime: "10:00" }))).toEqual({ dueDate: "2026-11-12", dueTime: "10:00" });
+  });
+
+  it("sets a repeat or a time alone on a task that has a date", () => {
+    const daily = { rule: "FREQ=DAILY", text: "every day", fromCompletion: false };
+    expect(tidyPatch(inbox(), answer({ recurrence: daily }))).toEqual({ recurrence: daily });
+    expect(tidyPatch(inbox(), answer({ dueTime: "10:00" }))).toEqual({ dueDate: "2026-11-12", dueTime: "10:00" });
   });
 
   it("keeps the current labels when it adds one, and the current links when it adds one", () => {

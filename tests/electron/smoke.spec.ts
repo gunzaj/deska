@@ -162,6 +162,41 @@ test.describe("desktop shell", () => {
     }
   });
 
+  test("a token that can write turns GitHub writes on in the build that ships; Settings and About show its version", async () => {
+    github.canWrite = true;
+    const { version } = JSON.parse(readFileSync(path.join(process.cwd(), "package.json"), "utf8")) as { version: string };
+    const { app, win, origin } = await launch(userData, github);
+    try {
+      await win.waitForURL(`${origin}/onboarding`);
+      await connect(win, origin);
+      expect(await win.evaluate(() => window.deska!.appInfo())).toMatchObject({ version });
+      await win.goto(`${origin}/settings/github`);
+      await expect(win.getByText(`Deska ${version}`, { exact: true })).toBeVisible({ timeout: 60_000 });
+
+      const writes = win.locator("#writes");
+      const toggle = writes.getByRole("switch", { name: "GitHub writes" });
+      const buildAllows = await win.evaluate(async () => ((await (await fetch("/api/settings/writes")).json()) as { writes: { buildAllows: boolean } }).writes.buildAllows);
+      if (buildAllows) {
+        // What the release job ships: off at first, then on, and the edit controls follow.
+        await expect(writes).toContainText("This token can write.", { timeout: 30_000 });
+        await expect(toggle).not.toBeChecked();
+        await toggle.click();
+        await expect(writes.locator("[data-writes-on]")).toContainText("Writes are on", { timeout: 30_000 });
+        await expect(toggle).toBeChecked();
+        const meta = await win.evaluate(async () => ((await (await fetch("/api/data")).json()) as { meta: { writeMode: boolean; editOffReason?: string } }).meta);
+        expect([meta.writeMode, meta.editOffReason]).toEqual([true, undefined]);
+      } else {
+        // A pull request's test build, whatever the token can do.
+        await expect(writes).toContainText("This build is read-only");
+        await expect(toggle).toBeDisabled();
+      }
+      // Turning the switch on only reads (SPEC §3.4).
+      for (const r of github.requests) expect(r.query).not.toMatch(/\bmutation\b/);
+    } finally {
+      await app.close();
+    }
+  });
+
   test("a token missing Projects read names the permission, also over the issue list", async () => {
     github.projects = "forbidden";
     const { app, win, origin } = await launch(userData, github);

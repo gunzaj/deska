@@ -10,7 +10,7 @@ import type { SetupState } from "@/lib/server/project-setup";
 import { Logo } from "../icons";
 import { fetchConnection } from "../app/connection";
 import { loadSetup, ProjectPicker } from "./mapping";
-import { GithubCliOption, hasBridge, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
+import { GithubCliOption, hasBridge, TOKEN_REFUSED_KEPT, TokenForm, TokenGuide, TokenSummary, useGithubCli } from "./token";
 import { buttonClass } from "../ui/button";
 
 /** Step 2: pick the project and map its fields; the app opens once both are stored. */
@@ -82,6 +82,8 @@ export function Onboarding() {
   const [replacing, setReplacing] = useState(false);
   const [step, setStep] = useState<1 | 2>(1);
   const [checking, setChecking] = useState(false);
+  // GitHub refused a pasted token: it was deleted (Settings → "Replace Token" ended here), or gave way to the one before it.
+  const [refused, setRefused] = useState(false);
   const { cli, reload: reloadCli } = useGithubCli();
   // The GitHub CLI source with something wrong (not installed, logged out, a missing scope, refused).
   const cliProblem = !!status && status.source === "gh" && status.state !== "ok";
@@ -98,7 +100,9 @@ export function Onboarding() {
   useEffect(() => {
     setDesktop(hasBridge());
     // `/onboarding?step=2`: the app sends a connected user here until a project is chosen.
-    if (new URLSearchParams(window.location.search).get("step") === "2") setStep(2);
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("step") === "2") setStep(2);
+    setRefused(query.get("refused") === "1");
     void fetchConnection().then(setStatus);
   }, []);
 
@@ -118,6 +122,17 @@ export function Onboarding() {
             Token entry is only available in the Deska desktop app. This preview runs on sample data.
           </p>
         ) : null}
+
+        {refused && connected && (
+          <p role="alert" data-token-refused className="mt-6 text-dsm font-medium text-critical">
+            {TOKEN_REFUSED_KEPT}
+          </p>
+        )}
+        {refused && status?.state === "missing" && (
+          <p role="alert" data-token-refused className="mt-6 text-dsm font-medium text-critical">
+            GitHub refused the token you pasted (it is invalid or expired), so Deska deleted it. Your tasks and the cached GitHub data are still here: paste a token that works.
+          </p>
+        )}
 
         {status && !connected && status.state !== "missing" && status.state !== "preview" && (
           <div className="mt-6 space-y-3">
@@ -158,6 +173,7 @@ export function Onboarding() {
                 cli={cli}
                 label="Use my GitHub CLI login"
                 onChecked={(s) => {
+                  setRefused(false);
                   setStatus(s);
                   setReplacing(false);
                 }}
@@ -168,7 +184,8 @@ export function Onboarding() {
                 {cliProblem ? "Paste a Token Instead" : cli?.cli === "ok" ? "Or paste a token" : "Paste a token"}
               </h2>
               <TokenForm
-                onChecked={(s) => {
+                onChecked={(s, tokenRefused) => {
+                  setRefused(tokenRefused);
                   setStatus(s);
                   setReplacing(false);
                 }}

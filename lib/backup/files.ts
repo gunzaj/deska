@@ -9,7 +9,7 @@
 // by the desktop shell, never stored in the database) gets a copy of every
 // backup, so one lost disk does not take the data and its backups together.
 import { randomUUID } from "node:crypto";
-import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/db";
@@ -78,7 +78,8 @@ export function backupsToKeep(items: BackupInfo[], now = new Date()): Set<string
 function writeFileDurable(file: string, data: string, mode: number): void {
   const fd = openSync(file, "w", mode);
   try {
-    writeSync(fd, data);
+    // Not writeSync: that may write only part of it (a nearly full disk) without an error.
+    writeFileSync(fd, data);
     fsyncSync(fd);
   } finally {
     closeSync(fd);
@@ -257,7 +258,8 @@ export function readBackup(name: string): LocalData {
 export async function backupIfDue(now = new Date()): Promise<BackupInfo | null> {
   if (!backupDir()) return null;
   // An empty newest file (a crash between create and write) must not hold the next backup off.
-  const newest = listBackups().find((b) => b.bytes > 0);
+  // Nor one dated ahead of now, written while the clock was wrong.
+  const newest = listBackups().find((b) => b.bytes > 0 && Date.parse(b.createdAt) <= now.getTime());
   if (newest && now.getTime() - new Date(newest.createdAt).getTime() < DAY_MS) {
     syncMirror(now); // not due, but a drive plugged in since the last check catches up
     return null;

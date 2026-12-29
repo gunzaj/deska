@@ -35,6 +35,23 @@ export async function referenced(tx: Tx, kind: "label" | "user", candidates: str
   return new Set(rows.map((r) => r.id));
 }
 
+/**
+ * Mark the rows GitHub no longer lists. Never a delete (S6): the mark goes
+ * again if GitHub lists the row once more. Read first: an unchanged list
+ * writes nothing (S4).
+ */
+export async function markGone(tx: Tx, table: typeof labels | typeof milestones | typeof issueTypes, listed: string[]): Promise<StoreStats> {
+  const stats = emptyStats();
+  const gone = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(and(isNull(table.missingAt), listed.length ? notInArray(table.id, listed) : undefined));
+  if (!gone.length) return stats;
+  await tx.update(table).set({ missingAt: new Date() }).where(inArray(table.id, gone.map((g) => g.id)));
+  stats.updated = gone.length;
+  return stats;
+}
+
 export async function upsertLabels(tx: Tx, rows: FullSnapshot["labels"]): Promise<StoreStats> {
   // One label per name too: labels.name is unique.
   const list = lastByKey(lastByKey(rows, (l) => l.id), (l) => l.name.toLowerCase());
@@ -42,7 +59,7 @@ export async function upsertLabels(tx: Tx, rows: FullSnapshot["labels"]): Promis
   // A row with the same name under another ID (a provisional name-keyed row, or
   // a label deleted and recreated on GitHub) gives way to the real one.
   const dupes = await tx
-    .select({ id: labels.id, name: labels.name })
+    .select({ id: labels.id, name: labels.name, missingAt: labels.missingAt })
     .from(labels)
     .where(sql`lower(${labels.name}) IN (${sql.join(list.map((l) => sql`${l.name.toLowerCase()}`), sql`, `)})`);
   const byName = new Map(list.map((l) => [l.name.toLowerCase(), l.id]));
@@ -59,7 +76,9 @@ export async function upsertLabels(tx: Tx, rows: FullSnapshot["labels"]): Promis
       await tx.update(labels).set({ name: `${d.name} (renaming ${d.id})` }).where(eq(labels.id, d.id));
       continue;
     }
-    await rekey(tx, "label", d.id, real);
+    // Deleted on GitHub and made again under the same name: the issues that had the old one do not have the new one.
+    if (d.missingAt) await tx.delete(issueLabels).where(eq(issueLabels.labelId, d.id));
+    else await rekey(tx, "label", d.id, real);
     await tx.delete(labels).where(eq(labels.id, d.id));
     rekeyed += 1;
   }
@@ -77,10 +96,10 @@ export async function upsertLabels(tx: Tx, rows: FullSnapshot["labels"]): Promis
     rekeyed += 1;
   }
 
-  const props = ["name", "color", "description"];
+  const props = ["name", "color", "description", "missingAt"];
   const ret = await tx
     .insert(labels)
-    .values(list.map((l) => ({ id: l.id, name: l.name, color: l.color, description: l.description })))
+    .values(list.map((l) => ({ id: l.id, name: l.name, color: l.color, description: l.description, missingAt: null })))
     .onConflictDoUpdate({ target: labels.id, set: excludedSet(labels, props), setWhere: changed(labels, props) })
     .returning({ inserted: insertedFlag });
   const stats = tallyUpsert(list.length, ret);
@@ -132,10 +151,10 @@ export async function upsertUsers(tx: Tx, rows: FullSnapshot["ghUsers"]): Promis
 export async function upsertIssueTypes(tx: Tx, rows: FullSnapshot["issueTypes"]): Promise<StoreStats> {
   const list = lastByKey(rows, (t) => t.id);
   if (!list.length) return emptyStats();
-  const props = ["name", "color", "description"];
+  const props = ["name", "color", "description", "missingAt"];
   const ret = await tx
     .insert(issueTypes)
-    .values(list)
+    .values(list.map((t) => ({ ...t, missingAt: null })))
     .onConflictDoUpdate({ target: issueTypes.id, set: excludedSet(issueTypes, props), setWhere: changed(issueTypes, props) })
     .returning({ inserted: insertedFlag });
   return tallyUpsert(list.length, ret);
@@ -163,10 +182,10 @@ export async function upsertMilestones(tx: Tx, rows: FullSnapshot["milestones"])
     await rekey(tx, "milestone", `ms:${m.number}`, m.id);
     rekeyed += 1;
   }
-  const props = ["number", "title", "state", "dueOn"];
+  const props = ["number", "title", "state", "dueOn", "missingAt"];
   const ret = await tx
     .insert(milestones)
-    .values(list.map((m) => ({ id: m.id, number: m.number, title: m.title, state: m.state, dueOn: m.dueOn ? new Date(m.dueOn) : null })))
+    .values(list.map((m) => ({ id: m.id, number: m.number, title: m.title, state: m.state, dueOn: m.dueOn ? new Date(m.dueOn) : null, missingAt: null })))
     .onConflictDoUpdate({ target: milestones.id, set: excludedSet(milestones, props), setWhere: changed(milestones, props) })
     .returning({ inserted: insertedFlag });
   const stats = tallyUpsert(list.length, ret);

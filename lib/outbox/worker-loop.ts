@@ -29,12 +29,7 @@ export function startOutboxWorker(): Handle {
       // A row whose result could not be recorded stays `sending` with no crash
       // to recover it: after ten minutes no run still holds it.
       await recoverSending(STALE_SENDING_MS);
-      // The gate is checked per row inside drainOutbox (it can close between
-      // two rows); the deps are one set for this pass.
-      const deps = await currentDeps();
-      if (!deps) return;
-      const { processed } = await drainOutbox(async () => deps);
-      if (processed.length) invalidateReadCache();
+      if (await drainNow()) invalidateReadCache();
     } catch (e) {
       console.error(`outbox worker: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
@@ -61,9 +56,18 @@ export function resetOutboxWorker(): void {
   g[WORKER] = undefined;
 }
 
-/** A drain now, e.g. right after a write request queued followers. */
-export async function drainNow(): Promise<void> {
-  const deps = await currentDeps();
-  if (!deps) return;
-  await drainOutbox(async () => deps);
+/**
+ * One pass over the rows that are due; the number of rows it finished with. The
+ * token, project and gate are read again for every row (SPEC §4.8): each can
+ * change between two of them. With nothing to write with from the start, rows wait.
+ */
+export async function drainNow(): Promise<number> {
+  let first = await currentDeps();
+  if (!first) return 0;
+  const { processed } = await drainOutbox(async () => {
+    const deps = first ?? (await currentDeps());
+    first = null;
+    return deps;
+  });
+  return processed.length;
 }

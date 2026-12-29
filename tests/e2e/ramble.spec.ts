@@ -127,6 +127,42 @@ test("closing while recording stops it without transcribing", async ({ browser }
   await context.close();
 });
 
+test("a double click on Record opens the microphone once", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.addInitScript(() => {
+    class FakeRecorder {
+      static isTypeSupported() {
+        return true;
+      }
+      state = "inactive";
+      start() {
+        this.state = "recording";
+      }
+      stop() {
+        this.state = "inactive";
+      }
+    }
+    const w = window as unknown as { __opened: number };
+    w.__opened = 0;
+    Object.defineProperty(window, "MediaRecorder", { configurable: true, value: FakeRecorder });
+    Object.defineProperty(navigator.mediaDevices, "getUserMedia", {
+      configurable: true,
+      value: async () => {
+        w.__opened++;
+        await new Promise((r) => setTimeout(r, 400));
+        return { getTracks: () => [{ stop() {} }] };
+      },
+    });
+  });
+  await page.goto("/tasks");
+  await newMenu(page, "ramble");
+  const dialog = page.getByRole("dialog", { name: "Ramble" });
+  await dialog.getByRole("button", { name: "Record" }).dblclick();
+  await expect(dialog.locator("[data-ramble-recording]")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __opened: number }).__opened)).toBe(1);
+  await context.close();
+});
+
 test("microphone denial keeps the transcript and says why", async ({ browser }) => {
   const { context, page } = await as(browser);
   await page.addInitScript(() => {
@@ -157,5 +193,59 @@ test("AI off keeps the transcript as one row to create", async ({ browser }) => 
   await expect(dialog.getByRole("heading", { name: "Review the task" })).toBeVisible();
   await expect(dialog.getByLabel("Task 1 title")).toHaveValue("Buy milk tomorrow");
   await expect(dialog.getByLabel("Transcript")).toHaveValue("Buy milk tomorrow");
+  await context.close();
+});
+
+test("closing before the parse has answered cancels its job", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const cancelled: string[] = [];
+  let answer = () => {};
+  const closed = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/ai/ramble", async (route) => {
+    await closed;
+    await route.fulfill({ status: 200, json: { job: job("queued") } });
+  });
+  await page.route("**/api/ai/jobs/*/cancel", (route) => {
+    cancelled.push(new URL(route.request().url()).pathname);
+    return route.fulfill({ json: { job: job("cancelled") } });
+  });
+  await page.goto("/tasks");
+  await newMenu(page, "ramble");
+  const dialog = page.getByRole("dialog", { name: "Ramble" });
+  await dialog.getByLabel("Transcript").fill("Buy milk");
+  const asked = page.waitForRequest("**/api/ai/ramble");
+  await dialog.getByRole("button", { name: "Read Transcript" }).click();
+  await asked;
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  answer();
+  await expect.poll(() => cancelled).toEqual(["/api/ai/jobs/job-ramble-1/cancel"]);
+  await context.close();
+});
+
+test("a failed or cancelled Read Again keeps the edited rows", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let next = job("done", { result: parsed });
+  await page.route("**/api/ai/ramble", (route) => route.fulfill({ status: 200, json: { job: next } }));
+  await page.route("**/api/ai/jobs/*", (route) => route.fulfill({ status: 200, json: { job: next } }));
+  await page.route("**/api/ai/jobs/*/cancel", (route) => route.fulfill({ status: 200, json: { job: job("cancelled") } }));
+  await page.goto("/tasks");
+  await newMenu(page, "ramble");
+  const dialog = page.getByRole("dialog", { name: "Ramble" });
+  await dialog.getByLabel("Transcript").fill("Buy milk tomorrow. Call the dentist on Friday.");
+  await dialog.getByRole("button", { name: "Read Transcript" }).click();
+  await dialog.getByLabel("Task 1 title").fill("Buy oat milk");
+
+  next = job("error", { error: { code: "unreachable", message: "The endpoint did not answer." } });
+  await dialog.getByRole("button", { name: "Read Again" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("The endpoint did not answer.");
+  await expect(dialog.getByLabel("Task 1 title")).toHaveValue("Buy oat milk");
+  await expect(dialog.locator("[data-ramble-row]")).toHaveCount(2);
+
+  next = job("running");
+  await dialog.getByRole("button", { name: "Read Again" }).click();
+  await dialog.locator("[data-ramble-cancel]").click();
+  await expect(dialog.getByLabel("Task 1 title")).toHaveValue("Buy oat milk");
+  await expect(dialog.locator("[data-ramble-row]")).toHaveCount(2);
   await context.close();
 });

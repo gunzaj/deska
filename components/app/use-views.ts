@@ -24,6 +24,21 @@ export function useViews(initial: View[], initialTaskViews: TaskView[] = [], ini
     });
   }, []);
 
+  /** Read everything again: an import in Settings adds views and defaults behind this page's back. A part that fails stays as it is. */
+  const reloadViews = useCallback(async () => {
+    const read = async <T,>(url: string, apply: (body: T) => void) => {
+      const res = await fetch(url, { cache: "no-store" }).catch(() => null);
+      if (isUnauthorized(res) || !res?.ok) return;
+      const body = (await res.json().catch(() => null)) as T | null;
+      if (body) apply(body);
+    };
+    await Promise.all([
+      read<View[]>("/api/views", setViews),
+      read<TaskView[]>("/api/views?kind=tasks", setTaskViews),
+      read<{ lists: ListPrefs }>("/api/me/list-prefs", (body) => setListPrefs(body.lists)),
+    ]);
+  }, []);
+
   // Network errors resolve to null/false like HTTP errors do: callers (the save
   // dialog's busy state among them) only handle a failed result, not a throw.
   const upsertView = useCallback(async (v: View) => {
@@ -109,5 +124,5 @@ export function useViews(initial: View[], initialTaskViews: TaskView[] = [], ini
     return true;
   }, []);
 
-  return { views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref };
+  return { reloadViews, views, upsertView, removeView, restoreView, taskViews, upsertTaskView, removeTaskView, listPrefs, saveListPref, clearListPref };
 }

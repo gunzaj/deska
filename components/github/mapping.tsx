@@ -5,7 +5,7 @@
 // Status, Priority, Sprint and dimensions. Fields are shown by their current
 // GitHub names; what is stored is their IDs.
 import { problemText, requestProblem } from "@/lib/client/problem";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import type { OrgProject } from "@/lib/github/projects";
 import type { SetupField, SetupState } from "@/lib/server/project-setup";
 import { MISSING_FIELD, priorityLowToHigh, type FieldMapping, type FieldRef } from "@/lib/sync/field-map";
@@ -77,7 +77,8 @@ export function MappingForm({
   const [m, setM] = useState<FieldMapping>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  /** The mapping as it was saved: "Saved" goes away with the next change. */
+  const [saved, setSaved] = useState<FieldMapping | null>(null);
 
   const singles = fields.filter((f) => f.dataType.toUpperCase() === "SINGLE_SELECT");
   const iterations = fields.filter((f) => f.dataType.toUpperCase() === "ITERATION");
@@ -97,10 +98,10 @@ export function MappingForm({
     e.preventDefault();
     setBusy(true);
     setError(null);
-    setSaved(false);
+    setSaved(null);
     try {
       await onSave(m);
-      setSaved(true);
+      setSaved(m);
     } catch (err) {
       setError(problemText(err));
     } finally {
@@ -182,7 +183,7 @@ export function MappingForm({
         <button type="submit" disabled={busy || !m.status} className={primary}>
           {busy ? "Saving…" : saveLabel}
         </button>
-        {saved && !error && <span className="text-faint">Saved</span>}
+        {saved === m && !error && <span className="text-faint">Saved</span>}
       </div>
       {error && (
         <p role="alert" className="text-critical">
@@ -205,12 +206,16 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
   const [preview, setPreview] = useState<{ fields: SetupField[]; suggestion: FieldMapping; title: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Counts the picks: only the newest one's fields are shown. */
+  const asked = useRef(0);
   const repoOk = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo.trim());
 
   async function find(e: FormEvent) {
     e.preventDefault();
     const o = org.trim() || repo.split("/")[0]!.trim();
+    asked.current++;
     setOrg(o);
+    setProjects(null);
     setBusy(true);
     setError(null);
     setPreview(null);
@@ -222,7 +227,6 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
       if (preselect) await pick(preselect.number, o);
       else setNumber(null);
     } catch (err) {
-      setProjects(null);
       setError(problemText(err));
     } finally {
       setBusy(false);
@@ -230,15 +234,16 @@ export function ProjectPicker({ initial, saveLabel, onDone }: { initial: SetupSt
   }
 
   async function pick(n: number, o = org) {
+    const mine = ++asked.current;
     setNumber(n);
     setPreview(null);
     setError(null);
     try {
       const q = new URLSearchParams({ repo: repo.trim(), org: o, number: String(n) });
       const r = await api<{ project: { title: string }; fields: SetupField[]; suggestion: FieldMapping }>(`/api/settings/project/preview?${q}`);
-      setPreview({ fields: r.fields, suggestion: r.suggestion, title: r.project.title });
+      if (mine === asked.current) setPreview({ fields: r.fields, suggestion: r.suggestion, title: r.project.title });
     } catch (err) {
-      setError(problemText(err));
+      if (mine === asked.current) setError(problemText(err));
     }
   }
 

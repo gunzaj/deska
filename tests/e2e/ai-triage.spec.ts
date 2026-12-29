@@ -80,6 +80,35 @@ test("the issue panel shows a suggestion and Accept is disabled while writes are
   }
 });
 
+test("the first run says it is asking while its request is still out; turning AI on in Settings shows the button", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let ready = false;
+  let answer = () => {};
+  const held = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/issues/102/ai", async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: { suggestion: null, ai: { ready, reason: ready ? null : "AI assist is off." } } });
+    await held;
+    await route.fulfill({ json: { job: job("running") } });
+  });
+  await page.route("**/api/ai/jobs/*", (route) => route.fulfill({ json: { job: job("done") } }));
+  try {
+    const off = page.waitForResponse("**/api/issues/102/ai");
+    await page.goto("/issues/102");
+    await off;
+    const section = page.getByRole("region", { name: "AI suggestion" });
+    await expect(section).toHaveCount(0);
+    ready = true;
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("deska:ai-ready")));
+    await section.getByRole("button", { name: "Suggest with AI" }).click();
+    await expect(section).toContainText("Asking the model…");
+    await expect(section.getByRole("alert")).toHaveCount(0);
+    answer();
+    await expect(section).toContainText("The app crashes when it starts.");
+  } finally {
+    await context.close();
+  }
+});
+
 test("the free key in triage mode asks for a suggestion", async ({ browser }) => {
   const { context, page } = await as(browser);
   await mockSuggestion(page);
@@ -124,6 +153,33 @@ test("Suggest for this queue confirms a big batch and can be cancelled", async (
     await expect(dialog.locator("[data-ai-queue-done]")).toContainText("Cancelled after 0 of 26.");
     expect(numbers).toHaveLength(26);
     expect(cancelled).toHaveLength(26);
+    // The cancelled batch is over: the button asks for a new one.
+    await dialog.getByRole("button", { name: "Close" }).last().click();
+    await page.getByRole("button", { name: "Suggest for This Queue" }).click();
+    await expect(dialog.getByRole("button", { name: "Send 26 to the model" })).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("a batch the server lost ends as failed, and a failed poll doesn't stop it", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page);
+  const batchId = "11111111-1111-4111-8111-111111111111";
+  let polls = 0;
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { ready: true, reason: null } }));
+  await page.route("**/api/ai/triage-queue", (route) => route.fulfill({ json: { batchId, jobs: [job("running", { batchId })] } }));
+  // The first poll fails; then the server has restarted and knows no such batch.
+  await page.route("**/api/ai/jobs?batch=*", (route) => (++polls === 1 ? route.fulfill({ status: 500, json: { error: "boom" } }) : route.fulfill({ json: { jobs: [] } })));
+  try {
+    await page.goto("/triage?tab=needs");
+    await page.getByRole("button", { name: "Suggest for This Queue" }).click();
+    const dialog = page.getByRole("dialog", { name: "Suggest for This Queue" });
+    await dialog.locator("[data-ai-queue-confirm]").click();
+    await expect(dialog.locator("[data-ai-queue-done]")).toContainText("0 suggestions ready, 1 failed.");
+    expect(errors).toEqual([]);
   } finally {
     await context.close();
   }

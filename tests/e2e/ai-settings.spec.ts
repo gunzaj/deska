@@ -86,3 +86,50 @@ test("a local dictation app has its own URL and hides the model and key", async 
   await expect(page.locator("[data-ai-message]")).toContainText("Saved");
   await context.close();
 });
+
+test("turning AI on in Settings shows Plan My Day on the Home behind it, without a reload", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let ready = false;
+  await page.route("**/api/ai/status", (route) => route.fulfill({ json: { ready, reason: ready ? null : "AI assist is off." } }));
+  await page.route("**/api/ai/test", (route) => {
+    ready = true;
+    return route.fulfill({ json: { ok: true, message: "Claude Code answered." } });
+  });
+  await page.goto("/home");
+  const plan = page.getByRole("button", { name: "Plan My Day", includeHidden: true });
+  await expect(plan).toHaveCount(0);
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  const entry = page.locator("[data-app-sidebar]").getByRole("button", { name: "Settings", exact: true });
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await entry.click();
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await dialog.getByRole("navigation", { name: "Settings" }).getByRole("button", { name: "AI", exact: true }).click();
+  await dialog.getByLabel("Provider").selectOption("claude-code");
+  await dialog.getByRole("button", { name: "Test Connection" }).click();
+  await expect(dialog.locator("[data-ai-message]")).toContainText("Claude Code answered.");
+  await page.keyboard.press("Escape");
+  await expect(plan).toHaveCount(1);
+  await context.close();
+});
+
+test("what is typed while a save is on its way stays in the form", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.goto("/settings/ai");
+  await expect(page.getByLabel("Provider")).toBeEnabled({ timeout: 30_000 });
+  await page.route("**/api/ai/settings", async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.continue();
+  });
+  await page.getByLabel("Provider").selectOption("claude-code");
+  await page.getByLabel("Extra instructions").fill("First");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByLabel("Extra instructions").fill("First and second");
+  release();
+  await expect(page.locator("[data-ai-message]")).toContainText("Saved");
+  await expect(page.getByLabel("Extra instructions")).toHaveValue("First and second");
+  await expect(page.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
+  await context.close();
+});

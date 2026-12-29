@@ -120,6 +120,19 @@ async function setCosmetic(key: string, value: unknown): Promise<void> {
   cache().values.set(key, value);
 }
 
+let editing: Promise<unknown> = Promise.resolve();
+
+/**
+ * One change at a time to a value that is read, changed in part and written
+ * back: two requests at once would both start from the old value, and the
+ * second write would drop the first one's change.
+ */
+function oneAtATime<T>(fn: () => Promise<T>): Promise<T> {
+  const run = editing.then(fn);
+  editing = run.catch(() => undefined);
+  return run;
+}
+
 export type Theme = "system" | "light" | "dark";
 
 /** The colour theme (ADR-001). Kept in the database because the window's origin changes on every launch, which empties `localStorage`. Any read error is "system". */
@@ -189,8 +202,9 @@ export async function readUiState(): Promise<UiState> {
   }
 }
 
-export async function saveUiState(state: UiState): Promise<void> {
-  await setCosmetic(KEYS.uiState, state);
+/** Change some of it; the rest stays. */
+export function updateUiState(patch: Partial<UiState>): Promise<void> {
+  return oneAtATime(async () => setCosmetic(KEYS.uiState, parseUiState({ ...(await readUiState()), ...patch })));
 }
 
 /**
@@ -208,24 +222,23 @@ export async function readListPrefs(): Promise<ListPrefs> {
   }
 }
 
-export async function saveListPref(key: string, state: ListState): Promise<ListPrefs> {
-  const all = await readListPrefs();
-  const next = { ...all, [key]: state };
-  await setCosmetic(KEYS.lists, next);
-  return next;
+export function saveListPref(key: string, state: ListState): Promise<ListPrefs> {
+  return oneAtATime(async () => {
+    const all = await readListPrefs();
+    const next = { ...all, [key]: state };
+    await setCosmetic(KEYS.lists, next);
+    return next;
+  });
 }
 
 /** Drop one page's defaults, or all of them when no key is given. */
-export async function clearListPrefs(key?: string): Promise<ListPrefs> {
-  if (!key) {
-    await setCosmetic(KEYS.lists, {});
-    return {};
-  }
-  const all = await readListPrefs();
-  const next = { ...all };
-  delete next[key];
-  await setCosmetic(KEYS.lists, next);
-  return next;
+export function clearListPrefs(key?: string): Promise<ListPrefs> {
+  return oneAtATime(async () => {
+    const next = key ? { ...(await readListPrefs()) } : {};
+    if (key) delete next[key];
+    await setCosmetic(KEYS.lists, next);
+    return next;
+  });
 }
 
 /**

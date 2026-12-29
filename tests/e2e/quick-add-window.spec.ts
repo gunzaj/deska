@@ -198,3 +198,21 @@ test("Settings' Desktop page explains itself in a browser", async ({ browser }) 
   await expect(page.locator("[data-testid=shortcut-capture]")).toHaveCount(0);
   await context.close();
 });
+
+test("Esc while an input method is composing takes back the word, not the window", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await page.addInitScript(() => {
+    const w = window as unknown as { __closed: number; deska: unknown };
+    w.__closed = 0;
+    w.deska = { quickAdd: { close: async () => void w.__closed++, resize: async () => {} } };
+  });
+  await page.goto("/quick-add");
+  const input = await fillQuickAdd(page, "half a thought");
+  const closed = () => page.evaluate(() => (window as unknown as { __closed: number }).__closed);
+  const escape = (isComposing: boolean) => input.evaluate((el, composing) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true, isComposing: composing })), isComposing);
+  await escape(true);
+  expect(await closed()).toBe(0);
+  await escape(false);
+  expect(await closed()).toBe(1);
+  await context.close();
+});

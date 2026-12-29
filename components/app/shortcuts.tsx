@@ -5,12 +5,13 @@ import { useEffect, useRef, useState } from "react";
 import { keyboardBusy } from "@/lib/client/keyboard";
 import { FILTER_EVENT } from "../explorer/filter-bar";
 import { RELATION_MENU, requestRelation, type RelationMode } from "../issue/relationships";
-import { ISSUE_LIST_HELP, TASK_LIST_HELP } from "@/lib/client/shortcuts";
+import { chordPage, ISSUE_LIST_HELP, TASK_LIST_HELP } from "@/lib/client/shortcuts";
 import { Kbd } from "../props";
 import { useTasks } from "../tasks/store";
 import { Dialog } from "../ui/dialog";
 import { HELP_EVENT, PALETTE_EVENT } from "./palette";
 import { useAppData } from "./provider";
+import { useTasksOnly } from "./tasks-only";
 
 const GROUPS: { title: string; keys: [string[], string][] }[] = [
   {
@@ -103,6 +104,7 @@ export function GlobalShortcuts() {
   const router = useRouter();
   const { data } = useAppData();
   const { openCompose } = useTasks();
+  const tasksOnly = useTasksOnly();
   const [help, setHelp] = useState(false);
   const pendingG = useRef<number>(0);
   const pendingB = useRef<number>(0);
@@ -122,27 +124,16 @@ export function GlobalShortcuts() {
       if (e.metaKey || e.ctrlKey || e.altKey || e.key === "Shift" || keyboardBusy(e)) return;
       const k = e.key.toLowerCase();
       if (Date.now() - pendingG.current < 1200) {
-        const cur = data.meta.currentReleaseId;
-        const dest: Record<string, string | null> = {
-          h: "/home",
-          t: "/triage",
-          e: "/epics",
-          m: "/my",
-          d: "/tasks",
-          i: "/issues",
-          b: "/backlog",
-          r: cur ? `/releases/${cur}` : null,
-          v: "/views",
-        };
+        const dest = chordPage(k, { releaseId: data.meta.currentReleaseId, tasksOnly });
         // Only a real destination is consumed: otherwise G then an unrelated key
         // (say X) swallowed the key and the list shortcut never ran.
-        if (dest[k]) {
+        if (dest) {
           pendingG.current = 0;
           // The second key belongs to the chord. Without this, list shortcuts
           // saw it too: G T on a focused row opened quick add as well as Triage.
           e.preventDefault();
           e.stopPropagation();
-          router.push(dest[k]!);
+          router.push(dest);
           return;
         }
         pendingG.current = 0;
@@ -183,7 +174,7 @@ export function GlobalShortcuts() {
       window.removeEventListener(HELP_EVENT, show);
       window.removeEventListener("keydown", onKey, true);
     };
-  }, [router, data.meta.currentReleaseId, openCompose]);
+  }, [router, data.meta.currentReleaseId, tasksOnly, openCompose]);
 
   return (
     <Dialog open={help} onClose={() => setHelp(false)} label="Keyboard Shortcuts" width={560} instant>

@@ -80,6 +80,12 @@ export function replaceStep() {
 /** How long a tab's own navigation may take before a URL change counts as the user's again. */
 const PENDING_MS = 4000;
 
+/** Chromium refuses a `keepalive` body over 64 KiB, bytes of other requests included. */
+const KEEPALIVE_BYTES = 60_000;
+/** A failed save is tried again this often, this many times; the next change starts over. */
+const RETRY_MS = 5000;
+const RETRIES = 3;
+
 const BLANK: TabsState = { tabs: [{ id: "blank", entries: ["/"], index: 0 }], active: "blank", closed: [] };
 
 /** Home routes "/" redirects to: launching on one of them shows the saved active tab. */
@@ -115,7 +121,8 @@ export function createStore(saved: unknown, persist: boolean): Store {
   /** Set by the first URL seen: the saved tabs are restored then, never later. */
   let started = false;
   let lastUrl = "";
-  let pending: { url: string; at: number } | null = null;
+  /** The navigation under way for a tab; `passed` are the ones it overtook, which may still land first. */
+  let pending: { url: string; at: number; passed: string[] } | null = null;
   let titleVersion = 0;
   let navigate: (url: string) => void = () => {};
   let notify: (message: string) => void = () => {};
@@ -124,17 +131,38 @@ export function createStore(saved: unknown, persist: boolean): Store {
   const listeners = new Set<() => void>();
   let saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const send = () => {
+  let sending = false;
+  /** The tabs changed while a save was out: one more follows it, with the newest tabs. */
+  let again = false;
+  let failures = 0;
+
+  const post = (body: string, keepalive: boolean) =>
+    fetch("/api/settings/tabs", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive }).then(
+      (res) => res.ok,
+      () => false,
+    );
+  // One at a time, so an older save never lands after a newer one.
+  const send = async () => {
     saveTimer = null;
     if (!state) return;
-    void fetch("/api/settings/tabs", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(serialize(state)), keepalive: true }).catch(() => {
-      /* cosmetic: a failed save only loses the tabs on the next launch */
-    });
+    if (sending) {
+      again = true;
+      return;
+    }
+    sending = true;
+    const ok = await post(JSON.stringify(serialize(state)), false);
+    sending = false;
+    failures = ok ? 0 : failures + 1;
+    if (again) {
+      again = false;
+      void send();
+    } else if (!ok && !saveTimer && failures <= RETRIES) saveTimer = setTimeout(() => void send(), RETRY_MS);
   };
   const save = () => {
     if (!persist || !state) return;
+    failures = 0;
     if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(send, 400);
+    saveTimer = setTimeout(() => void send(), 400);
   };
   const set = (next: TabsState) => {
     if (next === state) return;
@@ -143,12 +171,14 @@ export function createStore(saved: unknown, persist: boolean): Store {
     save();
   };
   const ensure = () => (state ??= initTabs(lastUrl || "/"));
-  /** Show `url` in the window, unless it already is. */
+  /**
+   * Show `url` in the window, unless it already is. With another tab's page
+   * still on its way it navigates even so: only that stops the router there.
+   */
   const go = (url: string, scroll?: number) => {
-    if (url !== lastUrl) {
-      pending = { url, at: Date.now() };
-      navigate(url);
-    }
+    const under = pending;
+    pending = url === lastUrl ? null : { url, at: Date.now(), passed: under ? [...under.passed, under.url] : [] };
+    if (pending || under) navigate(url);
     restoreScroll(scroll);
   };
   /** Show the tab `next` makes active; the tab being left keeps its scroll position. */
@@ -158,8 +188,7 @@ export function createStore(saved: unknown, persist: boolean): Store {
     set(leaving ? setScroll(next, s.active, mainScroller()?.scrollTop ?? 0) : next);
     const t = activeTab(state!);
     // A tab left at the top is shown at the top, also when the page under it stays mounted.
-    if (currentUrl(t) !== lastUrl) go(currentUrl(t), leaving ? (t.scroll ?? 0) : undefined);
-    else if (leaving) restoreScroll(t.scroll ?? 0);
+    go(currentUrl(t), leaving ? (t.scroll ?? 0) : undefined);
   };
   const ping = (id: string) => {
     flash = { id, at: Date.now() };
@@ -222,6 +251,8 @@ export function createStore(saved: unknown, persist: boolean): Store {
       // A tab's own navigation that never changed the URL (it led back here) has lapsed.
       if (pending && Date.now() - pending.at > PENDING_MS) pending = null;
       if (pending != null) {
+        // A page asked for before this one landed late: this one is still coming.
+        if (url !== pending.url && pending.passed.includes(url)) return;
         const was = pending.url;
         pending = null;
         // A redirect on the way (say "/" to "/my") replaces the entry the tab asked for.
@@ -253,9 +284,13 @@ export function createStore(saved: unknown, persist: boolean): Store {
     title: (url) => titles.get(url),
     titleVersion: () => titleVersion,
     flush: () => {
-      if (!saveTimer) return;
-      clearTimeout(saveTimer);
-      send();
+      // A save still out would end with the page: it is sent again too.
+      if (!state || (!saveTimer && !sending)) return;
+      if (saveTimer) clearTimeout(saveTimer);
+      saveTimer = null;
+      again = false;
+      const body = JSON.stringify(serialize(state));
+      void post(body, new TextEncoder().encode(body).length <= KEEPALIVE_BYTES);
     },
   };
   return store;

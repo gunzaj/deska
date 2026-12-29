@@ -6,7 +6,7 @@ A macOS app for working with GitHub Issues and a GitHub Project: filtering, fast
 
 ## What's new in 1.6.2
 
-Write an epic and split it into tickets without leaving Deska, three improvements to tasks, and updates with one click. No database migration.
+Write an epic and split it into tickets without leaving Deska, three improvements to tasks, clearer reminders, a long list of bug fixes, and updates with one click. One small database migration runs by itself on the first start, after a backup.
 
 ### Break Down
 
@@ -28,12 +28,23 @@ Break Down and the changes under Issues need Settings → GitHub writes; nothing
 - **Say how long it takes.** Quick add reads "3pm for 45m", "for 1h30" or "for half an hour", and the task has that length in the Home calendar. A length needs a time: without one the words stay in the title.
 - **Link issues from the Quick Add window.** Type `#` and a number or part of a title, paste an issue link, or use Link Issue, as in the app.
 
+### Reminders
+
+- **Missed reminders are not lost.** Reminders that came due while Deska was closed for more than a day show once when you open it, marked "Missed reminder from 14 Oct".
+- **Archived projects stay quiet.** Tasks in an archived project, and their sub-tasks, no longer remind you.
+
 ### Updates
 
 - **Update Now.** Check for Updates… can install the new version for you: Deska downloads it, checks it against the release on GitHub and asks before it restarts. If anything fails, you keep the version you have. This starts with the update after 1.6.2, so 1.6.2 itself is the last one you install by hand.
 
 ### Fixes
 
+- **Labels, milestones and issue types deleted on GitHub leave Deska.** They used to stay in the pickers, where choosing a deleted label could create it again. They go within a day.
+- **Turning GitHub writes off cancels the edits still waiting.** They used to go out when writes came back on.
+- **Importing a file never turns GitHub writes on.**
+- **Autosave no longer puts older text over newer text** in a task.
+- **Complete on an old reminder** completes the day the reminder was for, not the next one.
+- **A sprint shows 100% only when nothing is left.**
 - **Pasted issue links are recognised.** Pasting a link to an issue of your repository into quick add links the issue; before, the link stayed in the title.
 
 Everything from 1.6.1 is still included.

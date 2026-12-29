@@ -10,7 +10,7 @@
 //   the GitHub call is outside that lock, so they bump a cache epoch, and an
 //   import whose epoch moved is dropped instead of writing old-repository rows
 //   into the new cache.
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { issues } from "@/db/schema";
 import { requireTarget } from "@/lib/settings";
@@ -60,7 +60,8 @@ export async function importIssueFromGitHub(token: string, nodeId: string, sourc
   // answering: what was read belongs to the old one.
   if (githubCacheEpoch() !== epoch) return { imported: false, reason: "skipped" };
   const db = getDb();
-  const known = (await db.select({ id: issues.id }).from(issues).where(eq(issues.ghNodeId, nodeId))).length > 0;
+  // A row that already left the cache (aged out) is as unknown to the user as none.
+  const known = (await db.select({ id: issues.id }).from(issues).where(and(eq(issues.ghNodeId, nodeId), eq(issues.deleted, false)))).length > 0;
   await importFull(partialSnapshot({ issues: [node.issue], projectItems: item ? [item] : [] }), store, { source });
   // A row the user asked for by number stays out of the nightly age-out: it
   // was fetched on demand, not as part of the import window (lib/sync/reconcile.ts).

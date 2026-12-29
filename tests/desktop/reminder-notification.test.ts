@@ -29,6 +29,7 @@ describe("a reminder as a native notification (D12)", () => {
 
   it("each action is one local API call; none touches GitHub", () => {
     expect(actionRequest("complete", "t 1")).toEqual({ method: "PATCH", path: "/api/tasks/t%201", body: { completed: true } });
+    expect(actionRequest("complete", "t1", "2026-10-12").body).toEqual({ completed: true, occurrence: "2026-10-12" });
     expect(actionRequest("snooze1h", "t1")).toEqual({ method: "POST", path: "/api/tasks/t1/snooze", body: { for: "1h" } });
     expect(actionRequest("tomorrow", "t1")).toEqual({ method: "POST", path: "/api/tasks/t1/snooze", body: { for: "tomorrow" } });
   });

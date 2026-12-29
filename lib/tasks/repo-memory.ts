@@ -15,13 +15,20 @@ export class MemoryTaskRepo implements TaskRepo {
   commentList: (TaskComment & { deleted: boolean; deletedAt?: string })[] = [];
   notes: (AppNotification & { login: string; dedupeKey: string; topic: NotificationTopic | null; occurrence: string | null })[] = [];
   prefMap = new Map<string, Prefs>();
+  private checkedAt: Date | null = null;
+
+  /** The project a task is in: a sub-task's is its parent's (`archivedTest`). */
+  private projectOf(t: StoredTask, login: string): string | null {
+    const parent = t.parentId ? this.map.get(t.parentId) : undefined;
+    return this.place.get(`${parent && !parent.deletedAt ? parent.id : t.id}|${login}`)?.projectId ?? null;
+  }
 
   async dueCount(login: string, today: string) {
     const archived = new Set((await this.projects(login)).filter((p) => p.archived).map((p) => p.id));
     let n = 0;
     for (const t of this.map.values()) {
       if (t.deletedAt || t.completedAt || !t.dueDate || t.dueDate > today) continue;
-      const projectId = this.place.get(`${t.id}|${login}`)?.projectId ?? null;
+      const projectId = this.projectOf(t, login);
       if (projectId && archived.has(projectId)) continue;
       n++;
     }
@@ -44,7 +51,7 @@ export class MemoryTaskRepo implements TaskRepo {
       if (time < start.getTime() || time >= end.getTime()) return;
       const task = this.map.get(id);
       if (!task || task.deletedAt) return;
-      const p = this.projectMap.get(project(id) ?? "");
+      const p = this.projectMap.get(this.projectOf(task, login) ?? "");
       if (p?.owner === login && p.archived) return;
       done.add(`${id}|${due}`);
     };
@@ -290,10 +297,17 @@ export class MemoryTaskRepo implements TaskRepo {
     this.notes.push({ ...rest, topic: topicOf(n), occurrence: n.occurrence ?? null, id: crypto.randomUUID(), createdAt, readAt: read ? createdAt : null });
     return true;
   }
+  async remindersCheckedAt() {
+    return this.checkedAt;
+  }
+  async setRemindersCheckedAt(at: Date) {
+    this.checkedAt = at;
+  }
   async notificationAt(dedupeKey: string) {
     return this.notes.find((x) => x.dedupeKey === dedupeKey)?.createdAt ?? null;
   }
   async notifications(login: string, limit: number, muted: readonly NotificationTopic[] = []) {
+    const archived = new Set((await this.projects(login)).filter((p) => p.archived).map((p) => p.id));
     const shown = (n: (typeof this.notes)[number]) => {
       if (n.topic && muted.includes(n.topic)) return false;
       if (n.taskId === null) return true;
@@ -302,6 +316,9 @@ export class MemoryTaskRepo implements TaskRepo {
       if (!t || t.deletedAt) return false;
       // So does a reminder for a task, or an occurrence, that is done.
       if (n.kind !== "reminder") return true;
+      // Or for a task in an archived project.
+      const projectId = this.projectOf(t, login);
+      if (projectId && archived.has(projectId)) return false;
       return !t.completedAt && !(n.occurrence && this.completions.some((c) => c.taskId === n.taskId && c.dueDate === n.occurrence));
     };
     const mine = this.notes.filter((n) => n.login === login && shown(n)).sort((a, b) => b.createdAt.localeCompare(a.createdAt));

@@ -5,7 +5,7 @@ import { fetchPreloaded } from "@/lib/client/preload";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { isUnauthorized } from "@/lib/client/session";
 import { usePoll } from "@/lib/client/poll";
-import { mergeServerTask, optimisticFields } from "@/lib/client/task-optimistic";
+import { cascadedIds, mergeServerTask, optimisticFields, takeBack, type Flight } from "@/lib/client/task-optimistic";
 import type { CreateTaskInput, MeetingRef, PatchTaskInput, Task, TaskLabel, TaskProject, TaskSection } from "@/lib/tasks/model";
 import { Dialog } from "../ui/dialog";
 import { useToast } from "../ui/toast";
@@ -31,7 +31,8 @@ type TasksCtx = {
   loadError: string | null;
   error: string | null;
   clearError: () => void;
-  create: (input: CreateInput) => Promise<Task | null>;
+  /** `onError`: show the failure there instead of in the banner (quick add covers it). */
+  create: (input: CreateInput, onError?: (message: string) => void) => Promise<Task | null>;
   update: (id: string, patch: PatchTaskInput) => Promise<{ task: Task; descriptionHtml: string } | null>;
   /** Complete or reopen; asks first when completing a parent with open sub-tasks (§12.1). */
   toggleComplete: (task: Task) => void;
@@ -153,6 +154,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const loading = useRef(false);
 
   const reload = useCallback(async () => {
+    // Read while an edit is on its way, the list may predate it and land after
+    // it settled, putting the old value back: settle() reads it instead.
+    if (pending.current > 0) {
+      stale.current = true;
+      return;
+    }
     const seq = ++loadSeq.current;
     loading.current = true;
     try {
@@ -162,10 +169,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const body = (await res.json()) as { tasks: Task[]; projects: TaskProject[]; labels: TaskLabel[]; sections: TaskSection[] };
       if (seq !== loadSeq.current) return;
       lastLoad.current = Date.now();
-      if (pending.current > 0) {
-        stale.current = true;
-        return;
-      }
       setTasks(body.tasks);
       setProjects(body.projects);
       setLabels(body.labels);
@@ -264,8 +267,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
 
   const create = useCallback(
-    async (input: CreateInput) => {
-      const body = await send<{ task: Task }>("/api/tasks", json("POST", input), "create task");
+    async (input: CreateInput, onError?: (message: string) => void) => {
+      const body = await send<{ task: Task }>("/api/tasks", json("POST", input), "create task", undefined, onError);
       if (!body) return null;
       replace(body.task, true);
       refreshLabels(input.labels);
@@ -280,6 +283,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   // change is not a conflict. An identical edit (a double-click) is not, so
   // the server refuses the second one with 409.
   const queues = useRef(new Map<string, Promise<unknown>>());
+  // Optimistic edits not answered yet, oldest first: a failed one is taken back past the later ones.
+  const flights = useRef<Flight[]>([]);
   const applied = useRef(new Map<string, { from: string; to: string; patch: string }[]>());
 
   const update = useCallback(
@@ -289,7 +294,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       // Only the fields this patch touches are applied and rolled back, so two
       // quick edits (e.g. clearing date and time) don't undo each other.
       const optimistic = new Map<string, Partial<Task>>();
-      const rollback = new Map<string, Partial<Task>>();
+      const rollback: Flight = new Map();
       const recurs = Boolean(patch.completed && before?.recurrence && !patch.endRecurrence);
       if (before) {
         const o = optimisticFields(before, patch, labelsRef.current);
@@ -297,15 +302,13 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         if (patch.completed !== undefined && !recurs) o.completedAt = patch.completed ? new Date().toISOString() : null;
         optimistic.set(id, o);
         rollback.set(id, Object.fromEntries(Object.keys(o).map((k) => [k, before[k as keyof Task]])) as Partial<Task>);
-        if (patch.cascade && patch.completed) {
-          const now = new Date().toISOString();
-          for (const c of tasksRef.current) {
-            if (c.parentId !== id || c.completedAt) continue;
-            optimistic.set(c.id, { completedAt: now });
-            rollback.set(c.id, { completedAt: null });
-          }
+        const now = new Date().toISOString();
+        for (const child of cascadedIds(tasksRef.current, before, patch)) {
+          optimistic.set(child, { completedAt: now });
+          rollback.set(child, { completedAt: null });
         }
         patchLocal(optimistic);
+        flights.current.push(rollback);
       }
       const patchKey = JSON.stringify(patch);
       const run = async () => {
@@ -325,8 +328,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       queues.current.set(id, queued);
       const { res: body, conflict } = await queued;
       if (queues.current.get(id) === queued) queues.current.delete(id);
+      if (!body) patchLocal(takeBack(flights.current, rollback));
+      flights.current = flights.current.filter((f) => f !== rollback);
       if (!body) {
-        patchLocal(rollback);
         if (conflict) {
           // Changed in another tab or by someone else: show their version. A
           // repeat of this tab's own last edit (a double-click) is not news.
@@ -351,7 +355,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       }
       // Another edit of this task is queued behind this one: its answer carries
       // this edit too, and applying this one now would show the older state.
-      if (queues.current.get(id) === undefined) replace(body.task);
+      // A reopened task the store didn't hold (an old completion) joins the list.
+      if (queues.current.get(id) === undefined) replace(body.task, !before && patch.completed === false);
       // Completing a recurring task also reopens its sub-tasks on the server.
       if (recurs) void reload();
       else refreshLabels(patch.labels);
@@ -367,7 +372,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
    */
   const complete = useCallback(
     async (task: Task, cascade?: boolean) => {
-      const closedChildren = cascade ? tasksRef.current.filter((t) => t.parentId === task.id && !t.completedAt).map((t) => t.id) : [];
+      const closedChildren = cascadedIds(tasksRef.current, task, { completed: true, cascade });
       // Completing a recurring task reopens its done sub-tasks for the next
       // occurrence; Undo must close them again.
       const reopenedChildren = task.recurrence && task.dueDate ? tasksRef.current.filter((t) => t.parentId === task.id && t.completedAt).map((t) => t.id) : [];
@@ -408,7 +413,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           name: "Complete Task",
           run: async () => {
             if (await update(task.id, { undoOccurrence: task.dueDate! })) for (const id of reopenedChildren) await update(id, { completed: true });
-            for (const id of closedChildren) await update(id, { completed: false });
           },
         },
       });
@@ -539,7 +543,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
 
   const composeDefaults = useRef<ComposePrefill | null>(null);
+  const composeOpenRef = useRef(composeOpen);
+  composeOpenRef.current = composeOpen;
   const openCompose = useCallback((prefill?: ComposePrefill) => {
+    // ⌘N while Quick Add is open: the form on screen, and what is typed in it, stays.
+    if (composeOpenRef.current && !prefill) return;
     setComposePrefill(prefill ?? composeDefaults.current ?? {});
     setComposeOpen(true);
   }, []);

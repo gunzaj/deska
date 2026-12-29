@@ -108,6 +108,8 @@ describe("lengths (CALENDAR-SPEC §4.1)", () => {
     ["Call 3pm for 1h30m", 90],
     ["Call 3pm for 1h 5m", 65],
     ["Call 3pm for 1 hour 30 minutes", 90],
+    ["Call 3pm for 1 hour and 30 minutes", 90],
+    ["Call 3pm for 2h and 15 min", 135],
     ["Call 3pm for 1.5h", 90],
     ["Call 3pm for 1,5 h", 90],
     ["Call 3pm for an hour", 60],
@@ -118,13 +120,14 @@ describe("lengths (CALENDAR-SPEC §4.1)", () => {
     expect(r.title.replace(".", "")).toBe("Call");
   });
 
-  it.each(["Call 3pm for 3 days", "Call 3pm for 5", "Call 3pm for 2m", "Call 3pm for 13h", "Call 3pm for 1h75", "Call 3pm for an hour and a half", "Call 3pm 45m", "Plan 3pm for 45mm lens"])("%s has no length", (input) => {
+  it.each(["Call 3pm for 3 days", "Call 3pm for 5", "Call 3pm for 2m", "Call 3pm for 13h", "Call 3pm for 1h75", "Call 3pm for an hour and a half", "Call 3pm for 1 hour and a half", "Call 3pm for 2 hours and a quarter", "Call 3pm 45m", "Plan 3pm for 45mm lens"])("%s has no length", (input) => {
     expect(p(input).durationMin).toBeNull();
     expect(p(input).title).toBe(input.replace(" 3pm", ""));
   });
 
   it("a number after the hours is not minutes unless it touches them", () => {
     expect(p("Book 3pm for 2h 10 people")).toMatchObject({ durationMin: 120, title: "Book 10 people" });
+    expect(p("Book 3pm for 2h and 10 people")).toMatchObject({ durationMin: 120, title: "Book and 10 people" });
   });
 
   it("stays text until the task has a time, typed or picked, and when the time was cleared", () => {

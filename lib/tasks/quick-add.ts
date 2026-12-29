@@ -186,12 +186,15 @@ function timeMatches(input: string): Match[] {
 
 const MINUTES = "m(?:ins?|inutes?)?";
 
-/** "for 45m", "for 1h30", "for 1 hour 30 min", "for 1.5h", "for half an hour": minutes a task can take, or no match. */
+/**
+ * "for 45m", "for 1h30", "for 1 hour (and) 30 min", "for 1.5h", "for half an hour": minutes a task can take, or no
+ * match. "for 2 hours and a half" stays text: reading it as two hours would save the wrong length.
+ */
 function durationMatches(input: string): Match[] {
   const ok = (min: number) => (min >= DURATION_MIN && min <= DURATION_MAX ? min : null);
   return [
     // A bare number after the hours counts only when it touches them: "for 2h 10 people" is two hours.
-    ...scan(input, new RegExp(`${START}for (\\d{1,2})(?:[.,](5))? ?h(?:rs?|ours?)?(?:(\\d{2})| ?(\\d{1,2}) ?${MINUTES})?${END}`, "i"), (m) => {
+    ...scan(input, new RegExp(`${START}for (\\d{1,2})(?:[.,](5))? ?h(?:rs?|ours?)?(?:(\\d{2})| ?(?:and )?(\\d{1,2}) ?${MINUTES})?(?! and (?:an? )?(?:half|quarter)\\b)${END}`, "i"), (m) => {
       const rest = Number(m(3) || m(4) || 0);
       if (rest > 59 || (m(2) && rest)) return null;
       return ok(Number(m(1)) * 60 + (m(2) ? 30 : rest));

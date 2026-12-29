@@ -14,7 +14,7 @@ describe("the write gate (W0, SPEC §3.4)", async () => {
   const { setLocalToken } = await import("@/lib/github/local-token");
   const { resetSettingsCache, saveWriteAccess, saveWrites } = await import("@/lib/settings");
   const { accountChanged, consumeTokenChangeReset, setWritesOn, writeGate } = await import("@/lib/writes/gate");
-  const { drainOutbox, enqueueEdit, getEdit, SIGN_IN_CHANGED } = await import("@/lib/outbox/store");
+  const { drainOutbox, enqueueEdit, getEdit, SIGN_IN_CHANGED, WRITES_TURNED_OFF } = await import("@/lib/outbox/store");
   const { noteTokenChange } = await import("@/lib/writes/token-change");
   const { writeContext } = await import("@/lib/outbox/http");
   const { importFull } = await import("@/lib/sync/import");
@@ -46,6 +46,23 @@ describe("the write gate (W0, SPEC §3.4)", async () => {
     expect(Number((await getDb().execute(sql`SELECT count(*)::int AS n FROM audit_log WHERE result = 'failed'`)).rows[0]!.n)).toBe(2);
     // Writes come back on, with the new token: nothing is left to send.
     await saveWriteAccess({ state: "yes", message: null, checkedAt: new Date().toISOString() });
+    await setWritesOn(true);
+    const applyField = vi.fn();
+    const { processed } = await drainOutbox(async () => ({ client: { applyField, readField: vi.fn(), closeIssue: vi.fn(), reopenIssue: vi.fn() }, doneStatusOptionId: "" }));
+    expect(processed).toEqual([]);
+    expect(applyField).not.toHaveBeenCalled();
+    delete process.env.DESKA_WRITES;
+  });
+
+  it("writes turned off fail the edits still waiting: turning them on again sends nothing old", async () => {
+    process.env.DESKA_WRITES = "on";
+    await getDb().execute(sql`TRUNCATE outbox, audit_log`);
+    setLocalToken(TOKEN, "launch");
+    await saveWriteAccess({ state: "yes", message: null, checkedAt: new Date().toISOString() });
+    await setWritesOn(true);
+    const waiting = await enqueueEdit({ userId: "alice", issueNodeId: "I_bug", op: "update", field: "priority", base: null, next: "b0000003", idempotencyKey: "alice:off" });
+    await setWritesOn(false);
+    expect(await getEdit(waiting.id)).toMatchObject({ status: "failed", error: WRITES_TURNED_OFF });
     await setWritesOn(true);
     const applyField = vi.fn();
     const { processed } = await drainOutbox(async () => ({ client: { applyField, readField: vi.fn(), closeIssue: vi.fn(), reopenIssue: vi.fn() }, doneStatusOptionId: "" }));

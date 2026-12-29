@@ -152,3 +152,56 @@ test("on a short window the form scrolls and Create stays on screen", async ({ b
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeInViewport();
   await context.close();
 });
+
+test("the form can't be left while GitHub is asked, so a refusal still finds the text", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await writesOn(page, () => []);
+  let answer = () => {};
+  const asked = new Promise<void>((r) => (answer = r));
+  await page.route("**/api/issues", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await asked;
+    await route.fulfill({ status: 502, json: { entry: { id: "ob-1", status: "failed", error: "GitHub refused", result: null } } });
+  });
+  await page.goto("/issues");
+  const dialog = await openForm(page);
+  await dialog.getByLabel("Title").fill("Worth keeping");
+  await dialog.getByRole("button", { name: "Create Issue" }).click();
+  await expect(dialog.getByRole("button", { name: "Creating…" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  answer();
+  await expect(dialog.getByRole("alert")).toContainText("GitHub refused");
+  await expect(dialog.getByLabel("Title")).toHaveValue("Worth keeping");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await context.close();
+});
+
+test("a queued create that GitHub refuses later says so, and gives its text back", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  let pending: Pending = [];
+  let status = "pending";
+  await writesOn(page, () => (status === "pending" ? pending : []));
+  await page.route("**/api/outbox?mine=1", (route) =>
+    route.fulfill({ json: { entries: pending.length ? [{ id: "ob-1", issueNodeId: "", op: "create", field: null, idempotencyKey: "alice:x", status, error: status === "failed" ? "GitHub refused" : null, next: { title: "Slow to create", body: "Its text" } }] : [] } }),
+  );
+  await page.route("**/api/issues", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    pending = [{ id: "ob-1", title: "Slow to create", status: "pending" }];
+    await route.fulfill({ status: 202, json: { entry: { id: "ob-1", status: "pending", result: null } } });
+  });
+  await page.goto("/issues");
+  const dialog = await openForm(page);
+  await dialog.getByLabel("Title").fill("Slow to create");
+  const looked = page.waitForResponse("**/api/outbox?mine=1");
+  await dialog.getByRole("button", { name: "Create Issue" }).click();
+  await looked;
+  status = "failed";
+  const said = page.locator("[data-toast]").filter({ hasText: "Couldn't create “Slow to create”: GitHub refused" });
+  await expect(said).toBeVisible({ timeout: 20_000 });
+  await said.locator("[data-toast-open]").click();
+  await expect(dialog.getByLabel("Title")).toHaveValue("Slow to create");
+  await expect(dialog.getByLabel("Description")).toHaveValue("Its text");
+  await context.close();
+});

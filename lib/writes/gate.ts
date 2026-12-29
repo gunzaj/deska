@@ -15,7 +15,7 @@ import { buildAllowsWrites } from "../config";
 import { localToken } from "../github/local-token";
 import { readWriteAccess, readWrites, saveWriteAccess, saveWrites, type StoredWriteAccess } from "../settings";
 import { dbDir } from "@/db";
-import { failPendingEdits, SIGN_IN_CHANGED } from "../outbox/store";
+import { failPendingEdits, SIGN_IN_CHANGED, WRITES_TURNED_OFF } from "../outbox/store";
 import { takeTokenChange } from "./token-change";
 
 export type WriteAccess = StoredWriteAccess["state"];
@@ -48,21 +48,18 @@ export async function consumeTokenChangeReset(): Promise<boolean> {
   if (!takeTokenChange()) return false;
   await saveWrites(false);
   await saveWriteAccess({ state: "unknown", message: null, checkedAt: null });
-  await failWaitingEdits();
+  await failWaitingEdits(SIGN_IN_CHANGED);
   return true;
 }
 
-/**
- * Edits still waiting in the outbox were made under the previous sign-in: they
- * are failed, not kept for whenever writes are turned on again (§3.4).
- */
-async function failWaitingEdits(): Promise<void> {
+/** Edits still waiting in the outbox are failed, not kept for whenever writes are turned on again (§3.4, §4.8). */
+async function failWaitingEdits(reason: string): Promise<void> {
   if (!dbDir()) return;
-  const n = await failPendingEdits(SIGN_IN_CHANGED).catch((e) => {
+  const n = await failPendingEdits(reason).catch((e) => {
     console.error(`write gate: could not fail the waiting edits: ${e instanceof Error ? e.message : String(e)}`);
     return 0;
   });
-  if (n) console.log(`write gate: failed ${n} waiting edit(s) after a sign-in change`);
+  if (n) console.log(`write gate: failed ${n} waiting edit(s): ${reason}`);
 }
 
 /**
@@ -73,7 +70,7 @@ async function failWaitingEdits(): Promise<void> {
  */
 export async function accountChanged(): Promise<void> {
   await saveWrites(false);
-  await failWaitingEdits();
+  await failWaitingEdits(SIGN_IN_CHANGED);
 }
 
 /** The gate for the current settings and token. Never throws; reads fail closed. */
@@ -125,6 +122,7 @@ export async function recordWriteAccess(state: WriteAccess, message: string | nu
 export async function setWritesOn(on: boolean): Promise<WriteGate> {
   if (!on) {
     await saveWrites(false);
+    await failWaitingEdits(WRITES_TURNED_OFF);
     return writeGate();
   }
   const access = await readWriteAccess();

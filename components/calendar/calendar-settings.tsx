@@ -4,7 +4,7 @@
 // calendars to show, and the drawing rules. Reading stays on this Mac; prefs
 // are one `app_settings` value and travel with backups.
 import { problemText } from "@/lib/client/problem";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CalendarInfo } from "@/lib/calendar/types";
 import { Icon } from "../icons";
 import { fieldClass } from "../ui/button";
@@ -12,6 +12,26 @@ import { buttonClass } from "../ui/button";
 import { connectCalendars, readCalendarSettings, saveCalendarSettings, type CalendarSettingsView } from "./use-calendar";
 
 const field = fieldClass("md");
+
+/**
+ * One end of the working hours. Saved with Enter or when the field is left:
+ * while "17" is being typed the field reads 01:00, which is no end of a day.
+ */
+function WorkHour({ value, label, onSave }: { value: string; label: string; /** False when the time is refused: the field goes back to the saved one. */ onSave: (time: string) => boolean }) {
+  const [draft, setDraft] = useState(value);
+  // What the field last saved or was given. Its answer must not replace a time typed since.
+  const settled = useRef(value);
+  useEffect(() => {
+    const before = settled.current;
+    settled.current = value;
+    setDraft((d) => (d === before ? value : d));
+  }, [value]);
+  const commit = () => {
+    if (!draft || (draft !== value && !onSave(draft))) setDraft(value);
+    else settled.current = draft;
+  };
+  return <input type="time" value={draft} aria-label={label} className={field} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === "Enter" && commit()} />;
+}
 
 export function CalendarSettings() {
   const [view, setView] = useState<CalendarSettingsView | null>(null);
@@ -46,6 +66,14 @@ export function CalendarSettings() {
       const { prefs } = await saveCalendarSettings(patch);
       setView((v) => (v ? { ...v, prefs } : v));
     });
+
+  /** The server keeps the old hours when they are inverted: say so instead. */
+  const saveHours = (hours: { workStart: string; workEnd: string }): boolean => {
+    const ok = hours.workStart < hours.workEnd;
+    if (ok) void save(hours);
+    else setMessage({ kind: "error", text: "The work day must end after it starts." });
+    return ok;
+  };
 
   const grouped = useMemo(() => {
     const groups = new Map<string, CalendarInfo[]>();
@@ -171,9 +199,9 @@ export function CalendarSettings() {
                   <span className="block text-dxs text-muted">The grid opens on this range and grows for earlier or later meetings.</span>
                 </span>
                 <span className="flex items-center gap-1.5">
-                  <input type="time" value={prefs.workStart} aria-label="Work day starts" className={field} onChange={(e) => e.target.value && void save({ workStart: e.target.value })} />
+                  <WorkHour value={prefs.workStart} label="Work day starts" onSave={(t) => saveHours({ workStart: t, workEnd: prefs.workEnd })} />
                   <span className="text-faint">–</span>
-                  <input type="time" value={prefs.workEnd} aria-label="Work day ends" className={field} onChange={(e) => e.target.value && void save({ workEnd: e.target.value })} />
+                  <WorkHour value={prefs.workEnd} label="Work day ends" onSave={(t) => saveHours({ workStart: prefs.workStart, workEnd: t })} />
                 </span>
               </div>
             </div>

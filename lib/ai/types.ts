@@ -89,6 +89,17 @@ export function parseAiSettings(raw: unknown): AiSettings {
   };
 }
 
+/**
+ * The form after another provider was picked. Each has its own kind of model
+ * name, so the model starts over, unless this is the provider that is saved.
+ * Off hides the fields, so nothing left in them may stop it from being saved.
+ */
+export function withProvider(draft: AiSettings, provider: AiProvider, saved: AiSettings): AiSettings {
+  if (provider === "off") return { ...draft, provider, model: saved.model, timeoutSec: saved.timeoutSec };
+  if (provider === saved.provider) return { ...draft, provider, model: saved.model };
+  return { ...draft, provider, model: provider === "claude-code" ? DEFAULT_CLAUDE_MODEL : "" };
+}
+
 /** What Settings may send. Strict: an unknown field is a mistake, not something to keep. */
 export const aiSettingsBody = z
   .object({
@@ -98,7 +109,11 @@ export const aiSettingsBody = z
     baseUrl: z.string().trim().max(500),
     transcribeApi: z.enum(TRANSCRIBE_APIS),
     transcribeBaseUrl: z.string().trim().max(500),
-    transcribeModel: z.string().trim().regex(MODEL, "That is not a model name."),
+    transcribeModel: z
+      .string()
+      .trim()
+      .transform((v) => v || DEFAULT_AI_SETTINGS.transcribeModel)
+      .pipe(z.string().regex(MODEL, "That is not a model name.")),
     transcribeLocalUrl: z.string().trim().max(500),
     timeoutSec: z.number().int().min(MIN_TIMEOUT_SEC).max(MAX_TIMEOUT_SEC),
     extraInstructions: z.string().max(MAX_EXTRA_INSTRUCTIONS),

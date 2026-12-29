@@ -29,7 +29,18 @@ export type CreateOutcome =
 
 type Answer = { entry?: { status?: string; error?: string | null; result?: { number?: number } | null }; error?: string } | null;
 
+/** Creates whose form is waiting for the answer, or had it: the form says how they ended. */
+const answered = new Set<string>();
+export const formReports = (idempotencyKey: string) => answered.has(idempotencyKey);
+
 export async function createIssueRequest(body: CreateRequest): Promise<CreateOutcome> {
+  answered.add(body.idempotencyKey);
+  const out = await request(body);
+  if (out.kind === "queued" || (out.kind === "failed" && !out.settled)) answered.delete(body.idempotencyKey);
+  return out;
+}
+
+async function request(body: CreateRequest): Promise<CreateOutcome> {
   let res: Response;
   try {
     res = await fetch("/api/issues", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });

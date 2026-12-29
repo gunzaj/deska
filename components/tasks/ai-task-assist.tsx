@@ -83,6 +83,9 @@ export function taskAssistChips(s: TaskAssistSuggestion, choices: TaskAssistChoi
   if (s.dueDate) {
     const due = dueLabel(s.dueDate, choices.today);
     chips.push({ key: "due", field: "due", label: s.dueTime ? `${due.text} ${s.dueTime}` : due.text, icon: "calendar" });
+  } else if (s.dueTime) {
+    // Tidy Inbox: a time for the date the task keeps.
+    chips.push({ key: "due", field: "due", label: s.dueTime, icon: "calendar" });
   }
   if (s.recurrence) chips.push({ key: "recurrence", field: "recurrence", label: s.recurrence.text, icon: "repeat" });
   if (s.priority != null) {

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { projectScanDue, rateLimitAware, runSyncCycle, scanProject } from "@/lib/sync/cycle";
 import { importFull } from "@/lib/sync/import";
 import { isRateLimited, MapKv } from "@/lib/sync/poll";
-import { isRateLimitError } from "@/lib/sync/source-github";
+import { isRateLimitError, retryAfterMs } from "@/lib/sync/source-github";
 import { MemoryStore } from "@/lib/sync/store-memory";
 import { partialSnapshot, type SnapshotProjectItem } from "@/lib/sync/types";
 import { retryOnLimit } from "@/lib/github/client";
@@ -187,6 +187,9 @@ describe("project scan schedule and effects", () => {
     kv.set("project.lastScan", new Date().toISOString());
     expect(projectScanDue(kv)).toBe(false);
     expect(projectScanDue(kv, Date.now() + 10 * 3600_000)).toBe(true);
+    // Stored while the clock was a day ahead: due, not off for a day.
+    kv.set("project.lastScan", new Date(Date.now() + 24 * 3600_000).toISOString());
+    expect(projectScanDue(kv)).toBe(true);
   });
 
   it("applies field changes and records the scan time", async () => {
@@ -218,5 +221,12 @@ describe("rate-limit classification", () => {
     expect(isRateLimitError({ status: 403, message: "You have exceeded a secondary rate limit" })).toBe(true);
     expect(isRateLimitError({ status: 403, message: "Resource not accessible by integration" })).toBe(false);
     expect(isRateLimitError({ status: 500 })).toBe(false);
+  });
+
+  it("waits for the hourly reset only when the hourly budget is used up", () => {
+    const reset = String(Math.floor(Date.now() / 1000) + 3000);
+    const wait = (remaining: string) => retryAfterMs({ status: 403, message: "You have exceeded a secondary rate limit", response: { headers: { "x-ratelimit-remaining": remaining, "x-ratelimit-reset": reset } } });
+    expect(wait("4200")).toBe(60_000);
+    expect(wait("0")).toBeGreaterThan(2_900_000);
   });
 });

@@ -25,6 +25,8 @@ export type OutboxEntry = {
   error: string | null;
   /** When the job was queued (ISO). A retried create looks for issues made since then (W3). */
   createdAt?: string;
+  /** The issues (or comments) other jobs made, by ID: a retry must not take an identical one for its own. */
+  taken?: readonly string[];
 };
 
 /** Bulk edits over 50 issues need a confirmation dialog (SPEC §4.8). */

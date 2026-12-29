@@ -36,6 +36,8 @@ export type MockGitHub = {
   url: string;
   requests: { method: string; path: string; auth: string | null; query: string }[];
   projects: "ok" | "forbidden";
+  /** The token may edit issues and the project (`viewerCan*`); a read-only token by default. */
+  canWrite: boolean;
   /** The org's projects, fields included; a test renames or deletes fields here. */
   orgProjects: MockProject[];
   /** Per-request latency on the issue pages, so a first import's progress can be observed. */
@@ -79,6 +81,7 @@ export async function mockGitHub(): Promise<MockGitHub> {
   const mock = {
     requests: [] as MockGitHub["requests"],
     projects: "ok" as MockGitHub["projects"],
+    canWrite: false,
     delayMs: 0,
     ghScopes: "gist, read:org, read:project, repo",
     orgProjects: [
@@ -145,12 +148,13 @@ export async function mockGitHub(): Promise<MockGitHub> {
         const query = String(gql.query ?? "");
         const forbidden = { data: { organization: null }, errors: [{ type: "FORBIDDEN", message: "Resource not accessible by personal access token" }] };
         if (query.includes("DeskaWriteCheck")) {
-          // W0: the read-only token's write permissions, detected with read-only
-          // viewerCan fields. Nothing here is writable.
+          // W0: the token's write permissions, detected with read-only
+          // viewerCan fields. Nothing is writable unless a test says so.
+          const can = mock.canWrite;
           return json(200, {
             data: {
-              repository: { issues: { nodes: [{ viewerCanUpdate: false, viewerCanLabel: false, viewerCanAssign: false, viewerCanClose: false }] } },
-              organization: { projectV2: { viewerCanUpdate: false } },
+              repository: { issues: { nodes: [{ viewerCanUpdate: can, viewerCanLabel: can, viewerCanAssign: can, viewerCanClose: can }] } },
+              organization: { projectV2: { viewerCanUpdate: can } },
             },
           });
         }

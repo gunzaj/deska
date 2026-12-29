@@ -10,7 +10,7 @@ const { createTask, updateTask, snoozeTask, deleteTask, restoreTask, createProje
 const { createTaskSchema } = await import("@/lib/tasks/model");
 const { fireReminders } = await import("@/lib/tasks/notify");
 const { parseQuickAdd } = await import("@/lib/tasks/quick-add");
-const { zonedToUtc } = await import("@/lib/tasks/dates");
+const { timeZoneOptions, zonedToUtc } = await import("@/lib/tasks/dates");
 const { LOCAL_OWNER } = await import("@/lib/local-owner");
 
 const me = LOCAL_OWNER;
@@ -136,6 +136,13 @@ describe("a day of the month taken from the date follows the date", () => {
   it("moving to another late day re-pins to that day", async () => {
     const t = await make({ title: "Rent", dueDate: "2026-11-30", recurrence: { rule: "FREQ=MONTHLY", text: "every month" } });
     expect((await update(t.id, { dueDate: "2026-12-29" })).recurrence?.rule).toBe("FREQ=MONTHLY;BYMONTHDAY=29");
+  });
+
+  it("every month, created on the 15th and moved to the 31st, does not drift to the 28th", async () => {
+    const t = await make({ title: "Rent", dueDate: "2027-01-15", recurrence: { rule: "FREQ=MONTHLY", text: "every month" } });
+    await update(t.id, { dueDate: "2027-01-31" });
+    expect((await update(t.id, { completed: true })).dueDate).toBe("2027-02-28");
+    expect((await update(t.id, { completed: true })).dueDate).toBe("2027-03-31");
   });
 
   it("every year from 29 Feb, moved to 10 Mar, repeats on 10 Mar", async () => {
@@ -289,5 +296,12 @@ describe("reminders", () => {
     const full = await make({ title: "Full", dueDate: "2026-10-12", reminders: Array.from({ length: 10 }, (_, i) => ({ kind: "relative" as const, offsetMin: (i + 1) * 5 })) });
     expect(await snoozeTask(me, full.id, "1h")).toMatchObject({ ok: false });
     expect((await taskRepo().get(full.id))?.reminders).toHaveLength(10);
+  });
+});
+
+describe("the time-zone picker (Settings → General)", () => {
+  it("always offers the zone in use, also one the browser's list lacks", () => {
+    for (const tz of ["UTC", "Not/Listed", "Europe/Prague"]) expect(timeZoneOptions(tz).filter((z) => z === tz)).toEqual([tz]);
+    expect(timeZoneOptions("UTC").length).toBeGreaterThan(100);
   });
 });

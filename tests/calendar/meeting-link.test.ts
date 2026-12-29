@@ -96,6 +96,15 @@ describe("how a meeting reads", () => {
     expect(meetingWhen({ start: "2027-01-05T09:00:00Z", allDay: false }, "UTC", now)).toBe("Tue 5 Jan 2027 · 09:00");
   });
 
+  it("'Tomorrow' is the next date, on the days the clocks change too", () => {
+    // Prague: 29 March 2026 has 23 hours, 25 October 2026 has 25.
+    const before = new Date("2026-03-28T22:30:00Z"); // 28 March 23:30
+    expect(meetingWhen({ start: "2026-03-29T08:00:00Z", allDay: false }, "Europe/Prague", before)).toBe("Tomorrow · 10:00");
+    expect(meetingWhen({ start: "2026-03-30T08:00:00Z", allDay: false }, "Europe/Prague", before)).toBe("Mon 30 Mar · 10:00");
+    const early = new Date("2026-10-24T22:30:00Z"); // 25 October 00:30
+    expect(meetingWhen({ start: "2026-10-26T09:00:00Z", allDay: false }, "Europe/Prague", early)).toBe("Tomorrow · 10:00");
+  });
+
   it("an all-day meeting reads as its own date east and west of Greenwich", () => {
     // EventKit starts an all-day meeting at midnight where the Mac is.
     expect(meetingWhen({ start: "2026-12-09T23:00:00Z", allDay: true }, "Europe/Prague", now)).toBe("Thu 10 Dec · all day");

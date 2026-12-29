@@ -2,7 +2,7 @@
 
 import { problemText } from "@/lib/client/problem";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { groupByDay } from "@/lib/client/completed";
 import { usePoll } from "@/lib/client/poll";
 import { isUnauthorized } from "@/lib/client/session";
@@ -24,7 +24,7 @@ import { btn } from "../ui/popover";
 
 /** Completed: the last 30 days by day, with un-complete (SPEC §4.6, D13). */
 export function TaskCompletedPage() {
-  const { projects, sections, update } = useTasks();
+  const { tasks, projects, sections, update } = useTasks();
   const { toast } = useToast();
   const { today, tz } = useToday();
   const { compact, controls } = useListOptions();
@@ -32,19 +32,36 @@ export function TaskCompletedPage() {
   const [error, setError] = useState<string | null>(null);
   const lastLoad = useRef(0);
 
+  // Only the newest load applies: one sent before a task was reopened must not bring it back.
+  const seq = useRef(0);
+
   const load = useCallback(async () => {
+    const mine = ++seq.current;
     try {
       const res = await fetch("/api/tasks/completed", { cache: "no-store" });
       if (isUnauthorized(res)) return;
       if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${res.status}`);
-      setItems(((await res.json()) as { items: CompletedItem[] }).items);
+      const body = (await res.json()) as { items: CompletedItem[] };
+      if (mine !== seq.current) return;
+      setItems(body.items);
       setError(null);
       lastLoad.current = Date.now();
     } catch (e) {
-      setError(problemText(e));
+      if (mine === seq.current) setError(problemText(e));
     }
   }, []);
   usePoll(load, { every: 30_000, minGap: 30_000, lastRun: lastLoad });
+  // A task reopened, renamed or deleted in its panel: read the list again, a
+  // moment after the edit shows, when the server has it.
+  const seen = useRef(tasks);
+  useEffect(() => {
+    if (seen.current === tasks) return;
+    const timer = setTimeout(() => {
+      seen.current = tasks;
+      void load();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [tasks, load]);
 
   const days = useMemo(() => (items ? groupByDay(items, tz, today) : []), [items, tz, today]);
 

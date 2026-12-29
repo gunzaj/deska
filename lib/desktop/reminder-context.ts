@@ -19,7 +19,8 @@ export function dueLine(dueDate: string | null, dueTime: string | null, today: s
   return `Due ${shortDate(dueDate)}${at}`;
 }
 
-export function reminderContext(task: { dueDate: string | null; dueTime: string | null; links: readonly { number: number }[] }, project: string | null, today: string): string {
+/** `missed`: the day a reminder should have come, when Deska was closed for more than a day. */
+export function reminderContext(task: { dueDate: string | null; dueTime: string | null; links: readonly { number: number }[] }, project: string | null, today: string, missed: string | null = null): string {
   const issue = task.links[0];
-  return [dueLine(task.dueDate, task.dueTime, today), issue ? `#${issue.number}` : null, project].filter(Boolean).join(" · ");
+  return [missed ? `Missed reminder from ${shortDate(missed)}` : null, dueLine(task.dueDate, task.dueTime, today), issue ? `#${issue.number}` : null, project].filter(Boolean).join(" · ");
 }

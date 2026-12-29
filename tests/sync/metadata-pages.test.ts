@@ -3,7 +3,8 @@
 // values). Issue types are paged the same way.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { githubTarget } from "@/lib/config";
-import { fetchRepoMetadata } from "@/lib/sync/live";
+import { effectiveMapping } from "@/lib/sync/field-map";
+import { fetchRepoMetadata, githubReconcileSource } from "@/lib/sync/live";
 
 const TOKEN = ["github", "pat", "TEST", "META", "0".repeat(24)].join("_");
 
@@ -20,6 +21,7 @@ beforeEach(() => {
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
       const json = (data: unknown) => new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
+      if (url.pathname.endsWith("/assignees")) return json([{ id: 9004, login: "dana", avatar_url: null }]);
       if (url.pathname !== "/graphql") return json([]);
       const body = JSON.parse(String(init?.body)) as { query: string; variables: { after?: string | null } };
       const after = body.variables.after ?? null;
@@ -53,5 +55,11 @@ describe("sync metadata", () => {
       { query: "types", after: null },
       { query: "types", after: "t1" },
     ]);
+  });
+
+  it("the daily reconcile reads the assignable users too, so a new teammate can be assigned", async () => {
+    const ids = { labelId: (n: string) => n, userId: (l: string) => l, milestoneId: () => null };
+    const meta = await githubReconcileSource(TOKEN, ids, effectiveMapping(null, []), githubTarget()).fetchMetadata();
+    expect(meta).toMatchObject({ ghUsers: [{ githubId: "9004", login: "dana", avatarUrl: null }] });
   });
 });

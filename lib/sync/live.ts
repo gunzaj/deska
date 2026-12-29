@@ -145,7 +145,7 @@ export function importClosedCutoff(now = Date.now()): string {
 export async function fetchRepoMetadata(
   token: string,
   target: GithubTarget = githubTarget(),
-): Promise<Pick<FullSnapshot, "projectId" | "fields" | "issueTypes" | "labels" | "milestones">> {
+): Promise<Pick<FullSnapshot, "projectId" | "fields" | "issueTypes" | "labels" | "milestones" | "completeMetadata">> {
   const rest = restClient(token);
   const { owner, repo, org, projectNumber: num } = target;
   const { projectId, fields, issueTypes } = await fetchMetadata(token, org, num);
@@ -175,12 +175,18 @@ export async function fetchRepoMetadata(
     state: m.state ?? "open",
     dueOn: m.due_on ?? null,
   }));
-  return { projectId, fields, issueTypes, labels, milestones };
+  return { projectId, fields, issueTypes, labels, milestones, completeMetadata: true };
 }
 
 type GhUser = FullSnapshot["ghUsers"][number];
 
 const restUser = (u: RestUser): GhUser | null => (u.id != null && u.login ? { githubId: String(u.id), login: u.login, avatarUrl: u.avatar_url ?? null } : null);
+
+async function fetchAssignableUsers(token: string, target: GithubTarget): Promise<GhUser[]> {
+  const rest = restClient(token);
+  const rows = (await rest.paginate(rest.issues.listAssignees, { owner: target.owner, repo: target.repo, per_page: 100 })) as RestUser[];
+  return rows.flatMap((u) => restUser(u) ?? []);
+}
 
 /**
  * One REST issue as a snapshot row, with REST IDs for labels, assignees and the
@@ -248,8 +254,7 @@ export class GitHubImportSource implements ImportSource {
   }
 
   async listAssignableUsers(): Promise<GhUser[]> {
-    const rows = (await this.rest.paginate(this.rest.issues.listAssignees, { owner: this.target.owner, repo: this.target.repo, per_page: 100 })) as RestUser[];
-    return rows.flatMap((u) => restUser(u) ?? []);
+    return fetchAssignableUsers(this.token, this.target);
   }
 
   /** Issue types by name (REST names the type; the cache keys it by ID). */
@@ -288,7 +293,8 @@ export class GitHubImportSource implements ImportSource {
     }
     await addExtras(this.items, issues);
     const maxUpdatedAt = raw.reduce<string | null>((m, i) => (i.updated_at && (!m || i.updated_at > m) ? i.updated_at : m), null);
-    return { issues, users: [...users.values()], full: raw.length >= 100, maxUpdatedAt };
+    const answered = Date.parse(res.headers.date ?? "");
+    return { issues, users: [...users.values()], full: raw.length >= 100, maxUpdatedAt, serverTime: Number.isFinite(answered) ? new Date(answered).toISOString() : null };
   }
 
   scanProjectItems(cursor: string | null) {
@@ -400,7 +406,9 @@ export async function fetchLiveSnapshot(token: string): Promise<FullSnapshot> {
 export function githubReconcileSource(token: string, ids: IdResolver, fields: ProjectFieldMap, target: GithubTarget = githubTarget()): ReconcileSource {
   const gh = new GitHubSource(token, ids, fields, target);
   return {
-    fetchMetadata: () => fetchRepoMetadata(token, target),
+    // With the users: someone who joined after the first import is otherwise
+    // never in the assignee picker, and an edit that assigns them is refused.
+    fetchMetadata: async () => ({ ...(await fetchRepoMetadata(token, target)), ghUsers: await fetchAssignableUsers(token, target) }),
     listOpenNodeIds: () => gh.listOpenNodeIds(),
     fetchNodes: (nodeIds) => gh.fetchNodes(nodeIds),
     // §4.4 [D9]: without this the reconcile never re-reads the parents' counts.

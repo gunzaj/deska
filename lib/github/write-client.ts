@@ -51,6 +51,17 @@ function sortedNames(rows: { login?: string | null; name?: string | null }[]): s
   return rows.map((r) => (r.login ?? r.name) as string).sort();
 }
 
+/**
+ * A time of this Mac, as GitHub's clock had it, a few seconds early for
+ * rounding. The answer's own Date header says how far the two clocks are apart:
+ * a fixed allowance let a retry take an identical issue or comment from the
+ * minutes before the job for the one it had made. Without the header, `slack`.
+ */
+function byGithubClock(time: Date, dateHeader: string | undefined, slack: number): Date {
+  const ahead = Date.parse(dateHeader ?? "") - Date.now();
+  return new Date(time.getTime() + (Number.isFinite(ahead) ? ahead - 5_000 : -slack));
+}
+
 export class GitHubWriteClient implements WriteClient {
   private rest: ReturnType<typeof restClient>;
   private gql: GqlClient;
@@ -479,11 +490,10 @@ export class GitHubWriteClient implements WriteClient {
    * (W3). A create whose answer was lost (a timeout, a 502 after GitHub committed)
    * is looked up before it is sent again, so a retry never makes a second issue.
    */
-  async findCreatedIssue(payload: CreateIssuePayload, since: Date): Promise<{ nodeId: string; number: number } | null> {
+  async findCreatedIssue(payload: CreateIssuePayload, since: Date, taken: readonly string[] = []): Promise<{ nodeId: string; number: number } | null> {
     const me = await this.rest.users.getAuthenticated();
     const login = me.data.login;
-    // A little slack for clock skew between this machine and GitHub.
-    const from = new Date(since.getTime() - 5 * 60_000);
+    const from = byGithubClock(since, me.headers.date, 5 * 60_000);
     const res = await this.rest.issues.listForRepo({
       owner: this.owner,
       repo: this.repo,
@@ -497,6 +507,7 @@ export class GitHubWriteClient implements WriteClient {
     const hit = res.data.find(
       (i) =>
         !i.pull_request &&
+        !taken.includes(i.node_id) &&
         i.title === payload.title &&
         issueBody(i.body) === issueBody(payload.body) &&
         new Date(i.created_at).getTime() >= from.getTime(),
@@ -526,11 +537,10 @@ export class GitHubWriteClient implements WriteClient {
    * after `since`. A comment whose answer was lost (a timeout, a 502 after GitHub
    * committed) is looked up before it is sent again, so a retry never posts twice.
    */
-  async findComment(issueNodeId: string, body: string, since: Date): Promise<PostedComment | null> {
+  async findComment(issueNodeId: string, body: string, since: Date, taken: readonly string[] = []): Promise<PostedComment | null> {
     const me = await this.rest.users.getAuthenticated();
     const login = me.data.login.toLowerCase();
-    // A little slack for clock skew between this machine and GitHub.
-    const from = new Date(since.getTime() - 60_000);
+    const from = byGithubClock(since, me.headers.date, 60_000);
     const rows = await this.rest.paginate(this.rest.issues.listComments, {
       owner: this.owner,
       repo: this.repo,
@@ -540,7 +550,7 @@ export class GitHubWriteClient implements WriteClient {
     });
     // GitHub stores a comment with its line endings normalised and its ends trimmed.
     const text = (s: string) => s.replace(/\r\n/g, "\n").trim();
-    const hit = rows.find((c) => c.user?.login?.toLowerCase() === login && text(c.body ?? "") === text(body) && new Date(c.created_at).getTime() >= from.getTime());
+    const hit = rows.find((c) => !taken.includes(String(c.id)) && c.user?.login?.toLowerCase() === login && text(c.body ?? "") === text(body) && new Date(c.created_at).getTime() >= from.getTime());
     return hit ? { id: String(hit.id), url: hit.html_url } : null;
   }
 

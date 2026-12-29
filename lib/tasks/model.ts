@@ -205,6 +205,12 @@ export const patchTaskSchema = z
     /** The full new set of extra reminders. */
     reminders,
     completed: z.boolean(),
+    /**
+     * With `completed: true` on a recurring task: the due date of the occurrence
+     * meant. One already completed stays as it is: a reminder's banner can be
+     * answered days later, when the task has moved on.
+     */
+    occurrence: isoDate,
     /** With `completed: true` on a recurring task: stop recurring and complete it for good. */
     endRecurrence: z.boolean(),
     /** The full new set of linked numbers. */
@@ -405,6 +411,8 @@ export type AppNotification = {
   title: string;
   createdAt: string;
   readAt: string | null;
+  /** A reminder shown more than a day late (Deska was closed): when it should have come. */
+  missedAt?: string | null;
 };
 
 export const COMMENT_MAX = 10_000;

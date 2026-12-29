@@ -12,12 +12,12 @@ import {
   AI_PROVIDERS,
   CLAUDE_MODELS,
   DEFAULT_AI_SETTINGS,
-  DEFAULT_CLAUDE_MODEL,
   DEFAULT_LOCAL_TRANSCRIBE_URL,
   MAX_EXTRA_INSTRUCTIONS,
   MAX_TIMEOUT_SEC,
   MIN_TIMEOUT_SEC,
   TRANSCRIBE_APIS,
+  withProvider,
   type AiEffort,
   type AiProvider,
   type AiSettings,
@@ -63,6 +63,7 @@ function ClaudeLoginNotice({ login }: { login: ClaudeLogin | null }) {
 const PROVIDER_LABEL: Record<AiProvider, string> = { off: "Off", "claude-code": "Claude Code (your own Claude login)", openai: "OpenAI-compatible endpoint" };
 const TRANSCRIBE_LABEL: Record<TranscribeApi, string> = { openai: "OpenAI-compatible endpoint", local: "Local dictation app" };
 const field = fieldClass("lg");
+import { AI_READY_EVENT } from "../ai/use-ai-ready";
 import { buttonClass, fieldClass } from "../ui/button";
 const button = buttonClass("outline", "md");
 const CUSTOM = "__custom";
@@ -148,20 +149,24 @@ export function AiSettingsSection() {
   }
 
   const save = async () => {
-    const v = (await call("/api/ai/settings", draft)) as unknown as View;
+    const sent = draft;
+    const v = (await call("/api/ai/settings", sent)) as unknown as View;
     setView(v);
-    setDraft(v.settings);
+    window.dispatchEvent(new CustomEvent(AI_READY_EVENT));
+    // The answer waits for the CLI: what was typed meanwhile stays, unsaved.
+    setDraft((d) => (d === sent ? v.settings : d));
     setCustomModel(false);
     if (v.settings.provider === "openai") void loadModels();
     return v;
   };
 
   function pickProvider(provider: AiProvider) {
-    // Each provider has its own kind of model name.
-    setDraft((d) => ({ ...d, provider, model: provider === "claude-code" ? DEFAULT_CLAUDE_MODEL : provider === "openai" ? "" : d.model }));
+    if (!view) return;
+    setDraft((d) => withProvider(d, provider, view.settings));
     setModels([]);
     setModelsError(null);
     setCustomModel(false);
+    if (provider === "openai" && view.settings.provider === "openai") void loadModels();
   }
 
   function pickTranscribeApi(api: TranscribeApi) {
@@ -186,6 +191,7 @@ export function AiSettingsSection() {
     await run(async () => {
       if (dirty) await save();
       const r = (await call("/api/ai/test")) as unknown as TestResult;
+      window.dispatchEvent(new CustomEvent(AI_READY_EVENT));
       if (r.ok && r.models) setModels(r.models);
       await load();
       if (!r.ok) throw new Error(r.message);
@@ -215,7 +221,7 @@ export function AiSettingsSection() {
 
   const provider = draft.provider;
   const isClaude = provider === "claude-code";
-  const savedModel = view?.settings.model ?? "";
+  const savedModel = view?.settings.provider === provider ? view.settings.model : "";
   const listed = isClaude ? [...CLAUDE_MODELS] : models;
   // A saved model the list does not offer stays selectable (item 5): an endpoint
   // with no /models still shows what is stored.

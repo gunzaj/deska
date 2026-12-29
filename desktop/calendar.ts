@@ -183,7 +183,9 @@ export class CalendarHelper {
     if (!this.bin) throw new Error("calendar helper is not available");
     const child = spawn(this.bin, [], { stdio: ["pipe", "pipe", "pipe"] });
     child.stdout.setEncoding("utf8");
-    child.stdout.on("data", (chunk: string) => this.receive(chunk));
+    child.stdout.on("data", (chunk: string) => {
+      if (this.child === child) this.receive(chunk);
+    });
     child.stderr.setEncoding("utf8");
     // The helper only writes error text to stderr; event data never goes there.
     child.stderr.on("data", (chunk: string) => {
@@ -202,6 +204,8 @@ export class CalendarHelper {
       // A dead helper's stdin: the exit handler rejects whatever is pending.
     });
     this.child = child;
+    // Half a line from a helper that died is not the start of this one's first answer.
+    this.buffer = "";
     return child;
   }
 

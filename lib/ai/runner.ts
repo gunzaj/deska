@@ -45,7 +45,8 @@ export type Job = {
 
 type Store = { jobs: Map<string, Job>; controllers: Map<string, AbortController>; tail: Promise<void> };
 const STORE = Symbol.for("deska.aiJobs");
-const KEEP_FINISHED = 100;
+/** More than two full batches (200 each): a hidden window does not poll, and must still find every member when it does. */
+const KEEP_FINISHED = 500;
 
 function store(): Store {
   const g = globalThis as Record<symbol, Store | undefined>;
@@ -88,6 +89,7 @@ export function cancelJob(id: string): Job | null {
     j.state = "cancelled";
     j.finishedAt = now();
     j.error = { code: "cancelled", message: "Cancelled." };
+    s.controllers.get(id)?.abort();
   } else if (j.state === "running") {
     s.controllers.get(id)?.abort();
   }
@@ -246,6 +248,7 @@ function enqueue(task: AiTask, { settings, failure }: Awaited<ReturnType<typeof 
       // turned off, or another provider, model or endpoint that has not passed
       // "Test connection". Nothing is sent to the one it was queued for.
       const stale = await changedSince(settings);
+      if (ctrl.signal.aborted) return; // cancelled during that check
       if (stale) {
         job.state = "error";
         job.error = stale;

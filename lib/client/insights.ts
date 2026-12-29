@@ -114,6 +114,9 @@ export function flowWeeks(issues: Pick<ClientIssue, "createdAt" | "closedAt">[],
   return list;
 }
 
+/** Top of the chart's axis for its largest value: a multiple of 4, so the line halfway up is a whole number too. */
+export const axisMax = (max: number) => Math.ceil(Math.max(1, max) / 4) * 4;
+
 export const weekLabel = (t: number) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
 
 /** What VoiceOver says for one week of the chart. */
@@ -140,7 +143,8 @@ export function barsSummary(bars: { label: string; n: number }[], total: number)
   const ranked = bars.filter((b) => b.n > 0).sort((a, b) => b.n - a.n);
   const [top, next] = ranked;
   if (!top) return "Nothing to count here.";
-  if (!next) return `All ${top.n.toLocaleString()} in ${top.label}.`;
+  // A single bar is all of them only when nothing was left out of the chart (issues without a label are).
+  if (!next) return top.n === total ? `All ${top.n.toLocaleString()} in ${top.label}.` : `${top.n.toLocaleString()} of ${total.toLocaleString()} (${share(top.n, total)}) in ${top.label}.`;
   const tie = next.n === top.n;
   return `${tie ? "Most, level with the next" : "Most"}: ${top.label}, ${top.n.toLocaleString()} of ${total.toLocaleString()} (${share(top.n, total)}). Then ${next.label}, ${next.n.toLocaleString()}.`;
 }

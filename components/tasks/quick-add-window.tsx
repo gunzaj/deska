@@ -110,10 +110,11 @@ export function QuickAddWindow({ text = "" }: { text?: string }) {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [load]);
 
-  // Esc closes, wherever the focus is (an open picker or suggestion list takes it first).
+  // Esc closes, wherever the focus is (an open picker or suggestion list takes it
+  // first, and so does an input method: there it takes back the word being composed).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented) close();
+      if (e.key === "Escape" && !e.defaultPrevented && !e.isComposing) close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

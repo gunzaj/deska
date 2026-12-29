@@ -39,7 +39,9 @@ const TAG_ATTRS: Record<string, string[]> = {
   abbr: ["title"],
 };
 const URL_ATTRS = new Set(["href", "src", "poster", "cite"]);
-const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/g;
+// A quote opens a value only right after "=", as browsers read it. What starts
+// like a tag and is none matches as the bare "<", to be shown as text.
+const TAG = /<(\/?)([a-zA-Z][a-zA-Z0-9-]*)((?:=\s*"[^"]*"|=\s*'[^']*'|=(?!\s*["'])|[^>=])*)>|<(?=[a-zA-Z])/g;
 const ATTR = /([^\s"'>/=]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s>]+))?/g;
 
 const ESC: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -54,7 +56,8 @@ function safeUrl(v: string): boolean {
 
 /** Raw HTML cut down to GitHub's list: other tags show as text, other attributes go, comments are hidden. */
 export function allowedHtml(raw: string): string {
-  return raw.replace(/<!--[\s\S]*?(?:-->|$)/g, "").replace(TAG, (whole, close: string, rawName: string, rest: string) => {
+  return raw.replace(/<!--[\s\S]*?(?:-->|$)/g, "").replace(TAG, (whole, close: string, rawName: string | undefined, rest: string) => {
+    if (rawName === undefined) return "&lt;";
     const name = rawName.toLowerCase();
     if (!TAGS.has(name)) return esc(whole);
     if (close) return `</${name}>`;

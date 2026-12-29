@@ -273,7 +273,7 @@ test("Tidy Inbox accepts a suggestion per task and all, with Undo", async ({ bro
     // Accept one task: the local edit goes through the normal task PATCH; Undo puts it back.
     await rowA.getByRole("button", { name: "Accept" }).click();
     await expect.poll(() => patches.length).toBe(1);
-    expect(patches[0]).toMatchObject({ title: `${titleA} (tidied)`, dueDate: "2030-01-15", dueTime: null, priority: 2, projectId: project.id, sectionId: null, labels: [labelName] });
+    expect(patches[0]).toMatchObject({ title: `${titleA} (tidied)`, dueDate: "2030-01-15", priority: 2, projectId: project.id, sectionId: null, labels: [labelName] });
     const toastA = page.locator("[data-toast]").filter({ hasText: "Tidied" });
     await expect(toastA).toBeVisible();
     await toastA.getByRole("button", { name: "Undo" }).click();
@@ -304,6 +304,64 @@ test("Tidy Inbox accepts a suggestion per task and all, with Undo", async ({ bro
     expect(patches[6]).toMatchObject({ title: titleA, projectId: null });
     expect(patches[7]).toMatchObject({ title: titleB, projectId: null });
     await expect.poll(() => outcomes.filter((o) => o === "accepted").length).toBe(4);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Tidy Inbox suggests a time and a repeat for a task that already has a date", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const title = unique("Water the plants");
+  const task = (await (await page.request.post("/api/tasks", { data: { title, dueDate: "2030-01-15" } })).json()).task as { id: string };
+  const daily = { rule: "FREQ=DAILY", text: "every day", fromCompletion: false };
+  const result = { title: null, dueDate: null, dueTime: "10:00", recurrence: daily, priority: null, reason: "It comes back.", projectId: null, sectionId: null, labelIds: [], issueNumber: null };
+  const suggestion = { id: RESULT_ID, result, provider: "openai", model: "tiny-model", createdAt: DONE_AT, acceptedAt: null, dismissedAt: null, fresh: true };
+  await page.route("**/api/ai/tidy-inbox", (route) => route.fulfill({ json: { tasks: [{ taskId: task.id, title, suggestion }], total: 1, ai: { ready: true, reason: null } } }));
+  await page.route("**/api/ai/results/*/outcome", (route) => route.fulfill({ json: { outcome: "accepted" } }));
+  const patches = watchPatches(page);
+  try {
+    await page.goto("/tasks");
+    await expect(page.getByRole("listitem").filter({ hasText: title })).toBeVisible();
+    await page.locator("[data-ai-tidy-open]").click();
+    const row = page.locator(`[data-ai-tidy-task="${task.id}"]`);
+    await expect(row.locator('[data-ai-chip="due"]')).toContainText("10:00");
+    await expect(row.locator('[data-ai-chip="recurrence"]')).toContainText("every day");
+    await row.getByRole("button", { name: "Accept" }).click();
+    await expect.poll(() => patches).toEqual([{ dueDate: "2030-01-15", dueTime: "10:00", recurrence: daily, expectedUpdatedAt: expect.any(String) }]);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Tidy Inbox: running two outdated suggestions again finishes both and keeps the first", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  const titles = [unique("Outdated one"), unique("Outdated two")];
+  const ids: string[] = [];
+  for (const title of titles) ids.push((await (await page.request.post("/api/tasks", { data: { title } })).json()).task.id as string);
+  const result = (title: string) => ({ title, dueDate: null, dueTime: null, recurrence: null, priority: 2, reason: "It has a priority.", projectId: null, sectionId: null, labelIds: [], issueNumber: null });
+  const stored = (title: string) => ({ id: RESULT_ID, result: result(`${title} (old)`), provider: "openai", model: "tiny-model", createdAt: DONE_AT, acceptedAt: null, dismissedAt: null, fresh: false });
+  await page.route("**/api/ai/tidy-inbox", (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({ json: { tasks: ids.map((taskId, i) => ({ taskId, title: titles[i], suggestion: stored(titles[i]!) })), total: 2, ai: { ready: true, reason: null } } });
+    // The batch is named after its one task, so the poll below knows whose job to end.
+    const taskId = (route.request().postDataJSON() as { taskIds: string[] }).taskIds[0]!;
+    return route.fulfill({ json: { batchId: taskId, jobs: [job("queued", null, { id: taskId, subject: taskId, batchId: taskId })], total: 2 } });
+  });
+  await page.route("**/api/ai/jobs?batch=*", (route) => {
+    const taskId = new URL(route.request().url()).searchParams.get("batch")!;
+    return route.fulfill({ json: { jobs: [job("done", result(`${titles[ids.indexOf(taskId)]} (new)`), { id: taskId, subject: taskId, batchId: taskId })] } });
+  });
+  try {
+    await page.goto("/tasks");
+    await expect(page.getByRole("listitem").filter({ hasText: titles[0] })).toBeVisible();
+    await page.locator("[data-ai-tidy-open]").click();
+    const row = (i: number) => page.locator(`[data-ai-tidy-task="${ids[i]}"]`);
+    for (const i of [0, 1]) {
+      await row(i).getByRole("button", { name: "Run Again" }).click();
+      await expect(row(i)).toContainText("(new)");
+    }
+    await expect(row(0)).toContainText("(new)");
+    await expect(page.locator("[data-ai-tidy-outdated]")).toHaveCount(0);
   } finally {
     await context.close();
   }

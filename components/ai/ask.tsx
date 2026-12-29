@@ -20,6 +20,7 @@ import { useAppData } from "../app/provider";
 import { Elapsed } from "./elapsed";
 import { SuggestionMark } from "./suggestion-mark";
 import { useAiJob } from "./use-ai-job";
+import { AI_READY_EVENT } from "./use-ai-ready";
 import { useOpenIssue } from "../app/open-issue";
 import { useOpenIssueInTab } from "../app/tabs";
 import { Icon } from "../icons";
@@ -118,6 +119,7 @@ function useAsk(loadView: () => Promise<AskView>, askQuestion: (question: string
       if (!q || running || busy) return;
       lastQuestion.current = q;
       seq.current++;
+      setLoadError(null);
       await start(async () => askQuestion(q));
     },
     [askQuestion, busy, running, start],
@@ -489,6 +491,21 @@ function AiOff({ reason }: { reason: string | null }) {
   );
 }
 
+/** The stored answer could not be read: on opening, or once the job that wrote it was done. */
+function AnswerUnread({ error, onRetry }: { error: string; onRetry: () => void }) {
+  return (
+    <div className="space-y-2">
+      <p role="alert" className="text-dsm text-critical">
+        Could not read the answer: {error}
+      </p>
+      <button type="button" onClick={onRetry} className={btn.outline} data-ask-retry>
+        <Icon name="refresh" size={13} />
+        Try Again
+      </button>
+    </div>
+  );
+}
+
 /** "Ask about this issue": the issue panel's section (SPEC §4.9, AI4). */
 export function IssueAsk({ number }: { number: number }) {
   const loadView = useCallback(async () => (await call(`/api/issues/${number}/ask`, "GET")) as unknown as AskView, [number]);
@@ -504,7 +521,13 @@ export function IssueAsk({ number }: { number: number }) {
     setQuestion("");
     reset();
     void load(ctrl.signal);
-    return () => ctrl.abort();
+    // Settings is a dialog over this panel: AI turned on or off there shows here at once.
+    const onReady = () => void load(ctrl.signal);
+    window.addEventListener(AI_READY_EVENT, onReady);
+    return () => {
+      ctrl.abort();
+      window.removeEventListener(AI_READY_EVENT, onReady);
+    };
   }, [load, reset]);
 
   // Loading, or AI off with nothing stored: the issue panel stays clean.
@@ -526,6 +549,7 @@ export function IssueAsk({ number }: { number: number }) {
           hint="Sends this issue, its comments and your question to the model you chose. Nothing changes."
         />
       )}
+      {loadError && <AnswerUnread error={loadError} onRetry={() => void load()} />}
       {ready ? (
         <AskBody
           job={job}
@@ -650,15 +674,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
 
           {!view ? (
             loadError ? (
-              <div className="space-y-2">
-                <p role="alert" className="text-dsm text-critical">
-                  Could not read the answer: {loadError}
-                </p>
-                <button type="button" onClick={() => void load()} className={btn.outline} data-ask-retry>
-                  <Icon name="refresh" size={13} />
-                  Try Again
-                </button>
-              </div>
+              <AnswerUnread error={loadError} onRetry={() => void load()} />
             ) : (
               <div role="status" aria-busy="true" className="space-y-2" data-ask-loading>
                 <span className="sr-only">Reading the stored answer…</span>
@@ -682,6 +698,7 @@ export function AskList({ rows }: { rows: ClientIssue[] }) {
                   autoFocus
                 />
               )}
+              {loadError && <AnswerUnread error={loadError} onRetry={() => void load()} />}
               <AskBody
                 job={job}
                 runError={runError}

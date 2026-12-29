@@ -135,6 +135,15 @@ function SettingsFrame({ pageId, highlight, version }: { pageId: SettingsPageId;
     if (body.current) body.current.scrollTop = 0;
   }, [pageId, searching]);
 
+  // The arrow keys walk past what fits: keep the active result in view. The
+  // first one brings its page's heading and the count back with it.
+  const activeId = searching ? matches[active]?.id : undefined;
+  useEffect(() => {
+    if (!activeId || !body.current) return;
+    if (active === 0) body.current.scrollTop = 0;
+    else body.current.querySelector(`#${CSS.escape(`setting-result-${activeId}`)}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, activeId]);
+
   // Point at the row a search result (or a link) named. The row may render
   // after its data loads, so retry for a moment.
   useEffect(() => {
@@ -205,7 +214,7 @@ function SettingsFrame({ pageId, highlight, version }: { pageId: SettingsPageId;
             aria-expanded={searching}
             aria-controls={searching ? "settings-results" : undefined}
             aria-autocomplete="list"
-            aria-activedescendant={searching && matches[active] ? `setting-result-${matches[active].id}` : undefined}
+            aria-activedescendant={activeId ? `setting-result-${activeId}` : undefined}
             value={query}
             placeholder="Search settings"
             autoComplete="off"
@@ -327,7 +336,10 @@ function SearchResults({
                       key={entry.id}
                       type="button"
                       id={`setting-result-${entry.id}`}
-                      onMouseEnter={() => onHover(i)}
+                      // Not on enter: a list that scrolls under a still pointer would move the choice back.
+                      onMouseMove={() => {
+                        if (!on) onHover(i);
+                      }}
                       onClick={() => onPick(entry)}
                       className={`block w-full rounded-md px-2 py-1.5 text-left ${on ? "bg-hover" : ""}`}
                     >

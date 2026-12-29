@@ -20,8 +20,11 @@ test("Inbox: J moves focus, E completes, Enter opens", async ({ browser }) => {
   await page.keyboard.press("e");
   // The completed task leaves the open list.
   await expect(rows).toHaveCount(2);
-  await expect(page.getByText(`Two ${stamp}`)).toHaveCount(0);
-  await rows.first().focus();
+  await expect(page.getByRole("listitem").filter({ hasText: `Two ${stamp}` })).toHaveCount(0);
+  // The next row takes the focus, so the keys go on working.
+  await expect(rows.nth(1)).toBeFocused();
+  await page.keyboard.press("k");
+  await expect(rows.first()).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Task" }).getByLabel("Title")).toHaveValue(`One ${stamp}`);
   await context.close();

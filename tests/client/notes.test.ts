@@ -31,6 +31,12 @@ describe("release notes (F5)", () => {
     expect(shippedIssues(data.issues, release.id).map((i) => i.number).sort()).toEqual([100, 101]);
   });
 
+  it("leaves out duplicates, which the sprint page counts as not planned", async () => {
+    const { data, release } = await shipped();
+    const issues = data.issues.map((i) => (i.number === 101 ? { ...i, stateReason: "duplicate" } : i));
+    expect(shippedIssues(issues, release.id).map((i) => i.number)).toEqual([100]);
+  });
+
   it("matches the snapshot: grouped by Type, one line per issue, no pull request lines", async () => {
     const { data, release } = await shipped();
     expect(releaseNotes({ release, issues: data.issues, meta: data.meta })).toMatchSnapshot();

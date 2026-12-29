@@ -54,3 +54,39 @@ test("a number that matches nothing offers to open that issue in the panel", asy
     await context.close();
   }
 });
+
+test("a list emptied by the search alone offers Clear Search, and the search counts as one thing", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    const state = Buffer.from(JSON.stringify({ filters: [], sort: [], layout: "list" })).toString("base64url");
+    await page.goto(`/issues?s=${state}`);
+    const rows = page.locator("[data-row-id]");
+    await expect(rows.first()).toBeVisible();
+    const search = page.getByLabel("Search issues");
+    await search.fill("nothing has these words");
+    const empty = page.locator("[data-list-state=empty]");
+    await expect(empty).toBeVisible();
+    await expect(page.locator("[data-clear-all]")).toHaveCount(0);
+    await expect(empty.locator("[data-clear-filters]")).toHaveCount(0);
+    await empty.getByRole("button", { name: "Clear Search" }).click();
+    await expect(search).toHaveValue("");
+    await expect(rows.first()).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});
+
+test("typing at the speed of the search delay loses no letter", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  try {
+    await page.goto("/issues");
+    await expect(page.locator("[data-row-id]").first()).toBeVisible();
+    const search = page.getByLabel("Search issues");
+    // Each letter lands just as the one before it is written to the list and the URL.
+    await search.pressSequentially("dashboard widgets page", { delay: 125 });
+    await page.waitForTimeout(500);
+    await expect(search).toHaveValue("dashboard widgets page");
+  } finally {
+    await context.close();
+  }
+});

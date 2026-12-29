@@ -227,6 +227,9 @@ export class PostgresStore implements ImportStore, IdResolver {
         UNION
         SELECT DISTINCT 'O:' || d.option_id FROM project_item_dims d
           WHERE NOT EXISTS (SELECT 1 FROM field_options o WHERE o.id = d.option_id) AND NOT EXISTS (SELECT 1 FROM iterations t WHERE t.id = d.option_id)
+        UNION
+        SELECT DISTINCT 'U:' || a.gh_user_id FROM issue_assignees a
+          WHERE NOT EXISTS (SELECT 1 FROM gh_users u WHERE u.github_id = a.gh_user_id)
       ) refs`);
     return (res.rows[0] as { fingerprint?: string | null } | undefined)?.fingerprint ?? null;
   }
@@ -246,7 +249,7 @@ export class PostgresStore implements ImportStore, IdResolver {
     const found = await db
       .select({ id: labels.id })
       .from(labels)
-      .where(sql`lower(${labels.name}) = lower(${name})`)
+      .where(and(sql`lower(${labels.name}) = lower(${name})`, isNull(labels.missingAt)))
       .limit(1);
     const id = found[0]?.id ?? name;
     this.idCache.set(key, id);
@@ -273,7 +276,7 @@ export class PostgresStore implements ImportStore, IdResolver {
     const hit = this.idCache.get(key);
     if (hit !== undefined) return hit;
     const db = getDb();
-    const found = await db.query.milestones.findFirst({ where: eq(milestones.number, number) });
+    const found = await db.query.milestones.findFirst({ where: and(eq(milestones.number, number), isNull(milestones.missingAt)) });
     // Provisional ID ("ms:<number>") for a milestone the cache hasn't seen:
     // upsertMilestones re-keys the references to the real node ID.
     const id = found?.id ?? `ms:${number}`;
@@ -309,7 +312,7 @@ const { body: _issueBody, ...issueColumns } = getTableColumns(issues);
 /** Hydrate the in-memory read model from Postgres for the app to render. */
 export async function readSnapshot(): Promise<FullSnapshot> {
   const db = getDb();
-  const [fields, types, labelRows, milestoneRows, userRows, issueRows, itemRows] = await Promise.all([
+  const [fields, allTypes, allLabels, allMilestones, userRows, issueRows, itemRows] = await Promise.all([
     // A field GitHub no longer lists (deleted) stays out: a mapping to it is "missing" (§4.1).
     db.select().from(projectFields).where(isNull(projectFields.missingAt)),
     db.select().from(issueTypes),
@@ -338,12 +341,19 @@ export async function readSnapshot(): Promise<FullSnapshot> {
   // issue ID would hit Postgres' 65,535 bind-parameter limit as the cache grows.
   const labelRowsByIssue = issueRows.length ? await db.select().from(issueLabels) : [];
   const assigneeRows = issueRows.length ? await db.select().from(issueAssignees) : [];
+  // Labels, milestones and types deleted on GitHub stay out too. GitHub took
+  // them off its issues without touching the issues, so the cached ones still
+  // name them: they come off here.
+  const [types, labelRows, milestoneRows] = [allTypes.filter((t) => !t.missingAt), allLabels.filter((l) => !l.missingAt), allMilestones.filter((m) => !m.missingAt)];
+  const gone = (rows: readonly { id: string; missingAt: Date | null }[]) => new Set(rows.flatMap((r) => (r.missingAt ? [r.id] : [])));
+  const [goneTypes, goneLabels, goneMilestones] = [gone(allTypes), gone(allLabels), gone(allMilestones)];
   const dimRows = itemRows.length ? await db.select().from(projectItemDims) : [];
   const dimsBy = new Map<string, Record<string, string>>();
   for (const d of dimRows) dimsBy.set(d.itemId, { ...(dimsBy.get(d.itemId) ?? {}), [d.fieldId]: d.optionId });
 
   const labelsBy = new Map<string, string[]>();
   for (const l of labelRowsByIssue) {
+    if (goneLabels.has(l.labelId)) continue;
     const arr = labelsBy.get(l.issueId) ?? [];
     arr.push(l.labelId);
     labelsBy.set(l.issueId, arr);
@@ -409,8 +419,8 @@ export async function readSnapshot(): Promise<FullSnapshot> {
         title: i.title,
         state: i.state,
         stateReason: i.stateReason,
-        typeId: i.issueTypeId,
-        milestoneId: i.milestoneId,
+        typeId: i.issueTypeId && !goneTypes.has(i.issueTypeId) ? i.issueTypeId : null,
+        milestoneId: i.milestoneId && !goneMilestones.has(i.milestoneId) ? i.milestoneId : null,
         parentNodeId: i.parentNodeId ?? null,
         subTotal: i.subSummaryAt ? i.subTotal : null,
         subCompleted: i.subSummaryAt ? i.subCompleted : null,

@@ -40,7 +40,7 @@ export type TriggerSources = {
 /** Whether any run (the loop, wake, Sync now) started less than `ms` ago. */
 export function attemptedWithin(kv: Kv, ms: number, nowMs = Date.now()): boolean {
   const last = Date.parse(kv.get("sync.lastAttemptAt") ?? "");
-  return Number.isFinite(last) && nowMs - last < ms;
+  return Number.isFinite(last) && last <= nowMs && nowMs - last < ms;
 }
 
 export type TriggerOptions = {
@@ -50,15 +50,15 @@ export type TriggerOptions = {
   importer?: ImportSource;
   /** The daily reconcile, when due. */
   reconciler?: ReconcileSource;
-  /** Stops the first import between pages (the app is quitting). */
+  /** Stops the first import or a project scan between pages (the app is quitting, or something needs the sync paused). */
   signal?: AbortSignal;
   onProgress?: () => void;
 };
 
 /**
  * A label, milestone, Status option or sprint created on GitHub since the last
- * metadata fetch reaches the cache as a bare ID: no name, colour or dates until
- * the daily reconcile. When a cycle leaves such IDs behind, read the metadata
+ * metadata fetch, or a new teammate's login, reaches the cache as a bare ID: no
+ * name, colour or dates until the daily reconcile. When a cycle leaves such IDs behind, read the metadata
  * now. The fingerprint of what is still unknown afterwards is remembered, so an
  * ID GitHub's metadata never explains (a deleted label still on a cached issue)
  * costs one fetch, not one per cycle. A failure here never fails the cycle.
@@ -116,7 +116,7 @@ async function triggerWith(resolve: () => TriggerSources | null | Promise<Trigge
       if (!kv.get("issues.since") && importer) {
         return { kind: "imported", result: await runFirstImport(importer, store, kv, { signal: opts.signal, onProgress: opts.onProgress }) };
       }
-      const result = await runSyncCycle(source, store, kv, { forceProjectScan: opts.manual });
+      const result = await runSyncCycle(source, store, kv, { forceProjectScan: opts.manual, signal: opts.signal });
       // Reconcile once a day (on launch when the last one is older than that).
       // Not while rate limited or before the first import.
       const reached = result.issues.applied || result.issues.reason === "not-modified";

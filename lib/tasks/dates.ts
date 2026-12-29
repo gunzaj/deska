@@ -1,10 +1,15 @@
 // Due-date helpers for the browser. Dates are plain YYYY-MM-DD strings and are
 // compared as strings; "today" is the viewer's local calendar day (§12.5).
 
-/** The zones the time-zone picker offers, or just the current one when the browser has no list. */
+/**
+ * The zones the time-zone picker offers, or just the current one when the
+ * browser has no list. The list lacks UTC and newer spellings (Europe/Kyiv):
+ * without the current zone in it the picker would show the first one instead.
+ */
 export function timeZoneOptions(current: string): string[] {
   try {
-    return (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [current];
+    const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+    return zones.includes(current) ? zones : [current, ...zones];
   } catch {
     return [current];
   }

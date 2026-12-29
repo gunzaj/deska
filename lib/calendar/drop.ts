@@ -41,6 +41,17 @@ export function clampDuration(durationMin: number, startMin: number): number {
   return Math.max(SLOT_MIN, Math.min(most, snap(durationMin)));
 }
 
+/**
+ * The length of a block whose bottom edge was dragged from the minute `grabbed`
+ * to `at`: it ends at the slot line under the pointer. Moved less than half a
+ * slot is a click or a slip: the length stays as it is, also one off the
+ * quarter hour (40 min, from quick add).
+ */
+export function draggedLength(length: number, grabbed: number, at: number, startMin: number): number {
+  if (Math.abs(at - grabbed) < SLOT_MIN / 2) return length;
+  return clampDuration(at - startMin, startMin);
+}
+
 /** "45 min", "1 h", "1 h 30 min". */
 export function durationLabel(min: number): string {
   const h = Math.floor(min / 60);
@@ -125,7 +136,12 @@ export function planKey(task: Planned, key: PlanKey, tz: string, today: string):
       return { patch, undo: before(task, patch), message: `Planned for ${planDayLabel(day, today)} ${task.dueTime}` };
     }
     case "shorter":
-    case "longer":
-      return resizeTo(task, length + (key === "longer" ? SLOT_MIN : -SLOT_MIN));
+    case "longer": {
+      const step = key === "longer" ? SLOT_MIN : -SLOT_MIN;
+      // The limits (15 minutes, midnight) must not turn the step around: a
+      // 5-minute task does not get longer with "shorter".
+      if ((clampDuration(length + step, start) - length) * step <= 0) return null;
+      return resizeTo(task, length + step);
+    }
   }
 }

@@ -275,8 +275,12 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–15:00");
   await expect.poll(async () => (await stored())?.durationMin).toBe(45);
 
-  // The bottom edge resizes: down to 16:00.
+  // A click on the bottom edge changes nothing.
   const handle = block.locator("[data-calendar-resize]");
+  await handle.click();
+  await expect(block).toHaveAttribute("data-calendar-task-time", "14:15–15:00");
+
+  // The bottom edge resizes: down to 16:00.
   const edge = (await handle.boundingBox())!;
   const top = (await column.boundingBox())!.y;
   await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
@@ -321,6 +325,24 @@ test("a task dragged from My work onto the grid is planned there; it moves, resi
   await context.close();
 });
 
+test("a timed task of an archived project is not on the grid", async ({ browser }) => {
+  const { context, page } = await as(browser);
+  await mockFeed(page, () => feed([]));
+  const project = (await (await page.request.post("/api/task-projects", { data: { name: `Archive ${Date.now()}`, color: "blue" } })).json()) as { id: string };
+  const dueDate = new Date().toLocaleDateString("en-CA");
+  const make = async (title: string, projectId: string | null) => ((await (await page.request.post("/api/tasks", { data: { title, dueDate, dueTime: "10:00", projectId } })).json()) as { task: { id: string } }).task.id;
+  const [kept, archived] = [await make("Still planned", null), await make("Archived plan", project.id)];
+  await page.goto("/home");
+  const panel = page.locator('[data-home-panel="calendar"]');
+  await expect(panel.locator(`[data-calendar-task="${archived}"]`)).toBeVisible();
+  await page.request.patch(`/api/task-projects/${project.id}`, { data: { archived: true } });
+  await page.reload();
+  await expect(panel.locator(`[data-calendar-task="${kept}"]`)).toBeVisible();
+  await expect(panel.locator(`[data-calendar-task="${archived}"]`)).toHaveCount(0);
+  for (const id of [kept, archived]) await page.request.delete(`/api/tasks/${id}`);
+  await context.close();
+});
+
 test("Settings → Calendar lists the calendars and saves each change", async ({ browser }) => {
   const { context, page } = await as(browser);
   const prefs = { enabled: true, calendarIds: ["work"], hideDeclined: true, weekStart: "monday", workStart: "08:00", workEnd: "18:00" };
@@ -357,6 +379,20 @@ test("Settings → Calendar lists the calendars and saves each change", async ({
   await expect.poll(() => patches).toContainEqual({ calendarIds: ["work", "holidays"] });
   await section.getByRole("combobox", { name: "Week starts on" }).selectOption("sunday");
   await expect.poll(() => patches).toContainEqual({ weekStart: "sunday" });
+
+  // Saved when the field is left: while "17" is typed it reads 01:00, before the start.
+  const ends = section.getByLabel("Work day ends");
+  await ends.fill("01:00");
+  await expect(ends).toHaveValue("01:00");
+  await ends.fill("17:30");
+  await ends.blur();
+  await expect.poll(() => patches).toContainEqual({ workStart: "08:00", workEnd: "17:30" });
+  expect(patches.filter((p) => "workEnd" in p)).toHaveLength(1);
+  // An end before the start is refused in words, and the saved time comes back.
+  await ends.fill("07:00");
+  await ends.blur();
+  await expect(section.locator("[data-calendar-settings-message]")).toHaveText("The work day must end after it starts.");
+  await expect(ends).toHaveValue("17:30");
 
   await section.getByRole("button", { name: "Disconnect" }).click();
   await expect.poll(() => patches).toContainEqual({ enabled: false, calendarIds: [] });

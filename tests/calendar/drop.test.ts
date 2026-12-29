@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampDuration, durationLabel, planAllDay, planAt, planDayLabel, planKey, PLAN_DAYS_AHEAD, pointerMinute, resizeTo, slotStart } from "@/lib/calendar/drop";
+import { clampDuration, draggedLength, durationLabel, planAllDay, planAt, planDayLabel, planKey, PLAN_DAYS_AHEAD, pointerMinute, resizeTo, slotStart } from "@/lib/calendar/drop";
 import { addDays } from "@/lib/tasks/dates";
 import type { Recurrence, Task } from "@/lib/tasks/model";
 
@@ -83,6 +83,16 @@ describe("resizing", () => {
     expect(clampDuration(300, 23 * 60)).toBe(60);
   });
 
+  it("follows how far the edge was dragged; a click on it keeps the length", () => {
+    expect(draggedLength(40, 638, 638, 600)).toBe(40);
+    expect(draggedLength(5, 604, 607, 600)).toBe(5);
+    expect(draggedLength(30, 628, 703, 600)).toBe(105);
+    expect(draggedLength(60, 658, 158, 600)).toBe(15);
+    expect(draggedLength(30, 23 * 60 + 28, 23 * 60 + 328, 23 * 60)).toBe(60);
+    // Grabbed a little above the edge (14:52 of 15:00): dropped on the 16:00 line, it ends at 16:00.
+    expect(draggedLength(45, 14 * 60 + 52, 16 * 60 + 1, 14 * 60 + 15)).toBe(105);
+  });
+
   it("sets the length, and Undo puts back 'not set'", () => {
     const out = resizeTo(task({ dueTime: "10:00" }), 60);
     expect(out).toEqual({ patch: { durationMin: 60 }, undo: { durationMin: null }, message: "Length 1 h" });
@@ -125,6 +135,12 @@ describe("keyboard moves", () => {
     expect(planKey(timed, "longer", TZ, TODAY)?.patch).toEqual({ durationMin: 45 });
     expect(planKey(timed, "shorter", TZ, TODAY)?.patch).toEqual({ durationMin: 15 });
     expect(planKey(task({ dueTime: "10:00", durationMin: 15 }), "shorter", TZ, TODAY)).toBeNull();
+  });
+
+  it("never makes a short task longer with 'shorter', nor a late one shorter with 'longer'", () => {
+    expect(planKey(task({ dueTime: "10:00", durationMin: 5 }), "shorter", TZ, TODAY)).toBeNull();
+    expect(planKey(task({ dueTime: "10:00", durationMin: 5 }), "longer", TZ, TODAY)?.patch).toEqual({ durationMin: 15 });
+    expect(planKey(task({ dueTime: "23:30", durationMin: 60 }), "longer", TZ, TODAY)).toBeNull();
   });
 
   it("does nothing for a task with no time", () => {

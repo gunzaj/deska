@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildClientData } from "@/lib/client/build";
 import { hydrate } from "@/lib/client/hydrate";
-import { applyState, boardColumns, decodeState, encodeState, groupIssues, runExplorer, sameState, stateOf, withStateFilter, type ExplorerState } from "@/lib/client/explorer";
+import { applyState, boardColumns, clearCount, decodeState, encodeState, groupIssues, runExplorer, sameState, stateOf, withStateFilter, type ExplorerState } from "@/lib/client/explorer";
 import type { View } from "@/lib/views/view";
 import { DEMO_REPO, demoSnapshot } from "@/lib/demo/generate";
 import { importFull } from "@/lib/sync/import";
@@ -146,5 +146,20 @@ describe("explorer", () => {
     expect(decodeState(encodeState(s))).toEqual(s);
     expect(sameState(decodeState(encodeState(s)) as ExplorerState, s)).toBe(true);
     expect(decodeState("not-base64!!")).toBeNull();
+  });
+});
+
+describe("what Clear All counts (§4.2)", () => {
+  const search: ExplorerState["filters"][number] = { field: "text", op: "contains", value: "widget" };
+  const open: ExplorerState["filters"][number] = { field: "state", op: "in", values: ["open"] };
+
+  it("counts the search once, typed or already in the filters", () => {
+    expect(clearCount([], "")).toBe(0);
+    expect(clearCount([], "wid")).toBe(1);
+    expect(clearCount([search], "widget")).toBe(1);
+    expect(clearCount([open, search], "widget")).toBe(2);
+    expect(clearCount([open], "wid")).toBe(2);
+    // The box was just emptied, the filter follows.
+    expect(clearCount([open, search], "")).toBe(1);
   });
 });
