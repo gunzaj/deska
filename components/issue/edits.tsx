@@ -53,6 +53,8 @@ type EditsCtx = {
   edit: (issue: ClientIssue, field: EditField, next: unknown, opts?: EditOptions) => Promise<EditOutcome>;
   /** Whether edits are possible, and why not. */
   disabledReason: string | null;
+  /** Runs a control's action, or says why editing is off: a click never does nothing. */
+  whenOn: (action: () => void) => void;
 };
 
 const Ctx = createContext<EditsCtx | null>(null);
@@ -333,8 +335,9 @@ export function EditsProvider({ children }: { children: ReactNode }) {
       isPending: (nodeId, field) => pending.has(fieldKey(nodeId, field)) || queued.has(fieldKey(nodeId, field)),
       edit,
       disabledReason: meta.writeMode ? null : (meta.editOffReason ?? EDITING_OFF),
+      whenOn: (action) => (meta.writeMode ? action() : toast({ message: meta.editOffReason ?? EDITING_OFF })),
     }),
-    [pending, queued, edit, meta.writeMode, meta.editOffReason],
+    [pending, queued, edit, toast, meta.writeMode, meta.editOffReason],
   );
 
   return (

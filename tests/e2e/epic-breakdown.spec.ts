@@ -312,8 +312,13 @@ test("with writes off nothing can be edited or added, and the buttons say why", 
   for (const name of ["Edit Title", "Edit Description", "Break Down…", "New Sub-issue…"]) {
     const button = panel.getByRole("button", { name });
     await expect(button).toHaveAttribute("aria-disabled", "true");
-    await expect(button).toHaveAttribute("title", "Editing is off for this deployment");
+    await expect(button).toHaveAttribute("title", "Editing is off: this build is read-only");
+    // A click says it too: a pencil that does nothing looks broken.
     await button.click({ force: true });
+    const said = page.locator("[data-toast]").filter({ hasText: "Editing is off: this build is read-only" });
+    await expect(said.first()).toBeVisible();
+    await page.reload();
+    await expect(panel).toBeVisible();
   }
   await expect(panel.locator("[data-title-editor], [data-description-editor]")).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);

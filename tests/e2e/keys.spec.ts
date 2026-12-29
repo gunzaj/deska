@@ -37,7 +37,7 @@ test("a, p and r open the picker for the focused issue; writes off say so", asyn
   await expect(first).toBeVisible();
   await first.focus();
   await page.keyboard.press("p");
-  await expect(page.getByText("Editing is off for this deployment").first()).toBeVisible();
+  await expect(page.getByText("Editing is off: this build is read-only").first()).toBeVisible();
   await context.close();
 
   const on = await as(browser);

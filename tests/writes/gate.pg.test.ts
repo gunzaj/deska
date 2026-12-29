@@ -89,7 +89,7 @@ describe("the write gate (W0, SPEC §3.4)", async () => {
     setLocalToken(TOKEN, "launch");
     const gate = await writeGate();
     expect(gate).toMatchObject({ allowed: false, buildAllows: false, settingOn: true, tokenAccess: "yes" });
-    expect(gate.reason).toBe("Editing is off for this deployment");
+    expect(gate.reason).toBe("Editing is off: this build is read-only");
   });
 
   it("setting off: nothing is written, whatever the token can do", async () => {
@@ -178,7 +178,7 @@ describe("the write gate (W0, SPEC §3.4)", async () => {
     // Part 3: the build.
     await saveWriteAccess({ state: "yes", message: null, checkedAt: null });
     delete process.env.DESKA_WRITES;
-    expect((await refuse()).error).toBe("Editing is off for this deployment");
+    expect((await refuse()).error).toBe("Editing is off: this build is read-only");
   });
 
   it("with all three parts, the write context is the viewer, token and cache", async () => {

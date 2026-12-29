@@ -15,14 +15,14 @@ import { Spinner } from "../ui/spinner";
 import { useIssueEdits } from "./edits";
 
 function EditButton({ label, onClick, className = "" }: { label: string; onClick: () => void; className?: string }) {
-  const { disabledReason } = useIssueEdits();
+  const { disabledReason, whenOn } = useIssueEdits();
   return (
     <button
       type="button"
       aria-label={label}
       aria-disabled={disabledReason ? true : undefined}
       title={disabledReason ?? label}
-      onClick={() => !disabledReason && onClick()}
+      onClick={() => whenOn(onClick)}
       className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-faint ${disabledReason ? "cursor-default opacity-50" : "hover:bg-hover hover:text-fg active:bg-active"} ${className}`}
     >
       <Icon name="pencil" size={13} />

@@ -108,9 +108,9 @@ test.describe("desktop shell", () => {
       const close = panel.getByRole("button", { name: /Close Issue/ });
       if (gate.buildAllows) {
         await expect(close).toHaveAttribute("title", /\S/, { timeout: 60_000 });
-        await expect(close).not.toHaveAttribute("title", "Editing is off for this deployment");
+        await expect(close).not.toHaveAttribute("title", "Editing is off: this build is read-only");
       } else {
-        await expect(close).toHaveAttribute("title", "Editing is off for this deployment", { timeout: 60_000 });
+        await expect(close).toHaveAttribute("title", "Editing is off: this build is read-only", { timeout: 60_000 });
       }
       // Either way the build's stamp is what the release job asked for.
       if (process.env.DESKA_WRITES === "on" && !process.env.DESKA_SMOKE_TARGET) expect(gate.buildAllows).toBe(true);

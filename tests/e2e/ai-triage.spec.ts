@@ -69,7 +69,7 @@ test("the issue panel shows a suggestion and Accept is disabled while writes are
     await expect(section).toContainText("openai · tiny-model");
     const accept = section.getByRole("button", { name: "Accept" });
     await expect(accept).toBeDisabled();
-    await expect(accept).toHaveAttribute("title", "Editing is off for this deployment");
+    await expect(accept).toHaveAttribute("title", "Editing is off: this build is read-only");
     await section.getByRole("button", { name: "Dismiss" }).click();
     await expect(section.getByRole("button", { name: "Suggest with AI" })).toBeVisible();
     // React's dev StrictMode mounts the section twice: two GETs on open.

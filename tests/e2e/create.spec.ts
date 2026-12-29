@@ -128,14 +128,14 @@ test("with writes off the form is visible but Create is disabled with the reason
   // The New menu says why it will not start one.
   await page.locator("[data-new-menu-button]").click();
   await expect(page.locator('[data-new-item="issue"]')).toHaveAttribute("aria-disabled", "true");
-  await expect(page.locator('[data-new-item="issue"]')).toHaveAttribute("title", "Editing is off for this deployment");
+  await expect(page.locator('[data-new-item="issue"]')).toHaveAttribute("title", "Editing is off: this build is read-only");
   await page.keyboard.press("Escape");
   const dialog = await openFormFromPalette(page);
   await dialog.getByLabel("Title").fill("Cannot create this");
   const submit = dialog.getByRole("button", { name: "Create Issue" });
   await expect(submit).toBeDisabled();
-  await expect(submit).toHaveAttribute("title", "Editing is off for this deployment");
-  await expect(dialog).toContainText("Editing is off for this deployment");
+  await expect(submit).toHaveAttribute("title", "Editing is off: this build is read-only");
+  await expect(dialog).toContainText("Editing is off: this build is read-only");
   await context.close();
 });
 

@@ -234,7 +234,7 @@ function Fields({ issue, notice }: { issue: ClientIssue; notice?: ReactNode }) {
 /** "Assign to Me", beside the assignees it adds to (W2). Its words show while the field has room for them. */
 function AssignToMe({ issue }: { issue: ClientIssue }) {
   const { viewer } = useAppData();
-  const { edit, disabledReason } = useIssueEdits();
+  const { edit, disabledReason, whenOn } = useIssueEdits();
   if (issue.assignees.some((a) => a.toLowerCase() === viewer.toLowerCase())) return null;
   return (
     <button
@@ -242,7 +242,7 @@ function AssignToMe({ issue }: { issue: ClientIssue }) {
       aria-label="Assign to Me"
       aria-disabled={disabledReason ? true : undefined}
       title={disabledReason ?? "Add yourself as an assignee"}
-      onClick={() => !disabledReason && void edit(issue, "assignees", { added: [viewer], removed: [] })}
+      onClick={() => whenOn(() => void edit(issue, "assignees", { added: [viewer], removed: [] }))}
       className={`inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-dxs font-medium text-muted ${disabledReason ? "cursor-default" : "hover:bg-hover hover:text-fg active:bg-active"}`}
     >
       <Icon name="user" size={12} />
@@ -255,14 +255,14 @@ function AssignToMe({ issue }: { issue: ClientIssue }) {
 /** Close / Reopen (W2). */
 function CloseIssue({ issue }: { issue: ClientIssue }) {
   const { data } = useAppData();
-  const { edit, isPending, disabledReason } = useIssueEdits();
+  const { edit, isPending, disabledReason, whenOn } = useIssueEdits();
   const closeBlocked = issue.state === "open" ? (data.meta.closeBlocked ?? null) : null;
   return (
     <button
       type="button"
       aria-disabled={disabledReason || closeBlocked ? true : undefined}
       title={disabledReason ?? closeBlocked ?? (issue.state === "open" ? "Close the issue (Status moves to the done option)" : "Reopen the issue")}
-      onClick={() => !disabledReason && !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open")}
+      onClick={() => whenOn(() => !closeBlocked && void edit(issue, "state", issue.state === "open" ? "closed" : "open"))}
       className={`${btn.outline} shrink-0`}
     >
       {isPending(issue.nodeId, "state") && <Spinner label="Saving" />}

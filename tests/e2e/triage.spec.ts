@@ -58,7 +58,7 @@ test("writes off: the editing keys say so; Z snoozes and moves on, and the issue
   await start(page);
   const shown = await page.locator("[data-triage-issue]").getAttribute("data-triage-issue");
   await page.keyboard.press("t");
-  await expect(page.getByText("Editing is off for this deployment").first()).toBeVisible();
+  await expect(page.getByText("Editing is off: this build is read-only").first()).toBeVisible();
   await page.keyboard.press("z");
   await page.getByRole("dialog", { name: "Snooze Until" }).getByRole("button", { name: /Tomorrow/ }).click();
   if (before.length > 1) await expect(page.locator("[data-triage-progress]")).toHaveText(new RegExp(`^2 / ${before.length}$`));
