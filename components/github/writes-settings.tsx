@@ -120,7 +120,7 @@ export function WritesSettings() {
             ) : (
               <span className="flex items-start gap-1.5 text-muted">
                 <Icon name="lock" size={12} className="mt-[2px] shrink-0" />
-                <span>This build is read-only: it was built with DESKA_WRITES=off and never writes to GitHub.</span>
+                <span>This build is read-only: it is a test build and never writes to GitHub. The build on the Releases page can.</span>
               </span>
             )}
           </p>
